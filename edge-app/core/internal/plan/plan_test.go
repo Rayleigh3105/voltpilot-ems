@@ -990,3 +990,37 @@ func TestTheChargeHoldFixtureIsReadVerbatim(t *testing.T) {
 		t.Fatalf("plan cache round trip lost the hold: %+v", back.Slots[0])
 	}
 }
+
+// Intent (user's ask): the window limits reach the box as the optimizer writes them.
+func TestParseReadsTheImportWindowsVector(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("../../../../docs/contracts/examples",
+		"mqtt-schedule.valid.import-windows.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Parse(raw, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 2028-01-03 11:00 UTC is the exclusive end of the first window.
+	w := p.ImportWindows
+	active, ok := w.Active(time.Date(2028, 1, 3, 10, 59, 0, 0, time.UTC))
+	if !ok || active.LimitKw != 135 || len(w.Windows) != 3 || *w.ReadySocPct != 100 || *w.CapacityKwh != 60 {
+		t.Fatalf("windows = %+v", w)
+	}
+	if _, ok := w.Active(time.Date(2028, 1, 3, 11, 0, 0, 0, time.UTC)); ok {
+		t.Fatal("the end of a window is exclusive")
+	}
+	// The box keeps the plan on disk: the windows must survive a restart.
+	stored, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back Plan
+	if err := json.Unmarshal(stored, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.ImportWindows == nil || len(back.ImportWindows.Windows) != 3 {
+		t.Fatalf("windows lost in storage: %s", stored)
+	}
+}

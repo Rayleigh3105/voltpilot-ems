@@ -65,7 +65,10 @@ type Snapshot struct {
 	PeakReserveSocPct    *float64 `json:"peak_reserve_soc_pct,omitempty"`
 	EffectiveFloorSocPct *float64 `json:"effective_floor_soc_pct,omitempty"`
 	PeakGuardActive      bool     `json:"peak_guard_active"`
-	PeakQuarterMeanKw    *float64 `json:"peak_quarter_mean_kw,omitempty"`
+	// Hochlast is the running or next import window and whether it is held;
+	// nil = the plan carries none.
+	Hochlast          *HochlastInfo `json:"hochlast,omitempty"`
+	PeakQuarterMeanKw *float64      `json:"peak_quarter_mean_kw,omitempty"`
 
 	// Trim is the price-aware in-slot limitation (2026-07-30), non-nil ONLY while
 	// it is actually lowering the commanded charge. It exists so the card can name
@@ -1166,4 +1169,12 @@ type NativeCapabilities struct {
 	Intents    []string `json:"intents"`
 	Window     bool     `json:"window"`
 	Persistent bool     `json:"persistent"`
+}
+
+// HochlastInfo is one import window as the box judges it.
+type HochlastInfo struct {
+	State       string    `json:"state"`
+	WindowStart time.Time `json:"window_start"`
+	WindowEnd   time.Time `json:"window_end"`
+	LimitKw     float64   `json:"limit_kw"`
 }

@@ -262,6 +262,30 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Die Lage dauerte {dauer}.',
     },
   },
+  "hochlast.grenze": {
+    zustandsworte: {
+      haelt: 'wird gehalten',
+      knapp: 'wird knapp',
+      gerissen: 'überschritten',
+      nicht_aktiv: 'nicht gehalten',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['knapp', 'gerissen', 'nicht_aktiv'],
+      },
+      titel: 'Grenze in der Hochlastzeit in Gefahr',
+      lage: [
+        '{satz}',
+        'Die Grenze für den Netzbezug in der Hochlastzeit ist seit {beginn} in Gefahr.',
+      ],
+      ursache: 'Die Last ist höher oder hält länger an, als der Speicher ausgleichen kann, oder die Box steuert den Speicher gerade nicht.',
+      was_tun: 'Schalten Sie große Verbraucher ab oder verschieben Sie sie bis nach der Hochlastzeit.',
+      push: 'Hochlastzeit: große Verbraucher jetzt abschalten (seit {beginn}).',
+      entwarnung_titel: 'Grenze in der Hochlastzeit wieder sicher',
+      entwarnung: 'Seit {ende} ist die Grenze für den Netzbezug nicht mehr in Gefahr.',
+      entwarnung_dauer: 'Die Lage dauerte {dauer}.',
+    },
+  },
   "energieziel.kurs": {
     zustandsworte: {
       noch_keine_aussage: 'noch keine Aussage',

@@ -47,6 +47,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/goe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/history"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/hochlast"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/installerwrite"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
@@ -581,16 +582,20 @@ type Agent struct {
 	// arbiter, the cached v2 plan + its staleness-surviving postures, the
 	// plan-executor bookkeeping and per-entity readback verdicts. All no-ops
 	// without a pushed registry.
-	arb         *desired.Arbiter
-	plan2Store  *plan2.Store
-	arbMu       sync.Mutex
-	curPlan2    *plan2.Plan
-	peak2       *float64            // v2 site peak target (survives staleness)
-	reserve2    map[string]*float64 // v2 per-entity reserves (survive staleness)
-	planHeld    map[string]string   // entity -> "v1"|"v2" currently plan-commanded
-	planV1      v1Injection         // what the v1 executor last injected for the battery
-	entReadback map[string]*bool    // per-entity latest readback all_match
-	arbWake     chan struct{}
+	arb        *desired.Arbiter
+	plan2Store *plan2.Store
+	arbMu      sync.Mutex
+	curPlan2   *plan2.Plan
+	peak2      *float64       // v2 site peak target (survives staleness)
+	windows2   *hochlast.Plan // v2 import windows (survive staleness)
+	// guarded by mu: the window whose quarter broke, and the one already warned
+	windowBrokenUntil time.Time
+	windowTightWarned time.Time
+	reserve2          map[string]*float64 // v2 per-entity reserves (survive staleness)
+	planHeld          map[string]string   // entity -> "v1"|"v2" currently plan-commanded
+	planV1            v1Injection         // what the v1 executor last injected for the battery
+	entReadback       map[string]*bool    // per-entity latest readback all_match
+	arbWake           chan struct{}
 
 	// consumerFPMu guards the consumers block's last-seen visible fingerprint
 	// (consumer_status_kick.go), so an early heartbeat follows a switch
@@ -1090,6 +1095,7 @@ func New(cfg config.Config) (*Agent, error) {
 	if p2, err := p2s.Load(); err == nil && p2 != nil {
 		a.curPlan2 = p2
 		a.peak2 = p2.GridImportLimitKw
+		a.windows2 = p2.ImportWindows
 		reserves := map[string]*float64{}
 		for _, e := range p2.Entities {
 			if e.ReserveSocPct != nil {
@@ -1815,7 +1821,7 @@ func (a *Agent) startCloud(id enroll.Identity, keyPath, certPath, caPath string)
 				a.curtailmentSummary(), a.updateSummary(), a.consumersSummary(),
 				a.registerWritesSummary(), a.chargersSummary(), cloud.StatusExtension{DataSources: a.dataSourceStatus.Snapshot(time.Now()), Supports: cloud.BuiltSupports(a.boxArt()),
 					GemeinsameSteuerung: a.gemeinsameSteuerung(), Logik: a.logikSummary(), Koppel: a.koppelSummary(),
-					Direktvermarktung: a.dvSummary()}); err != nil {
+					Direktvermarktung: a.dvSummary(), Hochlast: hochlastSummary(snap.Hochlast)}); err != nil {
 				slog.Warn("status publish failed", "err", err)
 			}
 			return true
@@ -3173,6 +3179,15 @@ func (a *Agent) applySetpoint(now time.Time) {
 		peakReserve = r2
 	}
 
+	// Import windows (Hochlastzeiten): inside one the target tightens to the
+	// window limit; before one, without a fresh plan, the box prepares the
+	// charge itself.
+	windows := a.importWindows()
+	window, inWindow := windows.Active(now)
+	billingTarget := peakTarget
+	peakTarget = tighterAtWindow(peakTarget, windows, now)
+	readySoc, preparing := preparesWindow(now, p, windows)
+
 	limits := guards.Limits{
 		MaxChargeKw:     a.Cfg.MaxChargeKw,
 		MaxDischargeKw:  a.Cfg.MaxDischargeKw,
@@ -3451,7 +3466,9 @@ func (a *Agent) applySetpoint(now time.Time) {
 	// lever, without both write gates, or on a box that holds a share document
 	// (GEMEINSAME STEUERUNG - its watchdogs need the levers the box commands),
 	// nothing here changes a byte.
-	gridDec, gridInfo, gridWithheld := a.gridTargetDecide(now, p, r, marketCorrectionsAllowed,
+	// a device holding its own grid target knows nothing of an import window
+	outsideWindows := !a.windowOrPreparing(now, p)
+	gridDec, gridInfo, gridWithheld := a.gridTargetDecide(now, p, r, marketCorrectionsAllowed && outsideWindows,
 		a.Cfg.ControlEnabled && a.controlCertified(a.currentFamily()),
 		measurementFresh, freshWindow, effectiveFloor, leader.Reason)
 	inSlotCorrections := marketCorrectionsAllowed && !gridDec.Engage
@@ -3860,8 +3877,29 @@ func (a *Agent) applySetpoint(now time.Time) {
 	vorBezugswaechter := kw
 	peakActive := false
 	var quarterMean *float64
+	if inSlotCorrections && preparing {
+		var chargeImport *float64
+		if !solarOnly && billingTarget != nil {
+			if allowed, ok := a.peak.AllowedImport(now, *billingTarget); ok {
+				v := math.Min(allowed, *billingTarget)
+				chargeImport = &v
+			}
+		}
+		prepared := guards.PrepareForWindow(kw, readySoc, chargeImport, limits, r)
+		if prepared != kw {
+			kw = guards.Clamp(prepared, limits, r)
+		}
+	}
 	if inSlotCorrections && peakTarget != nil {
-		if allowed, ok := a.peak.AllowedImport(now, *peakTarget); ok {
+		allowed, ok := a.peak.AllowedImport(now, *peakTarget)
+		if inWindow {
+			hold := allowed
+			if !ok {
+				hold = window.LimitKw
+			}
+			kw = guards.HoldForWindow(kw, hold, window.LimitKw, r)
+		}
+		if ok {
 			kw = guards.PeakShave(kw, allowed, limits, r)
 			peakActive = true
 		}
@@ -4093,7 +4131,8 @@ func (a *Agent) applySetpoint(now time.Time) {
 		a.native.Release()
 	} else {
 		nativeDec, nativeInfo, nativeWithheldInfo = a.nativeDecide(now, p, r, kw,
-			marketCorrectionsAllowed && !surplusStored && !held.Active, controlEnabled, measurementFresh, freshWindow,
+			// a device regulating itself would spend the window's charge
+			marketCorrectionsAllowed && !surplusStored && !held.Active && !inWindow && !preparing, controlEnabled, measurementFresh, freshWindow,
 			effectiveFloor, peakTarget, solarOnly, strictLimits, leader.Reason)
 	}
 	a.noteLeaderSymptom(now, nativeDec)
@@ -4290,6 +4329,7 @@ func (a *Agent) applySetpoint(now time.Time) {
 	trimInfo := trimSnapshot(trimmed)
 	holdInfo := chargeHoldSnapshot(held)
 	followInfo := followSnapshot(followed)
+	hochlast := a.judgeWindow(now, windows, inSlotCorrections && controlEnabled, limits, r)
 	deficitHoldInfo := a.deficitHoldSnapshot(followed)
 	absorbInfo := absorbSnapshot(absorbed)
 	sperreInfo := netzladenSperreSnapshot(sperre)
@@ -4304,6 +4344,7 @@ func (a *Agent) applySetpoint(now time.Time) {
 		s.PeakReserveSocPct = peakReserve
 		s.EffectiveFloorSocPct = effectiveFloor
 		s.PeakGuardActive = peakActive
+		s.Hochlast = hochlast
 		s.PeakQuarterMeanKw = quarterMean
 		s.Trim = trimInfo
 		s.ChargeHold = holdInfo

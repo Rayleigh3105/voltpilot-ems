@@ -51,6 +51,7 @@ from voltpilot_optimization.entities import (
     StorageDispatch,
 )
 
+from voltpilot_optimization.hochlast import fenster_payload
 from voltpilot_optimization.publisher import EDGE_PLAN_SLOTS as _EDGE_PLAN_SLOTS
 from voltpilot_optimization.publisher import kompakt
 from voltpilot_optimization.verbund import VerbundStand, erzeuger_id
@@ -123,6 +124,19 @@ def build_plan_v2_payload(plan: SitePlan) -> dict:
     # without it clears any latched target on the edge.
     if plan.peak_target_kw is not None:
         payload["grid_import_limit_kw"] = round(plan.peak_target_kw, 3)
+    # Site-level like the peak target, additive; one storage's readiness values
+    # only where exactly one storage is planned.
+    if plan.hochlast_fenster:
+        speicher = [s.params for s in plan.storages]
+        payload["grid_import_windows"] = fenster_payload(
+            plan.hochlast_fenster,
+            ready_soc_pct=(
+                min(p.soc_max_fraction for p in speicher) * 100.0 if speicher else None
+            ),
+            capacity_kwh=(
+                sum(p.capacity_kwh for p in speicher) if speicher else None
+            ),
+        )
     return payload
 
 
@@ -198,6 +212,7 @@ def plan_je_box(
             producers=[p for p in plan.producers if pv_box.get(p.entity_id, fuehrende) == box],
             loads=[l for l in plan.loads if verbraucher_box.get(l.entity_id, fuehrende) == box],
             peak_target_kw=plan.peak_target_kw if box == fuehrende else None,
+            hochlast_fenster=plan.hochlast_fenster if box == fuehrende else (),
         )
         topic = plan_v2_topic(teil)
         try:

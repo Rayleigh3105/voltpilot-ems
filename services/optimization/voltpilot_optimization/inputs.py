@@ -66,6 +66,7 @@ from voltpilot_optimization.config import (
     vorsprung_budget_eur,
 )
 from voltpilot_optimization import grenze_aufloesung, verbund
+from voltpilot_optimization.hochlast import MAX_FENSTER, VORSCHAU, HochlastFenster
 from voltpilot_optimization.domain import (
     BatteryParams,
     DEFAULT_SOC_MAX_FRACTION,
@@ -1299,8 +1300,9 @@ def gather_inputs(
     # Leistungspreis epigraph. Computed fresh per cycle (never a stored
     # column - the freshness principle), and only for module-active sites so
     # everyone else pays zero extra queries.
+    hochlast_fenster = load_hochlast_fenster(dsn, site.site_id, now)
     peak_so_far = 0.0
-    if site.leistungspreis_eur_kw is not None:
+    if site.leistungspreis_eur_kw is not None or hochlast_fenster:
         peak_so_far = _peak_so_far_kw(
             dsn, site.site_id, now, site.abrechnung_leistung,
             fuehrende_box=site.fuehrende_box,
@@ -1346,6 +1348,7 @@ def gather_inputs(
         terminal_value_eur_per_kwh=terminal_value_override_eur_per_kwh(),
         leistungspreis_eur_kw=site.leistungspreis_eur_kw,
         peak_so_far_kw=peak_so_far,
+        hochlast_fenster=hochlast_fenster,
         # Diagnostics only (persisted per run, shown in the admin optimizer
         # readout): the correction ALREADY sits in pv_kw above.
         pv_anchor_ratio=pv_anchor.ratio,
@@ -1587,6 +1590,41 @@ def _heute_geplant_geladen(
             exc_info=True,
         )
         return None
+
+
+def load_hochlast_fenster(
+    dsn: str, site_id: UUID, now: datetime
+) -> tuple[HochlastFenster, ...]:
+    """Die Fenster der Bezugsgrenze dieser Anlage, die noch nicht vorbei sind
+    und in den naechsten :data:`~voltpilot_optimization.hochlast.VORSCHAU`
+    beginnen (Tabelle ``site_hochlast_fenster``, api-Migration).
+
+    Nur eine noch fehlende Tabelle (Optimierer vor der api ausgerollt) liest
+    sich als "keine Fenster". Jeder andere Lesefehler bricht den Lauf dieser
+    Anlage ab: Ein Plan ohne das Feld wuerde die Grenze an der Box loeschen,
+    ohne neuen Plan haelt die Box sie weiter.
+    """
+    import psycopg  # lazy: optional [db] extra
+
+    now = ensure_utc(now)
+    try:
+        with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT beginn, ende, grenze_kw FROM site_hochlast_fenster
+                WHERE site_id = %s AND ende > %s AND beginn < %s
+                ORDER BY beginn LIMIT %s
+                """,
+                (site_id, now, now + VORSCHAU, MAX_FENSTER),
+            )
+            return tuple(
+                HochlastFenster(
+                    ensure_utc(beginn), ensure_utc(ende), float(grenze)
+                )
+                for beginn, ende, grenze in cur.fetchall()
+            )
+    except psycopg.errors.UndefinedTable:
+        return ()
 
 
 def _betriebsbereich_pct(

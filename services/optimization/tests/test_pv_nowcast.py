@@ -261,6 +261,8 @@ class _FakeCursor:
             self._rows = [(world.curtail_kw,)] if world.curtail_kw is not None else []
         elif "FROM monthly_market_value" in sql:
             self._rows = []
+        elif "site_hochlast_fenster" in sql:
+            self._rows = []  # keine Hochlastfenster
         else:  # pragma: no cover - an unhandled query means the SQL changed
             raise AssertionError(f"unhandled query: {sql}")
 

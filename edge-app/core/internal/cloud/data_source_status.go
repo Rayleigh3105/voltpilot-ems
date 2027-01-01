@@ -28,6 +28,9 @@ type StatusExtension struct {
 	// Direktvermarktung: nil = no direct-marketing connection delivered (no
 	// block; the cloud shows "Stand unbekannt", never a fabricated rest state).
 	Direktvermarktung *DirektvermarktungSummary
+	// Hochlast is the running or next import window and whether it is held
+	// (state.HochlastInfo); nil = the plan carries none (no block).
+	Hochlast json.RawMessage
 }
 
 // BuiltSupports advertises only capabilities implemented by this runtime bundle.
@@ -69,6 +72,11 @@ type StatusExtension struct {
 // and reports progress and one result (agent/geraetesuche.go). Both builds
 // carry it; what each box type can see differs (DP-2 A) and the result names
 // the recognisers that ran.
+//
+// bezugsgrenze_zeitfenster: the agent holds the import limits of the time
+// windows a plan carries (grid_import_windows), also through a dead link, and
+// reports the heartbeat block hochlast. The cloud offers that operating model
+// only to a box reporting this word.
 //
 // heizstab_regler (Heizstab-Konzept V1): the agent runs the `heizstab` block of
 // a heating rod with a Shelly output set itself (internal/heizstab,
@@ -185,7 +193,8 @@ func BuiltSupports(boxArt string) []string {
 		"plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component"}
 	out = append(out, "erzeuger_registerbild", "anlagensteuerung_quelle")
 	out = append(out, "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf",
-		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten")
+		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten",
+		"bezugsgrenze_zeitfenster")
 	if geraetesuche.GoKern(boxArt) {
 		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit)
 	}

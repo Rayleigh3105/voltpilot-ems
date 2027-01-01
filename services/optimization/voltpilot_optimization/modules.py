@@ -34,7 +34,7 @@ from dataclasses import dataclass
 
 from pyomo.environ import ConcreteModel, Constraint, NonNegativeReals, Var
 
-from voltpilot_optimization import defizitdeckung
+from voltpilot_optimization import defizitdeckung, hochlast
 from voltpilot_optimization.config import peak_ratchet_eur_per_kw
 from voltpilot_optimization.entities import CoOptimizationInput, StorageEntity
 from voltpilot_optimization.verbund import erzeuger_id
@@ -146,6 +146,12 @@ class DefizitDeckungModule(SolverModule):
             params=storage.params,
             slot_hours=inp.slot_hours,
             mit_luecke=self.mit_luecke,
+            ausgenommen=hochlast.ohne_deckung(
+                inp.hochlast_fenster,
+                inp.slot_starts,
+                inp.slot_minutes,
+                inp.grid_charge_allowed(storage),
+            ),
             charge=lambda t: m.charge[0, t],
             discharge=lambda t: m.discharge[0, t],
             is_charging=lambda t: m.is_charging[0, t],
@@ -211,6 +217,37 @@ class PeakShavingModule(SolverModule):
         return inp.leistungspreis_eur_kw * (
             m.peak - inp.peak_so_far_kw
         ) + peak_ratchet_eur_per_kw(inp.leistungspreis_eur_kw) * m.peak_below
+
+
+@dataclass(frozen=True)
+class HochlastModule(SolverModule):
+    """Die Bezugsgrenze nur in Hochlastzeiten
+    (:mod:`voltpilot_optimization.hochlast`, dieselbe Umsetzung wie in v1). Sie
+    steht statt :class:`PeakShavingModule`, nie neben ihm."""
+
+    enforce_grid_limit: bool = True
+    name: str = "hochlast"
+
+    def constrain(self, m: ConcreteModel, inp: CoOptimizationInput) -> None:
+        E = range(len(inp.storages))
+        hochlast.baue(
+            m,
+            grenze_kw=inp.hochlast_grenzen_kw,
+            load_kw=inp.base_load_kw,
+            pv_kw=[inp.total_pv_kw(t) for t in range(inp.slots)],
+            deckel_kw=hochlast.bezugsdeckel_kw(
+                inp.base_load_kw,
+                [inp.total_pv_kw(t) for t in range(inp.slots)],
+                inp.peak_so_far_kw,
+            ),
+            netz_grenze_kw=inp.grid_limit_kw if self.enforce_grid_limit else None,
+            gesteuert=True,
+            soc_voll_kwh=sum(s.params.soc_max_kwh for s in inp.storages),
+            soc_beginn=lambda t: sum(m.soc[e, t] for e in E),
+        )
+
+    def objective(self, m: ConcreteModel, inp: CoOptimizationInput):
+        return hochlast.kosten(m, inp.slot_hours)
 
 
 @dataclass(frozen=True)
@@ -371,7 +408,9 @@ def select_modules(
         modules.append(GridLimitModule())
     if inp.max_feed_in_kw is not None:
         modules.append(FeedInCapModule())
-    if inp.leistungspreis_eur_kw is not None:
+    if inp.hochlast_fenster:
+        modules.append(HochlastModule(enforce_grid_limit=enforce_grid_limit))
+    elif inp.leistungspreis_eur_kw is not None:
         modules.append(PeakShavingModule())
     if inp.verbund:
         modules.append(VerbundAnteileModule(enforce_grid_limit=enforce_grid_limit))

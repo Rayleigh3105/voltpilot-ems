@@ -122,6 +122,14 @@ public class UeberwachungsService {
     void direktvermarktungLeser(DirektvermarktungWerteLeser direktvermarktungLeser) {
         this.direktvermarktungLeser = direktvermarktungLeser;
     }
+    /** Bezugsgrenze in Hochlastzeiten (optional wie der Direktvermarktungs-Leser). */
+    private HochlastWerteLeser hochlastLeser;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void hochlastLeser(HochlastWerteLeser hochlastLeser) {
+        this.hochlastLeser = hochlastLeser;
+    }
+
     /** Stör- und Zustandswörter der Wechselrichter (geraete-stoerung.md); optional wie der Direktvermarktungs-Leser. */
     private GeraeteMeldetWerteLeser geraeteMeldetLeser;
 
@@ -188,6 +196,7 @@ public class UeberwachungsService {
             case "ladepunkt" -> ladepunktLeser;
             case "steuerlogik" -> steuerlogikLeser;
             case "direktvermarktung" -> direktvermarktungLeser;
+            case "hochlast" -> hochlastLeser;
             case "geraet_meldet" -> geraeteMeldetLeser;
             case "pv_befund" -> pvBefundLeser;
             case "string_befund" -> stringBefundLeser;
@@ -457,6 +466,7 @@ public class UeberwachungsService {
                 case "string_auffaellig", "string_hinweis" -> stringBefundLeser == null ? List.of() : stringBefundLeser.anlagen();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
+                case "hochlast_grenze" -> repo.anlagenMitHochlastFenster();
                 default -> List.of();
             };
             for (UUID anlageId : anlagen) {
@@ -626,6 +636,7 @@ public class UeberwachungsService {
             lesung = leser.lese(eintrag, bezug, jetzt);
             erfuellung = BedingungsPruefung.pruefen(bedingung, lesung);
             if (((leser == direktvermarktungLeser && direktvermarktungLeser != null)
+                    || (leser == hochlastLeser && hochlastLeser != null)
                     || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)
                     || (leser == pvBefundLeser && pvBefundLeser != null)
                     || (leser == stringBefundLeser && stringBefundLeser != null)

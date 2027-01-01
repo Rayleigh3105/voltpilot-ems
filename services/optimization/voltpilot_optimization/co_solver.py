@@ -134,6 +134,7 @@ from voltpilot_optimization.entities import (
     StorageSlot,
     UnservedRequirement,
 )
+from voltpilot_optimization import hochlast
 from voltpilot_optimization.config import night_reserve_enabled
 from voltpilot_optimization.modules import SolverModule, select_modules
 from voltpilot_optimization.night_reserve import (
@@ -1281,8 +1282,18 @@ def _extract_site_plan(
         slot_minutes=inp.slot_minutes,
         peak_target_kw=(
             round(float(value(model.peak)), 4)
-            if inp.leistungspreis_eur_kw is not None and hasattr(model, "peak")
+            if hasattr(model, "peak")
+            else round(
+                hochlast.bezugsdeckel_kw(
+                    inp.base_load_kw,
+                    [inp.total_pv_kw(t) for t in range(inp.slots)],
+                    inp.peak_so_far_kw,
+                ),
+                4,
+            )
+            if inp.hochlast_fenster
             else None
         ),
+        hochlast_fenster=inp.hochlast_fenster,
         objective_eur=float(value(model.total_cost)),
     )

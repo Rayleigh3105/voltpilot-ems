@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung` und `biogas_bild`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung` und `biogas_bild`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -149,6 +149,11 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   `logikdienst/heizstabregler/gleichheit_test.go`). Beide Box-Arten melden es. Die Cloud liefert diese Übersetzungen
   nur an eine Box mit diesem Wort aus, nach dem Schalter der Anlage; ohne es bleiben Steuerart und Heizstab-Regler auf
   dem alten Weg.
+- `bezugsgrenze_zeitfenster` (Hochlastzeiten, 01.01.2027): die Box wertet `grid_import_windows` aus beiden
+  Fahrplänen aus ([Vertrag](../mqtt-schedule.schema.json), [Edge-Laufzeit](../../edge-runtime.md#bezugsgrenze-in-hochlastzeiten)),
+  hält die Grenze auch mit veraltetem Fahrplan und meldet den Herzschlag-Block `hochlast` (Beleg
+  `agent/hochlast_test.go`). Beide Box-Arten melden es. Ohne dieses Wort bleibt das Betriebsmodell für Hochlastzeiten
+  an der Box gesperrt: eine ältere Box ließe das Feld ungelesen.
 - `koppelbild` (PFC200 Stufe 4, 19.11.2026): die Box führt das [Koppelbild](koppelbild.md) einer Anlagensteuerung.
   Layer 1 liest die Quittung und schreibt das Telegramm in der Sitzung des Erzeuger-Bilds derselben Steuerung, nimmt die freigegebenen Stellplätze als Fähigkeiten (`actuate` mit `platz`), beantwortet die Probe-Art `koppel_test` und meldet den Herzschlag-Block `koppel` (Beleg `layer1/koppel_test.go`).
   Nur der Go-Kern meldet es, Edge Light und Edge Industrie (`box_arten: ["edge_light", "edge_industrie"]`); die Cloud schickt Stellplatz-Fähigkeiten und Schalt-Tests nur an eine Box mit diesem Wort.

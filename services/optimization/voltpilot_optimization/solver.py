@@ -344,7 +344,7 @@ from voltpilot_optimization.config import (
     night_reserve_enabled,
     peak_ratchet_eur_per_kw,
 )
-from voltpilot_optimization import defizitdeckung
+from voltpilot_optimization import defizitdeckung, hochlast
 from voltpilot_optimization.domain import (
     OptimizationInput,
     PlanSlot,
@@ -679,6 +679,21 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
             inp,
             mit_luecke=enforce_grid_limit and inp.grid_limit_kw is not None,
         )
+    netz_grenze = inp.grid_limit_kw if enforce_grid_limit else None
+    if inp.hochlast_fenster:
+        hochlast.baue(
+            m,
+            grenze_kw=inp.hochlast_grenzen_kw,
+            load_kw=inp.load_kw,
+            pv_kw=inp.pv_kw,
+            deckel_kw=hochlast.bezugsdeckel_kw(
+                inp.load_kw, inp.pv_kw, inp.peak_so_far_kw
+            ),
+            netz_grenze_kw=netz_grenze,
+            gesteuert=not battery_ruht and eigen is None,
+            soc_voll_kwh=p.soc_max_kwh,
+            soc_beginn=lambda t: m.soc[t],
+        )
     # Ehrliche Marge (Captain-Entscheid E6 A, K0 vp-wr-k0-plandaten): at a
     # fixed-tariff site the grid-sourced part of a charge must earn the hurdle
     # AFTER the full round trip. grid_charge_kw is that part - the charge
@@ -730,7 +745,9 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
         m.feed_in_cap = Constraint(
             m.T, rule=lambda model, t: model.grid_export[t] <= inp.max_feed_in_kw
         )
-    if inp.leistungspreis_eur_kw is not None:
+    # An einer Anlage mit Hochlastfenstern zaehlt nur deren Grenze (oben).
+    spitze = inp.leistungspreis_eur_kw is not None and not inp.hochlast_fenster
+    if spitze:
         # Peak shaving (PS-1, see module docstring): epigraph over the
         # billing period's 15-min import peak. Economic term, never a hard
         # cap - present in BOTH builds (deliberately not behind
@@ -761,7 +778,7 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
     # keeping end-of-horizon dumps unattractive).
     v_end = inp.effective_terminal_value_eur_per_kwh()
     peak_cost = 0.0
-    if inp.leistungspreis_eur_kw is not None:
+    if spitze:
         # EUR per kW per billing period - a per-POWER price, so no dt factor.
         # The full LP prices the period peak above the anchor EXACTLY; the
         # weak (capped, wear-scale) ratchet prices the plain horizon peak so
@@ -790,6 +807,7 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
         + peak_cost
         + hurdle_cost
         + deckung_cost
+        + hochlast.kosten(m, dt)
         - v_end * (m.soc[n] - soc0),
         sense=minimize,
     )
@@ -814,11 +832,31 @@ def _add_defizitdeckung(
         params=inp.battery,
         slot_hours=inp.slot_hours,
         mit_luecke=mit_luecke,
+        ausgenommen=hochlast.ohne_deckung(
+            inp.hochlast_fenster,
+            inp.slot_starts,
+            inp.slot_minutes,
+            inp.netzladen_erlaubt,
+        ),
         charge=lambda t: m.charge[t],
         discharge=lambda t: m.discharge[t],
         is_charging=lambda t: m.is_charging[t],
         soc_ende=lambda t: m.soc[t + 1],
     )
+
+
+def _melde_hochlast(model: ConcreteModel, inp: OptimizationInput) -> None:
+    """Warnung, wenn der Plan die Grenze eines Hochlastfensters nicht haelt."""
+    kwh = hochlast.ueberschreitung_kwh(
+        model, inp.hochlast_grenzen_kw, inp.slot_hours
+    )
+    if kwh > 1e-3:
+        logger.warning(
+            "hochlast.grenze_nicht_haltbar",
+            extra={
+                "context": {"site_id": str(inp.site_id), "ueber_kwh": round(kwh, 3)}
+            },
+        )
 
 
 def _melde_deckungsluecke(model: ConcreteModel, inp: OptimizationInput) -> None:
@@ -1043,6 +1081,7 @@ def optimize(
     model = build_model(inp)
     _solve(model)
     _melde_deckungsluecke(model, inp)
+    _melde_hochlast(model, inp)
     plan = _extract_plan(model, inp, plan_id, generated_at)
     if explain_plan:
         plan = _with_explanation(plan, model, inp, fallback_14a=False)
@@ -1070,7 +1109,12 @@ def _vorsprung_budget(plan: SchedulePlan, inp: OptimizationInput) -> SchedulePla
     es täte, fährt der Slot stur, Grund ``vorsprung_aufgebraucht``. Geprüft
     wird das ERGEBNIS, egal welche Regel den Slot gestempelt hat
     (:mod:`voltpilot_optimization.vorsprung`). Regel aus = dasselbe Objekt;
-    ein Fehler kostet den Lauf die Regel, nie den Plan."""
+    ein Fehler kostet den Lauf die Regel, nie den Plan.
+
+    An einer Anlage mit Hochlastfenstern gilt sie nicht: Ein sturer Slot
+    wuerde die Bereitschaft vor dem Fenster aufbrauchen."""
+    if inp.hochlast_fenster:
+        return plan
     from voltpilot_optimization.vorsprung import mit_budget
 
     return mit_budget(plan, inp)[0]
@@ -1614,9 +1658,17 @@ def _extract_plan(
         # None when the peak module is off (no m.peak variable exists then).
         peak_target_kw=(
             round(float(value(model.peak)), 4)
-            if inp.leistungspreis_eur_kw is not None
+            if hasattr(model, "peak")
+            else round(
+                hochlast.bezugsdeckel_kw(
+                    inp.load_kw, inp.pv_kw, inp.peak_so_far_kw
+                ),
+                4,
+            )
+            if inp.hochlast_fenster
             else None
         ),
+        hochlast_fenster=inp.hochlast_fenster,
         # FK1 handed to the EDGE: the site's static feed-in limit at the grid
         # connection point, published as grid_export_limit_kw so the device can
         # REGULATE it against the measured connection point instead of only

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/hochlast"
 )
 
 // SchemaVersion of the 2.0 plan payload.
@@ -115,7 +116,10 @@ type Plan struct {
 	// GridImportLimitKw is the site-level PS-1 peak target (survives
 	// staleness, restrict-only; nil = none / cleared).
 	GridImportLimitKw *float64
-	Entities          []Entity
+	// ImportWindows are the site-level windows (grid_import_windows), with the
+	// same staleness rule as the peak target.
+	ImportWindows *hochlast.Plan
+	Entities      []Entity
 }
 
 // Parse validates a …/v2/plan payload. receivedAt anchors freshness; the
@@ -124,12 +128,13 @@ type Plan struct {
 // that is not a 2.0 plan is an error.
 func Parse(payload []byte, receivedAt time.Time) (*Plan, error) {
 	var msg struct {
-		SchemaVersion     string   `json:"schema_version"`
-		DeviceID          string   `json:"device_id"`
-		PlanID            string   `json:"plan_id"`
-		GeneratedAt       string   `json:"generated_at"`
-		SlotMinutes       int      `json:"slot_minutes"`
-		GridImportLimitKw *float64 `json:"grid_import_limit_kw"`
+		SchemaVersion     string         `json:"schema_version"`
+		DeviceID          string         `json:"device_id"`
+		PlanID            string         `json:"plan_id"`
+		GeneratedAt       string         `json:"generated_at"`
+		SlotMinutes       int            `json:"slot_minutes"`
+		GridImportLimitKw *float64       `json:"grid_import_limit_kw"`
+		GridImportWindows *hochlast.Wire `json:"grid_import_windows"`
 		Entities          []struct {
 			EntityID              string   `json:"entity_id"`
 			Kind                  string   `json:"kind"`
@@ -171,6 +176,7 @@ func Parse(payload []byte, receivedAt time.Time) (*Plan, error) {
 			p.GridImportLimitKw = &v
 		}
 	}
+	p.ImportWindows = hochlast.FromWire(msg.GridImportWindows)
 	if msg.GeneratedAt != "" {
 		if t, err := time.Parse(time.RFC3339Nano, msg.GeneratedAt); err == nil {
 			p.GeneratedAt = t.UTC()

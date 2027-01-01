@@ -94,6 +94,8 @@ class _FakeCursor:
             )
         elif "FROM telemetry" in sql:
             self._rows = []  # no fallback history, no soc/grid readings
+        elif "site_hochlast_fenster" in sql:
+            self._rows = []  # keine Hochlastfenster
         else:  # pragma: no cover - unexpected query means the SQL changed
             raise AssertionError(f"unhandled query: {sql}")
 

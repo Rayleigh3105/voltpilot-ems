@@ -14,7 +14,8 @@ public final class EdgeSupports {
             "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle",
             "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen",
             "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln",
-            "steuerlogik_steuerarten", "koppelbild", "koppel_hand", "deye_modbus_tcp", "direktvermarktung",
+            "steuerlogik_steuerarten",
+            "bezugsgrenze_zeitfenster", "koppelbild", "koppel_hand", "deye_modbus_tcp", "direktvermarktung",
             "biogas_bild", "fern_neustart", "sunspec_modellbeginn");
     private EdgeSupports() {}
 

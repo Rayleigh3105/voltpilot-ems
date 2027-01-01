@@ -27,6 +27,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/hochlast"
 )
 
 // StaleAfter is the contract's Default-Watchdog window: a schedule not
@@ -171,6 +173,10 @@ type Plan struct {
 	// the optimizer. It is mandatory for starting unforeseen-load discharge;
 	// absent/invalid means that additive duty is disabled (old-cloud safe).
 	EffectiveFloorSocPct *float64 `json:"effective_floor_soc_pct,omitempty"`
+	// ImportWindows are the time windows with their own import limit
+	// (grid_import_windows), days ahead. Like the peak target they survive
+	// staleness: holding them through a dead link is their purpose.
+	ImportWindows *hochlast.Plan `json:"import_windows,omitempty"`
 	// GridExportLimitKw is the OPTIONAL site feed-in limit at the grid
 	// connection point (kW >= 0), mirroring site.max_feed_in_kw (FK1). It is the
 	// EXPORT-side twin of GridImportLimitKw: the cloud plans against it as a hard
@@ -256,17 +262,18 @@ func (p *Plan) EffectiveFloorSoc() *float64 {
 
 // wire mirrors the contract JSON (RFC 3339 strings).
 type wire struct {
-	SchemaVersion        string   `json:"schema_version"`
-	PlanID               string   `json:"plan_id"`
-	GeneratedAt          string   `json:"generated_at"`
-	SlotMinutes          int      `json:"slot_minutes"`
-	GridChargeAllowed    *bool    `json:"grid_charge_allowed"`
-	GridImportLimitKw    *float64 `json:"grid_import_limit_kw"`
-	PeakReserveSocPct    *float64 `json:"peak_reserve_soc_pct"`
-	EffectiveFloorSocPct *float64 `json:"effective_floor_soc_pct"`
-	GridExportLimitKw    *float64 `json:"grid_export_limit_kw"`
-	ReleaseMaxDischarge  *float64 `json:"ev_release_max_discharge_kw"`
-	ReleaseReason        string   `json:"ev_release_reason"`
+	SchemaVersion        string         `json:"schema_version"`
+	PlanID               string         `json:"plan_id"`
+	GeneratedAt          string         `json:"generated_at"`
+	SlotMinutes          int            `json:"slot_minutes"`
+	GridChargeAllowed    *bool          `json:"grid_charge_allowed"`
+	GridImportLimitKw    *float64       `json:"grid_import_limit_kw"`
+	GridImportWindows    *hochlast.Wire `json:"grid_import_windows"`
+	PeakReserveSocPct    *float64       `json:"peak_reserve_soc_pct"`
+	EffectiveFloorSocPct *float64       `json:"effective_floor_soc_pct"`
+	GridExportLimitKw    *float64       `json:"grid_export_limit_kw"`
+	ReleaseMaxDischarge  *float64       `json:"ev_release_max_discharge_kw"`
+	ReleaseReason        string         `json:"ev_release_reason"`
 	Slots                []struct {
 		Start                  string   `json:"start"`
 		BatterySetpointKw      float64  `json:"battery_setpoint_kw"`
@@ -322,6 +329,7 @@ func Parse(payload []byte, receivedAt time.Time) (*Plan, error) {
 			p.PeakReserveSocPct = &r
 		}
 	}
+	p.ImportWindows = hochlast.FromWire(w.GridImportWindows)
 	// Feed-in limit (the dynamic Einspeisebegrenzung's target): keep only a
 	// valid, finite, non-negative limit. A garbage value must never become a
 	// compliance target - and, unlike the peak fields, a missing one must never

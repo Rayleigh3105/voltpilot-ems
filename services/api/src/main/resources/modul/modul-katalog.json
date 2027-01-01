@@ -354,6 +354,7 @@
       "anlage.preis.jetzt": "speicher-fahrplan",
       "ladepunkt.ziel_wird_knapp": "ladepark",
       "anlage.netz.lastspitze_laufend": "lastspitzen",
+      "hochlast.grenze": "lastspitzen",
       "steuerlogik.stoerung": "individuell",
       "pv.wechselrichter_liefert_nichts": "immer",
       "pv.unter_erwartung": "alarme",

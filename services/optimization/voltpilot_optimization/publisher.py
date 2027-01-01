@@ -18,6 +18,7 @@ import os
 from typing import Protocol
 
 from voltpilot_optimization.domain import SchedulePlan, ensure_utc
+from voltpilot_optimization.hochlast import fenster_payload
 
 logger = logging.getLogger("voltpilot.optimization.publisher")
 
@@ -99,6 +100,15 @@ def build_schedule_payload(plan: SchedulePlan) -> dict:
             payload["peak_reserve_soc_pct"] = round(
                 plan.battery.peak_reserve_pct, 2
             )
+    # OPTIONAL per the contract (additive): the import limit per time window of
+    # the next 14 days, so the box holds it without a fresh plan. A new plan
+    # without the field withdraws it.
+    if plan.hochlast_fenster:
+        payload["grid_import_windows"] = fenster_payload(
+            plan.hochlast_fenster,
+            ready_soc_pct=plan.battery.soc_max_fraction * 100.0,
+            capacity_kwh=plan.battery.capacity_kwh,
+        )
     # OPTIONAL per the contract (dynamische Einspeisebegrenzung, 2026-08-06,
     # additive - schema_version stays 1.0): the site's static feed-in limit at
     # the grid connection point (site.max_feed_in_kw / FK1), so the EDGE can

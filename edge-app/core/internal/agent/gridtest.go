@@ -353,6 +353,7 @@ func (a *Agent) gridTestOverride(now time.Time, p *plan.Plan) bool {
 		s.ControlEnabled = controlEnabled
 		s.ControlCertified = certified
 		s.PeakGuardActive = false
+		s.Hochlast = nil
 		s.PeakQuarterMeanKw = nil
 		// Ein begrenzter Testschreibvorgang BESITZT den Wechselrichter fuer
 		// seine TTL - keine oekonomische Ausfuehrungsart darf daneben einen

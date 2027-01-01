@@ -88,7 +88,7 @@ Nachweis: ``tests/test_defizitdeckung.py``, Replay des 02.11.2026 im PR.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any, Callable, Collection
 
 from pyomo.environ import (
     Binary,
@@ -157,13 +157,19 @@ def baue(
     discharge: Callable[[int], Any],
     is_charging: Callable[[int], Any],
     soc_ende: Callable[[int], Any],
+    ausgenommen: Collection[int] = (),
 ):
     """Die Regel ins Modell ``m`` bauen - EINE Umsetzung fuer
     ``solver.build_model`` und ``modules.DefizitDeckungModule``; die Zugriffe
     auf die Variablen des Speichers reicht der Aufrufer herein (v1 ``[t]``,
     Co-Modell ``[0, t]``). Gibt den Zielfunktionsterm der Luecke zurueck
-    (``0.0`` ohne Luecke). Ohne Slot mit Hausdefizit kommt nichts ins Modell."""
+    (``0.0`` ohne Luecke). Ohne Slot mit Hausdefizit kommt nichts ins Modell.
+
+    ``ausgenommen``: Slots rund um ein Hochlastfenster, in denen die Box nicht
+    so deckt (:func:`voltpilot_optimization.hochlast.ohne_deckung`)."""
     deckung = deckung_kw(load_kw, pv_kw, params.max_discharge_kw)
+    for t in ausgenommen:
+        deckung.pop(t, None)
     if not deckung:
         return 0.0
     slots = sorted(deckung)

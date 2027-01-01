@@ -239,6 +239,7 @@ func (a *Agent) calibrationOverride(now time.Time, r guards.Reading, limits guar
 		s.ControlEnabled = controlEnabled
 		s.ControlCertified = certified
 		s.PeakGuardActive = false
+		s.Hochlast = nil
 		s.PeakQuarterMeanKw = nil
 		// A bounded calibration write is not a plan setpoint, so neither the
 		// price-aware trim nor the load following can apply to it - never leave a

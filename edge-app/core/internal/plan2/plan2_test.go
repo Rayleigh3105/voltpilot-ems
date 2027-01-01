@@ -235,3 +235,15 @@ func TestGemeinsameSteuerungJeBoxEinDokumentEinePlanID(t *testing.T) {
 		t.Fatalf("empty document must be rejected keine_entitaeten, got %v", err)
 	}
 }
+
+// Intent (user's ask): the window limits reach the box on the v2 topic too.
+func TestParseReadsTheImportWindowsVector(t *testing.T) {
+	p, err := Parse(fixture(t, "mqtt-schedule-2.0.valid.import-windows.json"), recv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, ok := p.ImportWindows.Next(recv)
+	if !ok || next.LimitKw != 135 || len(p.ImportWindows.Windows) != 3 {
+		t.Fatalf("windows = %+v", p.ImportWindows)
+	}
+}

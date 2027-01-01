@@ -69,7 +69,9 @@ class WerteKatalogTest {
                         // Gerät meldet Störung (Leserart geraet_meldet): gesät an Anlagen mit einem Wechselrichter der Karte.
                         "geraet.meldet_stoerung",
                         // Motorsteuerung meldet Störung: gesät an Anlagen mit einem BHKW-Motor.
-                        "geraet.motorsteuerung_meldet_stoerung");
+                        "geraet.motorsteuerung_meldet_stoerung",
+                        // Grenze in der Hochlastzeit (Leserart hochlast): gesät an Anlagen mit Hochlastfenstern.
+                        "hochlast.grenze");
     }
 
     @Test
@@ -166,7 +168,7 @@ class WerteKatalogTest {
     void entscheid9aKeinScheibe5EintragHatEinenVorschlagAbWerk() {
         // 9A: kein Läufer legt ab Werk eine Überwachung auf Energiemanagement-Zahlen an - nur
         // eine selbst angelegte. mitVorschlagAbWerk() bleibt darum bei den Scheibe-1-, Ladepunkt-,
-        // Steuerlogik- und Direktvermarktung-Einträgen (siehe nurDieAbWerkEintraegeHabenEinenVorschlag oben).
+        // Steuerlogik-, Direktvermarktung- und Hochlast-Einträgen (siehe nurDieAbWerkEintraegeHabenEinenVorschlag oben).
         for (String wertart : List.of("kennzahl.bezugsbasis", "energieziel.kurs", "messstelle.menge",
                 "messstelle.beobachtung", "messstelle.monat_unvollstaendig")) {
             assertThat(katalog.eintrag(wertart).vorschlag()).as(wertart).isNull();

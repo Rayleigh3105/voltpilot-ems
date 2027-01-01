@@ -42,7 +42,8 @@ export type LeserArt =
   | 'geraet_meldet'
   | 'pv_befund'
   | 'string_befund'
-  | 'biogas_befund';
+  | 'biogas_befund'
+  | 'hochlast';
 
 /** Geschlossenes Vokabular der Bedingungsarten (§6.4). `periode` und `aenderung` (Scheibe 4) gelten
  * nur für periodische Einträge (an ihren `bedingungen`, nicht an der Leserart zu erkennen - Scheibe 5
@@ -253,6 +254,18 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     leser: { art: 'messreihe' },
     recht: 'messwerte.ansehen',
     bedingungen: ['ueber', 'unter', 'ausserhalb', 'keine_daten'],
+  },
+  {
+    wertart: 'hochlast.grenze',
+    name: 'Grenze in der Hochlastzeit',
+    satzname: 'die Grenze in der Hochlastzeit',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'hochlast', feld: 'hochlast_grenze' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['haelt', 'knapp', 'gerissen', 'nicht_aktiv'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 60, erholen_s: 900, schwere: 'warnung', ziel: ['knapp', 'gerissen', 'nicht_aktiv'] },
   },
   {
     wertart: 'anlage.netz.lastspitze_laufend',

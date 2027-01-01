@@ -1995,6 +1995,9 @@ func (l *Link) PublishStatus(controlSource string, socPct *float64, control *Con
 		if extension.Koppel != nil {
 			payload["koppel"] = extension.Koppel
 		}
+		if extension.Hochlast != nil {
+			payload["hochlast"] = extension.Hochlast
+		}
 		if extension.Direktvermarktung != nil {
 			payload["direktvermarktung"] = extension.Direktvermarktung
 		}

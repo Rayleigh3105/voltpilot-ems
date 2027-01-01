@@ -8,6 +8,7 @@ import com.voltpilot.api.provisioning.BrokerVerbindung;
 import com.voltpilot.api.repo.BatteryControlRepository;
 import com.voltpilot.api.repo.ControlStatusRepository;
 import com.voltpilot.api.repo.DeviceRepository;
+import com.voltpilot.api.repo.HochlastStandRepository;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.web.dto.DeviceDto;
 import jakarta.annotation.PreDestroy;
@@ -138,6 +139,8 @@ public class ControlStatusListener extends Rueckmeldeweg {
     /** Null only for callers that predate the Steuerstand (the block is then ignored). */
     private final BatteryControlRepository batteryControl;
     private final CommandLogWriter commandLog;
+    /** Null in callers without the store: the {@code hochlast} block is then ignored. */
+    private HochlastStandRepository hochlast;
     private final ObjectMapper mapper = new ObjectMapper();
     private final BrokerVerbindung verbindung;
 
@@ -158,6 +161,11 @@ public class ControlStatusListener extends Rueckmeldeweg {
         this.verbindung = new BrokerVerbindung(log, "control status", brokerUrl,
                 "voltpilot-api-control-" + UUID.randomUUID(), true, username, password,
                 (client, quittung) -> client.subscribe(STATUS_FILTER, 1, null, quittung), this::empfangen);
+    }
+
+    @Autowired(required = false)
+    void hochlast(HochlastStandRepository hochlast) {
+        this.hochlast = hochlast;
     }
 
     /** Without the Steuerstand store: the {@code battery_control} block is ignored. */
@@ -202,8 +210,10 @@ public class ControlStatusListener extends Rueckmeldeweg {
         boolean hasControl = control != null && control.isObject();
         JsonNode batteryBlock = json == null ? null : json.get("battery_control");
         boolean hasBattery = batteryBlock != null && batteryControl != null;
-        if (!hasControl && !hasBattery) {
-            return; // a heartbeat without either block (or a purge_request)
+        JsonNode hochlastBlock = json == null ? null : json.get("hochlast");
+        boolean hasHochlast = hochlastBlock != null && hochlast != null;
+        if (!hasControl && !hasBattery && !hasHochlast) {
+            return; // a heartbeat without any of these blocks (or a purge_request)
         }
         String[] parts = topic.split("/");
         if (parts.length != 5) {
@@ -245,6 +255,18 @@ public class ControlStatusListener extends Rueckmeldeweg {
                 } else {
                     log.warn("battery_control block of device {} dropped (unknown word or "
                             + "contradicting flags): {}", deviceId, batteryBlock);
+                }
+            }
+            if (hasHochlast) {
+                Optional<HochlastStandRepository.Stand> stand = hochlastStand(hochlastBlock, Instant.now());
+                if (stand.isPresent()) {
+                    try {
+                        hochlast.upsert(deviceId, siteId, stand.get());
+                    } catch (RuntimeException e) {
+                        log.warn("hochlast of device {} not stored: {}", deviceId, e.getMessage());
+                    }
+                } else {
+                    log.warn("hochlast block of device {} dropped: {}", deviceId, hochlastBlock);
                 }
             }
             if (!hasControl) {
@@ -302,6 +324,26 @@ public class ControlStatusListener extends Rueckmeldeweg {
         }
         return BatteryControlRepository.State.of(optText(block, "state"),
                 enabled.booleanValue(), certified.booleanValue());
+    }
+
+    /**
+     * The {@code hochlast} block (import limit of the running or next window), strict: an unknown word or a
+     * missing value is dropped and the row ages out, which reads as unknown. {@code receivedAt} is the cloud's
+     * clock, so a fast box clock cannot keep the row fresh.
+     */
+    static Optional<HochlastStandRepository.Stand> hochlastStand(JsonNode block, Instant receivedAt) {
+        if (block == null || !block.isObject()) {
+            return Optional.empty();
+        }
+        String state = optText(block, "state");
+        Instant start = optInstant(block, "window_start");
+        Instant end = optInstant(block, "window_end");
+        Double limit = optDouble(block, "limit_kw");
+        if (state == null || !HochlastStandRepository.ZUSTAENDE.contains(state) || start == null || end == null
+                || limit == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new HochlastStandRepository.Stand(state, start, end, limit, receivedAt));
     }
 
     /**

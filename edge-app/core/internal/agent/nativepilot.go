@@ -187,6 +187,7 @@ func (a *Agent) nativePilotOverride(now time.Time, p *plan.Plan) bool {
 		s.ControlEnabled = controlEnabled
 		s.ControlCertified = certified
 		s.PeakGuardActive = false
+		s.Hochlast = nil
 		s.PeakQuarterMeanKw = nil
 		s.Trim = nil
 		s.Follow = nil

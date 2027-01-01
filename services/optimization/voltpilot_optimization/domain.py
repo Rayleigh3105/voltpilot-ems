@@ -28,6 +28,7 @@ from voltpilot_optimization.config import (
     TERMINAL_VALUE_MARGIN_EUR_PER_KWH,
     terminal_value_quantile,
 )
+from voltpilot_optimization.hochlast import HochlastFenster, grenzen_je_slot
 from voltpilot_optimization.night_reserve import NightErrorQuantiles
 
 SLOT_MINUTES = 15
@@ -703,6 +704,16 @@ class OptimizationInput:
     #: = nicht lesbar, zu alt oder Regel aus - dann gibt es kein Budget und der
     #: Plan bleibt, wie er ist.
     vorsprung: VorsprungStand | None = None
+    #: Die Hochlastzeitfenster der naechsten 14 Tage
+    #: (:mod:`voltpilot_optimization.hochlast`). ``()`` = keine, der Plan ist
+    #: byte-identisch zu einem ohne die Regel.
+    hochlast_fenster: tuple[HochlastFenster, ...] = ()
+
+    @property
+    def hochlast_grenzen_kw(self) -> list[float | None]:
+        return grenzen_je_slot(
+            self.hochlast_fenster, self.slot_starts, self.slot_minutes
+        )
 
     def __post_init__(self) -> None:
         n = len(self.slot_starts)
@@ -1043,6 +1054,9 @@ class SchedulePlan:
     # module is off (site.leistungspreis_eur_kw NULL) - both consumers then
     # omit/NULL the field, never a fabricated number.
     peak_target_kw: float | None = None
+    #: Die Fenster der Bezugsgrenze, die der Box als ``grid_import_windows``
+    #: mitgegeben werden (:mod:`voltpilot_optimization.hochlast`).
+    hochlast_fenster: tuple[HochlastFenster, ...] = ()
     # FK1 mirrored to the EDGE (2026-08-06): the site's static feed-in limit at
     # the grid connection point (``site.max_feed_in_kw``), published as the
     # OPTIONAL ``grid_export_limit_kw`` contract field. The solver already

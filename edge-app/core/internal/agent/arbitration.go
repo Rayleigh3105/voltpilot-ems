@@ -66,13 +66,20 @@ func (a *Agent) newArbiter() *desired.Arbiter {
 			return p != nil && p.SolarOnlyCharge()
 		},
 		PeakShave: func(now time.Time, kw float64, l guards.Limits, r guards.Reading) (float64, bool) {
-			target := a.composedPeakTarget()
+			target := a.composedPeakTarget(now)
 			if target == nil {
 				return kw, false
 			}
 			allowed, ok := a.peak.AllowedImport(now, *target)
+			window, inWindow := a.importWindows().Active(now)
+			if inWindow {
+				if !ok {
+					allowed = *target
+				}
+				kw = guards.HoldForWindow(kw, allowed, window.LimitKw, r)
+			}
 			if !ok {
-				return kw, false
+				return kw, inWindow
 			}
 			return guards.PeakShave(kw, allowed, l, r), true
 		},
@@ -235,6 +242,7 @@ func (a *Agent) onPlanV2(payload []byte) {
 		a.arbMu.Lock()
 		a.curPlan2 = nil
 		a.peak2 = nil
+		a.windows2 = nil
 		a.reserve2 = nil
 		a.arbMu.Unlock()
 		if a.plan2Store != nil {
@@ -275,6 +283,7 @@ func (a *Agent) applyPlan2(p *plan2.Plan, now time.Time) {
 	a.arbMu.Lock()
 	a.curPlan2 = p
 	a.peak2 = p.GridImportLimitKw
+	a.windows2 = p.ImportWindows
 	reserves := map[string]*float64{}
 	for _, e := range p.Entities {
 		if e.ReserveSocPct != nil {
@@ -602,10 +611,10 @@ func (a *Agent) pausedWithdrawSet() map[string]string {
 	return prev
 }
 
-// composedPeakTarget is the effective PS-3 site import target: the v1 plan's
-// (surviving staleness, as shipped) composed with the v2 plan's site-level
-// target - the tighter one wins. nil = module off.
-func (a *Agent) composedPeakTarget() *float64 {
+// composedPeakTarget is the effective PS-3 site import target at now: the v1
+// plan's (surviving staleness, as shipped), the v2 plan's site-level target and
+// the active import window - the tightest one wins. nil = none.
+func (a *Agent) composedPeakTarget(now time.Time) *float64 {
 	a.mu.Lock()
 	p := a.currentPlan
 	a.mu.Unlock()
@@ -613,16 +622,10 @@ func (a *Agent) composedPeakTarget() *float64 {
 	a.arbMu.Lock()
 	t2 := a.peak2
 	a.arbMu.Unlock()
-	switch {
-	case t1 == nil:
-		return t2
-	case t2 == nil:
-		return t1
-	case *t2 < *t1:
-		return t2
-	default:
-		return t1
+	if t2 != nil && (t1 == nil || *t2 < *t1) {
+		t1 = t2
 	}
+	return tighterAtWindow(t1, a.importWindows(), now)
 }
 
 // reserveFor is the surviving per-entity peak reserve: the v2 plan's entity

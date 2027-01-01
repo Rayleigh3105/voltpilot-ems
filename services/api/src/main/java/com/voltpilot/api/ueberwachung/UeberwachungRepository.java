@@ -96,6 +96,10 @@ public class UeberwachungRepository {
     }
 
     /** Anlagen mit einem Direktvermarktungs-Anschluss über den Entwurf hinaus (Aussaat der §6-Alarme). */
+    public List<UUID> anlagenMitHochlastFenster() {
+        return jdbc.queryForList("SELECT DISTINCT site_id FROM site_hochlast_fenster WHERE ende > now()", UUID.class);
+    }
+
     public List<UUID> anlagenMitDirektvermarktung() {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM direktvermarktung "
                 + "WHERE zustand NOT IN ('entwurf', 'beendet')", UUID.class);

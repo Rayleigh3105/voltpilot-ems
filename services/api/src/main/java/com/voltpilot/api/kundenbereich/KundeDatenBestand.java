@@ -89,7 +89,7 @@ public final class KundeDatenBestand {
                 "wechselrichter_untergrenze",
                 "steuerungsverbund_mitglied", "steuerungsverbund_geraet", "steuerungsverbund_anteil_verlust",
                 "steuerungsverbund_sprungprobe", "steuerungsverbund_steckerprobe", "steuerungsverbund_bilanz",
-                "steuerung_vorsprung", "koppelbild_stand"));
+                "steuerung_vorsprung", "koppelbild_stand", "device_hochlast_stand"));
         m.put("komponenten", List.of("entity_observed_state", "device_component_apply"));
         m.put("auswertungen", List.of("forecast_accuracy", "plan_accuracy", "forecast_rueckblick",
                 "solar_erwartung_einheit", "taeglicher_rueckblick", "auffaelligkeit", "pv_befund", "biogas_befund",
@@ -166,7 +166,8 @@ public final class KundeDatenBestand {
                 "site_vehicle_tag", "anlage_umzug_merkzettel",
                 "quelle_einstellung", "quelle_kadenz", "erzeuger_vorgabe", "anlage_netz_vermarktung",
                 "anlagensteuerung_betriebsgrenzen",
-                "component_activation_outbox", "move_provisioning_operation", "ladepark_netzgrenze_zugestellt")) {
+                "component_activation_outbox", "move_provisioning_operation", "ladepark_netzgrenze_zugestellt",
+                "site_hochlast_fenster")) {
             m.put(t, einstellung);
         }
         String verbundConfig = "Steuerungsverbund-Einstellung (Laufzeit-Nachweise stehen unter 'rueckmeldungen')";

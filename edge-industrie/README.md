@@ -316,9 +316,10 @@ edge-industrie/scripts/loader-abgleich.sh   # Loader wortgleich mit dem Mango-Lo
 edge-industrie/scripts/build-wartung.sh      # das Tunnel-Programm für ARMv7
 edge-industrie/test/wartung-probe.sh        # wartung.sh, Dienst und vp-wartung gegen einen Wartungsserver im Kleinen
 edge-industrie/test/fernlauf-probe.sh       # fernlauf.sh mit install.sh: sichern, neue Fassung, Neustart nur des Dienstes, Rücknahme
+edge-industrie/test/hochlast-probe.sh       # eine Hochlastzeit ohne Cloud mit dem ARMv7-Programm unter qemu-arm (Debian-Container, mit Netz für die Pakete)
 ```
 
-Die Proben laufen in `busybox:1.34.1-glibc` für `linux/arm/v7` mit BusyBox-Init als erstem Prozess; die ersten beiden und die des Fernlaufs ohne Netz, die des Wartungstunnels an einem eigenen Docker-Netz mit der Gegenstelle.
+Die Proben außer `hochlast-probe.sh` laufen in `busybox:1.34.1-glibc` für `linux/arm/v7` mit BusyBox-Init als erstem Prozess; die ersten beiden und die des Fernlaufs ohne Netz, die des Wartungstunnels an einem eigenen Docker-Netz mit der Gegenstelle.
 
 | Probe | Belegt |
 |---|---|

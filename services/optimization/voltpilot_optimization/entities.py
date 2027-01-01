@@ -62,6 +62,7 @@ from voltpilot_optimization.domain import (
     TerminalValue,
     derive_terminal_value,
 )
+from voltpilot_optimization.hochlast import grenzen_je_slot
 from voltpilot_optimization.night_reserve import NightErrorQuantiles
 from voltpilot_optimization.verbund import erzeuger_id
 
@@ -444,6 +445,15 @@ class CoOptimizationInput:
     #: Verbraucher nennt ``BoxAnteil.verbraucher``, der geplante Speicher haengt
     #: an ``device_id``. ``()`` = kein Verbund, kein Modul.
     verbund: tuple = ()
+    #: Die Hochlastzeitfenster - v1-Semantik verbatim
+    #: (:attr:`~voltpilot_optimization.domain.OptimizationInput.hochlast_fenster`).
+    hochlast_fenster: tuple = ()
+
+    @property
+    def hochlast_grenzen_kw(self) -> list[float | None]:
+        return grenzen_je_slot(
+            self.hochlast_fenster, self.slot_starts, self.slot_minutes
+        )
 
     def __post_init__(self) -> None:
         n = len(self.slot_starts)
@@ -666,6 +676,7 @@ def from_v1_input(
         peak_so_far_kw=inp.peak_so_far_kw,
         night_error_quantiles=inp.night_error_quantiles,
         verbund=inp.verbund,
+        hochlast_fenster=inp.hochlast_fenster,
     )
 
 
@@ -817,6 +828,7 @@ class SitePlan:
     site_slots: list[SiteSlot] = field(default_factory=list)
     slot_minutes: int = SLOT_MINUTES
     peak_target_kw: float | None = None
+    hochlast_fenster: tuple = ()
     objective_eur: float = 0.0
 
     @property

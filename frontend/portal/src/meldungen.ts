@@ -219,6 +219,7 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'steuerlogik.stoerung': 'Störung einer Logik',
   'anlage.preis.jetzt': 'Strom gerade günstig',
   'anlage.netz.lastspitze_laufend': 'Lastspitze droht',
+  'hochlast.grenze': 'Grenze in der Hochlastzeit in Gefahr',
   'pv.wechselrichter_liefert_nichts': 'Wechselrichter liefert nichts',
   'geraet.meldet_stoerung': 'Gerät meldet Störung',
   'geraet.motorsteuerung_meldet_stoerung': 'Motorsteuerung meldet Störung',

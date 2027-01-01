@@ -122,6 +122,12 @@
       "evidence": "edge-app/core/internal/logikdienst/steuerart/gleichheit_test.go"
     },
     {
+      "name": "bezugsgrenze_zeitfenster",
+      "meaning": "Die Box hält eine Bezugsgrenze je Zeitfenster (Fahrplan-Feld grid_import_windows): Im Fenster gibt der Speicher nur her, was über der Grenze liegt, die Grenze gilt auch ohne neuen Fahrplan weiter, davor hält die Box die Ladung, und der Herzschlag-Block hochlast meldet, ob die Grenze hält. Erst dann bietet die Cloud an dieser Box das Betriebsmodell für Hochlastzeiten an; eine ältere Box ließe das Feld ungelesen.",
+      "advertised": true,
+      "evidence": "edge-app/core/internal/agent/hochlast_test.go"
+    },
+    {
       "name": "koppelbild",
       "meaning": "Die Box führt das VoltPilot-Koppelbild v1 einer Anlagensteuerung (koppelbild.md §15): sie liest die Quittung und schreibt das Telegramm in der Sitzung ihres Erzeuger-Bilds, nimmt die freigegebenen Stellplätze der Anlagensteuerung als Fähigkeiten (actuate mit platz), beantwortet die Probe-Art koppel_test und meldet den Herzschlag-Block koppel. Erst dann schickt die Cloud Stellplatz-Fähigkeiten und Schalt-Tests an diese Box (PFC200 Stufe 4).",
       "advertised": true,

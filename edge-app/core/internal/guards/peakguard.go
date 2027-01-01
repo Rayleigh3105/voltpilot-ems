@@ -38,6 +38,10 @@ const peakQuarter = 15 * time.Minute
 // Telemetry cadence is seconds; two minutes absorbs any realistic hiccup.
 const peakGapReset = 2 * time.Minute
 
+// peakOverrunTolerance is the measurement noise a held limit may carry before
+// it is called broken.
+const peakOverrunTolerance = 0.005
+
 // PeakTracker maintains the running quarter hour's mean grid IMPORT from the
 // measured site grid power (power_kw, + = import). Import only: an RLM meter
 // registers energy per direction (1.8.0), so export in the same quarter never
@@ -153,6 +157,13 @@ func (t *PeakTracker) AllowedImport(now time.Time, limitKw float64) (float64, bo
 		allowed = 0
 	}
 	return allowed, true
+}
+
+// Overrun reports that the running quarter has already imported more than
+// limitKw over its full length: its 15-min mean can no longer be held.
+func (t *PeakTracker) Overrun(now time.Time, limitKw float64) bool {
+	_, integral, _, ok := t.project(now)
+	return ok && integral > limitKw*peakQuarter.Seconds()*(1+peakOverrunTolerance)
 }
 
 // HeldImport returns the import (kW) the tracker is currently holding forward -

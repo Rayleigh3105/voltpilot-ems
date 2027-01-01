@@ -121,6 +121,12 @@ KNOWN_CONSTRAINTS: frozenset[str] = frozenset(
         "defizit_deckung",
         "defizit_boden",
         "defizit_laden",
+        # Bezugsgrenze nur in Hochlastzeiten (voltpilot_optimization.hochlast).
+        # No flag of its own: a discharge inside a window reads as
+        # spitze_kappen (role rule below), the rest reads from the plan.
+        "hochlast_bezug",
+        "hochlast_halten",
+        "hochlast_bereit",
     }
 )
 
@@ -204,9 +210,12 @@ def explain(
     night_flags = _night_reserve_flags(model)
     duals = slot_duals(model, inp)
     whys: list[SlotWhy] = []
+    grenzen = inp.hochlast_grenzen_kw
     for t in range(inp.slots):
         flags = _binding_flags(model, inp, primal[t], fallback_14a)
-        role = _classify_role(inp, primal[t], flags, duals[t])
+        role = _classify_role(
+            inp, primal[t], flags, duals[t], grenzen[t] is not None
+        )
         next_best, margin_ct = next_best_alternative(inp, t, primal[t], flags, duals[t])
         # The night value function is scanned AFTER the role tree and the
         # next-best verdict, and deliberately so: P3 changes HOW MUCH the plan
@@ -371,7 +380,7 @@ def slot_duals(model: ConcreteModel, inp: OptimizationInput) -> list[SlotDuals]:
     unrounded values the tests pin the stationarity identities on."""
     duals, _reduced_costs = resolve_lp_duals(model)
     dt = inp.slot_hours
-    peak_on = inp.leistungspreis_eur_kw is not None
+    peak_on = hasattr(model, "peak")
     out: list[SlotDuals] = []
     for t in range(inp.slots):
         lam = -duals[model.soc_dynamics[t]]
@@ -465,7 +474,7 @@ def _binding_flags(
     ):
         flags.append("feed_in_cap")
     if (
-        inp.leistungspreis_eur_kw is not None
+        hasattr(model, "peak")
         and s.grid_import_kw > SLOT_DEADBAND_KW
         and s.grid_import_kw >= float(value(model.peak)) - BINDING_TOL
     ):
@@ -524,6 +533,7 @@ def _classify_role(
     s: _SlotPrimal,
     flags: list[str],
     duals: SlotDuals,
+    im_hochlastfenster: bool = False,
 ) -> str:
     """The §6 role rule-tree (order = precedence) over primal + bindings + mu."""
     idle = abs(s.battery_kw) <= SLOT_DEADBAND_KW
@@ -549,6 +559,8 @@ def _classify_role(
             else "pv_speichern"
         )
     # discharging
+    if im_hochlastfenster:
+        return "spitze_kappen"
     if inp.leistungspreis_eur_kw is not None and (
         (duals.mu_eur_kw is not None and duals.mu_eur_kw > MU_EPS)
         or "peak_defining" in flags
