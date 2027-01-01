@@ -25,7 +25,7 @@
 # The version MUST stay in lockstep with the `keycloak` service in
 # docker-compose.prod.yml and infra/local/keycloak (dev realm) - see
 # deploy/keycloak/README.md.
-ARG KEYCLOAK_VERSION=26.8.3
+ARG KEYCLOAK_VERSION=26.8.4
 
 # ---------------------------------------------------------------------------
 # Builder: augment Quarkus with the BUILD-time options, so the runtime starts
