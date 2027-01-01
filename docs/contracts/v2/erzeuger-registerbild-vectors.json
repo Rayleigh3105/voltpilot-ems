@@ -19,7 +19,7 @@
   "herkunft": "Konzept vp-erzeuger-wago-konzept Fassung 12 §3.1, §3.7, §3.9, §3.10 (register-vorlage-schlank.json); Entscheide EW-1, EW-2, EW-5, EW-16, EW-17 vom 21.10.2026; firstmate A1 = A, A2 = A und Lesarten 1–12 vom 21.10.2026",
   "zwillinge": [],
   "pruefer": ["frontend/portal/src/erzeugerRegisterbild.test.ts"],
-  "registerbild": {"signatur": "VP EZ", "hauptversion": 1, "nebenversion": 0, "version_wort": 256},
+  "registerbild": {"signatur": "VP EZ", "hauptversion": 1, "nebenversion": 1, "version_wort": 257},
   "parameter": {
     "funktionscode": {"art": "festlegung", "wert": 4, "fundstelle": "EW-2 A: eigene Eingangsregister (FC4)"},
     "basisadresse": {"art": "festlegung", "wert": 0, "fundstelle": "EW-2 A: ab Adresse 0"},
@@ -109,7 +109,8 @@
       "vokabular": [
         {"code": 1, "name": "pv", "bedeutung": "PV"},
         {"code": 2, "name": "bhkw", "bedeutung": "BHKW"},
-        {"code": 3, "name": "gemischt", "bedeutung": "gemischt"}
+        {"code": 3, "name": "gemischt", "bedeutung": "gemischt"},
+        {"code": 4, "name": "wind", "bedeutung": "Wind"}
       ]
     },
     {
@@ -521,7 +522,8 @@
       "bedeutung": "Art der Einheit (erklärt die Anlage)",
       "vokabular": [
         {"code": 1, "name": "pv_wechselrichter", "bedeutung": "PV-Wechselrichter"},
-        {"code": 2, "name": "bhkw_motor", "bedeutung": "BHKW-Motor"}
+        {"code": 2, "name": "bhkw_motor", "bedeutung": "BHKW-Motor"},
+        {"code": 3, "name": "windrad", "bedeutung": "Windrad"}
       ]
     },
     {
@@ -2190,6 +2192,172 @@
           "t_typ_name": [
             "MAN Gasmotor"
           ]
+        }
+      }
+    },
+    {
+      "name": "E23 windpark-zwei-windraeder",
+      "why": "Nebenversion 1.1: anlagenart 4 wind und t_art 3 windrad. Zwei Windräder zu je 2.350 kW hinter der Steuerung, Netzbetreiber gibt 100 % vor, kein Gasspeicher (a_gueltig Bit 4 = 0), ohne Netzpunkt und Namen.",
+      "herkunft": "vertrag",
+      "belegt": false,
+      "input": {
+        "lesungen": [
+          {
+            "woerter": [22096, 17754, 258, 772, 257, 2, 7315, 2612, 1, 34466, 4, 0, 8, 65535, 32767, 65535, 55, 47520, 3, 0, 65535, 4700, 1, 5, 700, 32767, 65534, 0, 1, 27, 0, 64000, 742, 318, 2, 3, 0, 64000, 3, 15, 3, 2350, 28, 4992, 35, 56240, 78, 11592, 3, 15, 3, 2350, 27, 42528, 35, 56240, 76, 6914]
+          }
+        ],
+        "namen": null
+      },
+      "expected": {
+        "lesungen": [
+          {
+            "ergebnis": "lesbar",
+            "grund": null,
+            "kopf": {
+              "version_haupt": 1,
+              "version_neben": 1,
+              "te_anzahl": 2,
+              "herzschlag": 7315,
+              "programmstand": 2612,
+              "steuerung_id": 100002,
+              "anlagenart": 4,
+              "beschreibung_ab": 0
+            },
+            "anfragen": 1,
+            "herzschlag_urteil": null,
+            "veraltet": false,
+            "zaehler_differenz": null,
+            "werte": {
+              "a_gueltig": 8,
+              "a_alter_s": null,
+              "p_nvp_w": null,
+              "p_erzeugung_w": 3652000,
+              "anlage_zustand": 3,
+              "a_bits": 0,
+              "speicher_fuellstand": null,
+              "p_installiert_kw": 4700,
+              "n_kanal": 1,
+              "n_bits": 5,
+              "n_p_prozent": 700,
+              "n_cosphi": null,
+              "n_seit_s": 65534,
+              "n_zaehler": 0,
+              "d_kanal": 1,
+              "d_bits": 27,
+              "d_soll_w": 64000,
+              "d_seit_s": 742,
+              "d_zaehler": 318,
+              "quelle_p": 2,
+              "s_bits": 3,
+              "p_grenze_w": 64000
+            },
+            "bits": {
+              "a_gueltig": {
+                "netzpunkt_gueltig": false,
+                "netzpunkt_berechnet": false,
+                "netzpunkt_tot": false,
+                "erzeugung_gueltig": true,
+                "gasspeicher_gueltig": false
+              },
+              "a_bits": {
+                "not_aus": false,
+                "na_schutz": false,
+                "sammelstoerung": false,
+                "hand_ort": false,
+                "wartung": false
+              },
+              "n_bits": {
+                "vorgabe_gueltig": true,
+                "verbindung_steht": false,
+                "wirkleistung_begrenzt": true,
+                "not_aus": false,
+                "cosphi_vorgabe": false,
+                "kennlinie": false
+              },
+              "d_bits": {
+                "abschnitt_gueltig": true,
+                "aktivierung": true,
+                "stopp": false,
+                "bereit_gemeldet": true,
+                "aktiv_gemeldet": true
+              },
+              "s_bits": {
+                "gueltig": true,
+                "anlage_folgt": true
+              }
+            },
+            "einheiten": [
+              {
+                "n": 1,
+                "adresse": 38,
+                "werte": {
+                  "t_zustand": 3,
+                  "t_bits": 15,
+                  "t_art": 3,
+                  "t_nenn_kw": 2350,
+                  "t_p_ist_w": 1840000,
+                  "t_p_soll_w": 2350000,
+                  "t_e": 5123400
+                },
+                "bits": {
+                  "t_bits": {
+                    "werte_gueltig": true,
+                    "sollwert_gueltig": true,
+                    "dv_bereit": true,
+                    "dv_aktiv": true,
+                    "grund_stoerung": false,
+                    "grund_netzbetreiber": false,
+                    "grund_hand_ort": false,
+                    "grund_wartung": false,
+                    "grund_gasspeicher_leer": false,
+                    "grund_sonstiger": false
+                  }
+                },
+                "leer": {}
+              },
+              {
+                "n": 2,
+                "adresse": 48,
+                "werte": {
+                  "t_zustand": 3,
+                  "t_bits": 15,
+                  "t_art": 3,
+                  "t_nenn_kw": 2350,
+                  "t_p_ist_w": 1812000,
+                  "t_p_soll_w": 2350000,
+                  "t_e": 4987650
+                },
+                "bits": {
+                  "t_bits": {
+                    "werte_gueltig": true,
+                    "sollwert_gueltig": true,
+                    "dv_bereit": true,
+                    "dv_aktiv": true,
+                    "grund_stoerung": false,
+                    "grund_netzbetreiber": false,
+                    "grund_hand_ort": false,
+                    "grund_wartung": false,
+                    "grund_gasspeicher_leer": false,
+                    "grund_sonstiger": false
+                  }
+                },
+                "leer": {}
+              }
+            ],
+            "leer": {
+              "a_alter_s": "ungueltig",
+              "p_nvp_w": "gueltigkeit",
+              "n_cosphi": "ungueltig",
+              "speicher_fuellstand": "gueltigkeit"
+            }
+          }
+        ],
+        "namen": {
+          "ergebnis": "keine_namen",
+          "anfragen": null,
+          "netzbetreiber_name": null,
+          "direktvermarkter_name": null,
+          "t_typ_name": []
         }
       }
     }

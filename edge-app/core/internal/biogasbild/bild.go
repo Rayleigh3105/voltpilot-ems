@@ -10,6 +10,8 @@ package biogasbild
 import (
 	"regexp"
 	"strconv"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/bildlaufzeit"
 )
 
 // The image as fixed by the contract (§2).
@@ -38,11 +40,11 @@ const (
 	MaxWoerterJeAnfrage = 125
 	MaxTexteJeAnfrage   = 7
 
-	LesetaktS         = 60
-	WerteGrenze       = 120 // a box stays UNDER this many values a minute
+	LesetaktS         = bildlaufzeit.LesetaktS
+	WerteGrenze       = bildlaufzeit.WerteGrenze
 	FrischeGrenzeS    = 180
-	StehtAbLesungen   = 3
-	SchrittGrenze     = 600
+	StehtAbLesungen   = bildlaufzeit.StehtAbLesungen
+	SchrittGrenze     = bildlaufzeit.SchrittGrenze
 	signaturEins      = 0x5650 // "VP"
 	signaturZwei      = 0x4247 // "BG"
 	pruefwertEins     = 0x0102

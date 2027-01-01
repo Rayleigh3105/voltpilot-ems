@@ -378,7 +378,7 @@
         "herzschlag": { "$ref": "#/$defs/wort" },
         "programmstand": { "type": ["integer", "null"], "minimum": 0, "maximum": 65534 },
         "steuerung_id": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967294 },
-        "anlagenart": { "type": ["integer", "null"], "enum": [1, 2, 3] },
+        "anlagenart": { "type": ["integer", "null"], "enum": [1, 2, 3, 4] },
         "beschreibung_ab": { "type": ["integer", "null"], "minimum": 0, "maximum": 65534 }
       }
     },

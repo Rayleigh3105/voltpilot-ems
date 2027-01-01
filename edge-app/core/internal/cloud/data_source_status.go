@@ -8,6 +8,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/direktvermarkter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/windbild"
 )
 
 // StatusExtension keeps independent additive heartbeat blocks beside the legacy fields.
@@ -165,9 +166,14 @@ type StatusExtension struct {
 // concept's targets (§4 Machbarkeit); the Docker box never reports it.
 //
 // biogas_bild (biogas-bild.md): Layer 1 reads the Biogas image of a plant
-// controller (layer1/biogas.go, internal/biogasbild) for the biogas.* points of
+// controller (layer1/bilder.go, internal/biogasbild) for the biogas.* points of
 // catalog family voltpilot.biogas_bild_v1. Both Go-core box kinds carry the
 // reader; the Docker box's palette refuses those points.
+//
+// wind_bild (wind-bild.md): Layer 1 reads the Wind image of a park controller
+// (layer1/bilder.go, internal/windbild). The word gates the DELIVERY: the
+// server sends wind.* points and an Erzeuger image with anlagenart wind only
+// to a box reporting it. Both Go-core box kinds, never the Docker box.
 //
 // fern_neustart (mqtt-fern-neustart.md): the box runs a remote restart order
 // - programm, tunnel, box - with fixed OpenWrt commands (internal/
@@ -181,7 +187,8 @@ func BuiltSupports(boxArt string) []string {
 	out = append(out, "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf",
 		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten")
 	if geraetesuche.GoKern(boxArt) {
-		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit)
+		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit,
+			windbild.Faehigkeit)
 	}
 	if boxArt == geraetesuche.BoxArtEdgeLight {
 		out = append(out, fernneustart.Faehigkeit)

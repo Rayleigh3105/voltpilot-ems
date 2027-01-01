@@ -134,7 +134,7 @@ public final class AusstattungRegel {
             BELEG_ASSET, Map.of("pv", List.of("solar"), "battery", List.of("batteriespeicher"),
                     "bhkw", List.of("bhkw")),
             BELEG_REGISTERBILD, Map.of("pv", List.of("solar"), "bhkw", List.of("bhkw"),
-                    "gemischt", List.of("solar", "bhkw")),
+                    "gemischt", List.of("solar", "bhkw"), "wind", List.of("wind")),
             // Die Rollen von TopologyDeriver.defaultRole (ROLE_PV, ROLE_STORAGE) - dieselbe Regel wie hasPv/hasStorage.
             BELEG_MESSUNG, Map.of("pv", List.of("solar"), "storage", List.of("batteriespeicher")),
             BELEG_GERAET, Map.of("ev-charger", List.of("wallbox"), "wallbox", List.of("wallbox"),

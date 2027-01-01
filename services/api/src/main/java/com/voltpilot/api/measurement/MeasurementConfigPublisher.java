@@ -10,6 +10,7 @@ import com.voltpilot.api.provisioning.BrokerVerbindung;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
 import com.voltpilot.api.uems.ErwarteteKadenz;
 import com.voltpilot.api.uems.ErwarteteKadenz.Messkanal;
+import com.voltpilot.api.wind.WindBild;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -157,6 +158,12 @@ public class MeasurementConfigPublisher {
         List<MeasurementPlan.Entry> plan = jeKomponente(scope)
                 ? MeasurementPlan.composeJeKomponente(state.selections(), fassungen)
                 : MeasurementPlan.compose(state.selections(), fassungen);
+        // Wind nur an eine Box mit dem Wort (edge-supports.md): jede andere bekäme Punkte, die sie nicht lesen
+        // kann, und ein Core ohne anlagenart wind verwürfe das ganze Dokument - sie behält ihren übrigen Plan.
+        boolean wind = kann(scope, WindBild.FAEHIGKEIT);
+        if (!wind) {
+            plan = plan.stream().filter(e -> !e.pointKey().startsWith(WindBild.SCHLUESSEL_PRAEFIX)).toList();
+        }
         List<Map<String, Object>> selections = plan.stream()
                 .map(MeasurementConfigPublisher::wireEntry).toList();
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -177,6 +184,9 @@ public class MeasurementConfigPublisher {
         // sonst das ganze Dokument (x-erzeuger-registerbilder-rule).
         List<Map<String, Object>> erzeuger = erzeugerRegisterbilder == null ? List.of()
                 : erzeugerRegisterbilder.fuer(scope.siteId(), plan);
+        if (!wind) {
+            erzeuger = erzeuger.stream().filter(b -> !WindBild.ANLAGENART.equals(b.get("anlagenart"))).toList();
+        }
         if (!erzeuger.isEmpty() && kann(scope, ErzeugerRegisterbild.FAEHIGKEIT)) {
             payload.put("erzeuger_registerbilder", erzeuger);
         }

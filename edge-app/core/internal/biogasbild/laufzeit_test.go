@@ -77,7 +77,7 @@ func (s *steuerung) oeffner() Oeffner {
 	}
 }
 
-// tick runs one minute of the runtime the way layer1/biogas.go does.
+// tick runs one minute of the runtime the way layer1/bilder.go does.
 func tick(l *Laufzeit, s *steuerung, jetzt time.Time) (*Runde, Ergebnis) {
 	r := l.Beginne(jetzt)
 	if r == nil {
@@ -246,10 +246,6 @@ func TestNichtLesbaresBildLiefertKeinenWertUndVergisstDieAnzahlen(t *testing.T) 
 	if _, e := tick(&l, s, t0); len(proben(e)) != 8 {
 		t.Fatalf("erste Lesung: %d Werte, erwartet 8 Behälter", len(proben(e)))
 	}
-	key := "source:" + pin
-	if l.zahlen[key] != (Zahlen{8, 16, 4}) {
-		t.Fatalf("Anzahlen %+v", l.zahlen[key])
-	}
 	s.woerter[3000] = 0 // fremde Signatur
 	_, e := tick(&l, s, t0.Add(time.Minute))
 	if len(proben(e)) != 0 {
@@ -258,8 +254,10 @@ func TestNichtLesbaresBildLiefertKeinenWertUndVergisstDieAnzahlen(t *testing.T) 
 	if len(e.Fehlschlaege) != 1 || e.Fehlschlaege[0].Klasse != GrundSignaturFremd || len(e.Belege) != 0 {
 		t.Errorf("Fehlschläge %+v, Belege %+v: ein Fehlschlag ist kein Beleg der geteilten Quelle", e.Fehlschlaege, e.Belege)
 	}
-	if _, da := l.zahlen[key]; da {
-		t.Error("die Anzahlen des letzten guten Bilds bleiben stehen")
+	s.woerter[3000], s.reads = 0x5650, nil
+	tick(&l, s, t0.Add(2*time.Minute))
+	if len(s.reads) == 0 || s.reads[0] != [2]int{3000, 30} {
+		t.Errorf("Lesungen %v: die Anzahlen des letzten guten Bilds bleiben stehen", s.reads)
 	}
 }
 
@@ -274,7 +272,9 @@ func TestFehlgeschlageneLesungVergisstDieAnzahlen(t *testing.T) {
 	if len(e.Fehlschlaege) != 1 || len(e.Belege) != 0 {
 		t.Fatalf("Fehlschläge %+v, Belege %+v: die Lesung musste scheitern, ohne Beleg", e.Fehlschlaege, e.Belege)
 	}
-	if _, da := l.zahlen["source:"+pin]; da {
-		t.Error("nach einer gescheiterten Lesung beginnt die nächste wieder mit Kopf und Gas")
+	s.reads = nil
+	tick(&l, s, t0.Add(2*time.Minute))
+	if len(s.reads) == 0 || s.reads[0] != [2]int{3000, 30} {
+		t.Errorf("Lesungen %v: nach einer gescheiterten Lesung beginnt die nächste wieder mit Kopf und Gas", s.reads)
 	}
 }

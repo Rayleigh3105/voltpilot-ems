@@ -450,7 +450,7 @@ func TestErzeugerbildShapeIsChecked(t *testing.T) {
 		"past the address space": strings.Replace(bild(""), `"basisadresse":0`, `"basisadresse":65500`, 1),
 		"no entity":              strings.Replace(bild(""), `"00000000-0000-0000-0000-00000000000e"`, `""`, 1),
 		"plant kind as number":   strings.Replace(bild(""), `"anlagenart":"pv"`, `"anlagenart":1`, 1),
-		"foreign plant kind":     strings.Replace(bild(""), `"anlagenart":"pv"`, `"anlagenart":"wind"`, 1),
+		"foreign plant kind":     strings.Replace(bild(""), `"anlagenart":"pv"`, `"anlagenart":"wasser"`, 1),
 		"zero threshold":         strings.Replace(bild(""), `"veraltet_netzpunkt_s":30`, `"veraltet_netzpunkt_s":0`, 1),
 		"no threshold":           ohne("veraltet_netzpunkt_s"),
 		"no plant kind":          ohne("anlagenart"),

@@ -148,7 +148,7 @@
         "adresse": 10,
         "woerter": 1,
         "typ": "U16",
-        "einheit": "1 PV · 2 BHKW · 3 gemischt"
+        "einheit": "1 PV · 2 BHKW · 3 gemischt · 4 Wind"
       },
       {
         "abschnitt": "K",
@@ -358,7 +358,7 @@
           "offset": 2,
           "woerter": 1,
           "typ": "U16",
-          "einheit": "1 PV-Wechselrichter · 2 BHKW-Motor"
+          "einheit": "1 PV-Wechselrichter · 2 BHKW-Motor · 3 Windrad"
         },
         {
           "feld": "t_nenn_kw",

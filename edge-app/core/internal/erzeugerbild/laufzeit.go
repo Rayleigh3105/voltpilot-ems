@@ -159,7 +159,7 @@ type PlanStatus struct {
 	Rejected []Ablehnung
 }
 
-var anlagenartCode = map[string]int{"pv": 1, "bhkw": 2, "gemischt": 3}
+var anlagenartCode = map[string]int{"pv": 1, "bhkw": 2, "gemischt": 3, "wind": 4}
 
 type parameter struct {
 	entityID      string

@@ -2,12 +2,6 @@ package biogasbild
 
 import "strings"
 
-// Segment is the answer to one read: the words from address Ab on.
-type Segment struct {
-	Ab      int
-	Woerter []uint16
-}
-
 // Kopf is the readable head of an image.
 type Kopf struct {
 	VersionHaupt int

@@ -61,7 +61,7 @@
         "funktionscode": {"enum": [3, 4]},
         "wortfolge": {"enum": ["big", "little"]},
         "te_anzahl": {"type": "integer", "minimum": 1, "maximum": 10},
-        "anlagenart": {"enum": ["pv", "bhkw", "gemischt"]},
+        "anlagenart": {"enum": ["pv", "bhkw", "gemischt", "wind"]},
         "steuerung_kennung": {"type": "integer", "minimum": 0, "maximum": 4294967295},
         "veraltet_netzpunkt_s": {"type": "integer", "minimum": 1, "maximum": 65534}
       }

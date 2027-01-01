@@ -128,12 +128,12 @@ func (t Typ) breit() bool { return t == U32 || t == S32 }
 
 // The vocabularies of the image (contract §5). A value outside is no value.
 var aufzaehlungen = map[string][]int64{
-	"anlagenart": {1, 2, 3},
+	"anlagenart": {1, 2, 3, 4},
 	"zustand":    {0, 1, 2, 3, 4, 5, 6},
 	"n_kanal":    {0, 1, 2, 3},
 	"d_kanal":    {0, 1, 2, 3},
 	"quelle_p":   {0, 1, 2, 3, 4, 5, 6},
-	"t_art":      {1, 2},
+	"t_art":      {1, 2, 3},
 }
 
 func imVokabular(name string, v int64) bool {

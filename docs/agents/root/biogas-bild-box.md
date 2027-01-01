@@ -1,7 +1,7 @@
 # Biogas-Bild auf der Box: Regeln beim Ändern
 
 Vertrag: [biogas-bild.md](../../contracts/v2/biogas-bild.md); Vektoren und Erzeuger: `docs/contracts/v2/biogas-bild-vectors.json`, `docs/contracts/v2/tools/biogas_bild_vektoren.py` (`--pruefen`).
-Vertrag, Vektoren, Go-Leser (`edge-app/core/internal/biogasbild`, `layer1/biogas.go`) und Java-Zwilling (`com.voltpilot.api.biogas.BiogasBild`) ändern sich gemeinsam.
+Vertrag, Vektoren, Go-Leser (`edge-app/core/internal/biogasbild`, `layer1/bilder.go`, Leseschleife `internal/bildlaufzeit`, geteilt mit dem Wind-Bild) und Java-Zwilling (`com.voltpilot.api.biogas.BiogasBild`) ändern sich gemeinsam.
 
 - Die Sitzung der Box hat keinen Schreibaufruf; das Erzeuger-Bild v1 bleibt unverändert.
 - Neustarts meldet nur das Erzeuger-Bild derselben Steuerung; das Biogas-Bild meldet `frozen_source` und `stale`.

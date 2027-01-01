@@ -225,8 +225,8 @@ func validErzeugerbilder(bilder []Erzeugerbild) error {
 		if !entityIDPattern.MatchString(b.EntityID) {
 			return errors.New("invalid erzeugerbild entity_id")
 		}
-		if b.Anlagenart != "pv" && b.Anlagenart != "bhkw" && b.Anlagenart != "gemischt" {
-			return errors.New("erzeugerbild anlagenart must be pv, bhkw or gemischt")
+		if b.Anlagenart != "pv" && b.Anlagenart != "bhkw" && b.Anlagenart != "gemischt" && b.Anlagenart != "wind" {
+			return errors.New("erzeugerbild anlagenart must be pv, bhkw, gemischt or wind")
 		}
 		if seen[strings.ToLower(b.EntityID)] {
 			return fmt.Errorf("duplicate erzeugerbild %s", b.EntityID)

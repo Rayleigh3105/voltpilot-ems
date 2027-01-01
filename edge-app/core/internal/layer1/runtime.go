@@ -22,6 +22,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/windbild"
 )
 
 // Defaults mirror the Node-RED self-wiring tab "Wechselrichter (automatisch)".
@@ -151,12 +152,10 @@ type Runtime struct {
 	erzQuellen map[string]erzeugerbild.BindungsQuelle
 	erzBindSig string
 
-	// the Biogas image (biogas.go): the plan's biogas points and the state
+	// the value images (bilder.go): the plan's points of each and the state
 	// that lives across the minute ticks.
-	bioMu sync.Mutex
-	bio   biogasbild.Laufzeit
-	// bioFehler is the last failure class logged per controller.
-	bioFehler map[string]string
+	bio  bildLeser[biogasbild.Zahlen, biogasbild.Abbild]
+	wind bildLeser[int, windbild.Abbild]
 
 	// the direct-marketer connection on Edge Industrie (vermarkter.go).
 	vermMu sync.Mutex
@@ -245,6 +244,7 @@ func New(bus Bus, opts Options) *Runtime {
 		st:     newSteuerung(),
 		ab:     newAbregelung(),
 		bootID: "l1-" + strconv.FormatInt(time.Now().UnixNano(), 36)}
+	r.bio.name, r.wind.name = "Biogas-Bild", "Wind-Bild"
 	r.mw.lz = messwerte.NeueLaufzeit(messwerteIO{r}, opts.Now, nil)
 	return r
 }
@@ -322,7 +322,8 @@ func (r *Runtime) Run(ctx context.Context) {
 	close(r.ready)
 	go r.runSources(ctx)
 	go r.runErzeuger(ctx)
-	go r.runBiogas(ctx)
+	go r.bio.run(ctx, r)
+	go r.wind.run(ctx, r)
 	if r.opts.VermarkterPfad != "" {
 		go r.runVermarkter(ctx)
 	}

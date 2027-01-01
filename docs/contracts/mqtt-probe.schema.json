@@ -1159,7 +1159,7 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 65535,
-              "description": "1 PV · 2 BHKW · 3 gemischt - so, wie die Steuerung es meldet."
+              "description": "1 PV · 2 BHKW · 3 gemischt · 4 Wind - so, wie die Steuerung es meldet."
             },
             "beschreibung_ab": {
               "type": "integer",
@@ -1187,7 +1187,7 @@
                       1,
                       2
                     ],
-                    "description": "1 PV-Wechselrichter · 2 BHKW-Motor. Fehlt bei einem Wert ausserhalb."
+                    "description": "1 PV-Wechselrichter · 2 BHKW-Motor · 3 Windrad. Fehlt bei einem Wert ausserhalb."
                   },
                   "nenn_kw": {
                     "type": "integer",

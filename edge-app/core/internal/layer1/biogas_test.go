@@ -65,10 +65,11 @@ func biogasBild(t *testing.T, fall string) map[int]uint16 {
 	return nil
 }
 
-// biogasStandIn serves input registers by address; an address outside the
-// image answers exception 0x02. The heartbeat (3008) rises on each read of it.
-// Every function code but 4 is recorded in schreibend.
-type biogasStandIn struct {
+// bildStandIn serves input registers by address; an address outside the
+// image answers exception 0x02. The heartbeat (register herz) rises on each
+// read of it. Every function code but 4 is recorded in andere.
+type bildStandIn struct {
+	herz     int
 	mu       sync.Mutex
 	woerter  map[int]uint16
 	reads    []string
@@ -77,14 +78,14 @@ type biogasStandIn struct {
 	maxCount int
 }
 
-func starteBiogas(t *testing.T, netz *simnetz.Speicher, w map[int]uint16) *biogasStandIn {
+func starteBild(t *testing.T, netz *simnetz.Speicher, herz int, w map[int]uint16) *bildStandIn {
 	t.Helper()
 	ln, err := netz.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	s := &biogasStandIn{woerter: w, port: ln.Addr().(*net.TCPAddr).Port}
+	s := &bildStandIn{herz: herz, woerter: w, port: ln.Addr().(*net.TCPAddr).Port}
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -97,7 +98,7 @@ func starteBiogas(t *testing.T, netz *simnetz.Speicher, w map[int]uint16) *bioga
 	return s
 }
 
-func (s *biogasStandIn) bediene(c net.Conn) {
+func (s *bildStandIn) bediene(c net.Conn) {
 	defer c.Close()
 	for {
 		head := make([]byte, 7)
@@ -128,8 +129,8 @@ func (s *biogasStandIn) bediene(c net.Conn) {
 			if !ok {
 				antwort = []byte{fc | 0x80, 0x02}
 			} else {
-				if start <= 3008 && 3008 < start+count {
-					s.woerter[3008]++
+				if start <= s.herz && s.herz < start+count {
+					s.woerter[s.herz]++
 				}
 				antwort = []byte{fc, byte(2 * count)}
 				for a := start; a < start+count; a++ {
@@ -146,10 +147,11 @@ func (s *biogasStandIn) bediene(c net.Conn) {
 	}
 }
 
-func TestBoxReadsTheBiogasImageReadOnlyOnEdgeLightAndEdgeIndustrie(t *testing.T) {
+// boxArten are the two box types that run the Go core.
+func boxArten() map[string]func(t *testing.T) layer1.Options {
 	// Edge Light and Edge Industrie run one program; the only difference the
 	// Layer 1 sees is the direct-marketer path Edge Industrie sets.
-	boxen := map[string]func(t *testing.T) layer1.Options{
+	return map[string]func(t *testing.T) layer1.Options{
 		"edge_light": func(t *testing.T) layer1.Options {
 			return layer1.Options{FirstPoll: time.Hour, Poll: time.Hour, SourcesFirstPoll: time.Hour, SourcesPoll: time.Hour}
 		},
@@ -158,71 +160,108 @@ func TestBoxReadsTheBiogasImageReadOnlyOnEdgeLightAndEdgeIndustrie(t *testing.T)
 				VermarkterPfad: t.TempDir()}
 		},
 	}
-	for name, optionen := range boxen {
+}
+
+// boxMitBild starts the core with one plant controller behind port, publishes a
+// measurement plan with the given points and returns what the local bus carries.
+func boxMitBild(t *testing.T, netz *simnetz.Speicher, optionen layer1.Options, port int, auswahl []map[string]any) *busBeobachter {
+	t.Helper()
+	startLightBox(t, netz, optionen)
+	bus, err := layer1.DialMQTTForTest(netz, "biogas-beobachter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(bus.Close)
+	beob := &busBeobachter{}
+	for _, topic := range []string{measurements.LocalStatusTopic, measurements.LocalSamplesTopic, "edge/events", "edge/data-sources/poll"} {
+		if err := bus.Subscribe(topic, func(topic string, p []byte) {
+			beob.mu.Lock()
+			beob.msgs = append(beob.msgs, struct {
+				topic   string
+				payload []byte
+			}{topic, append([]byte(nil), p...)})
+			beob.mu.Unlock()
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish := func(topic string, v any) {
+		raw, _ := json.Marshal(v)
+		if err := bus.Publish(topic, raw, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish("edge/entities/"+erzSteuerung+"/config", map[string]any{"entity_id": erzSteuerung,
+		"entity_type": "anlagensteuerung", "edge_source_id": erzPin,
+		"driver": map[string]any{"communication": "modbus_tcp", "data_source_id": erzDatenquelle}})
+	publish(sources.TopicConfig, map[string]any{"schema_version": sources.SchemaVersion, "sources": []any{
+		map[string]any{"id": erzPin, "role": sources.RolePlantController, "communication": "modbus_tcp",
+			"family":     sources.FamilyErzeugerRegisterbild,
+			"connection": map[string]any{"ip": "127.0.0.1", "port": port, "unit_id": 1}}}})
+	publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
+		"catalog_version": "2026.12.23.1", "selections": auswahl})
+	return beob
+}
+
+// ersteSamples waits for the first sample batch and returns its values by point.
+func ersteSamples(t *testing.T, beob *busBeobachter) map[string]float64 {
+	t.Helper()
+	waitFor(t, 10*time.Second, "Samples", func() bool { return len(beob.alle(measurements.LocalSamplesTopic)) > 0 })
+	var stapel struct {
+		Samples []struct {
+			PointKey string   `json:"point_key"`
+			Decoded  *float64 `json:"decoded"`
+			Quality  string   `json:"quality"`
+			EntityID string   `json:"entity_id"`
+		} `json:"samples"`
+	}
+	if err := json.Unmarshal(beob.alle(measurements.LocalSamplesTopic)[0], &stapel); err != nil {
+		t.Fatal(err)
+	}
+	werte := map[string]float64{}
+	for _, s := range stapel.Samples {
+		if s.EntityID != erzSteuerung || s.Quality != "good" || s.Decoded == nil {
+			t.Errorf("Sample %+v", s)
+			continue
+		}
+		werte[s.PointKey] = *s.Decoded
+	}
+	return werte
+}
+
+// nurGelesen: function code 4 only, never more than 125 words, inside the image.
+func nurGelesen(t *testing.T, s *bildStandIn, von, bis int) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.andere) != 0 {
+		t.Errorf("Schreib- oder fremde Funktionscodes: %v", s.andere)
+	}
+	if s.maxCount > 125 || len(s.reads) == 0 {
+		t.Errorf("Lesungen %v, größte Anfrage %d Wörter", s.reads, s.maxCount)
+	}
+	for _, r := range s.reads {
+		var start, count int
+		if _, err := fmt.Sscanf(r, "%d+%d", &start, &count); err != nil || start < von || start+count > bis {
+			t.Errorf("Lesung außerhalb des Bilds: %s", r)
+		}
+	}
+}
+
+func TestBoxReadsTheBiogasImageReadOnlyOnEdgeLightAndEdgeIndustrie(t *testing.T) {
+	for name, optionen := range boxArten() {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				netz := simnetz.NeuerSpeicher()
-				steuerung := starteBiogas(t, netz, biogasBild(t, "B2"))
-				startLightBox(t, netz, optionen(t))
-				bus, err := layer1.DialMQTTForTest(netz, "biogas-beobachter")
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(bus.Close)
-				beob := &busBeobachter{}
-				for _, topic := range []string{measurements.LocalStatusTopic, measurements.LocalSamplesTopic, "edge/events", "edge/data-sources/poll"} {
-					if err := bus.Subscribe(topic, func(topic string, p []byte) {
-						beob.mu.Lock()
-						beob.msgs = append(beob.msgs, struct {
-							topic   string
-							payload []byte
-						}{topic, append([]byte(nil), p...)})
-						beob.mu.Unlock()
-					}); err != nil {
-						t.Fatal(err)
-					}
-				}
-				publish := func(topic string, v any) {
-					raw, _ := json.Marshal(v)
-					if err := bus.Publish(topic, raw, true); err != nil {
-						t.Fatal(err)
-					}
-				}
-				publish("edge/entities/"+erzSteuerung+"/config", map[string]any{"entity_id": erzSteuerung,
-					"entity_type": "anlagensteuerung", "edge_source_id": erzPin,
-					"driver": map[string]any{"communication": "modbus_tcp", "data_source_id": erzDatenquelle}})
-				publish(sources.TopicConfig, map[string]any{"schema_version": sources.SchemaVersion, "sources": []any{
-					map[string]any{"id": erzPin, "role": sources.RolePlantController, "communication": "modbus_tcp",
-						"family":     sources.FamilyErzeugerRegisterbild,
-						"connection": map[string]any{"ip": "127.0.0.1", "port": steuerung.port, "unit_id": 1}}}})
+				steuerung := starteBild(t, netz, 3008, biogasBild(t, "B2"))
 				var auswahl []map[string]any
 				for _, key := range []string{"biogas.gas.methan", "biogas.gas.fackel_stunden", "biogas.b[*].temperatur",
 					"biogas.b[4].soll_temperatur", "biogas.m[2].fehler1", "biogas.m[3].abgas", "biogas.a[6].strom"} {
 					auswahl = append(auswahl, map[string]any{"point_key": key, "cadence_s": 60, "entity_id": erzSteuerung})
 				}
-				publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
-					"catalog_version": "2026.12.23.1", "selections": auswahl})
+				beob := boxMitBild(t, netz, optionen(t), steuerung.port, auswahl)
+				werte := ersteSamples(t, beob)
 
-				waitFor(t, 10*time.Second, "Biogas-Samples", func() bool { return len(beob.alle(measurements.LocalSamplesTopic)) > 0 })
-				var stapel struct {
-					Samples []struct {
-						PointKey string   `json:"point_key"`
-						Decoded  *float64 `json:"decoded"`
-						Quality  string   `json:"quality"`
-						EntityID string   `json:"entity_id"`
-					} `json:"samples"`
-				}
-				if err := json.Unmarshal(beob.alle(measurements.LocalSamplesTopic)[0], &stapel); err != nil {
-					t.Fatal(err)
-				}
-				werte := map[string]float64{}
-				for _, s := range stapel.Samples {
-					if s.EntityID != erzSteuerung || s.Quality != "good" || s.Decoded == nil {
-						t.Errorf("Sample %+v", s)
-						continue
-					}
-					werte[s.PointKey] = *s.Decoded
-				}
 				// Methan 534 * 0.1, Fackelstunden 1873 * 0.1, Behälter 42.1/41.8/39.5/12.0,
 				// Motor-2-Fehler 3012; Behälter 4 hat keine Soll-Temperatur und Antrieb 6
 				// keine Strommessung (Gültig-Bit 0): beide ohne Sample, nie 0.
@@ -258,20 +297,7 @@ func TestBoxReadsTheBiogasImageReadOnlyOnEdgeLightAndEdgeIndustrie(t *testing.T)
 					return false
 				})
 
-				// Nur lesend: Funktionscode 4, nie mehr als 125 Wörter, ab 3000.
-				steuerung.mu.Lock()
-				defer steuerung.mu.Unlock()
-				if len(steuerung.andere) != 0 {
-					t.Errorf("Schreib- oder fremde Funktionscodes: %v", steuerung.andere)
-				}
-				if steuerung.maxCount > 125 || len(steuerung.reads) == 0 {
-					t.Errorf("Lesungen %v, größte Anfrage %d Wörter", steuerung.reads, steuerung.maxCount)
-				}
-				for _, r := range steuerung.reads {
-					if !strings.HasPrefix(r, "30") && !strings.HasPrefix(r, "31") {
-						t.Errorf("Lesung außerhalb des Bilds: %s", r)
-					}
-				}
+				nurGelesen(t, steuerung, 3000, 3300)
 			})
 		})
 	}

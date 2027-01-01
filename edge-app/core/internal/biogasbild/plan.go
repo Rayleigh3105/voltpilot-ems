@@ -1,25 +1,19 @@
 package biogasbild
 
-// Anfrage is one FC4 read: Count words from Start.
-type Anfrage struct {
-	Start int
-	Count int
-}
-
 // PlaneAnfragen is the read plan for an image with the announced counts
 // (contract §12): the head and gas first, then every block the counts name.
 // Blocks that touch are one request as long as it stays within 125 words;
 // a block is never split, so one request never mixes two program cycles of
 // the same block.
 func PlaneAnfragen(z Zahlen) []Anfrage {
-	bloecke := []Anfrage{{Basis, KopfWoerter + GasWoerter}}
+	bloecke := []Anfrage{{Start: Basis, Count: KopfWoerter + GasWoerter}}
 	for _, b := range []struct{ start, block, n int }{
 		{BehaelterStart, BehaelterBlock, z.Behaelter},
 		{AntriebStart, AntriebBlock, z.Antriebe},
 		{MotorStart, MotorBlock, z.Motoren},
 	} {
 		if b.n > 0 {
-			bloecke = append(bloecke, Anfrage{b.start, b.block * b.n})
+			bloecke = append(bloecke, Anfrage{Start: b.start, Count: b.block * b.n})
 		}
 	}
 	var out []Anfrage
@@ -53,7 +47,7 @@ func NamenAnfragen(z Zahlen) []Anfrage {
 			out[n-1].Count += NamenBlock
 			continue
 		}
-		out = append(out, Anfrage{a, NamenBlock})
+		out = append(out, Anfrage{Start: a, Count: NamenBlock})
 	}
 	return out
 }

@@ -62,12 +62,12 @@ const UNGUELTIG = Object.freeze({ U16: 0xffff, S16: 0x7fff, U32: 0xffffffff, S32
 
 /** Die Aufzaehlungen des Bilds. Ein Wert ausserhalb ist kein Wert (EZ-1 Lesart 6). */
 const AUFZAEHLUNGEN = Object.freeze({
-  anlagenart: Object.freeze([1, 2, 3]),
+  anlagenart: Object.freeze([1, 2, 3, 4]),
   zustand: Object.freeze([0, 1, 2, 3, 4, 5, 6]),
   n_kanal: Object.freeze([0, 1, 2, 3]),
   d_kanal: Object.freeze([0, 1, 2, 3]),
   quelle_p: Object.freeze([0, 1, 2, 3, 4, 5, 6]),
-  t_art: Object.freeze([1, 2]),
+  t_art: Object.freeze([1, 2, 3]),
 });
 
 /** Das Totband einer Leistung waechst mit der Nennleistung: 1 % davon, mindestens das `totband` des Felds. */

@@ -157,6 +157,13 @@
       "evidence": "edge-app/core/internal/layer1/biogas_test.go"
     },
     {
+      "name": "wind_bild",
+      "meaning": "Die Box liest das VoltPilot-Wind-Bild v1 einer Anlagensteuerung (wind-bild.md): Park und bis zu 20 Windräder mit Funktionscode 4 ab Register 4000, einmal je Minute, nur lesend, und sendet die Werte als Messwerte der Katalogfamilie voltpilot.wind_bild_v1. Die Cloud sendet wind-Punkte und ein Erzeuger-Registerbild mit anlagenart wind nur an eine Box mit diesem Wort. Die Docker-Box hat den Leser nicht.",
+      "advertised": true,
+      "box_arten": ["edge_light", "edge_industrie"],
+      "evidence": "edge-app/core/internal/layer1/windbild_test.go"
+    },
+    {
       "name": "fern_neustart",
       "meaning": "Die Box führt einen Fern-Neustart-Auftrag auf .../v2/fern-neustart aus (mqtt-fern-neustart 1.0): eine von drei festen Stufen - programm (Edge-Programm neu), tunnel (Wartungstunnel neu aufbauen), box (Box neu starten) -, ohne Befehl oder Argument aus dem Auftrag, mit Einmal-Regel, Abstand je Stufe und Frist, und quittiert Empfang und Ausführung auf .../v2/fern-neustart-quittung. Erst dann bietet die Geräteakte des Plattform-Admins den Neustart an (POST /api/v1/admin/geraete/{ref}/fern-neustart, sonst 409 nicht_unterstuetzt). Nur Edge Light: die Docker-Box läuft im Container, Edge Industrie hat weder den OpenWrt-Tunnel noch einen gebauten Neustart.",
       "advertised": true,
@@ -348,6 +355,18 @@
       "expected": [
         "data_sources",
         "biogas_bild"
+      ]
+    },
+    {
+      "name": "reported_wind_bild_is_recognized",
+      "supports": [
+        "data_sources",
+        "wind_bild"
+      ],
+      "table": [],
+      "expected": [
+        "data_sources",
+        "wind_bild"
       ]
     }
   ]

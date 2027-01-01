@@ -1,6 +1,6 @@
 # VoltPilot-Registerbild Erzeuger v1 (EZ-1)
 
-Stand 21.10.2026 · Vertrag 1.0 · Registerbild 1.0 (Wort 0x0100, schlanke Fassung) · Konzept
+Stand 01.01.2027 · Vertrag 1.1 · Registerbild 1.1 (Wort 0x0101, schlanke Fassung; 0x0100 bleibt gültig) · Konzept
 `data/vp-erzeuger-wago-konzept` Fassung 12 §3.1, §3.7, §3.9, §3.10 (`register-vorlage-schlank.json`) ·
 Entscheide EW-1, EW-2, EW-5, EW-16, EW-17 vom 21.10.2026 · firstmate A1 = A, A2 = A und Lesarten 1–12 vom 21.10.2026 ·
 Wort 24 ohne gültige Vorgabe: Antwort A des Captains vom 23.10.2026 (§3) · Berichtigung vom 07.12.2026 in Fassung 1.0
@@ -11,7 +11,7 @@ Das Registerbild ist die **Vereinbarung zwischen der Steuerung einer Erzeugungsa
 Steuerung (WAGO PFC200 oder ein anderer Controller mit Modbus-TCP-Server) führt die Werte der Anlage zusammen:
 Netzpunkt, Erzeugung, was der Netzbetreiber und der Direktvermarkter vorgeben, was davon wirkt und je Einheit
 (Wechselrichter oder BHKW-Motor) Zustand, Ist, Soll und Zählerstand. Sie legt sie in einen festen
-Eingangsregister-Bereich, den die Box nur liest. Ein Bild gilt für PV und BHKW (EW-1 A); was je Anlage
+Eingangsregister-Bereich, den die Box nur liest. Ein Bild gilt für PV, BHKW (EW-1 A) und seit 1.1 für Wind; was je Anlage
 verschieden ist, erklärt das Bild selbst (Anlagenart, Zahl, Art und Nennleistung der Einheiten, Namen).
 Das SPS-Programm, das das Bild füllt, schreibt VoltPilot (SPS-Bibliothek, EW-13 B); gelesen wird es von der
 Lese-Familie `erzeuger_registerbild` der Box (EW-4 A).
@@ -204,6 +204,7 @@ Ein Wert außerhalb des Vokabulars ist **kein Wert** (Grund `fremd`), das Typ-Ma
 | `anlagenart` | 1 | `pv` | PV |
 | `anlagenart` | 2 | `bhkw` | BHKW |
 | `anlagenart` | 3 | `gemischt` | gemischt |
+| `anlagenart` | 4 | `wind` | Wind (seit 1.1) |
 | `anlage_zustand` | 0 | `aus` | aus |
 | `anlage_zustand` | 1 | `bereit` | bereit |
 | `anlage_zustand` | 2 | `laeuft` | läuft |
@@ -228,6 +229,7 @@ Ein Wert außerhalb des Vokabulars ist **kein Wert** (Grund `fremd`), das Typ-Ma
 | `quelle_p` | 6 | `ersatzwert` | Ersatzwert |
 | `t_art` | 1 | `pv_wechselrichter` | PV-Wechselrichter |
 | `t_art` | 2 | `bhkw_motor` | BHKW-Motor |
+| `t_art` | 3 | `windrad` | Windrad (seit 1.1) |
 
 - **`d_kanal` 3 `box`:** Der Direktvermarkter schickt seine Vorgabe nicht an die Steuerung, sondern an die Box
   (Direktvermarktungs-Schnittstelle, z. B. luox); die Box legt sie als Koppelbild-Wunsch mit Grund `vertrag` an die
@@ -353,6 +355,11 @@ Büttner = 2, Gore = 3 Einheiten: je eine Anfrage für das Bild und eine für di
 - **Nebenversion (niederwertiges Byte von `version`) heißt additiv:** ein in 1.0 immer 0 gesetztes Bit bekommt
   Bedeutung, oder ein neues Feld belegt Wörter, die in 1.0 frei sind. Kein Feld ändert je Adresse, Typ oder Bedeutung.
   Ein 1.0-Leser liest jede 1.x weiter und übergeht, was er nicht kennt (E7); die Nebenversion ist Auskunft, keine Weiche.
+- **Nebenversion 1.1 (01.01.2027, Wind):** `anlagenart` 4 `wind` und `t_art` 3 `windrad` (§5). Kein Wort ändert Adresse,
+  Typ oder Bedeutung; eine PV- oder BHKW-Steuerung darf bei 0x0100 bleiben. Das Bild trägt höchstens 10 Einheiten:
+  größere Windparks und die Werte je Windrad (Wind, mögliche Leistung, Grund) gehen über das
+  [Wind-Bild](./wind-bild.md). Nur eine Box mit dem Wort `wind_bild` (edge-supports.md) bekommt ein Soll mit
+  `anlagenart: wind`.
 - **Hauptversion 2** braucht, wer etwas entfernt, verschiebt, umdeutet oder den Block je Einheit verlängert. Der
   Block hat kein freies Wort: die verfügbare Leistung je Einheit, die das Konzept für 1.1 nennt (EW-15), braucht
   einen Platz außerhalb der Blöcke — das entscheidet das Paket, das sie einführt.
@@ -432,6 +439,7 @@ Namen (zwei Zeichen je Wort, höherwertiges Byte zuerst, ISO 8859-1):
 | E18–E20 | keine Namen (`beschreibung_ab` 0), Namenbereich im Bild, Namen-Grenzfälle |
 | E21 | Gore, erste Lesung 22.10.2026 (belegt): Vorgabe ungültig, Wort 24 = 1000 Ersatzwert, `quelle_p` 6, Grenze 265,5 kW = Σ Sollwerte |
 | E22 | Engelhardt (bisher Büttner): nur der MAN 100 kW, Netzbetreiber über Fernwirktechnik 60 %, Direktvermarkter über die VoltPilot-Box (Kanal 3) mit 40 kW strenger, `quelle_p` 2 für den bindenden Vertragswunsch, ohne Netzpunkt und Energiezähler |
+| E23 | Windpark hinter der Steuerung (1.1): `anlagenart` 4, zwei Einheiten `t_art` 3, ohne Netzpunkt und Gasspeicher |
 
 ## 13. Offen und Befunde
 

@@ -76,7 +76,7 @@ Datenbank geschrieben und kein Kunde gefragt. Je Quelle bildet ein Wort auf Arte
 | Beleg | Quelle | Wörter |
 |---|---|---|
 | `asset` | Stammdaten: `asset.type` der Anlage | `pv` → Solar, `battery` → Batteriespeicher, `bhkw` → BHKW |
-| `registerbild` | Anlagenart der laufenden Registerbild-Fassung einer eingebauten Anlagensteuerung | `pv` → Solar, `bhkw` → BHKW, `gemischt` → Solar und BHKW |
+| `registerbild` | Anlagenart der laufenden Registerbild-Fassung einer eingebauten Anlagensteuerung | `pv` → Solar, `bhkw` → BHKW, `gemischt` → Solar und BHKW, `wind` → Wind |
 | `messung` | gemessene Rollen der Geräte (dieselbe Regel wie `hasPv`/`hasStorage`, `UsageProfileService.measuredRoles`) | `pv` → Solar, `storage` → Batteriespeicher |
 | `geraet` | Gerätetyp einer Komponente der Anlage | `ev-charger`, `wallbox` → Wallbox; `heat-pump-sgready` → Wärmepumpe; `heating-rod` → Heizstab |
 

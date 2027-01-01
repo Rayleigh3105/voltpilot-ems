@@ -44,7 +44,7 @@
   "ableitung_regeln": {
     "beschreibung": "Woraus eine Anlage ohne Angabe ihre Ausstattung beim Lesen bekommt (AK-8 A). Je Quelle bildet ein Wort auf Arten ab; jedes andere Wort trägt nichts bei. Nie entsteht nur_verbrauch: ohne jeden Beleg bleibt die Ausstattung unbekannt.",
     "asset": { "pv": ["solar"], "battery": ["batteriespeicher"], "bhkw": ["bhkw"] },
-    "registerbild": { "pv": ["solar"], "bhkw": ["bhkw"], "gemischt": ["solar", "bhkw"] },
+    "registerbild": { "pv": ["solar"], "bhkw": ["bhkw"], "gemischt": ["solar", "bhkw"], "wind": ["wind"] },
     "messung": { "pv": ["solar"], "storage": ["batteriespeicher"] },
     "geraet": { "ev-charger": ["wallbox"], "wallbox": ["wallbox"], "heat-pump-sgready": ["waermepumpe"], "heating-rod": ["heizstab"] },
     "befund": ["registerbild", "messung", "geraet"]
@@ -54,6 +54,7 @@
     { "fall": "B2 PV-Haushalt aus Stammdaten und Messung", "bestand": { "asset": ["pv", "battery"], "registerbild": [], "messung": ["pv", "storage", "grid", "consumer"], "geraet": ["battery-hybrid", "grid-meter", "house-load", "ev-charger"] }, "erwartet": [ { "art": "solar", "belege": ["asset", "messung"] }, { "art": "batteriespeicher", "belege": ["asset", "messung"] }, { "art": "wallbox", "belege": ["geraet"] } ] },
     { "fall": "B3 Engelhardt: BHKW über Stammdaten und Registerbild", "bestand": { "asset": ["bhkw"], "registerbild": ["bhkw"], "messung": [], "geraet": ["anlagensteuerung", "grid-meter"] }, "erwartet": [ { "art": "bhkw", "belege": ["asset", "registerbild"] } ] },
     { "fall": "B4 Registerbild gemischt", "bestand": { "asset": [], "registerbild": ["gemischt"], "messung": [], "geraet": ["anlagensteuerung"] }, "erwartet": [ { "art": "solar", "belege": ["registerbild"] }, { "art": "bhkw", "belege": ["registerbild"] } ] },
+    { "fall": "B4a Registerbild Wind", "bestand": { "asset": [], "registerbild": ["wind"], "messung": [], "geraet": ["anlagensteuerung"] }, "erwartet": [ { "art": "wind", "belege": ["registerbild"] } ] },
     { "fall": "B5 Wärmepumpe und Heizstab nur als Gerät", "bestand": { "asset": [], "registerbild": [], "messung": ["consumer"], "geraet": ["heat-pump-sgready", "heating-rod", "house-load"] }, "erwartet": [ { "art": "waermepumpe", "belege": ["geraet"] }, { "art": "heizstab", "belege": ["geraet"] } ] },
     { "fall": "B6 unbekannte Wörter tragen nichts bei", "bestand": { "asset": ["wind_turbine"], "registerbild": ["wasser"], "messung": ["grid", "charging"], "geraet": ["modbus-device", "pump", "generic-load", "sub-meter"] }, "erwartet": [] },
     { "fall": "B7 Wallbox als Wallbox-Typ und Ladepunkt nur einmal", "bestand": { "asset": [], "registerbild": [], "messung": [], "geraet": ["wallbox", "ev-charger"] }, "erwartet": [ { "art": "wallbox", "belege": ["geraet"] } ] },

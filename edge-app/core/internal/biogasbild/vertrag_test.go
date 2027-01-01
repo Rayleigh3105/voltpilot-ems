@@ -5,9 +5,6 @@ import (
 	"os"
 	"reflect"
 	"testing"
-	"time"
-
-	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/erzeugerbild"
 )
 
 // The vectors file docs/contracts/v2/biogas-bild-vectors.json is the reader's
@@ -269,35 +266,5 @@ func TestNamen(t *testing.T) {
 				t.Errorf("%s: Text mit 32 Zeichen %v, erwartet %q", n.Name, g, n.Text32.Erwartet)
 			}
 		}
-	}
-}
-
-func TestHerzschlagFolgen(t *testing.T) {
-	v := ladeVektoren(t)
-	for _, f := range v.Folgen {
-		var l Laufzeit
-		ziel := erzeugerbild.Ziel{Key: "source:wago", SourceID: "wago", DataSourceID: "ds-wago"}
-		p := &plan{auswahl: []geplant{{ziel: ziel, entityID: "e1"}}}
-		var vorher *int
-		for i, lesung := range f.Lesungen {
-			if lesung.Herzschlag == nil {
-				continue // nicht lesbar: keine Beobachtung, nichts zu rufen
-			}
-			stale, _ := l.beobachte(ziel, p, *lesung.Herzschlag, time.Unix(int64(i)*60, 0))
-			if u := erzeugerbild.HerzschlagUrteil(vorher, *lesung.Herzschlag, SchrittGrenze); lesung.Urteil == nil || u != *lesung.Urteil {
-				t.Errorf("%s Lesung %d: Urteil %q, erwartet %v", f.Name, i, u, lesung.Urteil)
-			}
-			vorher = lesung.Herzschlag
-			if got := l.stand[ziel.Key].steht; got != lesung.Steht || stale != lesung.Stale {
-				t.Errorf("%s Lesung %d: steht %d stale %v, erwartet %d %v", f.Name, i, got, stale, lesung.Steht, lesung.Stale)
-			}
-		}
-	}
-}
-
-func TestSkaliert(t *testing.T) {
-	// 534 * 0.1 darf nicht als 53.400000000000006 gesendet werden.
-	if got := skaliert(534, 0.1); got != "53.4" {
-		t.Fatalf("skaliert(534, 0.1) = %s", got)
 	}
 }
