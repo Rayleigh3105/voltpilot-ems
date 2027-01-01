@@ -361,8 +361,8 @@ public class MeasurementSelectionService {
     public static final String GERAETE_STOERUNG_AKTEUR = "system:geraete-stoerung";
 
     /**
-     * Die Messeingänge eines Wechselrichters (Strings und Anomalien): wie {@link #punkteErgaenzen}, aber auch für eine
-     * Komponente ohne jede Auswahlzeile, denn ein Wechselrichter bekommt beim Anlegen keine.
+     * Wie {@link #punkteErgaenzen}, aber auch für eine Komponente ohne jede Auswahlzeile - für Messpunkte, die nicht
+     * warten dürfen, bis eine da ist (ein Wechselrichter bekommt beim Anlegen keine).
      */
     @Transactional
     public Automatik eingaengeErgaenzen(UUID deviceId, UUID entityId, Map<String, Integer> taktJePunkt,

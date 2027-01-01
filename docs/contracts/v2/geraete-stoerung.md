@@ -64,6 +64,7 @@ Die Quelle steht in `catalog/measurement-points/sources/builtin/inverter-runtime
 Die Huawei-Punkte erhöhen den Laufzeitkatalog auf 2026.12.22.1.
 Wie bei jeder Erhöhung liefert der Server die Pläne im neuen Stand aus; eine Box mit älterem Katalog lehnt sie ab, behält ihren letzten Plan und liest die neuen Wörter erst nach dem Update der Box.
 Der Server legt Wörter nur für Geräte in den Plan, deren Familie die Box heute liest.
+Bei SunSpec zählen nur Modelle, aus denen die Box schon einen Punkt der Komponente angenommen hat.
 
 ## 8. Vektoren
 

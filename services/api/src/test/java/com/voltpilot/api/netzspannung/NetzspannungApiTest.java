@@ -60,6 +60,8 @@ class NetzspannungApiTest {
         registry.add("spring.flyway.password", POSTGRES::getPassword);
         registry.add("spring.flyway.placeholders.appDbUser", () -> "voltpilot_app");
         registry.add("spring.flyway.placeholders.appDbPassword", () -> APP_PW);
+        registry.add("spring.flyway.placeholders.adminDbPassword", () -> "netzspannung_admin_pw");
+        registry.add("voltpilot.admin-datasource.password", () -> "netzspannung_admin_pw");
         registry.add("voltpilot.security.oidc.enabled", () -> "true");
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot");
@@ -73,6 +75,7 @@ class NetzspannungApiTest {
     @Autowired NetzspannungQuellen quellen;
     @Autowired com.voltpilot.api.measurement.MeasurementSelectionService auswahl;
     @Autowired MeasurementCatalog katalog;
+    @Autowired @Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbc;
 
     private static JdbcTemplate root;
 
@@ -141,11 +144,46 @@ class NetzspannungApiTest {
     }
 
     @Test
-    void jedeAnlageVonVorDerMigrationGiltAlsBestandUndNeueNicht() {
+    void eineAbwahlVonHandBleibtNachDemNaechstenLaufStehen() {
         Welt w = welt();
+        komponente(w, "battery-hybrid", "hybrid_3p", "wr1");
+        abgleichen(w);
+        root.update("UPDATE device_measurement_selection SET enabled = FALSE, disabled_at = now(), "
+                + "changed_by = 'user:installateur' WHERE device_id = ? AND point_key = ?", w.box(), DEYE + "2-voltage");
 
-        assertThat(root.queryForObject("SELECT netzspannung_bestand FROM site WHERE id = ?", Boolean.class, w.site()))
-                .isFalse();
+        abgleichen(w);
+
+        assertThat(auswahl(w)).extracting(z -> z.split(" ")[1]).containsExactly(DEYE + "1-voltage", DEYE + "3-voltage");
+    }
+
+    @Test
+    void derAbgleichEinesKundenbereichsLaesstDieAnderenUnberuehrtUndDerTaktErreichtAlle() {
+        Welt a = welt();
+        komponente(a, "battery-hybrid", "hybrid_3p", "wr1");
+        Welt b = welt();
+        komponente(b, "battery-hybrid", "hybrid_3p", "wr1");
+
+        abgleichen(a);
+        assertThat(auswahl(a)).hasSize(3);
+        assertThat(auswahl(b)).isEmpty();
+
+        new NetzspannungLaeufer(adminJdbc, messplan).lauf();
+        assertThat(auswahl(b)).hasSize(3);
+    }
+
+    @Test
+    void amWagoZaehlerLiefertDie495DieSpannungDie494Nicht() {
+        Welt mit495 = welt();
+        wagoZaehler(mit495, "750-495");
+        Welt mit494 = welt();
+        wagoZaehler(mit494, "750-494/000-001 (5 A)");
+
+        abgleichen(mit495);
+        abgleichen(mit494);
+
+        assertThat(auswahl(mit495)).extracting(z -> z.split(" ")[1]).containsExactly("wago.pm495.karte[1].voltage_l1",
+                "wago.pm495.karte[1].voltage_l2", "wago.pm495.karte[1].voltage_l3");
+        assertThat(auswahl(mit494)).isEmpty();
     }
 
     @Test
@@ -166,12 +204,15 @@ class NetzspannungApiTest {
     @Test
     void dieRouteZeigtJePhaseWertStufeUndQuelleUndEineFehlendePhaseNieAlsNull() throws Exception {
         Welt w = welt();
-        UUID zaehler = komponente(w, "grid-meter", "shelly_em_triphase", "em1");
+        komponente(w, "grid-meter", "shelly_em_triphase", "em1");
+        komponente(w, "battery-hybrid", "hybrid_3p", "wr1");
         abgleichen(w);
         Instant jetzt = Instant.now();
         probe(w, "shelly.gen2plus.em[0].a_voltage", jetzt.minusSeconds(90), 236);
         probe(w, "shelly.gen2plus.em[0].a_voltage", jetzt.minusSeconds(30), 238.4);
         probe(w, "shelly.gen2plus.em[0].b_voltage", jetzt.minusSeconds(30), 247.2);
+        // Der Hybrid liefert auch, aber der Netzzähler geht vor.
+        probe(w, DEYE + "1-voltage", jetzt.minusSeconds(30), 229);
 
         JsonNode n = ruf(w, w.site());
 
@@ -185,7 +226,6 @@ class NetzspannungApiTest {
         assertThat(n.get("tag")).isNotEmpty();
         assertThat(n.get("tag").findValues("volt")).extracting(JsonNode::asDouble).contains(247.2)
                 .allMatch(v -> v <= 247.2);
-        assertThat(zaehler).isNotNull();
     }
 
     @Test
@@ -224,6 +264,24 @@ class NetzspannungApiTest {
         return root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, device_id, role, entity_type, "
                 + "family, edge_source_id) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", UUID.class, w.mandant(),
                 w.site(), w.box(), rolle, art, familie, quelle);
+    }
+
+    /** Eine Energiekarte als Netzzähler, wie Controller, Karte und Komponente sie führen. */
+    private void wagoZaehler(Welt w, String typ) {
+        UUID controller = root.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, "
+                + "einbau_kennzeichen, geraeteart, hersteller, typ, eingebaut_am) VALUES (?, ?, "
+                + "uems_geraet_kennzeichen(?), 'PFC200', 'controller', 'WAGO', 'PFC200 750-8212', "
+                + "date_trunc('minute', now()) - interval '2 days') RETURNING id", UUID.class, w.mandant(), w.site(),
+                w.mandant());
+        UUID karte = root.queryForObject("INSERT INTO geraet_teil (tenant_id, geraet_id, steckplatz, typ, "
+                + "eingebaut_am) VALUES (?, ?, 1, ?, date_trunc('minute', now()) - interval '2 days') RETURNING id",
+                UUID.class, w.mandant(), controller, typ);
+        root.queryForObject("WITH m AS (INSERT INTO measurement_point (tenant_id, site_id, device_id, role, "
+                + "entity_type, family, edge_source_id) VALUES (?, ?, ?, 'grid-meter', 'grid-meter', "
+                + "'registerbild_v1', 'wago1') RETURNING id) INSERT INTO geraet_komponente (tenant_id, geraet_id, "
+                + "entity_id, teil_id, gueltig_ab) SELECT ?, ?, m.id, ?, date_trunc('minute', now()) - interval "
+                + "'2 days' FROM m RETURNING entity_id", UUID.class, w.mandant(), w.site(), w.box(), w.mandant(),
+                controller, karte);
     }
 
     private void abgleichen(Welt w) {

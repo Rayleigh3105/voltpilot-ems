@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
  * <p>Nur eine Komponente, die schon eine Auswahl hat, bekommt Wörter dazu ({@link
  * MeasurementSelectionService#punkteErgaenzen}); eine Abwahl von Hand bleibt stehen, und der Plan bleibt unter der
  * weichen Grenze von 120 Werten je Minute. Bei SunSpec kennt der Server die Modelle der Box nicht (sie erkennt sie
- * selbst): es gibt nur die Wörter der Modelle, aus denen die Komponente schon Punkte im Plan hat.
+ * selbst): es gibt nur die Wörter der Modelle, aus denen die Box schon einen Punkt der Komponente angenommen hat.
  */
 @Service
 public class GeraeteStoerungAbgleich {
@@ -110,7 +110,7 @@ public class GeraeteStoerungAbgleich {
         return out;
     }
 
-    /** Die Wörter, die zu einer Komponente gehören; {@code modelle}: die SunSpec-Modelle ihrer Punkte im Plan. */
+    /** Die Wörter, die zu einer Komponente gehören; {@code modelle}: die SunSpec-Modelle, die die Box an ihr angenommen hat. */
     public static List<Wort> woerterFuer(Set<String> katalogFamilien, Set<String> modelle) {
         List<Wort> out = new ArrayList<>();
         for (Wort w : GeraeteStoerungVertrag.vertrag().woerter()) {
@@ -131,7 +131,10 @@ public class GeraeteStoerungAbgleich {
         Set<String> katalogFamilien = MeasurementCatalogFamilies.expand(Set.of(k.familie()), catalog.families());
         List<MeasurementSelectionRepository.Row> imPlan = auswahl.current(k.deviceId()).stream()
                 .filter(r -> k.entityId().equals(r.entityId())).toList();
+        // Eine Planzeile ist nur ein Wunsch: ein Modell, das das Gerät nicht hat, lehnt die Box ab, und dessen Wörter
+        // blieben für immer ungelesen ("Stand unbekannt").
         Set<String> modelle = imPlan.stream()
+                .filter(r -> r.enabled() && "applied".equals(r.applyStatus()))
                 .map(r -> SUNSPEC_MODELL.matcher(r.pointKey()))
                 .filter(Matcher::find).map(m -> m.group(1)).collect(Collectors.toSet());
         // Wie bei SunSpec: nur Motoren, deren Block die Komponente schon liest (die Anzahl nennt der Kopf des Bilds).

@@ -157,6 +157,24 @@ class GeraeteStoerungDbTest {
                 + "AND point_key = ?", Boolean.class, w.box(), FEHLER)).isFalse();
     }
 
+    /** Fehler aus dem Review der Netzspannung: Planzeilen beider SunSpec-Kodierungen dürfen die Karte nicht lahmlegen. */
+    @Test
+    void sunSpecWoerterKommenNurAusModellenDieDieBoxAngenommenHat() {
+        Welt w = welt("Woerter SunSpec", "fronius", "sunspec");
+        als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_103.phvpha", "test"));
+        als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_113.phvpha", "test"));
+
+        assertThat(abgleichen(w)).as("vor der Antwort der Box ist kein Modell belegt").isEmpty();
+
+        root.update("UPDATE device_measurement_selection SET apply_status = 'applied', applied_at = now() "
+                + "WHERE device_id = ? AND point_key = 'sunspec.model_103.phvpha'", w.box());
+        root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
+                + "apply_reason = 'driver_unavailable' WHERE device_id = ? AND point_key = 'sunspec.model_113.phvpha'",
+                w.box());
+
+        assertThat(abgleichen(w)).isNotEmpty().allMatch(p -> p.startsWith("sunspec.model_103."));
+    }
+
     /** Eine Biogas-Anlage, wie das Portal sie anlegt: Anlagensteuerung ohne Familie, ihre Box über die Datenquelle. */
     private Welt anlagensteuerung(String name) {
         UUID tenant = root.queryForObject("INSERT INTO tenant(name) VALUES (?) RETURNING id", UUID.class, name);
