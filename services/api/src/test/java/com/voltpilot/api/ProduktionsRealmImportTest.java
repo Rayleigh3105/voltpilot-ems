@@ -398,11 +398,8 @@ class ProduktionsRealmImportTest {
         GreenMail postfach = new GreenMail(ServerSetupTest.SMTP.dynamicPort());
         postfach.start();
         try {
-            int port = postfach.getSmtp().getPort();
-            org.testcontainers.Testcontainers.exposeHostPorts(port);
-            assertThat(adminPut("", JSON.writeValueAsString(Map.of("resetPasswordAllowed", true,
-                    "smtpServer", Map.of("host", "host.testcontainers.internal", "port", String.valueOf(port),
-                            "from", "anmeldung@beispiel.invalid"))))).isEqualTo(204);
+            mailversandAn(postfach);
+            assertThat(adminPut("", "{\"resetPasswordAllowed\":true}")).isEqualTo(204);
             String name = "vergessen-" + kurz();
             assertThat(kontoAnlegen(name, "Vergessenes-Passwort-" + kurz(), false)).isEqualTo(201);
 
@@ -413,12 +410,9 @@ class ProduktionsRealmImportTest {
             assertThat(vergessen.body()).as("eine Anleitung, nicht zwei").containsOnlyOnce("Geben Sie ");
             absenden(vergessen.body(), "kc-reset-password-form", Map.of("username", name), anfrage);
 
-            assertThat(postfach.waitForIncomingEmail(15_000, 1)).as("Mail mit dem Link").isTrue();
-            String mail = ((MimeMultipart) postfach.getReceivedMessages()[0].getContent())
-                    .getBodyPart(0).getContent().toString();
             Map<String, String> andererBrowser = new LinkedHashMap<>();
             HttpResponse<String> neuesPasswort = weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(
-                    URI.create(fund(mail, "(http\\S+/action-token\\S+)"))).GET(), andererBrowser), andererBrowser);
+                    linkAusMail(postfach, 1)).GET(), andererBrowser), andererBrowser);
             String passwort = "Neues-Passwort-" + kurz();
             HttpResponse<String> fertig = absenden(neuesPasswort.body(), "kc-passwd-update-form",
                     Map.of("password-new", passwort, "password-confirm", passwort), andererBrowser);
@@ -428,6 +422,48 @@ class ProduktionsRealmImportTest {
             assertThat(passwortGrant(name, passwort).statusCode()).isEqualTo(200);
         } finally {
             adminPut("", "{\"resetPasswordAllowed\":false,\"smtpServer\":{}}");
+            postfach.stop();
+        }
+    }
+
+    /**
+     * Eine Einladung sind die Schritte {@code VERIFY_EMAIL} und {@code UPDATE_PASSWORD} an ein Konto ohne
+     * Passwort. Statt Keycloaks „Führen Sie die folgende(n) Aktion(en) aus“ liest der Eingeladene, was kommt. Die
+     * Seite verspricht einen Weg, also geht ihn der Test: Knopf, Passwort, Anmeldung mit E-Mail-Adresse und Passwort.
+     */
+    @Test
+    void dieErsteSeiteDerEinladungSagtWasKommtUndHaeltEs() throws Exception {
+        GreenMail postfach = new GreenMail(ServerSetupTest.SMTP.dynamicPort());
+        postfach.start();
+        try {
+            mailversandAn(postfach);
+            String email = "einladung-" + kurz() + "@beispiel.invalid";
+            assertThat(adminPostIn("voltpilot", "/users", JSON.writeValueAsString(Map.of(
+                    "username", email, "email", email, "enabled", true, "emailVerified", false)))).isEqualTo(201);
+
+            schritteVerlangen(email, "VERIFY_EMAIL", "UPDATE_PASSWORD");
+            Map<String, String> browser = new LinkedHashMap<>();
+            String einladung = mitCookies(HttpRequest.newBuilder(linkAusMail(postfach, 1)).GET(), browser).body();
+            assertThat(karte(einladung)).isEqualTo("Willkommen bei VoltPilot Als Nächstes legen Sie Ihr Passwort "
+                    + "fest und bestätigen damit Ihre E-Mail-Adresse. Danach melden Sie sich mit beidem im Portal an. "
+                    + "Passwort festlegen");
+
+            HttpResponse<String> passwortSeite = weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(URI.create(
+                    fund(einladung, "<a class=\"vpl-submit\" href=\"([^\"]*)\""))).GET(), browser), browser);
+            String passwort = "Erstes-Passwort-" + kurz();
+            absenden(passwortSeite.body(), "kc-passwd-update-form",
+                    Map.of("password-new", passwort, "password-confirm", passwort), browser);
+            assertThat(adminGet("/users/" + kontoId(email)).path("emailVerified").asBoolean())
+                    .as("E-Mail-Adresse bestätigt").isTrue();
+            assertThat(passwortGrant(email, passwort).statusCode()).as("Anmeldung mit beidem").isEqualTo(200);
+
+            schritteVerlangen(email, "UPDATE_PASSWORD");
+            String nurPasswort = mitCookies(HttpRequest.newBuilder(linkAusMail(postfach, 2)).GET(),
+                    new LinkedHashMap<>()).body();
+            assertThat(karte(nurPasswort)).as("ein Link ohne Einladung nennt seinen Schritt")
+                    .isEqualTo("Ihr VoltPilot-Konto Als Nächstes: Passwort aktualisieren Weiter");
+        } finally {
+            adminPut("", "{\"smtpServer\":{}}");
             postfach.stop();
         }
     }
@@ -773,6 +809,36 @@ class ProduktionsRealmImportTest {
             antwort = mitCookies(HttpRequest.newBuilder(URI.create(ziel)).GET(), cookies);
         }
         return antwort;
+    }
+
+    /** Lässt den Realm seine Mails an {@code postfach} schicken. */
+    private void mailversandAn(GreenMail postfach) throws Exception {
+        int port = postfach.getSmtp().getPort();
+        org.testcontainers.Testcontainers.exposeHostPorts(port);
+        assertThat(adminPut("", JSON.writeValueAsString(Map.of("smtpServer", Map.of(
+                "host", "host.testcontainers.internal", "port", String.valueOf(port),
+                "from", "anmeldung@beispiel.invalid"))))).isEqualTo(204);
+    }
+
+    /** Der Link der {@code nr}-ten Mail im Postfach, gezählt ab 1. */
+    private static URI linkAusMail(GreenMail postfach, int nr) throws Exception {
+        assertThat(postfach.waitForIncomingEmail(15_000, nr)).as("Mail mit dem Link").isTrue();
+        String mail = ((MimeMultipart) postfach.getReceivedMessages()[nr - 1].getContent())
+                .getBodyPart(0).getContent().toString();
+        return URI.create(fund(mail, "(http\\S+/action-token\\S+)"));
+    }
+
+    /** Schickt dem Konto eine Mail, deren Link es durch {@code schritte} und zurück ins Portal führt. */
+    private void schritteVerlangen(String name, String... schritte) throws Exception {
+        assertThat(adminPut("/users/" + kontoId(name) + "/execute-actions-email?" + formular(Map.of(
+                "client_id", "voltpilot-frontend", "redirect_uri", ORIGIN + "/")),
+                JSON.writeValueAsString(schritte))).isEqualTo(204);
+    }
+
+    /** Der Text der Karte, wie ein Mensch ihn liest: ohne Auszeichnung, Zeilenumbrüche als Leerzeichen. */
+    private static String karte(String seite) {
+        return fund(seite.replaceAll("(?s)<!--.*?-->", ""), "(?s)<div class=\"vpl-card\">(.*?)<div class=\"vpl-onetile\"")
+                .replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").strip();
     }
 
     /** Schickt das Formular {@code id} der Seite ab und folgt den Weiterleitungen. */
