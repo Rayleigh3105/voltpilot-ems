@@ -359,6 +359,11 @@ voltpilot:
     enabled: ${VOLTPILOT_PV_BEFUND_ENABLED:true}
     interval-ms: ${VOLTPILOT_PV_BEFUND_INTERVAL_MS:300000}
     initial-delay-ms: ${VOLTPILOT_PV_BEFUND_INITIAL_DELAY_MS:90000}
+  # Netzspannung je Phase (com.voltpilot.api.netzspannung). Anlagen von vor der Einführung schaltet erst
+  # bestand-einschalten auf ausdrücklichen Wunsch ein.
+  netzspannung:
+    enabled: ${VOLTPILOT_NETZSPANNUNG_ENABLED:true}
+    bestand-einschalten: ${VOLTPILOT_NETZSPANNUNG_BESTAND:false}
   # Strings und Anomalien (com.voltpilot.api.strings): je Kundenbereich der Industrie mit dem Modul alle 5 Minuten die
   # Messeingaenge in den Messplan legen und bewerten. `enabled` ist der Not-Aus; Vorgabe AN, im Testlauf AUS.
   strings:

@@ -4946,6 +4946,45 @@ paths:
         "403": { description: Recht `anlage.verwalten` fehlt. }
         "404": { description: Site not found for this tenant. }
         "409": { description: Direktvermarktung - es gibt keinen festen Satz (German message). }
+  /api/v1/sites/{siteId}/netzspannung:
+    get:
+      tags: [sites]
+      summary: "Netzspannung je Phase mit Quelle, Alter und höchster Spannung heute."
+      description: >
+        Vertrag docs/contracts/netzspannung-v1.md, Grenzen in
+        netzspannung-vectors.json. Ohne passende Messwerte ist `quelle` null und
+        die Listen sind leer; eine Phase ohne Messung hat `volt: null`, nie 0.
+        RLS-scoped (foreign site 404).
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Der Stand der Netzspannung.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quelle, phasen, tag]
+                properties:
+                  quelle: { type: string, nullable: true, enum: [netzzaehler, hybrid, solar, null] }
+                  phasen:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        phase: { type: string, enum: [L1, L2, L3] }
+                        volt: { type: number, nullable: true }
+                        zeit: { type: string, format: date-time, nullable: true }
+                        stufe: { type: string, nullable: true, enum: [sehr_niedrig, niedrig, normal, hoch, sehr_hoch, null] }
+                  tag:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        zeit: { type: string, format: date-time }
+                        volt: { type: number }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Site not found for this tenant. }
   /api/v1/sites/{siteId}/ausstattung:
     get:
       tags: [sites]

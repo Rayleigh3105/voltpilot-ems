@@ -44,6 +44,8 @@ import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
 import type { AnlageAusstattung } from '../ausstattung';
 import { ausstattungApi } from '../ausstattungApi';
+import { NetzspannungBlatt } from '../components/NetzspannungBlatt';
+import { useNetzspannung } from '../useNetzspannung';
 import { AUSSTATTUNG_FRAGE, ausstattungFolgeText, ausstattungZeile } from '../ausstattungWahl';
 import { AusstattungBlatt } from '../components/AusstattungBlatt';
 import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt';
@@ -132,6 +134,7 @@ type BlattArt =
   | { art: 'loeschen' }
   // Konzept Anlagenarten P5: „Was gehört zu Ihrer Anlage?“ - dieselbe Auswahl wie im Assistenten.
   | { art: 'ausstattung' }
+  | { art: 'netzspannung' }
   // UEMS EZ-10: Stammdaten Netz und Vermarktung einer Anlage mit Anlagensteuerung.
   | { art: 'netzbetreiber' }
   | { art: 'direktvermarkter' }
@@ -315,6 +318,7 @@ export function TechnikSection({
     };
   }, [site.id, ausstattungKey]);
 
+  const netzspannung = useNetzspannung(site.id);
   const siteDevices = useMemo(() => devices.filter((d) => d.siteId === site.id), [devices, site.id]);
   const anchored = useSettingsAnchor();
   // UEMS AP-02 IP-8 (T6a, W4): das Objekt „Standort“ der Anlage. Ohne eines bleibt
@@ -708,6 +712,16 @@ export function TechnikSection({
             stumm
             onClick={() => oeffne({ art: 'stammdaten', nur: 'netzanschluss' })}
           />
+          {netzspannung && (
+            <Zeile
+              icon="activity"
+              kat="grid"
+              label="Netzspannung"
+              wert={netzspannung.bild.werte}
+              sub={netzspannung.bild.kurz}
+              onClick={() => oeffne({ art: 'netzspannung' })}
+            />
+          )}
           {/* vp-standort-konzept §6.1 (B1/B3/B6, E3): ein vollständiger Standort (Adresse UND Lage)
               bekommt EINE Zeile mit Adresse und kleiner Karte statt des Standort-Objekts und der
               getrennten Zeile "Standort auf der Karte" - B1 nennt das ausdrücklich den Fall einer
@@ -954,6 +968,13 @@ export function TechnikSection({
             }}
           />
         )}
+        {blattInhalt?.art === 'netzspannung' && netzspannung && (
+          <NetzspannungBlatt
+            stand={netzspannung.stand}
+            bild={netzspannung.bild}
+            solar={ausstattung?.arten?.includes('solar') ?? false}
+          />
+        )}
         {blattInhalt?.art === 'einstellung' && (
           <div className="vp-einst-blatt">
             {/* Review 2 zu PR #2067, Punkt 3 (§6.13): Strompreis zeigt im ersten Blick weder die
@@ -1178,6 +1199,8 @@ function blattTitel(b: BlattArt | null, standortZeile: string): string {
       return 'Anlage löschen';
     case 'ausstattung':
       return AUSSTATTUNG_FRAGE;
+    case 'netzspannung':
+      return 'Netzspannung';
     case 'netzbetreiber':
       return 'Netzbetreiber';
     case 'direktvermarkter':

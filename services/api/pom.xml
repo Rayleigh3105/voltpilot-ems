@@ -575,6 +575,7 @@
                         <voltpilot.pv-befund.enabled>false</voltpilot.pv-befund.enabled>
                         <!-- Strings und Anomalien (com.voltpilot.api.strings.StringLaeufer): ebenso. -->
                         <voltpilot.strings.enabled>false</voltpilot.strings.enabled>
+                        <voltpilot.netzspannung.enabled>false</voltpilot.netzspannung.enabled>
                         <voltpilot.biogas-befund.enabled>false</voltpilot.biogas-befund.enabled>
                         <!-- „Live zuerst“: der LageLaeufer-Takt (com.voltpilot.api.lage.LageLaeufer) - dieselbe
                              @Scheduled-Falle, im Testlauf aus, in PRODUKTION an (application.yml,

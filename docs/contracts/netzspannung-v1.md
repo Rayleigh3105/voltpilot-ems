@@ -1,0 +1,26 @@
+# Netzspannung je Phase (v1)
+
+`GET /api/v1/sites/{siteId}/netzspannung` liefert die Spannung der drei Phasen einer Anlage aus den Messwerten der Box.
+Die Grenzen stehen im [Vektor](netzspannung-vectors.json); API (`NetzspannungRegeln`) und Portal (`netzspannung.ts`) prüfen sich daran und werden gemeinsam geändert.
+
+## Quelle
+
+Je Anlage gilt die beste Stufe, für die Werte vorliegen.
+
+| `quelle` | Gerät | Messpunkte |
+|---|---|---|
+| `netzzaehler` | eigener Netzzähler: Shelly Pro 3EM, SunSpec-Zähler, WAGO-Energiekarte 750-495 (bei der 750-494 ist die Skala der Spannung im Katalog unbelegt) | `em[*].{a,b,c}_voltage`, `model_203/213`, `karte[n].voltage_l1..3` |
+| `hybrid` | Netzseite des Hybrid-Wechselrichters: Deye `hybrid_3p`, SunSpec | `grid.grid-l1..3-voltage`, `model_103/113` |
+| `solar` | Solar-Wechselrichter: SunSpec, Deye `hybrid_3p` | wie `hybrid` |
+
+Ein Netzzähler, der aus den Werten des Wechselrichters zusammengesetzt ist, zählt nicht als eigener Zähler.
+
+## Regeln
+
+- Bewertet wird der auf ganze Volt gerundete Wert, also die Zahl, die im Portal steht.
+- 0 V, negative Werte und Werte über 500 V sind keine Messung: die Phase fehlt, sie wird nie als 0 V gezeigt.
+- Werte, die älter als 15 Minuten sind, zeigt das Portal mit ihrem Alter und ohne Ampel.
+- Die Cloud schaltet nur die Punkte der besten Stufe ein, nur lesend, mit 60 s Takt und unter der weichen Grenze von 120 Werten je Minute.
+  Bei SunSpec sind es je Phase beide Kodierungen (`model_10x` und `11x`, `20x` und `21x`); die Box liest nur das Modell, das das Gerät hat.
+- Eine Abwahl von Hand bleibt stehen.
+- Anlagen, die es vor der Einführung gab (`site.netzspannung_bestand`), werden erst mit `VOLTPILOT_NETZSPANNUNG_BESTAND=true` eingeschaltet.

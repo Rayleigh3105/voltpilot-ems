@@ -25,6 +25,7 @@ flowchart LR
 | Vorsprung mit Bestand je Anlage (api → Optimierer, Vorsprung-Budget NS-2 A) | [Vertrag](steuerung-vorsprung-v1.md), Tabelle `steuerung_vorsprung` |
 | Einspeisevergütung je eingespeister kWh: Angabe des Kunden über dem EEG-Satzplan (Optimierer, Erlöse, Karte im Portal) | [Vektoren](einspeiseverguetung-vectors.json), Spalte `site.einspeiseverguetung_ct_kwh`, Route `/api/v1/sites/{siteId}/einspeiseverguetung` |
 | Ausstattung einer Anlage: „Was gehört zu Ihrer Anlage?“ – Arten mit Eigenschaften, Angabe, Ableitung für den Bestand, Fähigkeiten (API und Portal) | [Vertrag](anlage-ausstattung-v1.md), [Vektoren](anlage-ausstattung-vectors.json), Spalten `site.ausstattung`/`site.ausstattung_angegeben_am`, Route `/api/v1/sites/{siteId}/ausstattung` |
+| Netzspannung je Phase: Quelle je Anlage, Messpunkte, Grenzen der Ampel, Alter und fehlende Phase (API und Portal) | [Vertrag](netzspannung-v1.md), [Vektoren](netzspannung-vectors.json), Spalte `site.netzspannung_bestand`, Route `/api/v1/sites/{siteId}/netzspannung` |
 | Provisioning | [Hello-/Config-Vertrag](mqtt-provisioning.schema.json) |
 | Kennung einer Box (`edge-` + Prüfzeichen; Box, API und Portal) | [Vektoren](edge-ref-vectors.json) |
 | v2: Entitäten, Flows, Verbraucher und Messpunkte | [v2-Übersicht](v2/README.md) |

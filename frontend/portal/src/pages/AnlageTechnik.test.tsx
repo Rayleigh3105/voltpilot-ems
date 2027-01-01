@@ -20,6 +20,7 @@ import { setSelbstauskunft } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { buettner, buettnerNv } from '../test/anlagensteuerungFixtures';
 import { ausstattungApi } from '../ausstattungApi';
+import { netzspannungApi } from '../netzspannungApi';
 import { ausstattungStand, mockAusstattung } from '../test/ausstattungFixtures';
 
 // Leaflet (pulled in via LocationMap) needs real layout that jsdom lacks -
@@ -1721,5 +1722,63 @@ describe('Einstellungen · Ausstattung (Konzept Anlagenarten P5)', () => {
     restore();
     m.ausstattung.mockRestore();
     m.angeben.mockRestore();
+  });
+});
+
+/** Absicht aus dem Auftrag: Zeile unter „Angaben“ mit Blatt; ohne passendes Gerät keine Zeile; der Solar-Satz nur bei Solar. */
+describe('Netzspannung unter Angaben', () => {
+  const messung = () => {
+    const zeit = new Date(Date.now() - 25_000).toISOString();
+    return {
+      quelle: 'netzzaehler' as const,
+      phasen: [238, 247, 240].map((volt, i) => ({
+        phase: (['L1', 'L2', 'L3'] as const)[i], volt, zeit, stufe: volt > 242 ? ('hoch' as const) : ('normal' as const),
+      })),
+      tag: [{ zeit, volt: 247 }],
+    };
+  };
+
+  it('steht nach „Netzanschluss“ und öffnet das Blatt mit Ampel, Quelle und Solar-Satz', async () => {
+    const m = vi.spyOn(netzspannungApi, 'netzspannung').mockResolvedValue(messung());
+    const a = mockAusstattung(ausstattungStand(['solar']));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Netzspannung')).toHaveTextContent('238 · 247 · 240 V'));
+    expect(zeile('Netzspannung')).toHaveTextContent('L2 ist hoch');
+    expect(zeile('Netzanschluss').compareDocumentPosition(zeile('Netzspannung')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const dialog = await blatt('Netzspannung');
+    expect(dialog).toHaveTextContent('am Hausanschluss');
+    expect(dialog).toHaveTextContent('Mittags hebt Solarstrom oft die Spannung im Ortsnetz.');
+    expect(within(dialog).getByText('Höchste Phase heute')).toBeInTheDocument();
+    expect(dialog.textContent).not.toMatch(/steuer|optimier/i);
+    restore();
+    m.mockRestore();
+    a.ausstattung.mockRestore();
+    a.angeben.mockRestore();
+  });
+
+  it('ohne Solar kein Solar-Satz', async () => {
+    const m = vi.spyOn(netzspannungApi, 'netzspannung').mockResolvedValue(messung());
+    const a = mockAusstattung(ausstattungStand(['nur_verbrauch']));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Netzspannung')).toBeInTheDocument());
+    await waitFor(() => expect(zeile('Ausstattung')).toBeInTheDocument());
+    const dialog = await blatt('Netzspannung');
+    expect(dialog).not.toHaveTextContent('Solarstrom');
+    restore();
+    m.mockRestore();
+    a.ausstattung.mockRestore();
+    a.angeben.mockRestore();
+  });
+
+  it('ohne Messwerte oder bei gescheitertem Abruf gibt es keine Zeile', async () => {
+    for (const antwort of [() => Promise.resolve({ quelle: null, phasen: [], tag: [] }), () => Promise.reject(new Error('weg'))]) {
+      const m = vi.spyOn(netzspannungApi, 'netzspannung').mockImplementation(antwort);
+      const { restore } = await renderEinstellungen();
+      expect(m).toHaveBeenCalled();
+      expect(screen.queryByText('Netzspannung')).toBeNull();
+      restore();
+      cleanup();
+      m.mockRestore();
+    }
   });
 });

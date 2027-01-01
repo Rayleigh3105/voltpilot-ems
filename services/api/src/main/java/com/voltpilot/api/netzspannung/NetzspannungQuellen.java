@@ -1,0 +1,71 @@
+package com.voltpilot.api.netzspannung;
+
+import com.voltpilot.api.entities.EinmalAuftragZiel;
+import com.voltpilot.api.measurement.MeasurementSelectionRepository;
+import com.voltpilot.api.netzspannung.NetzspannungRegeln.Punkte;
+import com.voltpilot.api.netzspannung.NetzspannungRegeln.Quelle;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Welche Komponenten einer Anlage die Netzspannung liefern können, die beste Quelle zuerst. */
+@Component
+class NetzspannungQuellen {
+
+    private static final Pattern KARTE_495 = Pattern.compile("750-495(?!\\d)");
+
+    /** {@code deviceId}: die Box, die die Komponente heute liest. */
+    record Lieferant(Quelle quelle, UUID entityId, UUID deviceId, Punkte punkte) {}
+
+    private final NetzspannungRepository repo;
+    private final EinmalAuftragZiel ziel;
+    private final MeasurementSelectionRepository selections;
+
+    NetzspannungQuellen(NetzspannungRepository repo, EinmalAuftragZiel ziel,
+            MeasurementSelectionRepository selections) {
+        this.repo = repo;
+        this.ziel = ziel;
+        this.selections = selections;
+    }
+
+    List<Lieferant> der(UUID siteId) {
+        List<Lieferant> out = new ArrayList<>();
+        for (NetzspannungRepository.Komponente k : repo.komponenten(siteId)) {
+            Quelle quelle = switch (k.art()) {
+                case "grid-meter" -> Quelle.NETZZAEHLER;
+                case "battery-hybrid" -> Quelle.HYBRID;
+                default -> Quelle.SOLAR;
+            };
+            if (quelle == Quelle.NETZZAEHLER && k.zusammengesetzt()) {
+                continue;
+            }
+            UUID box;
+            try {
+                box = ziel.komponente(siteId, k.entityId()).id();
+            } catch (ResponseStatusException e) {
+                continue; // Gerade liest keine Box die Quelle (Übergabe, keine führende Box).
+            }
+            Punkte punkte = punkte(quelle, box, k.entityId());
+            if (punkte != null) {
+                out.add(new Lieferant(quelle, k.entityId(), box, punkte));
+            }
+        }
+        out.sort(Comparator.comparing(Lieferant::quelle));
+        return out;
+    }
+
+    private Punkte punkte(Quelle quelle, UUID box, UUID entityId) {
+        if (quelle == Quelle.NETZZAEHLER) {
+            var karte = selections.wagoKarte(entityId);
+            if (karte != null) {
+                boolean pm495 = karte.typ() != null && KARTE_495.matcher(karte.typ()).find();
+                return pm495 ? NetzspannungRegeln.wago495(karte.index()) : null;
+            }
+        }
+        return NetzspannungRegeln.punkte(quelle, selections.availableFamilies(box, entityId));
+    }
+}

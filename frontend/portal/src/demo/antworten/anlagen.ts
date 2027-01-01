@@ -11,7 +11,8 @@ import {
 } from '../modell';
 import { LESER_RECHTE, VERWALTER_RECHTE } from '../rechte';
 import { standorte as demoStandorte, type DemoStandort, type Welt } from '../welten';
-import { heute, plusTage, vorMinuten } from '../zeit';
+import { heute, iso, mitternacht, plusTage, vorMinuten } from '../zeit';
+import type { Netzspannung } from '../../netzspannung';
 
 export const boxId = (a: Anlage) => `${a.id}-box`;
 export const STANDORT_ID = 'demo-standort';
@@ -267,6 +268,29 @@ const ARBEITSWEISEN: readonly [string, string][] = [
   ['atypische-netznutzung', 'Atypische Netznutzung'], ['lastmanagement', 'Ladepark-Lastmanagement'],
 ];
 
+/** Solarstrom hebt mittags die Spannung; L2 liegt am höchsten und wird dann „hoch“. */
+function netzspannung(a: Anlage): Netzspannung {
+  if (!a.pvKwp) return { quelle: null, phasen: [], tag: [] };
+  const beginn = mitternacht(heute());
+  const ende = Date.now() - (a.stillSeitMin ?? 0.4) * 60_000;
+  const volt = (ms: number, phase: number) => {
+    const stunde = (ms - beginn) / 3_600_000;
+    const sonne = Math.max(0, Math.sin(((stunde - 6) / 14) * Math.PI));
+    return Math.round((231 + 10 * sonne + [0, 6, 1][phase] + Math.sin(stunde * 2.7 + phase) * 0.8) * 10) / 10;
+  };
+  const tag: Netzspannung['tag'] = [];
+  for (let ms = beginn; ms <= ende; ms += 15 * 60_000) tag.push({ zeit: iso(ms), volt: Math.max(volt(ms, 0), volt(ms, 1), volt(ms, 2)) });
+  return {
+    quelle: a.lastKw && (a.wallboxKw || a.lastArt === 'gewerbe') ? 'netzzaehler' : a.akkuKwh ? 'hybrid' : 'solar',
+    phasen: (['L1', 'L2', 'L3'] as const).map((phase, i) => {
+      const v = volt(ende, i);
+      const ganz = Math.round(v);
+      return { phase, volt: v, zeit: iso(ende), stufe: ganz > 253 ? 'sehr_hoch' : ganz > 242 ? 'hoch' : 'normal' };
+    }),
+    tag,
+  };
+}
+
 export function registriereAnlagen(w: Welt): void {
   const eine = (id: string) => w.anlagen.find((a) => a.id === id);
   const je = (pfad: string, antwort: (a: Anlage) => unknown) =>
@@ -297,6 +321,7 @@ export function registriereAnlagen(w: Welt): void {
     arten: a.arten, quelle: 'angabe', angabe: { arten: a.arten, angegebenAm: START }, abgeleitet: [],
     faehigkeiten: ausstattungFaehigkeiten(a.arten),
   }));
+  je('/netzspannung', netzspannung);
   je('/profile', (a): SiteUsageProfile => {
     const art = a.lastArt === 'haus' && a.lastKw ? 'private' : a.lastKw ? 'commercial' : 'producer';
     return {

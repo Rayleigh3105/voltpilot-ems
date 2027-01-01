@@ -1,0 +1,23 @@
+{
+  "grenzen_v": { "sehr_niedrig_unter": 207, "niedrig_unter": 218, "normal_bis": 242, "hoch_bis": 253 },
+  "plausibel_bis_v": 500,
+  "frisch_s": 900,
+  "stufen": [
+    { "volt": 180, "stufe": "sehr_niedrig" },
+    { "volt": 206.4, "stufe": "sehr_niedrig" },
+    { "volt": 206.5, "stufe": "niedrig" },
+    { "volt": 207, "stufe": "niedrig" },
+    { "volt": 217.4, "stufe": "niedrig" },
+    { "volt": 218, "stufe": "normal" },
+    { "volt": 230, "stufe": "normal" },
+    { "volt": 242.4, "stufe": "normal" },
+    { "volt": 242.5, "stufe": "hoch" },
+    { "volt": 253.4, "stufe": "hoch" },
+    { "volt": 253.5, "stufe": "sehr_hoch" },
+    { "volt": 270, "stufe": "sehr_hoch" },
+    { "volt": 0, "stufe": null },
+    { "volt": -1, "stufe": null },
+    { "volt": 6553.5, "stufe": null },
+    { "volt": null, "stufe": null }
+  ]
+}
