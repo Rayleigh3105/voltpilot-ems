@@ -4,7 +4,7 @@ import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { KennungFeld } from '../components/KennungFeld';
 import { BoxUnterseite } from '../components/KoppelKachel';
-import { DEVICE_ID_TAKEN_MSG, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
+import { DEVICE_ID_LIMIT_MSG, DEVICE_ID_TAKEN_MSG, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
 import { ApiError, neueAnfrageKennung, type Device } from '../api';
 import { api } from '../apiVoll';
 import { kennungSendbar, pruefeKennung } from '../edgeRef';
@@ -357,6 +357,8 @@ function AndereKennung({
       } else if (e instanceof ApiError && e.status === 409) {
         const grund = e.body && typeof e.body === 'object' ? (e.body as { grund?: unknown }).grund : null;
         setFehler(grund === 'box_hat_sich_gemeldet' ? WEG.andereKennungGemeldetFehler : DEVICE_ID_TAKEN_MSG);
+      } else if (e instanceof ApiError && e.status === 429) {
+        setFehler(DEVICE_ID_LIMIT_MSG);
       } else {
         setFehler('Das hat gerade nicht geklappt. Bitte versuchen Sie es noch einmal.');
       }

@@ -65,9 +65,16 @@ export const DEVICE_ID_FIELD = {
 export const DEVICE_ID_UNKNOWN_MSG =
   'Diese Kennung kennen wir nicht. Bitte vergleichen Sie sie Zeichen für Zeichen mit dem Aufdruck unten auf Ihrer Box - schon ein Tippfehler verhindert die Verbindung.';
 
-/** 409: die Kennung gehört schon einem anderen Konto. */
+/**
+ * 409 `kennung_nicht_verbindbar`: unbekannt ODER einem anderen Konto zugeordnet. Der Server sagt
+ * bewusst nicht, was von beidem gilt - der Satz darf es auch nicht behaupten.
+ */
 export const DEVICE_ID_TAKEN_MSG =
-  'Diese Box ist bereits mit einem anderen Konto verbunden. Bitte prüfen Sie die Kennung - oder kontaktieren Sie unseren Support.';
+  'Diese Kennung können wir nicht verbinden. Bitte vergleichen Sie sie mit dem Aufdruck auf Ihrer Box. Stimmt sie, wenden Sie sich an unseren Support.';
+
+/** 429: zu viele abgelehnte Kennungen aus diesem Konto oder von dieser Adresse. */
+export const DEVICE_ID_LIMIT_MSG =
+  'Zu viele Versuche. Bitte warten Sie eine Stunde oder wenden Sie sich an unseren Support.';
 
 export { parseDecimal } from './zahl';
 

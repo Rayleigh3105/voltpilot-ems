@@ -107,6 +107,31 @@ public class SlidingWindowRateLimiter {
     }
 
     /**
+     * Gives back the newest attempt of {@code clientKey}, for callers that only count
+     * failures: they acquire first and return the slot when the attempt did not fail.
+     */
+    synchronized void zurueck(String clientKey) {
+        Deque<Instant> client = perClient.get(clientKey);
+        Instant newest = client == null ? null : client.pollLast();
+        if (newest != null) {
+            global.removeLastOccurrence(newest);
+        }
+    }
+
+    /** Whether {@code clientKey} has no attempt left right now. */
+    synchronized boolean ausgeschoepft(String clientKey) {
+        if (!enabled) {
+            return false;
+        }
+        Deque<Instant> client = perClient.get(clientKey);
+        if (client == null) {
+            return false;
+        }
+        prune(client, clock.instant().minus(window));
+        return client.size() >= perClientMax;
+    }
+
+    /**
      * The bucket key for a request: the {@code trustedProxies}-from-the-right
      * entry of the proxy chain (X-Forwarded-For hops + the socket address). Only
      * the rightmost entries were appended by our own proxies; anything further

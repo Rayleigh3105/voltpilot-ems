@@ -598,6 +598,15 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(screen.getByLabelText('Kennung')).toHaveFocus();
   });
 
+  // Audit-Fund BOX-2: nach zu vielen abgelehnten Kennungen nennt das Feld Wartezeit und Support.
+  it('names the wait and the support on the claim limit (429)', async () => {
+    vi.spyOn(api, 'createSite').mockResolvedValue(site);
+    vi.spyOn(api, 'claimDevice').mockRejectedValue(new ApiError(429, 'zu viele'));
+    render(<AnlageFlow sites={[]} wirt="dialog" onDone={() => {}} />);
+    await bisSchritt3('versuchen');
+    expect(await screen.findByText(/Zu viele Versuche\. Bitte warten Sie eine Stunde .* Support/)).toBeInTheDocument();
+  });
+
   // B4 (Anlage-Flow a1): ein Tippfehler in der Kennung wird nie gesendet - früher legte der
   // Server „edge-k7m2xq1" („1" statt „l") als Gerät an, das sich nie meldete.
   it('sends no Kennung with a typo - the field says why, nothing is claimed', async () => {

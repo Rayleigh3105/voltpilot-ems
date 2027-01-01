@@ -15,7 +15,7 @@ import { WlanEinrichten } from '../boxweg/WlanEinrichten';
 import { KoppelBand } from './KoppelBand';
 import { kennungWieGedruckt, vergissKoppelRef } from '../koppelLink';
 import { bandText, SCHRITT_BOX } from '../koppelTexte';
-import { DEVICE_ID_FIELD, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
+import { DEVICE_ID_FIELD, DEVICE_ID_LIMIT_MSG, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
 import { VpPicker } from './VpPicker';
 import { StandortZuerst } from './StandortZuerst';
 import { AnlageStep, type OrtDerAnlage } from './AnlageSchritt';
@@ -376,7 +376,7 @@ export function AnlageFlow({
  * verbunden. Danach steht das ehrliche Ergebnis (Konzept vp-qr-einstieg, QE-4 A, M8/M9): „wartet auf das
  * erste Lebenszeichen“ mit Prüfliste oder „Ihre Box ist online“; weiter geht es von dort, ohne Warten.
  * Kam die Kennung aus dem QR-Code (`ausQr`), sagt der Schritt das (M6), vergisst sie nach dem Verbinden
- * und behält sie bei „später verbinden“ bis morgen (QE-3 B). Gehört die Box einem anderen Konto, steht
+ * und behält sie bei „später verbinden“ bis morgen (QE-3 B). Ist die Kennung nicht verbindbar (409), steht
  * eine eigene Seite statt einer roten Zeile (M11, QE-5 A).
  */
 function GeraetStep({
@@ -455,7 +455,9 @@ function GeraetStep({
       setErr(
         e instanceof ApiError && e.status === 422
           ? DEVICE_ID_UNKNOWN_MSG
-          : 'Das Verbinden hat gerade nicht geklappt. Bitte versuchen Sie es noch einmal.',
+          : e instanceof ApiError && e.status === 429
+            ? DEVICE_ID_LIMIT_MSG
+            : 'Das Verbinden hat gerade nicht geklappt. Bitte versuchen Sie es noch einmal.',
       );
       inputRef.current?.focus();
     } finally {

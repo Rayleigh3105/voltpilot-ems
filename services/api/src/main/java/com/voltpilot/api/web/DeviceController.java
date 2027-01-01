@@ -108,6 +108,22 @@ public class DeviceController {
         this.anfrageKennungen = kennungen;
     }
 
+    private ClaimVersuchsGrenze versuchsGrenze;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void versuchsGrenze(ClaimVersuchsGrenze grenze) {
+        this.versuchsGrenze = grenze;
+    }
+
+    /**
+     * Eine Antwort für „unbekannt“ und „gehört einem anderen Konto“: die Route darf nicht verraten,
+     * welches von beidem gilt, und muss dem richtigen Kunden trotzdem den Weg zum Support nennen.
+     */
+    static final String CODE_NICHT_VERBINDBAR = "kennung_nicht_verbindbar";
+
+    static final String NICHT_VERBINDBAR = "Diese Kennung können wir nicht verbinden. Bitte vergleichen "
+            + "Sie sie mit dem Aufdruck auf Ihrer Box. Stimmt sie, wenden Sie sich an unseren Support.";
+
     /** UEMS AP-15 §5.5: eine abgemeldete Mitglieds-Box scheidet aus der Gemeinsamen Steuerung aus. */
     private com.voltpilot.api.uems.GemeinsameSteuerungAusscheiden verbundAusscheiden;
 
@@ -176,7 +192,8 @@ public class DeviceController {
     public ResponseEntity<?> claim(@Valid @RequestBody DeviceClaimRequest request,
             org.springframework.security.core.Authentication auth,
             @org.springframework.web.bind.annotation.RequestHeader(value = AnfrageKennungen.KOPF,
-                    required = false) String anfrageKopf) {
+                    required = false) String anfrageKopf,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         UUID tenantId = TenantContext.get();
         if (tenantId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tenant in token");
@@ -195,7 +212,7 @@ public class DeviceController {
                 return AnfrageKennungen.antwort(gemerkt.get());
             }
         }
-        ResponseEntity<DeviceDto> antwort = verbinden(request, auth, tenantId);
+        ResponseEntity<DeviceDto> antwort = verbinden(request, auth, tenantId, httpRequest);
         if (kennung != null) {
             anfrageKennungen.merken(ROUTE_VERBINDEN, kennung, fingerabdruck,
                     HttpStatus.valueOf(antwort.getStatusCode().value()), antwort.getBody());
@@ -204,7 +221,8 @@ public class DeviceController {
     }
 
     private ResponseEntity<DeviceDto> verbinden(DeviceClaimRequest request,
-            org.springframework.security.core.Authentication auth, UUID tenantId) {
+            org.springframework.security.core.Authentication auth, UUID tenantId,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         // The target site must belong to the caller's tenant (RLS-checked).
         if (!geltungsbereich.siteVisible(request.siteId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
@@ -213,19 +231,51 @@ public class DeviceController {
         rechte.pruefen("geraet.einrichten", RechtZiel.ANLAGE, request.siteId(),
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found"));
         String externalRef = canonicalExternalRef(request.externalRef());
+        // Idempotent within the tenant: re-entering a device the account already
+        // connected (wizard restart, double submit) returns that device instead
+        // of a conflict. RLS scopes the lookup, so a hit is always the caller's own.
+        // Before the attempt limit: the own box answers even when the budget is spent.
+        Optional<DeviceDto> existing = devices.findByExternalRef(externalRef);
+        if (existing.isPresent()) {
+            return ResponseEntity.ok(existing.get());
+        }
+        ClaimVersuchsGrenze.Versuch versuch = versuchsGrenze.beginnen(tenantId, httpRequest);
+        boolean abgelehnt = false;
+        try {
+            return neuVerbinden(request, auth, tenantId, externalRef);
+        } catch (KennungAbgelehnt e) {
+            abgelehnt = true;
+            versuch.fehlgeschlagen();
+            throw e;
+        } finally {
+            if (!abgelehnt) {
+                versuch.zurueckgeben();
+            }
+        }
+    }
+
+    /** Eine Ablehnung, die an der Kennung liegt - nur sie zählt als Fehlversuch. */
+    private static class KennungAbgelehnt extends ResponseStatusException {
+        KennungAbgelehnt(HttpStatus status, String satz) {
+            super(status, satz);
+        }
+    }
+
+    /** Unbekannt oder vergeben - die Antwort ist in beiden Fällen dieselbe. */
+    private static final class NichtVerbindbar extends KennungAbgelehnt {
+        NichtVerbindbar() {
+            super(HttpStatus.CONFLICT, NICHT_VERBINDBAR);
+        }
+    }
+
+    private ResponseEntity<DeviceDto> neuVerbinden(DeviceClaimRequest request,
+            org.springframework.security.core.Authentication auth, UUID tenantId, String externalRef) {
         // Topic-safety gate (defense in depth, same rule as the enrollment
         // path): the ref is interpolated into the retained MQTT provisioning
         // topic, so '/', '+', '#' and over-long refs must never get that far -
         // reject them here instead of storing a device the broker cannot serve.
         if (!ProvisioningTopics.isValidRef(externalRef)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Geräte-ID.");
-        }
-        // Idempotent within the tenant: re-entering a device the account already
-        // connected (wizard restart, double submit) returns that device instead
-        // of a conflict. RLS scopes the lookup, so a hit is always the caller's own.
-        Optional<DeviceDto> existing = devices.findByExternalRef(externalRef);
-        if (existing.isPresent()) {
-            return ResponseEntity.ok(existing.get());
+            throw new KennungAbgelehnt(HttpStatus.BAD_REQUEST, "Ungültige Geräte-ID.");
         }
         // Two ID formats are typo-gated so a mistyped ID fails fast (422)
         // instead of silently creating a ghost device that would "wait for first
@@ -240,21 +290,11 @@ public class DeviceController {
         // ghost device (Anlage-Flow a1, B4). Other free-form refs (dev seeds,
         // integrations) stay open to the platform and to service accounts.
         if (kundenkonto(auth) && !externalRef.startsWith(STICKER_PREFIX) && !EdgeRef.isValid(externalRef)) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+            throw new KennungAbgelehnt(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Unknown Geräte-ID '" + externalRef + "' - keine Kennung einer VoltPilot-Box");
         }
-        String kind = request.kind();
-        if (externalRef.startsWith(STICKER_PREFIX)) {
-            Optional<String> provisionedKind = provisioned.findKind(externalRef);
-            if (provisionedKind.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
-                        "Unknown Geräte-ID '" + externalRef + "' - not a provisioned device");
-            }
-            if (kind == null || kind.isBlank()) {
-                kind = provisionedKind.get();
-            }
-        } else if (EdgeRef.isGeneratedFormat(externalRef) && !EdgeRef.isValid(externalRef)) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+        if (EdgeRef.isGeneratedFormat(externalRef) && !EdgeRef.isValid(externalRef)) {
+            throw new KennungAbgelehnt(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Unknown Geräte-ID '" + externalRef + "' - Prüfzeichen ungültig (Tippfehler?)");
         }
         com.voltpilot.api.uems.ProtokollAkteur akteur = com.voltpilot.api.uems.ProtokollAkteur.aus(auth).orElse(null);
@@ -268,7 +308,18 @@ public class DeviceController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Andere Kennung braucht eine angemeldete Person.");
         }
+        // Vor dem Register: eine abgelehnte „ersetzt“-Box darf nicht je nach Kennung anders antworten.
         BoxBefundSql.Zeile ersetzteZeile = request.ersetzt() == null ? null : ersetzteBoxPruefen(request.ersetzt());
+        String kind = request.kind();
+        if (externalRef.startsWith(STICKER_PREFIX)) {
+            Optional<String> provisionedKind = provisioned.findKind(externalRef);
+            if (provisionedKind.isEmpty()) {
+                throw new NichtVerbindbar();
+            }
+            if (kind == null || kind.isBlank()) {
+                kind = provisionedKind.get();
+            }
+        }
         try {
             DeviceDto claimed = devices.claim(tenantId, request.siteId(), externalRef, kind, akteur);
             if (ersetzteZeile != null) {
@@ -319,8 +370,7 @@ public class DeviceController {
             return ResponseEntity.status(HttpStatus.CREATED).body(claimed);
         } catch (DuplicateKeyException ex) {
             // external_ref already claimed by another tenant (which RLS hides above).
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Device '" + externalRef + "' is already claimed");
+            throw new NichtVerbindbar();
         }
     }
 
@@ -475,6 +525,12 @@ public class DeviceController {
     @ExceptionHandler(BelegeImWeg.class)
     public ResponseEntity<java.util.Map<String, Object>> belegeImWeg(BelegeImWeg e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.koerper());
+    }
+
+    @ExceptionHandler(NichtVerbindbar.class)
+    ResponseEntity<java.util.Map<String, String>> nichtVerbindbar() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(java.util.Map.of("code", CODE_NICHT_VERBINDBAR, "message", NICHT_VERBINDBAR));
     }
 
     /**

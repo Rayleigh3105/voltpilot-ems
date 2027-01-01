@@ -6,8 +6,9 @@ import { KennungKachel } from './KoppelKachel';
 import './KoppelBand.css';
 
 /**
- * M11 (QE-5 A): Die Box gehört schon einem anderen Konto (Antwort 409). Nennt kein fremdes Konto und
- * keine Anlage, nur häufige Gründe, die Kennung zum Kopieren und den Weg zum Support.
+ * M11 (QE-5 A): Die Kennung ist nicht verbindbar (Antwort 409: unbekannt oder in einem anderen Konto,
+ * der Server unterscheidet das nicht). Nennt kein fremdes Konto und keine Anlage, nur häufige Gründe,
+ * die Kennung zum Kopieren und den Weg zum Support.
  *
  * Das „ehrliche Ergebnis" nach einem erfolgreichen Verbinden lebt seit
  * vp-box-verbinden-konzept (E1 = B) in `boxweg/BoxWeg.tsx` (`BoxWeg`, fünf

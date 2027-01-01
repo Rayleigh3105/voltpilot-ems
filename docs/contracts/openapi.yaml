@@ -2547,7 +2547,7 @@ paths:
         and sticker Geräte-IDs (prefix `VP-`, case-insensitive) uppercased, so
         the typed case never creates a second device. Sticker IDs additionally
         validate against the provisioned-device registry (manufactured IDs,
-        maintained via the admin API): an unknown sticker ID yields 422 instead
+        maintained via the admin API): an unknown sticker ID is refused instead
         of creating a ghost device, and the claimed device inherits the
         registry's `kind`. Self-generated box refs (`edge-` + six characters +
         check character, docs/contracts/edge-ref-vectors.json) must carry a valid
@@ -2557,7 +2557,11 @@ paths:
         within the tenant: re-claiming a ref the caller already owns returns 200
         with the existing device (at its original site) instead of a conflict.
         `externalRef` is globally unique, so a device claimed by ANOTHER tenant -
-        which RLS hides - yields 409. The target site must belong to the caller's
+        which RLS hides - yields 409 `kennung_nicht_verbindbar`, the same answer
+        as an unknown sticker ID, so the route does not tell the two apart.
+        Refused IDs (400, 422 and that 409) are limited per tenant (10 per hour)
+        and per client address (30 per hour); a spent budget answers 429 for any
+        box the tenant does not already own. The target site must belong to the caller's
         tenant, else 404. With `Idempotency-Key` (Anlage-Flow a1, Paket 2) a
         retry after a lost answer gets exactly the first answer back; the same
         key with another box or site is 422 `anfrage_kennung_anders`.
@@ -2581,8 +2585,12 @@ paths:
               schema: { $ref: "#/components/schemas/Device" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Target site not found for this tenant. }
-        "409": { description: Device already claimed by another tenant. }
-        "422": { description: Unknown sticker Geräte-ID (not in the provisioned-device registry). }
+        "409":
+          description: >
+            `code: kennung_nicht_verbindbar` - unknown sticker Geräte-ID or a
+            device of another tenant. Also the refusals of `ersetzt`.
+        "422": { description: Mistyped box ref (check character) or a ref that is no box Kennung. }
+        "429": { description: Too many refused IDs from this tenant or client address. }
   /api/v1/sites/{siteId}/telemetry:
     get:
       tags: [telemetry]

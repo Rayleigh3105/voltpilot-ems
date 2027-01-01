@@ -23,7 +23,7 @@ import { fmtRelative } from '../format';
 import { DangerZone } from './DangerZone';
 import { VpPicker } from './VpPicker';
 import { HelpLink } from '../help/HelpProvider';
-import { DEVICE_ID_FIELD, DEVICE_ID_TAKEN_MSG, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
+import { DEVICE_ID_FIELD, DEVICE_ID_LIMIT_MSG, DEVICE_ID_TAKEN_MSG, DEVICE_ID_UNKNOWN_MSG } from '../anlageFlow';
 import { BoxFremdKonto } from './BoxVerbunden';
 import { BoxWeg } from '../boxweg/BoxWeg';
 import { KoppelBand } from './KoppelBand';
@@ -105,7 +105,7 @@ export function AddDeviceDrawer({
   const [error, setError] = useState<string | null>(null);
   const [claimed, setClaimed] = useState<Device | null>(null);
   const [tausch, setTausch] = useState<BoxTauschAntwort | null>(null);
-  // M11 (Konzept vp-qr-einstieg, QE-5 A): die Box gehört einem anderen Konto - eigene Ansicht statt roter Zeile.
+  // M11 (Konzept vp-qr-einstieg, QE-5 A): die Kennung ist nicht verbindbar - eigene Ansicht statt roter Zeile.
   const [fremd, setFremd] = useState<string | null>(null);
   const refInput = useRef<HTMLInputElement>(null);
   // Die Plattform verbindet auch freie Kennungen (der Server erlaubt sie nur ihr, B4).
@@ -153,6 +153,8 @@ export function AddDeviceDrawer({
           ? DEVICE_ID_UNKNOWN_MSG
           : e instanceof ApiError && e.status === 409
             ? DEVICE_ID_TAKEN_MSG
+            : e instanceof ApiError && e.status === 429
+              ? DEVICE_ID_LIMIT_MSG
             : e instanceof ApiError && e.status === 404
               ? 'Die gewählte Anlage wurde nicht gefunden. Bitte laden Sie die Seite neu.'
               : 'Die Box konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.',

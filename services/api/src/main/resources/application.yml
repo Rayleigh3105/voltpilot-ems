@@ -1009,6 +1009,17 @@ voltpilot:
   # with its certificate. The rate limiter guards the unauthenticated
   # endpoints; defaults accommodate legitimate certificate polling (the
   # documented 30-60 s poll interval).
+  # Failed box claims (POST /api/v1/devices/claim) per account and per client
+  # address. Only refused IDs count. trusted-proxies follows the enrollment
+  # setting by default: it describes the same proxy chain, and a wrong 0 behind
+  # a proxy would put every customer into one address bucket.
+  claim:
+    rate-limit:
+      enabled: ${VOLTPILOT_CLAIM_RATE_LIMIT_ENABLED:true}
+      per-account-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_ACCOUNT_MAX:10}
+      per-client-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_CLIENT_MAX:30}
+      window: ${VOLTPILOT_CLAIM_RATE_LIMIT_WINDOW:PT1H}
+      trusted-proxies: ${VOLTPILOT_CLAIM_RATE_LIMIT_TRUSTED_PROXIES:${VOLTPILOT_ENROLLMENT_RATE_LIMIT_TRUSTED_PROXIES:0}}
   enrollment:
     enabled: ${VOLTPILOT_ENROLLMENT_ENABLED:false}
     ca-dir: ${VP_ENROLLMENT_CA_DIR:}

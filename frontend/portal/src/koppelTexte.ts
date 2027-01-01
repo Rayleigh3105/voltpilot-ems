@@ -77,7 +77,7 @@ export const WAHL = {
   spaeter: 'Später verbinden',
 } as const;
 
-/** M11 (`BoxFremdKonto`): der Weg zum Support bei einer fremden Box. */
+/** M11 (`BoxFremdKonto`): der Weg zum Support bei einer nicht verbindbaren Kennung. */
 export const ERGEBNIS = {
   support: 'Support kontaktieren',
 } as const;
@@ -227,18 +227,19 @@ export const SCHON_DEINS = {
   cockpit: 'Zum Cockpit',
 } as const;
 
-/** M11 · Box mit anderem Konto verbunden (QE-5 A). Nennt kein fremdes Konto. */
+/** M11 · Kennung nicht verbindbar (QE-5 A): unbekannt oder in einem anderen Konto. Nennt kein fremdes Konto. */
 export const FREMD = {
-  titel: 'Diese Box ist schon mit einem anderen Konto verbunden',
-  datenschutz: 'Mit welchem, zeigen wir aus Datenschutzgründen nicht.',
+  titel: 'Diese Kennung können wir nicht verbinden',
+  datenschutz: 'Woran es liegt, zeigen wir aus Datenschutzgründen nicht.',
   gruendeTitel: 'Häufige Gründe:',
   gruende: [
+    'Ein Zeichen stimmt nicht mit dem Aufdruck auf der Box überein.',
     'Ihr Installateur hat die Box in seinem Konto eingerichtet.',
     'Die Box war vorher bei jemand anderem in Betrieb.',
     'Jemand aus Ihrem Unternehmen hat sie schon verbunden. Bitten Sie die Person, Sie einzuladen.',
   ],
   wegTitel: 'So geht es weiter',
-  weg: 'Schreiben Sie uns mit der Kennung. Wir klären, wem die Box gehört, und melden uns bei Ihnen.',
+  weg: 'Stimmt die Kennung? Dann schreiben Sie uns mit ihr. Wir klären das und melden uns bei Ihnen.',
   kennungZeile: 'Steht unten auf der Box.',
   andere: 'Andere Kennung eingeben',
 } as const;

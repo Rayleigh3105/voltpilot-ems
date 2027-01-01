@@ -474,14 +474,14 @@ class PortalApiTest {
         String demo = token("demo", "demo");
 
         // A typo'd sticker ID is NOT in the manufacturing registry -> the claim
-        // fails fast (422) instead of creating a device that would "wait for
+        // fails fast (the neutral 409) instead of creating a device that would "wait for
         // first data" forever.
         ResponseEntity<String> rejected = rest.exchange(
                 url("/api/v1/devices/claim"), HttpMethod.POST,
                 new HttpEntity<>(Map.of("siteId", BERLIN_SITE, "externalRef", "VP-TYPO-9999"),
                         bearer(demo)),
                 String.class);
-        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
         // No ghost device row was created.
         ResponseEntity<List<Map<String, Object>>> devices = com.voltpilot.api.SichtbareListenTestLeser.lesen(rest,

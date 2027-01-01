@@ -127,12 +127,12 @@ describe('Der Weg (E1 = B, vp-box-verbinden-konzept) · fünf Stationen statt on
   });
 });
 
-describe('M11 · Box mit anderem Konto verbunden (QE-5 A)', () => {
+describe('M11 · Kennung nicht verbindbar (QE-5 A)', () => {
   it('nennt kein Konto, aber Gründe, die Kennung zum Kopieren und den Weg weiter', () => {
     const andere = vi.fn();
     render(<BoxFremdKonto kennung={REF} onAndere={andere} />);
-    expect(screen.getByRole('heading', { name: 'Diese Box ist schon mit einem anderen Konto verbunden' })).toBeInTheDocument();
-    expect(screen.getByText('Mit welchem, zeigen wir aus Datenschutzgründen nicht.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Diese Kennung können wir nicht verbinden' })).toBeInTheDocument();
+    expect(screen.getByText('Woran es liegt, zeigen wir aus Datenschutzgründen nicht.')).toBeInTheDocument();
     expect(screen.getByText('Ihr Installateur hat die Box in seinem Konto eingerichtet.')).toBeInTheDocument();
     expect(screen.getByText('EDGE-K7M2XQ3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kopieren' })).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('M6 · Assistent, Schritt „Box“ mit der Kennung aus dem QR-Code', (
     vi.spyOn(api, 'claimDevice').mockRejectedValue(new ApiError(409, 'taken'));
     render(<AnlageFlow sites={[site]} wirt="assistent" vorschlagKennung={REF} onDone={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Box verbinden' }));
-    expect(await screen.findByRole('heading', { name: 'Diese Box ist schon mit einem anderen Konto verbunden' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Diese Kennung können wir nicht verbinden' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Andere Kennung eingeben' }));
     expect(screen.getByLabelText('Kennung')).toHaveValue('');
     expect(offeneKoppelRef()).toBeNull();

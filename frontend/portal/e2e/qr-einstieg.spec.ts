@@ -10,7 +10,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  *     die Empfangsseite fragt keinen Server,
  *   - angemeldet ohne Anlage: Assistent mit Band (M5), Schritt „Box“ mit der Kennung aus dem QR-Code (M6),
  *     „Box verbinden“ → „wartet auf das erste Lebenszeichen“ (M8) → von selbst „Ihre Box ist online“ (M9),
- *   - die Box gehört einem anderen Konto (M11), sie gehört schon zu diesem (M10).
+ *   - die Kennung ist nicht verbindbar (M11), sie gehört schon zu diesem (M10).
  *
  * Mit `QR_EINSTIEG_BILDER=<Ordner>` legt der Lauf je Seite ein Bild ab.
  */
@@ -38,7 +38,7 @@ interface Cloud {
   sites: unknown[];
   devices: Record<string, unknown>[];
   standorte: unknown[];
-  /** Was das Verbinden antwortet: 201 oder 409 (Box gehört einem anderen Konto). */
+  /** Was das Verbinden antwortet: 201 oder 409 (Kennung nicht verbindbar). */
   claim: 201 | 409;
   claims: string[];
 }
@@ -235,7 +235,7 @@ for (const breite of BREITEN) {
     expect(fehler).toEqual([]);
   });
 
-  test(`Box eines anderen Kontos · ${breite} px: eigene Seite ohne fremdes Konto (QE-5 A)`, async ({ page }) => {
+  test(`Kennung nicht verbindbar · ${breite} px: eigene Seite ohne fremdes Konto (QE-5 A)`, async ({ page }) => {
     const cloud: Cloud = { sites: [ANLAGE], devices: [], standorte: [STANDORT], claim: 409, claims: [] };
     await verdrahte(page, cloud);
     await page.addInitScript((ref) => sessionStorage.setItem('vp.koppel.ref', ref), REF);
@@ -246,8 +246,8 @@ for (const breite of BREITEN) {
     await expect(blatt.getByText('Aus dem QR-Code: EDGE-K7M2XQ3')).toBeVisible({ timeout: 20_000 });
     await ohneQuerlauf(page, breite, 'qr-8-blatt');
     await blatt.getByRole('button', { name: 'VoltPilot-Box hinzufügen' }).click();
-    await expect(blatt.getByRole('heading', { name: 'Diese Box ist schon mit einem anderen Konto verbunden' })).toBeVisible();
-    await expect(blatt.getByText('Mit welchem, zeigen wir aus Datenschutzgründen nicht.')).toBeVisible();
+    await expect(blatt.getByRole('heading', { name: 'Diese Kennung können wir nicht verbinden' })).toBeVisible();
+    await expect(blatt.getByText('Woran es liegt, zeigen wir aus Datenschutzgründen nicht.')).toBeVisible();
     await ohneQuerlauf(page, breite, 'qr-9-anderes-konto');
   });
 
