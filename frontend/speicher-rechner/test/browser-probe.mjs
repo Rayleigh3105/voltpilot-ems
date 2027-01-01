@@ -1,7 +1,7 @@
 // Lädt den gebauten Web Worker in Chromium, liest dort eine Datei und rechnet das
 // Haushaltsbeispiel; nebenher zählt die Seite, ob sie dabei bedienbar bleibt.
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
@@ -16,6 +16,9 @@ const server = createServer(async (anfrage, antwort) => {
     antwort.writeHead(404).end();
   }
 });
+// je Einstieg genau eine Datei, ohne Nachlade-Stücke
+const dateien = (await readdir(`${wurzel}dist`)).sort().join(",");
+if (dateien !== "speicher-rechner-worker.js,speicher-rechner.js") throw new Error(`dist: ${dateien}`);
 await new Promise((bereit) => server.listen(0, "127.0.0.1", bereit));
 const browser = await chromium.launch();
 try {

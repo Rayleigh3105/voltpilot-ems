@@ -24,12 +24,15 @@ Alle Reihen haben 35.040 Viertelstunden, Leistung in kW und Börsenpreise in €
   Gefahren wird mit den gemessenen Werten der laufenden Viertelstunde.
 - Das Ziel für Lastspitzen wird aus demselben Jahreslastgang bestimmt, an dem es geprüft wird.
 - Empfohlen wird die kleinste Größe, deren Gewinn nach 15 Jahren höchstens 2 % unter dem höchsten liegt.
+- Bringt die größte angesehene Größe den höchsten Gewinn, werden größere gerechnet, höchstens bis 5.000 kWh.
 - Liegen Netzentgelte vor, gilt je nach Benutzungsstunden der Preisast unter oder ab 2.500 Stunden.
 
 ## Dateien
 
 CSV (UTF-8, Windows-1252 oder UTF-16) und `.xlsx`, Werte in W, kW, Wh, kWh oder MWh, je Viertelstunde oder Stunde.
 Alte `.xls`-Dateien und PDF werden mit einer Meldung abgelehnt.
+Eine Spalte, die nach Einspeisung, Blindleistung oder Zählerstand aussieht, wird nur gerechnet, wenn der Aufrufer sie wählt (`spalte`).
+Bei mehreren Jahren zählen die jüngsten zwölf Monate.
 Lücken werden aus Nachbarwochen gefüllt und gezählt.
 Ein unvollständiges Jahr wird aus den nächstgelegenen gleichen Wochentagen ergänzt; `ergaenzteMonate` nennt die betroffenen Monate.
 

@@ -40,6 +40,7 @@ async function bearbeite(a: Auftrag) {
       id: a.id,
       meldung: e instanceof Error ? e.message : String(e),
       grund: e instanceof LeseFehler ? e.grund : undefined,
+      spalten: e instanceof LeseFehler ? e.spalten : undefined,
     });
   }
 }

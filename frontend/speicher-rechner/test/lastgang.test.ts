@@ -72,6 +72,73 @@ describe("Lastgang-Dateien", () => {
     expect((await liesLastgang(text(zeilen), { einheit: "kW" })).jahresverbrauchKwh).toBeCloseTo(2 * 8760, 6);
   });
 
+  it("liest eine Excel-Datei, deren Texte in der gemeinsamen Textliste stehen", async () => {
+    const l = await liesLastgang(datei("lastgang-excel-textliste.xlsx"));
+    expect(l).toMatchObject({ einheit: "kWh", intervallMinuten: 60, von: "2025-01-06", bis: "2025-02-02" });
+    expect(l.spitzeKw).toBeCloseTo(2.01, 6);
+    expect([...l.last.slice(tag(1, 6) * 96, tag(1, 6) * 96 + 12).filter((_, i) => i % 4 === 0)]).toEqual([0.09, 0.14, 0.065]);
+  });
+
+  /** 30 Tage Viertelstunden aus reihen.H2; `stempel` bekommt Beginn und Ende des Intervalls */
+  const monat = (kopf: string[], stempel: (von: string, bis: string) => string, wert = (i: number) => reihen.H2[i].toFixed(5)) => {
+    const zeit = (i: number) => {
+      const d = new Date(Date.UTC(2025, 0, 6) + i * 900000).toISOString();
+      return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)} ${d.slice(11, 16)}`;
+    };
+    return text([...kopf, ...Array.from({ length: 30 * 96 }, (_, i) => `${stempel(zeit(i), zeit(i + 1))};${wert(i)}`)]);
+  };
+  const beginn = async (bytes: Uint8Array) => {
+    const l = await liesLastgang(bytes);
+    const a = tag(1, 6) * 96;
+    return { ...l, erste: [l.last[a], l.last[a + 40], l.last[a + 95]] };
+  };
+  const gemessen = [reihen.H2[0], reihen.H2[40], reihen.H2[95]].map((v) => expect.closeTo(v, 4));
+
+  it.each([
+    ["eine Überschrift von-bis über dem Beginn", ["Zeit (von-bis);Verbrauch (kW)"], (von: string) => von],
+    ["einen Titel mit \"bis\" über der Zeitspalte", ["Lastgang 06.01.2025 bis 04.02.2025", "Zeit;kW"], (von: string) => von],
+    ["Zeiträume, deren letzter auf 24:00 endet", ["Zeit;kW"], (von: string, bis: string) =>
+      `${von} - ${bis.endsWith("00:00") ? "24:00" : bis.slice(11)}`],
+    ["eine Spalte mit dem Ende des Intervalls", ["Bis;kW"], (_: string, bis: string) => bis],
+    ["den Zeitraum in zwei Kopfzeilen", ["Von;06.01.2025", "Bis;04.02.2025", "Zeit;kW"], (von: string) => von],
+  ])("liest %s ohne Versatz", async (_, kopf, stempel) => {
+    const l = await beginn(monat(kopf, stempel));
+    expect([l.von, l.bis, l.erste]).toEqual(["2025-01-06", "2025-02-04", gemessen]);
+  });
+
+  it("hält einen Anfangsbuchstaben in der Kopfzeile nicht für Watt", async () => {
+    const l = await liesLastgang(monat(["Kunde;W. Meier", "Zeit;Verbrauch (kWh)"], (von) => von));
+    expect(l.einheit).toBe("kWh");
+  });
+
+  it("entscheidet das Dezimalzeichen an der ganzen Spalte", async () => {
+    // drei Wochen ganze Zahlen, erst danach das erste Komma
+    const l = await liesLastgang(monat(["Zeit;kW"], (von) => von, (i) => (i < 2100 ? "1" : "0,5")));
+    expect(l.spitzeKw).toBe(1);
+  });
+
+  it.each([
+    ["Einspeisung", ["Zeit;Einspeisung (kWh)"], (i: number) => reihen.H2[i].toFixed(5)],
+    ["Blindleistung", ["Zeit;Blindleistung (kvar)"], (i: number) => reihen.H2[i].toFixed(5)],
+    ["einen Zählerstand", ["Zeit;Wert (kWh)"], (i: number) => (5000 + i * 0.1 + reihen.H2[i] / 40).toFixed(3)],
+  ])("nimmt %s nur als Verbrauch, wenn der Kunde die Spalte wählt", async (_, kopf, wert) => {
+    const bytes = monat(kopf, (von) => von, wert);
+    await expect(liesLastgang(bytes)).rejects.toMatchObject({ grund: "werte", spalten: [{ nummer: 1 }] });
+    await expect(liesLastgang(bytes, { spalte: 1, einheit: "kWh" })).resolves.toMatchObject({ spalte: 1 });
+  });
+
+  it("rechnet bei mehreren Jahren nur mit den jüngsten zwölf Monaten", async () => {
+    const zeilen = ["Zeit;kW"];
+    for (const [jahr, kw] of [[2025, 7], [2026, 2]])
+      for (let i = 0; i < 365 * 96; i++) {
+        const d = new Date(Date.UTC(jahr, 0, 1) + i * 900000).toISOString();
+        zeilen.push(`${d.slice(0, 10)} ${d.slice(11, 16)};${kw}`);
+      }
+    const l = await liesLastgang(text(zeilen));
+    expect(l).toMatchObject({ von: "2026-01-01", bis: "2026-12-31", tageGemessen: 365, spitzeKw: 2 });
+    expect(l.jahresverbrauchKwh).toBeCloseTo(2 * 8760, 6);
+  });
+
   it.each([
     ["ein PDF", text(["%PDF-1.7"]), "format"],
     ["eine alte .xls", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0]), "format"],

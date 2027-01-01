@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basis, jahreslauf, rechne, speicherlauf } from "../src/rechnen";
+import { basis, bewerte, jahreslauf, rechne, speicherlauf } from "../src/rechnen";
 import type { Aufgaben, Fall, Jahreslauf } from "../src/typen";
 import { beispielBetrieb, beispielHaushalt, NETZE_BW } from "./daten/faelle";
 
@@ -52,6 +52,65 @@ it("rechnet einen Betrieb, den das Kappen der Spitze über 2.500 Nutzungsstunden
   expect(vorher.benutzungsstunden).toBeCloseTo(2232.14, 2);
   expect(vorher.leistungspreisEur + vorher.arbeitspreisNetzEur).toBeCloseTo(19863.32, 2);
   expect(nachher.leistungspreisEur + nachher.arbeitspreisNetzEur).toBeCloseTo(17554.26, 2);
+
+  // der Speicher dazu kostet 40.000 €: bezahlt nach 40.000 / 2.309,06 = 17,32 Jahren
+  const angebot = { ...fall.speicher, preisstuetzen: [[0, 40_000], [100, 40_000]] as [number, number][], wartungAnteil: 0 };
+  const g = bewerte(
+    { ...basis(fall), fall: { ...fall, speicher: angebot }, ohne: vorher }, 40, { jahr: nachher, fluss: null as never, reserveAnteil: 0 });
+  expect(g.bezahltNachJahren).toBeCloseTo(17.32, 2);
+});
+
+// Anforderung: Reserve für einen Stromausfall als Aufgabe des Speichers
+describe("Reserve", () => {
+  const fall = beispielHaushalt();
+  const b = basis(fall);
+
+  it("hält den Anteil der Kapazität aus dem Fahrplan heraus", () => {
+    const j = speicherlauf(b, 16, fall.aufgaben, [0], true);
+    const halb = speicherlauf({ ...b, fall: { ...fall, reserveAnteil: 0.5 } }, 16, fall.aufgaben, [0], true);
+    // 16 kWh, im Mittel 85 %, davon die Hälfte: 6,8 kWh zum Fahren
+    expect(Math.max(...halb.fluss.standKwh!)).toBeCloseTo(6.8, 4);
+    expect(Math.max(...j.fluss.standKwh!)).toBeCloseTo(13.6, 4);
+    expect(halb.jahr.geladenKwh).toBeLessThan(j.jahr.geladenKwh);
+  });
+
+  it("spart nichts, wenn alles Reserve ist", () => {
+    const e = rechne({ ...fall, reserveAnteil: 1, groessen: [8] });
+    expect(e.groessen[0].jahr.geladenKwh).toBe(0);
+    // bleibt der Eigenverbrauch: 10 W das ganze Jahr zu 33 ct
+    expect(e.groessen[0].vorteilEur).toBeCloseTo(-28.908, 6);
+  });
+});
+
+// Anforderung: die richtige Größe auch für Betriebe, auch ohne Leistungspreis
+it("sucht ohne Leistungspreis weiter, solange die größte Größe den höchsten Gewinn bringt", () => {
+  // Betrieb mit 400 kWp und Börsenpreis: bis 20 kWh, der größten Hausgröße, steigt der Gewinn
+  const betrieb = beispielBetrieb();
+  const e = rechne({
+    ...betrieb, netz: undefined, boerseGegenprobe: undefined, solar: betrieb.solar.map((v) => v * 4),
+    verguetung: { eurJeKwh: 0.02, nichtsBeiNegativemPreis: true },
+    aufgaben: { solar: true, spitze: false, guenstigLaden: true },
+  });
+  expect(e.besteKwh).toBeGreaterThan(20);
+  const gewinne = e.groessen.map((g) => g.gewinnEur);
+  expect(gewinne.at(-1)).toBeLessThan(Math.max(...gewinne));
+});
+
+// Anforderung: ab 2029 zählt keine gekappte Spitze mehr
+it("rechnet die Jahre nach 2028 ohne jeden Leistungspreis", () => {
+  // gemessener Haushalt mit Leistungspreis: der Speicher senkt seine Spitze auch ohne diese Aufgabe
+  const haushalt = beispielHaushalt();
+  // 11,118387 Jahresersparnisse sind 15 Jahre zu 4 %, 1,886095 die ersten beiden
+  const spaeter = (faktor: number) => {
+    const e = rechne({
+      ...haushalt, zins: 0.04, groessen: [16], aufgaben: { ...haushalt.aufgaben, spitze: true },
+      netz: { ...NETZE_BW, lp1: NETZE_BW.lp1 * faktor, lp2: NETZE_BW.lp2 * faktor },
+    });
+    const g = e.groessen[0], probe = e.gegenproben.find((p) => p.id === "spitzen-nur-bis-2028")!;
+    return (probe.gewinnEur + g.anschaffungEur - 1.886095 * g.ersparnisEur) / (11.118387 - 1.886095);
+  };
+  // wie hoch der Leistungspreis ist, ändert an den späteren Jahren nichts
+  expect(spaeter(3)).toBeCloseTo(spaeter(1), 1);
 });
 
 // Anforderung: Gewinn nach 15 Jahren, Gegenproben mit dem Gewinn genau der empfohlenen Größe,

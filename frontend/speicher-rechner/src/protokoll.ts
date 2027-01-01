@@ -13,4 +13,4 @@ export type Antwort =
   | { typ: "ergebnis"; id: number; ergebnis: Ergebnis }
   | { typ: "abgebrochen"; id: number }
   /** `grund` nur bei Fehlern, die der Kunde an seiner Datei beheben kann */
-  | { typ: "fehler"; id: number; meldung: string; grund?: LeseFehler["grund"] };
+  | { typ: "fehler"; id: number; meldung: string; grund?: LeseFehler["grund"]; spalten?: LeseFehler["spalten"] };

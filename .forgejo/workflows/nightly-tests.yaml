@@ -142,9 +142,6 @@ jobs:
           - name: frontend
             type: frontend
             path: frontend/portal
-          - name: speicher-rechner
-            type: frontend
-            path: frontend/speicher-rechner
 
     steps:
       - name: Checkout Repository

@@ -28,11 +28,16 @@ export function passendeGroessen(fall: Fall, spitzeKw: number): number[] {
   if (fall.groessen) return fall.groessen;
   if (!fall.netz) return HAUSGROESSEN;
   const f = spitzeKw / 112;
-  return BETRIEBSGROESSEN.map((x) => {
-    const y = x * f, stufe = y < 15 ? 1 : y < 60 ? 5 : y < 200 ? 10 : 25;
-    return Math.max(1, Math.round(y / stufe) * stufe);
-  }).filter((x, i, a) => a.indexOf(x) === i);
+  return BETRIEBSGROESSEN.map((x) => gerundet(x * f)).filter((x, i, a) => a.indexOf(x) === i);
 }
+
+function gerundet(kwh: number): number {
+  const stufe = kwh < 15 ? 1 : kwh < 60 ? 5 : kwh < 200 ? 10 : kwh < 1000 ? 25 : 100;
+  return Math.max(1, Math.round(kwh / stufe) * stufe);
+}
+
+/** Höher wird nicht gesucht, auch wenn der Gewinn noch steigt. */
+const GROESSTE_KWH = 5000;
 
 /** Preise und Netzentgelt eines Jahres samt dem Jahr ohne Speicher. */
 export interface Basis {
@@ -236,14 +241,19 @@ export function* rechneSchrittweise(
   };
   if (!aufgaben.solar && !aufgaben.spitze && !aufgaben.guenstigLaden) return ergebnis;
 
-  const liste = passendeGroessen(fall, b.ohne.spitzeKw);
+  const liste = [...passendeGroessen(fall, b.ohne.spitzeKw)];
   const andere = fall.bezugspreis.art === "boerse" ? fall.boerseGegenprobe : undefined;
-  const gesamt = liste.length * (1 + (andere ? 1 : 0) + (aufgaben.spitze ? 1 : 0)) + 1;
-  let fertig = 0;
-  const stand = () => ({ anteil: ++fertig / gesamt, groessen });
+  const durchgaenge = 1 + (andere ? 1 : 0) + (aufgaben.spitze ? 1 : 0);
+  let fertig = 0, anteil = 0;
+  // kommen Größen hinzu, bleibt der Fortschritt stehen, statt zurückzuspringen
+  const stand = () => {
+    anteil = Math.max(anteil, ++fertig / (liste.length * durchgaenge + 1));
+    return { anteil, groessen };
+  };
 
   let letzterAnteil: number | null = null;
-  for (const kwh of liste) {
+  for (let i = 0; i < liste.length; i++) {
+    const kwh = liste[i];
     // der beste Reserveanteil wandert mit der Größe nur langsam: Nachbarn genügen
     let anteile: readonly number[] = RESERVEANTEILE;
     if (letzterAnteil !== null) {
@@ -253,6 +263,10 @@ export function* rechneSchrittweise(
     const lauf = speicherlauf(b, kwh, aufgaben, anteile);
     if (aufgaben.spitze) letzterAnteil = lauf.reserveAnteil;
     groessen.push(bewerte(b, kwh, lauf));
+    // bringt die größte Größe den höchsten Gewinn, ist das Beste womöglich noch nicht erreicht
+    const neu = gerundet(kwh * 1.25);
+    if (!fall.groessen && i === liste.length - 1 && neu > kwh && neu <= GROESSTE_KWH &&
+        groessen.every((g) => g.gewinnEur <= groessen[i].gewinnEur)) liste.push(neu);
     yield stand();
   }
 
@@ -303,9 +317,10 @@ export function* rechneSchrittweise(
     const bis2028 = barwertfaktor(fall.zins, 2);
     const werte: { kwh: number; gewinnEur: number }[] = [];
     for (const g of groessen) {
-      const spaeter = ohneSpitze.solar || ohneSpitze.guenstigLaden
-        ? bewerte(b, g.kwh, speicherlauf(b, g.kwh, ohneSpitze, [0])).ersparnisEur
-        : -g.anschaffungEur * fall.speicher.wartungAnteil;
+      // auch eine zufällig gekappte Spitze zählt später nicht
+      const spaeter = (ohneSpitze.solar || ohneSpitze.guenstigLaden
+        ? ohneLeistungspreis(b, b.ohne) - ohneLeistungspreis(b, speicherlauf(b, g.kwh, ohneSpitze, [0]).jahr)
+        : 0) - g.anschaffungEur * fall.speicher.wartungAnteil;
       werte.push({
         kwh: g.kwh,
         gewinnEur: bis2028 * g.ersparnisEur + (w - bis2028) * spaeter - g.anschaffungEur,
@@ -318,6 +333,11 @@ export function* rechneSchrittweise(
   ergebnis.herkunft = herkunft(b, beste);
   yield stand();
   return ergebnis;
+}
+
+/** Kosten eines Jahres, wenn Lastspitzen nichts mehr kosten und der Arbeitspreis gleich bleibt. */
+function ohneLeistungspreis(b: Basis, j: Jahreslauf): number {
+  return j.kostenEur - j.leistungspreisEur - j.arbeitspreisNetzEur + j.bezugKwh * b.apImKauf;
 }
 
 /**

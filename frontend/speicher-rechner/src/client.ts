@@ -27,6 +27,13 @@ interface Offen {
 export function verbinde(worker: Worker): Rechner {
   const offen = new Map<number, Offen>();
   let letzte = 0;
+  // nach einem Ladefehler oder `beenden` antwortet niemand mehr
+  let tot: Error | null = null;
+  const ende = (e: Error) => {
+    tot = e;
+    for (const o of offen.values()) o.abgelehnt(e);
+    offen.clear();
+  };
   worker.onmessage = (e: MessageEvent<Antwort>) => {
     const a = e.data, o = offen.get(a.id);
     if (!o) return;
@@ -35,21 +42,22 @@ export function verbinde(worker: Worker): Rechner {
     if (a.typ === "lastgang") o.erfuellt(a.lastgang as never);
     else if (a.typ === "ergebnis") o.erfuellt(a.ergebnis as never);
     else if (a.typ === "abgebrochen") o.abgelehnt(new Abgebrochen());
-    else o.abgelehnt(a.grund ? new LeseFehler(a.grund, a.meldung) : new Error(a.meldung));
+    else o.abgelehnt(a.grund ? new LeseFehler(a.grund, a.meldung, a.spalten) : new Error(a.meldung));
   };
   // ein Worker, der nicht lädt oder abstürzt, antwortet nie
-  worker.onerror = (e) => {
-    for (const o of offen.values()) o.abgelehnt(new Error(e.message || "Der Rechenkern ist abgebrochen."));
-    offen.clear();
-  };
+  worker.onerror = (e) => ende(new Error(e.message || "Der Rechenkern ist abgebrochen."));
   const schicke = <T>(auftrag: Auftrag, fortschritt?: Offen["fortschritt"]) =>
     new Promise<T>((erfuellt, abgelehnt) => {
+      if (tot) return abgelehnt(tot);
       offen.set(auftrag.id, { erfuellt, abgelehnt, fortschritt });
       worker.postMessage(auftrag);
     });
   return {
     lies: (bytes, optionen) => schicke({ typ: "datei", id: ++letzte, bytes, optionen }),
     rechne: (fall, fortschritt) => schicke({ typ: "rechne", id: ++letzte, fall }, fortschritt),
-    beenden: () => worker.terminate(),
+    beenden: () => {
+      worker.terminate();
+      ende(new Abgebrochen());
+    },
   };
 }

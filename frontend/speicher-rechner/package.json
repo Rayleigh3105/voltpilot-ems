@@ -7,8 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build",
-    "probe:browser": "vite build && node test/browser-probe.mjs"
+    "build": "vite build && vite build --mode worker",
+    "probe:browser": "npm run build && node test/browser-probe.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
