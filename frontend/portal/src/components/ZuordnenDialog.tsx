@@ -11,7 +11,8 @@ import { entitiesApi } from '../entitiesApi';
 import { deviceName } from '../entityLabel';
 import type { ReconnectCandidate } from '../komponenten';
 import { suggestEntityType, type AdoptableSource } from '../rollen';
-import { AdoptKnopf, AnliegenKnopf } from './AnliegenKnopf';
+import { AdoptKnopf } from './AdoptKnopf';
+import { AnliegenKnopf } from './AnliegenKnopf';
 import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 import './ZuordnenDialog.css';
 

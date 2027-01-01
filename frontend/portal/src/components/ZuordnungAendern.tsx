@@ -14,7 +14,7 @@ import {
   type ComponentHealth,
   type PlantComponent,
 } from '../komponenten';
-import { AdoptKnopf } from './AnliegenKnopf';
+import { AdoptKnopf } from './AdoptKnopf';
 import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 
 /**

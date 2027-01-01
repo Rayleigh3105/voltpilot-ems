@@ -3,7 +3,6 @@ import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { angefragtSatz, anliegenApi, offenesAnliegen, type Anliegen, type AnliegenArt } from '../anliegen';
 import { isPlatformAdmin } from '../auth';
-import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 import './AnliegenKnopf.css';
 
 const FEHLER = 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.';
@@ -67,10 +66,4 @@ export function AnliegenKnopf({ art, bezug = '', notiz = '', label = 'Interesse 
       {fehler && <span className="vp-anliegen-fehler" role="alert">{fehler}</span>}
     </div>
   );
-}
-
-/** Unter der Meldung „Dieses Gerät kann VoltPilot für Sie übernehmen“: der Weg, es anzumelden. Sonst nichts. */
-export function AdoptKnopf({ fehler, bezug }: { fehler: string | null; bezug: string }) {
-  if (fehler !== ADOPT_FORBIDDEN_MSG) return null;
-  return <AnliegenKnopf art="geraet-uebernehmen" bezug={bezug} label="Übernahme anfragen" />;
 }

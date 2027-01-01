@@ -12,7 +12,7 @@ import { kwpText, pvLage } from '../pvLage';
 import { aufbauHash } from '../nav';
 import { entitiesApi } from '../entitiesApi';
 import { adoptableSources } from '../rollen';
-import { AdoptKnopf } from './AnliegenKnopf';
+import { AdoptKnopf } from './AdoptKnopf';
 import {
   ADOPT_FAILED_MSG,
   ADOPT_FORBIDDEN_MSG,
