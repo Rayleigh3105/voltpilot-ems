@@ -236,6 +236,13 @@ Titel, Kurztext, Pfeil) ist byte-für-byte unverändert, nur seine neue Hülle `
 ist neu; er trägt weiterhin denselben Inhalt wie zuvor am Fuß. Neu geschrieben mit `vitest -u` am Produktstand;
 der Zeichenvergleich alt/neu zeigt ausschließlich diesen einen Umzug, kein anderes Byte.
 
+**Kennzahlen-Reihe ohne Spaltenzahl am Element (01.01.2027):**
+Große Zahlen in der Kennzahlen-Reihe des Verlaufs brechen seit `1235dd41e` um, statt abgeschnitten zu werden: aus dem Raster wurde eine umbrechende Reihe.
+Die Spaltenzahl `style="--vp-vr-kpi-n: …"` an `vp-vr-kpis` hatte damit keinen Leser mehr, `a86a14f61` hat sie entfernt und nur `verlauf-erloese.html` nachgezogen.
+`verlauf-messwerte.html`, `portfolio-messwerte.html` und `portfolio-erloese.html` folgen hier.
+Das ist die Folge einer beschlossenen Änderung, keine gefundene Abweichung.
+Neu geschrieben mit `vitest -u` am Produktstand; der Zeichenvergleich alt/neu zeigt in jeder der drei Dateien nur dieses eine entfernte Attribut (je 26 Bytes weniger).
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash
