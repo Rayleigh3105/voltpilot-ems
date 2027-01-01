@@ -1,5 +1,5 @@
 import { bestandSnapshot, bestandsZeit } from '../test/bestandsschutzSnapshot';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MesswerteSection } from './MesswerteSection';
 import { ErloeseSection } from './ErloeseSection';
@@ -583,6 +583,10 @@ describe('Der Welt-Wechsel: ein Klick, der Zeitraum reist mit, KEIN neuer Abruf'
  * Januar-Tag.
  */
 describe('F2 · In der Vergangenheit navigieren', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('bietet neben dem Schrittknopf ein Sprungfeld - begrenzt auf die echte Datenlage', async () => {
     vi.spyOn(api, 'history').mockResolvedValue(historyWithData);
     const { container } = render(
@@ -633,6 +637,9 @@ describe('F2 · In der Vergangenheit navigieren', () => {
   });
 
   it('trägt im Tag ein Monats-Raster unter seinem Jahr - ohne Streifen, ohne Scroll-Leiste', async () => {
+    // Das Raster öffnet im laufenden Jahr, die Messwerte sind aus dem Sommer 2026: mit der echten Uhr läge der
+    // Juli des gezeigten Jahres von Januar bis Juni in der Zukunft und wäre kein Ziel.
+    bestandsZeit();
     vi.spyOn(api, 'history').mockResolvedValue(historyWithData);
     const { container } = render(
       <MesswerteSection site={site} surface={MARKT} onOpenWelt={() => {}} />,
@@ -648,13 +655,14 @@ describe('F2 · In der Vergangenheit navigieren', () => {
     expect(monate).toHaveLength(12);
     // Der alte Chip-Streifen ist weg.
     expect(container.querySelector('.vp-mstrip')).toBeNull();
-    // Monate vor der ersten Messung sind nicht anspringbar.
-    expect(monate.some((c) => (c as HTMLButtonElement).disabled)).toBe(true);
+    // Anspringbar ist nur, was zwischen der ersten Messung (19.06.2026) und heute (02.09.2026) liegt.
+    expect(
+      monate.filter((c) => !(c as HTMLButtonElement).disabled).map((c) => c.getAttribute('aria-label')),
+    ).toEqual(['Juni 2026', 'Juli 2026', 'August 2026', 'September 2026']);
 
-    const juli = monate.find((c) => /^Juli /.test(c.getAttribute('aria-label') ?? ''))!;
-    fireEvent.click(juli);
+    fireEvent.click(within(raster).getByRole('gridcell', { name: 'Juli 2026' }));
     await waitFor(() =>
-      expect(container.querySelector('.vp-period-nav .label')?.textContent).toMatch(/07\.20\d\d/),
+      expect(container.querySelector('.vp-period-nav .label')?.textContent).toContain('01.07.2026'),
     );
   });
 
