@@ -264,7 +264,11 @@ public class RechtPruefung {
      */
     public static Optional<Benutzer> aufrufer() {
         Zugriff z = ZugriffContext.get();
-        return z == null ? Optional.empty() : Optional.of(benutzer(z));
+        if (z != null) {
+            return Optional.of(benutzer(z));
+        }
+        ungeprueft(z); // 404 statt des Rückfalls des Dienstes, wenn der Kontext hier nicht fehlen darf
+        return Optional.empty();
     }
 
     /** Die Plattform-Administration im Mandantensprung als Benutzer der Rechte-Ableitung ({@link #SPRUNGRECHT}). */
@@ -290,12 +294,13 @@ public class RechtPruefung {
     }
 
     /**
-     * Ein Konto mit Kontoart in einer laufenden Anfrage auf eine Kundenroute. Dienste ohne Kundenzugriff tragen keine
-     * Kontoart, Hintergrundläufe keine Anfrage, und die Selbstauskunft antwortet auch dem abgewiesenen Konto.
+     * Ein Konto mit Kontoart und Kundenbereich in einer laufenden Anfrage auf eine Kundenroute. Dienste ohne
+     * Kundenzugriff tragen keine Kontoart, Hintergrundläufe keine Anfrage, die Plattform ohne gewählten Kunden keinen
+     * Kundenbereich (RLS gibt ihr nichts), und die Selbstauskunft antwortet auch dem abgewiesenen Konto.
      */
     private static boolean kontoAufKundenroute() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || ZugriffKontextLader.konto(auth) == null
+        if (auth == null || ZugriffKontextLader.konto(auth) == null || TenantContext.get() == null
                 || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes anfrage)) {
             return false;
         }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.voltpilot.api.config.KeycloakRealmRoleConverter;
 import com.voltpilot.api.fleet.AdminFlottenSpeicher;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.web.dto.EdgeUpdatesDto;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
@@ -39,11 +40,13 @@ class RechtOhneZugriffTest {
     void abraeumen() {
         SecurityContextHolder.clearContext();
         RequestContextHolder.resetRequestAttributes();
+        TenantContext.clear();
     }
 
     @Test
     void einKontoAufEinerKundenrouteOhneZugriffBekommtNichts() {
         anfrage("/api/v1/sites/x/battery-override", Map.of("tenant_id", UUID.randomUUID().toString()));
+        TenantContext.set(UUID.randomUUID());
 
         assertThatThrownBy(() -> pruefung.pruefen("anlage.verwalten", RechtZiel.UNTERNEHMEN, null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -54,7 +57,11 @@ class RechtOhneZugriffTest {
     }
 
     @Test
-    void dienstkontoUndPlattformRouteBleibenUngeprueft() {
+    void dienstkontoPlattformRouteUndPlattformOhneKundeBleibenWieBisher() {
+        anfrage("/api/v1/sites/x", Map.of("realm_access", Map.of("roles", List.of("platform-admin"))));
+        assertThat(RechtPruefung.aufrufer()).isEmpty();
+
+        TenantContext.set(UUID.randomUUID());
         anfrage("/api/v1/sites/x", Map.of());
         assertThat(pruefung.erlaubt("anlage.verwalten", RechtZiel.UNTERNEHMEN, null)).isTrue();
 

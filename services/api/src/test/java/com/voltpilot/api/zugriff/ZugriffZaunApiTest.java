@@ -2,7 +2,8 @@ package com.voltpilot.api.zugriff;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
@@ -30,8 +31,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import org.mockito.MockedStatic;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -174,12 +174,6 @@ class ZugriffZaunApiTest {
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping mapping;
 
-    @MockitoSpyBean
-    ZugriffKontextLader lader;
-
-    /** {@code true} = „vorher": der Lader lädt nichts, der Filter reicht durch. */
-    private static final AtomicBoolean VORHER = new AtomicBoolean();
-
     private static JdbcTemplate root;
     private static UUID demoStandort;
     /**
@@ -223,9 +217,6 @@ class ZugriffZaunApiTest {
 
     @BeforeEach
     void ladeWieVorherOderNachher() throws Exception {
-        VORHER.set(false);
-        doAnswer(inv -> VORHER.get() ? ZugriffKontextLader.Ergebnis.keiner() : inv.callRealMethod())
-                .when(lader).laden(any(), any());
         if (demoStandort == null) {
             seed();
         }
@@ -326,7 +317,8 @@ class ZugriffZaunApiTest {
      * AP-03 IP-13 (Einfuehrung 83e3820e): Benutzerliste und Protokoll der Benutzerverwaltung. AP-20 IP-17: der
      * Gesamtabzug — nur der Kundenadministrator, erkannt am Zugriffs-Kontext. Alerting Scheibe 6: die externen
      * Empfaenger einer Ueberwachung — ihr Dienst prueft {@code ueberwachung.verwalten} am Aufrufer, ohne Kontext 403;
-     * mit Kontext ist eine unbekannte Regel 404.
+     * mit Kontext ist eine unbekannte Regel 404. Die waehlbaren Installateure derselben Regel laufen ueber dieselbe
+     * Pruefung.
      */
     private static final List<NachIp4> NACH_IP4 = List.of(
             new NachIp4("/api/v1/benutzer", "/api/v1/benutzer", BenutzerVerwaltungApiTest.class),
@@ -335,6 +327,8 @@ class ZugriffZaunApiTest {
                     BenutzerVerwaltungApiTest.class),
             new NachIp4("/api/v1/unternehmen/abzug", "/api/v1/unternehmen/abzug", GesamtabzugApiTest.class),
             new NachIp4("/api/v1/meldungen/regeln/{id}/externe-empfaenger", ExterneEmpfaengerApiTest.PROBE,
+                    ExterneEmpfaengerApiTest.class),
+            new NachIp4("/api/v1/meldungen/regeln/{id}/installateure", ExterneEmpfaengerApiTest.PROBE_INSTALLATEURE,
                     ExterneEmpfaengerApiTest.class));
 
     private static final Set<String> AUSGENOMMEN =
@@ -1308,12 +1302,15 @@ class ZugriffZaunApiTest {
 
     // ------------------------------------------------------------------ Anfragen
 
+    /**
+     * „Vorher" heißt: die Zugriff-Schicht kennt keine Kontoart, wie vor UEMS AP-03 IP-3 - der echte Lader lädt nichts.
+     * Das Token bleibt, weil einzelne Routen ihre Tür an der Kontoart-Authority haben. Nur dieser Thread ist betroffen.
+     * Ein Konto MIT Kontoart und ohne geladenen Zugriff weist die Rechteprüfung ab (Audit-Fund TENANT-1).
+     */
     private Antwort vorher(Route r, Konto k) throws Exception {
-        VORHER.set(true);
-        try {
+        try (MockedStatic<ZugriffKontextLader> lader = mockStatic(ZugriffKontextLader.class, CALLS_REAL_METHODS)) {
+            lader.when(() -> ZugriffKontextLader.konto(any())).thenReturn(null);
             return ruf(r, k);
-        } finally {
-            VORHER.set(false);
         }
     }
 

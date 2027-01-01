@@ -69,6 +69,9 @@ public class ExterneEmpfaengerApiTest {
     /** Der Aufruf, den {@code ZugriffZaunApiTest} als Probe dieser Route nennt (wörtlich, er sucht ihn hier). */
     public static final String PROBE =
             "/api/v1/meldungen/regeln/0a1e0000-0000-4000-8000-00000000e301/externe-empfaenger";
+    /** Dieselbe Regel auf der zweiten Leseroute dieses Dienstes; wörtlich, auch sie sucht der Zaun-Test hier. */
+    public static final String PROBE_INSTALLATEURE =
+            "/api/v1/meldungen/regeln/0a1e0000-0000-4000-8000-00000000e301/installateure";
 
     /** Die beiden Links aus den Mails an einen externen Empfänger (ohne Anmeldung). */
     private static final String BESTAETIGEN = "/api/v1/meldungen/externe-empfaenger/bestaetigen";
@@ -154,6 +157,14 @@ public class ExterneEmpfaengerApiTest {
         assertThat(liste).hasSize(1);
         assertThat(liste.get(0).path("email").asText()).isEqualTo("hausmeister@example.test");
         assertThat(liste.get(0).path("bestaetigt").asBoolean()).isFalse();
+    }
+
+    @Test
+    void derKundenadministratorDarfDieWaehlbarenInstallateureLesen() throws Exception {
+        MvcResult a = ruf(get(PROBE_INSTALLATEURE), konto("jw"));
+
+        assertThat(a.getResponse().getStatus()).as(koerper(a)).isEqualTo(200);
+        assertThat(JSON.readTree(koerper(a)).isArray()).isTrue();
     }
 
     @Test
