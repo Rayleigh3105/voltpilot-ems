@@ -11,11 +11,11 @@ import type {
   MessstelleVerteilung, MessstelleWerte, Protokoll, ProzessMessstellen, Versorgung,
 } from '../../api';
 import type { BezugsbasisUebersicht } from '../../bezugsbasisUebersicht';
-import type { BezugsbasisVergleich } from '../../bezugsbasisVergleich';
+import type { BezugsbasisVergleich, BezugsbasisVergleichMonat } from '../../bezugsbasisVergleich';
 import type { VerbesserungUebersicht } from '../../verbesserungUebersicht';
 import type { Wiedervorlage, WiedervorlageZuletzt } from '../../wiedervorlage';
 import { get } from '../netz';
-import { lage, summe, tagesSumme, tagesgang, type Anlage } from '../modell';
+import { lage, tagesSumme, tagesgang, type Anlage } from '../modell';
 import { standorte, type Welt } from '../welten';
 import { heute, mitternacht, plusTage, tagText, vorMinuten } from '../zeit';
 
@@ -73,13 +73,12 @@ function menge(a: Anlage, monat: string): Menge {
   const m: Menge = { verbrauch: 0, bezug: 0, einspeisung: 0, solar: 0, laden: 0, kosten: 0 };
   for (const tag of tageZwischen(`${monat}-01`, letzterTag(monat))) {
     const s = tagesSumme(a, tag);
-    const bis = tag === heute() ? Math.floor((Date.now() - mitternacht(tag)) / 900_000) + 1 : undefined;
     m.verbrauch += s.loadKwh;
     m.bezug += s.bezugKwh;
     m.einspeisung += s.einspeisungKwh;
     m.solar += s.pvKwh;
     m.kosten += s.stromkostenEur;
-    m.laden += tagesgang(a, tag).slice(0, bis).reduce((n, w) => n + w.ladenKw / 4, 0);
+    m.laden += s.wallboxKwh;
   }
   MENGEN.set(schluessel, m);
   return m;
@@ -155,6 +154,22 @@ function bauen(w: Welt) {
       delta_prozent: zahl(delta, 1),
       richtung: Math.abs(delta) < 0.05 ? 'gleich' as const : delta < 0 ? 'weniger' as const : 'mehr' as const,
       urteil: Math.abs(delta) <= 5 ? 'im_rahmen' as const : delta < 0 ? 'besser' as const : 'schlechter' as const,
+    };
+  };
+  /** Ein Monat von `k`, gemessen gegen erwartet: die Zeile des Vergleichs und des Energieziels. */
+  const vergleichMonat = (k: (typeof KENNZAHLEN)[number], m: string): BezugsbasisVergleichMonat => {
+    const g = gegenBasis(m);
+    const v = kzWert(k, m);
+    return {
+      periode: m, beschriftung: monatName(m),
+      roh: { gemessen: zahl(v.z), vorher: null, delta_prozent: null, richtung: null, variable_delta_prozent: null, urteil: 'ohne_urteil' },
+      bereinigt: {
+        fassung: { fassung: 1, methode: 'verhaeltnis', referenzperiode: `${zwoelf()[0]}/${zwoelf()[11]}`, datenlage: 'vollstaendig', gilt_ab: SEIT, gilt_bis: null },
+        gemessen: { wert: zahl(v.z), einheit: 'kWh', version: 1, zustand: 'vollständig' },
+        bedingung: [{ position: 1, quelle: 'bezugsgroesse', kennzeichen: 'BG-1', name: 'Gefertigte Teile', wert: String(v.n), einheit: 'Stück', fassung: 1, version: null, zustand: 'vollständig' }],
+        erwartet: zahl(basiswert() * v.n), delta_prozent: g.delta_prozent, band_prozent: '5', richtung: g.richtung, urteil: g.urteil, grund: null, kennzeichen: [],
+      },
+      satz: '',
     };
   };
   function kennzahl(k: (typeof KENNZAHLEN)[number], mit: boolean): Kennzahl {
@@ -243,9 +258,7 @@ function bauen(w: Welt) {
   /** kWh eines Tages, heute bis jetzt. */
   function tagWert(z: Zaehler, tag: string): number {
     const s = tagesSumme(z.anlage, tag);
-    const bis = tag === heute() ? Math.floor((Date.now() - mitternacht(tag)) / 900_000) + 1 : undefined;
-    const laden = tagesgang(z.anlage, tag).slice(0, bis).reduce((n, x) => n + x.ladenKw / 4, 0);
-    return z.art === 'netz' ? s.bezugKwh : z.art === 'solar' ? s.pvKwh : z.art === 'laden' ? laden : (s.loadKwh - laden) * z.anteil;
+    return z.art === 'netz' ? s.bezugKwh : z.art === 'solar' ? s.pvKwh : z.art === 'laden' ? s.wallboxKwh : (s.loadKwh - s.wallboxKwh) * z.anteil;
   }
 
   // -- Bewertung ------------------------------------------------------------
@@ -343,11 +356,10 @@ function bauen(w: Welt) {
     const von = periode === 'tag' ? am : periode === 'jahr' ? `${am.slice(0, 4)}-01-01` : `${am.slice(0, 7)}-01`;
     const bis = periode === 'tag' ? am : periode === 'jahr' ? `${am.slice(0, 4)}-12-31` : letzterTag(am.slice(0, 7));
     const tage = tageZwischen(von, bis);
-    const s = tage.map((t) => summe(a, t)).reduce((n, x) => ({ bezug: n.bezug + x.bezugKwh, last: n.last + x.loadKwh, solar: n.solar + x.pvKwh, ein: n.ein + x.einspeisungKwh }), { bezug: 0, last: 0, solar: 0, ein: 0 });
-    const laden = tage.reduce((n, t) => n + tagesgang(a, t).reduce((m, x) => m + x.ladenKw / 4, 0), 0);
+    const s = tage.map((t) => tagesSumme(a, t)).reduce((n, x) => ({ bezug: n.bezug + x.bezugKwh, last: n.last + x.loadKwh, solar: n.solar + x.pvKwh, ein: n.ein + x.einspeisungKwh, laden: n.laden + x.wallboxKwh }), { bezug: 0, last: 0, solar: 0, ein: 0, laden: 0 });
     const eigene = zaehler.filter((z) => z.anlage === a);
     const netz = eigene.find((z) => z.art === 'netz')!;
-    const menge = (z: Zaehler) => (z.art === 'netz' ? s.bezug : z.art === 'solar' ? s.solar : z.art === 'laden' ? laden : (s.last - laden) * z.anteil);
+    const menge = (z: Zaehler) => (z.art === 'netz' ? s.bezug : z.art === 'solar' ? s.solar : z.art === 'laden' ? s.laden : (s.last - s.laden) * z.anteil);
     const rolle = (z: Zaehler) => (z.art === 'netz' || z.art === 'solar' ? 'zufluss' as const : 'zugeordnet' as const);
     const zufluss = s.bezug + s.solar;
     const zugeordnet = eigene.filter((z) => rolle(z) === 'zugeordnet').reduce((n, z) => n + menge(z), 0);
@@ -358,12 +370,12 @@ function bauen(w: Welt) {
         messstelle: { id: netz.id, kennzeichen: netz.kennzeichen, name: netz.name }, rest_messstelle: null, vorschlag: null, stellung_geaendert: false,
         abschnitte: [{
           von, bis, raster: periode,
-          terme: eigene.map((z) => ({ messstelle: z.kennzeichen, messstelle_id: z.id, name: z.name, rolle: rolle(z), anteil: 'gesamt' })),
+          terme: [...eigene, netz].map((z, i) => ({ messstelle: z.kennzeichen, messstelle_id: z.id, name: z.name, rolle: i < eigene.length ? rolle(z) : 'abfluss' as const, anteil: 'gesamt' as const })),
           ausserhalb: [],
           werte: [{
-            von, bis, zufluss: seite(zufluss, 2), abfluss: seite(s.ein, 0), zugeordnet: seite(zugeordnet, eigene.length - 2),
+            von, bis, zufluss: seite(zufluss, 2), abfluss: seite(s.ein, 1), zugeordnet: seite(zugeordnet, eigene.length - 2),
             rest: { menge: zufluss - s.ein - zugeordnet, groesse: 'Wirkenergie', richtung: 'Bezug', einheit: 'kWh', zustand: 'vollständig', abdeckung_prozent: 100, fehlend: [], kennzeichen: [], kundensatz: null },
-            eingaenge: eigene.map((z) => ({ messstelle: z.kennzeichen, rolle: rolle(z), anteil: 'gesamt', menge: menge(z), zustand: 'vollständig', abdeckung_prozent: 100, version: 1, kennzeichen: [], grund: null })),
+            eingaenge: [...eigene, netz].map((z, i) => ({ messstelle: z.kennzeichen, rolle: i < eigene.length ? rolle(z) : 'abfluss' as const, anteil: 'gesamt' as const, menge: i < eigene.length ? menge(z) : s.ein, zustand: 'vollständig', abdeckung_prozent: 100, version: 1, kennzeichen: [], grund: null })),
           }],
         }],
         live: { wert: Math.max(0, lage(a).loadKw - eigene.filter((z) => rolle(z) === 'zugeordnet').reduce((n, z) => n + jetzt(z), 0)), einheit: 'kW', unvollstaendig: false, fehlende: [], stand: vorMinuten(0.4) },
@@ -384,11 +396,24 @@ function bauen(w: Welt) {
   }
   function zielStand(): EnergiezielStand {
     const z = ziel();
+    const beendet = Array.from({ length: Number(heute().slice(5, 7)) - 1 }, (_, i) => `${jahr()}-${String(i + 1).padStart(2, '0')}`);
+    const n = beendet.length;
+    const werte = beendet.map((m) => kzWert(KENNZAHLEN[0], m));
+    const gemessen = werte.reduce((s, v) => s + v.z, 0);
+    const erwartet = werte.reduce((s, v) => s + basiswert() * v.n, 0);
+    const delta = n ? (100 * (gemessen - erwartet)) / erwartet : 0;
+    const richtung = Math.abs(delta) < 0.05 ? 'gleich' as const : delta < 0 ? 'weniger' as const : 'mehr' as const;
+    const stand = richtung === 'gleich' ? 'genau beim Erwarteten' : `${Math.abs(delta).toFixed(1).replace('.', ',')} % ${delta < 0 ? 'unter' : 'über'} dem Erwarteten`;
     return {
-      energieziel: z, abruf: new Date().toISOString(), zielperiode: z.zielperiode, zielwert_prozent: z.zielwert_prozent, monate: [],
-      monate_bewertbar: 0, monate_endgueltig: 0, monate_soll: 12, monate_text: '0 von 12', vollstaendig: false, nicht_gezaehlt: [],
-      summe: { gemessen: null, erwartet: null, delta_prozent: null, band_prozent: null, richtung: null, urteil: 'ohne_urteil', kennzeichen: [] },
-      vorschlag: null, satz: 'Der erste Monat zählt, sobald er zu Ende ist.', vorschlag_satz: null,
+      energieziel: z, abruf: new Date().toISOString(), zielperiode: z.zielperiode, zielwert_prozent: z.zielwert_prozent,
+      monate: beendet.map((m) => ({ periode: m, endgueltig: true, vergleich: vergleichMonat(KENNZAHLEN[0], m) })),
+      monate_bewertbar: n, monate_endgueltig: n, monate_soll: 12, monate_text: `${n} von 12`, vollstaendig: false, nicht_gezaehlt: [],
+      summe: n
+        ? { gemessen: zahl(gemessen), erwartet: zahl(erwartet), delta_prozent: delta.toFixed(1), band_prozent: '5', richtung, urteil: Math.abs(delta) <= 5 ? 'im_rahmen' : delta < 0 ? 'besser' : 'schlechter', kennzeichen: [] }
+        : { gemessen: null, erwartet: null, delta_prozent: null, band_prozent: null, richtung: null, urteil: 'ohne_urteil', kennzeichen: [] },
+      vorschlag: null,
+      satz: n ? `Bisher liegt der Verbrauch ${stand}.` : 'Der erste Monat zählt, sobald er zu Ende ist.',
+      vorschlag_satz: null,
     };
   }
   function massnahmen(): Massnahme[] {
@@ -421,7 +446,7 @@ function bauen(w: Welt) {
 
   return {
     orte, zaehler, einsaetze, wert, verbrauch, kosten, letzterMonat, zwoelf, bezugsgroessen, KENNZAHLEN, kennzahl, kzWert, kzText, stueck,
-    messstelle, basiswert, gegenBasis, registerzeile, geraet, tagWert, jetzt, bewertung, abdeckung, energieeinsatz, bilanz, ziel, zielStand, massnahmen, bericht, anlage, ortVon,
+    messstelle, basiswert, vergleichMonat, registerzeile, geraet, tagWert, jetzt, bewertung, abdeckung, energieeinsatz, bilanz, ziel, zielStand, massnahmen, bericht, anlage, ortVon,
   };
 }
 
@@ -775,28 +800,13 @@ export function registriereUems(w: Welt): void {
     if (!k) return undefined;
     const monate = b.zwoelf();
     const mit = k.id === 'demo-kz-teil';
-    const basis = b.basiswert();
     const summe = monate.reduce((n, m) => { const v = b.kzWert(k, m); return { z: n.z + v.z, n: n.n + v.n }; }, { z: 0, n: 0 });
     const gesamt = mit ? zahl(summe.z) : null;
-    const fassung = { fassung: 1, methode: 'verhaeltnis' as const, referenzperiode: `${monate[0]}/${monate[11]}`, datenlage: 'vollstaendig' as const, gilt_ab: SEIT, gilt_bis: null };
     return {
       kennzahl: { id: k.id, kennzeichen: k.kennzeichen, name: k.name, einheit: k.einheit, einheit_anzeige: k.einheit },
       bezugsbasis: mit ? { id: 'demo-bb-1', kennzeichen: 'BB-1', beendet_zum: null, beendet_grund: null } : null,
       von: monate[0], bis: monate[11], zeitzone: 'Europe/Berlin', staende: [], stand_satz: '', satz: null,
-      monate: !mit ? [] : monate.map((m) => {
-        const g = b.gegenBasis(m);
-        const v = b.kzWert(k, m);
-        return {
-          periode: m, beschriftung: monatName(m),
-          roh: { gemessen: zahl(v.z), vorher: null, delta_prozent: null, richtung: null, variable_delta_prozent: null, urteil: 'ohne_urteil' },
-          bereinigt: {
-            fassung, gemessen: { wert: zahl(v.z), einheit: 'kWh', version: 1, zustand: 'vollständig' },
-            bedingung: [{ position: 1, quelle: 'bezugsgroesse', kennzeichen: 'BG-1', name: 'Gefertigte Teile', wert: String(v.n), einheit: 'Stück', fassung: 1, version: null, zustand: 'vollständig' }],
-            erwartet: zahl(basis * v.n), delta_prozent: g.delta_prozent, band_prozent: '5', richtung: g.richtung, urteil: g.urteil, grund: null, kennzeichen: [],
-          },
-          satz: '',
-        };
-      }),
+      monate: !mit ? [] : monate.map((m) => b.vergleichMonat(k, m)),
       zeitraum: {
         fassung: mit ? 1 : null, gemessen: gesamt, erwartet: gesamt, delta_prozent: mit ? '0.0' : null, band_prozent: mit ? '5' : null,
         richtung: mit ? 'gleich' : null, urteil: mit ? 'im_rahmen' : 'ohne_urteil', grund: mit ? null : 'basis_fehlt', monate: mit ? '12' : null, kennzeichen: [],

@@ -56,6 +56,7 @@ const ERZEUGER = [
 /** Die Anlage, die ein Kunde des Installateurs als seine einzige sieht. */
 export const KUNDEN_ANLAGE = 'demo-kiebitzgrund';
 
+/** Zwölf Anlagen an zwölf Orten: jede ist ihr eigener Standort im Bereich des Installateurs. */
 const VIELE = [
   haus('kiebitzgrund', 'Haus Kiebitzgrund', 'Kiebitzgrund 12', 51.291, 9.493, 11.4, 10, true),
   gewerbe('morgenrot', 'Bäckerei Morgenrot', 'Backgasse 3', 51.309, 9.452, 60, 48, 60),
@@ -69,7 +70,7 @@ const VIELE = [
   { ...gewerbe('dohlenhorst', 'Scheune Dohlenhorst', 'Dohlenhorst 4', 51.37, 9.51, 75, 0, 0), stillSeitMin: 190 },
   solarpark('heidelerche', 'Solarpark Heidelerche', 'Heideweg 2', 51.282, 9.59, 750),
   haus('sonnleite', 'Haus Sonnleite', 'Sonnleite 11', 51.334, 9.485, 7.4, 0, true),
-];
+].map((a): Anlage => ({ ...a, standort: a.name }));
 
 export interface Welt {
   kachel: KachelId;

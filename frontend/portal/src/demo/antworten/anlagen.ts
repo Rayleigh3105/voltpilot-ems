@@ -6,7 +6,9 @@ import type {
 import { ausstattungFaehigkeiten } from '../../ausstattung';
 import { derive } from '../../topology';
 import { get } from '../netz';
-import { bisJetzt, hatGeld, lage as werte, summe, type Anlage } from '../modell';
+import {
+  AUFSCHLAG_CT, bisJetzt, erzeugungKw, erzeugungKwh, hatGeld, lage as werte, summe, tagesSumme, verbrauchGemessen, type Anlage,
+} from '../modell';
 import { LESER_RECHTE, VERWALTER_RECHTE } from '../rechte';
 import { standorte as demoStandorte, type DemoStandort, type Welt } from '../welten';
 import { heute, plusTage, vorMinuten } from '../zeit';
@@ -24,7 +26,7 @@ export function site(a: Anlage): Site {
   return {
     id: a.id, name: a.name, biddingZone: 'DE-LU', latitude: a.ort.breite, longitude: a.ort.laenge, plantKind: a.plantKind,
     anzulegenderWertCtKwh: a.plantKind === 'direktvermarktung' ? 7.4 : null,
-    tarifArt: 'dynamisch', tarifParamCtKwh: 4.5, netzladenErlaubt: false,
+    tarifArt: 'dynamisch', tarifParamCtKwh: AUFSCHLAG_CT, netzladenErlaubt: a.zielKw != null,
     maxFeedInKw: a.pvKwp ? Math.round(a.pvKwp * 0.7) : a.bhkwKw || a.windKw || null,
     leistungspreisEurKw: a.zielKw ? 96 : null, abrechnungLeistung: a.zielKw ? 'jahr' : null,
     peakReserveSocPct: a.zielKw ? 30 : null, inbetriebnahme: '2025-05-14',
@@ -58,13 +60,15 @@ export function teile(a: Anlage): Teil[] {
       ...(a.pvKwp ? [messung('pv_power_kw', 'kW', 'pv', w.pvKw)] : []),
       messung('battery_power_kw', 'kW', 'storage', w.battKw),
       messung('soc_pct', '%', 'storage', w.socPct),
-      ...(a.lastKw ? [messung('load_kw', 'kW', 'consumer', w.loadKw)] : []),
     ]));
   } else if (a.pvKwp) {
     out.push(teil('pv', 'pv-inverter', 'Wechselrichter', 'pv', 'producer', 'Wechselrichter', false, [
       messung('pv_power_kw', 'kW', 'pv', w.pvKw),
-      ...(a.lastKw ? [messung('load_kw', 'kW', 'consumer', w.loadKw)] : []),
     ]));
+  }
+  if (a.lastKw) {
+    // Wie bei einer echten Anlage: alles hinter dem Anschluss, die Ladepunkte darin.
+    out.push(teil('haus', 'house-load', 'Hausverbrauch', 'consumer', 'consumer', 'Hausverbrauch', false, [messung('power_kw', 'kW', 'consumer', w.loadKw)]));
   }
   // Biogas misst keinen Netzpunkt (so sagt es das Cockpit), gemessen sind die Motoren.
   out.push(a.bhkwKw
@@ -133,7 +137,7 @@ function lageVon(a: Anlage): Lage {
     standBis: meldung(a), von: still(a) ? meldung(a) : null, seit: still(a) ? meldung(a) : null,
     ursache: still(a) ? 'verbindung' : null, restMinuten: null, quelle: null, verlaufBis: meldung(a),
     jetzt: still(a) ? null : {
-      ts: meldung(a), pvKw: a.pvKwp ? w.pvKw : null, loadKw: a.lastKw ? w.loadKw : null, gridKw: a.bhkwKw ? null : w.gridKw,
+      ts: meldung(a), pvKw: erzeugungKw(a, w), loadKw: verbrauchGemessen(a) ? w.loadKw : null, gridKw: a.bhkwKw ? null : w.gridKw,
       battKw: a.akkuKwh ? w.battKw : null, socPct: w.socPct,
     },
   };
@@ -144,7 +148,7 @@ function overviewSite(w: Welt, a: Anlage): OverviewSite {
   const jetzt = lageVon(a).jetzt;
   const t = teile(a);
   return {
-    id: a.id, name: a.name, plantKind: a.plantKind, netzladenErlaubt: false, batteryWithoutDevice: false,
+    id: a.id, name: a.name, plantKind: a.plantKind, netzladenErlaubt: a.zielKw != null, batteryWithoutDevice: false,
     deviceCount: 1, onlineCount: still(a) ? 0 : 1, waitingCount: 0, worstStatus: still(a) ? 'stale' : 'online', lastSeenAt: meldung(a),
     // Die freigegebene Anlagenliste zeigt auch bei Biogas die Einspeisung, das Cockpit dort „ohne Messung“.
     live: jetzt && { ts: jetzt.ts, pvKw: jetzt.pvKw, loadKw: jetzt.loadKw, gridKw: werte(a).gridKw, socPct: jetzt.socPct },
@@ -153,7 +157,7 @@ function overviewSite(w: Welt, a: Anlage): OverviewSite {
       pv: a.pvKwp ? 1 : 0, storage: a.akkuKwh ? 1 : 0, consumer: t.filter((x) => x.role === 'consumer').length, grid: a.bhkwKw ? 0 : 1,
     },
     energyToday: {
-      pvKwh: a.pvKwp ? s.pvKwh : null, loadKwh: a.lastKw ? s.loadKwh : null,
+      pvKwh: erzeugungKwh(a, s), loadKwh: verbrauchGemessen(a) ? s.loadKwh : null,
       gridImportKwh: s.bezugKwh, gridExportKwh: s.einspeisungKwh,
     },
     storageCapacityKwh: a.akkuKwh || null,
@@ -181,7 +185,7 @@ function overview(w: Welt): Overview {
       return {
         day,
         savingsEur: w.anlagen.filter((a) => a.akkuKwh && hatGeld(a)).reduce((n, a) => {
-          const s = summe(a, day);
+          const s = tagesSumme(a, day);
           return n + s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur);
         }, 0),
       };
@@ -223,23 +227,29 @@ function standorte(w: Welt): StandorteAmStichtag {
 }
 
 const steuerbar = (a: Anlage) => Boolean(a.akkuKwh || a.wallboxKw);
+/** Die Sätze, wie der Server sie schreibt (`FunktionService`, `FunktionZustandAbleitung`). */
+const GESTARTET = `Gestartet am ${START.slice(0, 10).split('-').reverse().join('.')}`;
+const NICHT_EINGERICHTET = '\u2014 noch nicht eingerichtet';
+const aufzaehlung = (namen: string[]) => (namen.length > 1 ? `${namen.slice(0, -1).join(', ')} und ${namen[namen.length - 1]}` : namen[0] ?? '');
 
 function funktionen(w: Welt): Funktionen {
-  const an = (laeuft: number, gesamt: number) => ({ laeuft_an: laeuft, standorte: gesamt, text: null });
+  const an = (wort: string, laeuft: number, gesamt: number) => ({ laeuft_an: laeuft, standorte: gesamt, text: `${wort} läuft an ${laeuft} von ${gesamt} Standorten` });
   const liste = demoStandorte(w).map((s) => ({ ...s, steuert: s.anlagen.some(steuerbar) }));
   return {
     unternehmen: {
-      messen: an(w.misst ? liste.length : 0, liste.length),
-      steuern: an(liste.filter((s) => s.steuert).length, liste.length),
+      messen: an('Messen & Auswerten', w.misst ? liste.length : 0, liste.length),
+      steuern: an('Steuern & Optimieren', liste.filter((s) => s.steuert).length, liste.length),
     },
     standorte: liste.map((s) => ({
       id: s.id, kurzzeichen: s.kurzzeichen, name: s.name, zeitzone: 'Europe/Berlin',
-      messen: { zustand: (w.misst ? 'aktiv' : 'kein_objekt') as never, seit: w.misst ? START : null, text: '', fehlt: [], datenlage: null },
+      messen: { zustand: (w.misst ? 'aktiv' : 'kein_objekt') as never, seit: w.misst ? START : null, text: w.misst ? GESTARTET : `Messen & Auswerten ${NICHT_EINGERICHTET}`, fehlt: [], datenlage: null },
       steuern: {
-        zustand: (s.steuert ? 'aktiv' : 'kein_objekt') as never, seit: s.steuert ? START : null, text: '', fehlt: [], aktionen: [],
+        zustand: (s.steuert ? 'aktiv' : 'kein_objekt') as never, seit: s.steuert ? START : null,
+        text: s.steuert ? `Läuft mit ${aufzaehlung(s.anlagen.filter(steuerbar).map((a) => a.name))}` : `Steuern & Optimieren ${NICHT_EINGERICHTET}`,
+        fehlt: [], aktionen: [],
         anlagen: s.anlagen.filter(steuerbar).map((a) => ({
           id: a.id, name: a.name,
-          teilnahme: { zustand: 'aktiv' as never, seit: START, text: '', uebernommen: false, pruefliste: [], fehlt: [], wege: [], aktionen: [] },
+          teilnahme: { zustand: 'aktiv' as never, seit: START, text: GESTARTET, uebernommen: false, pruefliste: [], fehlt: [], wege: [], aktionen: [] },
         })),
       },
     })),

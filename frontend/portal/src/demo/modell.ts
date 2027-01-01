@@ -99,13 +99,19 @@ function last(a: Anlage, tag: string, stunde: number): number {
   return a.lastKw * form * (1 + 0.1 * welle(a, tag, stunde, 'last', 3.3));
 }
 
-/** Das Auto lädt am frühen Abend; bei viel Sonne zusätzlich über Mittag. */
-function laden(a: Anlage, stunde: number): number {
-  if (!a.wallboxKw) return 0;
+/** Ab dieser Leistung startet eine Wallbox. */
+const MIN_LADEN_KW = 4.2;
+
+/** Der Ladepark eines Betriebs lädt sofort, sobald die Fahrzeuge am Kabel sind: über Mittag und am frühen Abend. */
+function ladepark(a: Anlage, stunde: number): number {
+  if (!a.wallboxKw || a.lastArt === 'haus') return 0;
   if (stunde >= 11.5 && stunde < 13.5) return a.wallboxKw * 0.35;
   if (stunde >= 17.75 && stunde < 20) return a.wallboxKw * 0.6;
   return 0;
 }
+
+/** Was ein Besucher am Ladepunkt gewählt hat; neu laden setzt es zurück. */
+export const ladeWahl = new Map<string, 'voll' | 'pause'>();
 
 /** Wann der Netzbetreiber die Biogasanlagen begrenzt (Stunden des Tages) und auf welchen Anteil. */
 export const NETZ_FENSTER = [{ von: 6.25, bis: 7.5, anteil: 0.3 }, { von: 10.5, bis: 13.5, anteil: 0.6 }] as const;
@@ -137,8 +143,8 @@ export function tagesgang(a: Anlage, tag: string): Wert[] {
     const pv = pvKw(a, tag, stunde);
     const g = gen(a, tag, stunde);
     const l = last(a, tag, stunde);
-    const auto = laden(a, stunde);
-    const rest = pv + g - l - auto;
+    const park = ladepark(a, stunde);
+    const rest = pv + g - l - park;
     let batt = 0;
     if (a.akkuKwh) {
       const frei = ((95 - soc) / 100) * a.akkuKwh * 4;
@@ -152,6 +158,9 @@ export function tagesgang(a: Anlage, tag: string): Wert[] {
       else if (a.zielKw == null) batt = -Math.min(-rest, a.akkuKw, voll);
       soc = Math.max(10, Math.min(95, soc + (batt * 25 * (batt > 0 ? 0.95 : 1.04)) / a.akkuKwh));
     }
+    // Zuhause gilt „Nur Sonne“, der Speicher zuerst: das Auto bekommt, was danach übrig ist, und sonst nichts.
+    const uebrig = rest - batt;
+    const auto = a.lastArt === 'haus' ? (a.wallboxKw && uebrig >= MIN_LADEN_KW ? Math.min(uebrig, a.wallboxKw) : 0) : park;
     return {
       pvKw: runde(pv), genKw: runde(g), loadKw: runde(l + auto), ladenKw: runde(auto), battKw: runde(batt),
       socPct: a.akkuKwh ? Math.round(soc) : null,
@@ -169,6 +178,14 @@ export const viertelStart = (tag: string, i: number) => new Date(mitternacht(tag
 
 /** Die laufende Lage; eine stumme Anlage trägt den Stand von vor ihrem Ausfall. */
 export function lage(a: Anlage): Wert {
+  const w = planLage(a);
+  const wahl = ladeWahl.get(a.id);
+  if (!wahl) return w;
+  const ladenKw = wahl === 'voll' ? a.wallboxKw : 0;
+  const mehr = ladenKw - w.ladenKw;
+  return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), gridKw: runde(w.gridKw + mehr) };
+}
+function planLage(a: Anlage): Wert {
   const ms = Date.now() - (a.stillSeitMin ?? 0) * 60_000;
   const tag = new Date(ms);
   const t = tagesgang(a, tagDe(tag));
@@ -184,6 +201,10 @@ export interface Summe {
   einspeisungKwh: number;
   ladenKwh: number;
   entladenKwh: number;
+  /** Was die Ladepunkte bezogen haben. */
+  wallboxKwh: number;
+  /** Verbrauch, den nicht das Netz gedeckt hat - je Viertelstunde, wie sein Wert. */
+  selbstKwh: number;
   stromkostenEur: number;
   einspeiseErloesEur: number;
   eigenverbrauchsWertEur: number;
@@ -191,11 +212,13 @@ export interface Summe {
   ohneSpeicherEur: number;
 }
 
-export const AUFSCHLAG_EUR = 0.17;
+/** Der Aufschlag auf den Börsenpreis: eine Zahl für die Angabe zum Tarif und für jede Rechnung. */
+export const AUFSCHLAG_CT = 17;
+export const AUFSCHLAG_EUR = AUFSCHLAG_CT / 100;
 export const VERGUETUNG_EUR = 0.079;
 
 export const LEER: Summe = {
-  pvKwh: 0, genKwh: 0, loadKwh: 0, bezugKwh: 0, einspeisungKwh: 0, ladenKwh: 0, entladenKwh: 0,
+  pvKwh: 0, genKwh: 0, loadKwh: 0, bezugKwh: 0, einspeisungKwh: 0, ladenKwh: 0, entladenKwh: 0, wallboxKwh: 0, selbstKwh: 0,
   stromkostenEur: 0, einspeiseErloesEur: 0, eigenverbrauchsWertEur: 0, ohneSpeicherEur: 0,
 };
 
@@ -218,6 +241,8 @@ export function summe(a: Anlage, tag: string, bis = VIERTEL): Summe {
     s.einspeisungKwh += einspeisung;
     s.ladenKwh += Math.max(0, w.battKw) / 4;
     s.entladenKwh += Math.max(0, -w.battKw) / 4;
+    s.wallboxKwh += w.ladenKw / 4;
+    s.selbstKwh += Math.max(0, w.loadKw / 4 - bezug);
     s.stromkostenEur += bezug * bezugspreis;
     s.einspeiseErloesEur += einspeisung * VERGUETUNG_EUR;
     s.eigenverbrauchsWertEur += Math.max(0, w.loadKw / 4 - bezug) * bezugspreis;
@@ -230,6 +255,12 @@ export function summe(a: Anlage, tag: string, bis = VIERTEL): Summe {
 export const bisJetzt = (a: Anlage) => Math.max(0, jetztIndex() + 1 - Math.ceil((a.stillSeitMin ?? 0) / 15));
 
 export const tagesSumme = (a: Anlage, tag: string): Summe => (tag > heute() ? { ...LEER } : summe(a, tag, tag === heute() ? bisJetzt(a) : VIERTEL));
+
+/** Die Erzeugung, wie die Box sie meldet: auch die Motoren kommen als `pv_power_kw` (`erzeugerbild/quelle.go`). */
+export const erzeugungKw = (a: Anlage, w: Wert) => (a.bhkwKw ? w.genKw : a.pvKwp ? w.pvKw : null);
+export const erzeugungKwh = (a: Anlage, s: Summe) => (a.bhkwKw ? s.genKwh : a.pvKwp ? s.pvKwh : null);
+/** Ein Solarpark hat keinen Verbraucher und meldet dafür 0; bei Biogas und Wind ist er unbekannt. */
+export const verbrauchGemessen = (a: Anlage) => a.lastKw > 0 || a.pvKwp > 0;
 
 /** Die Erlöse kennt das Portal nur für Anlagen mit Solar: Biogas und Wind haben noch keinen Euro-Betrag. */
 export const hatGeld = (a: Anlage) => a.pvKwp > 0;

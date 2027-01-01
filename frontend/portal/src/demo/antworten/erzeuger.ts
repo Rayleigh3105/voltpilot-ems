@@ -100,13 +100,21 @@ function jetzt(a: Anlage): ErzeugerJetzt {
     setze(einheitPunkt(n, 'bits'), 0b1111);
   });
   const ab = viertelStart(heute(), 0);
+  /** Der Tag einer Vorgabe des Netzbetreibers als Zustandswechsel: die Tagesleiste liest ihn daraus. */
+  const wechsel = (frei: number, begrenzt: number) => [
+    { ab, wert: frei },
+    ...begrenzungen(a, heute()).flatMap((b) => [
+      { ab: new Date(b.beginn).toISOString(), wert: begrenzt },
+      ...(b.laeuft ? [] : [{ ab: new Date(b.ende).toISOString(), wert: frei }]),
+    ]),
+  ];
   return {
     steuerung: { geraetId: boxId(a), name: 'Anlagensteuerung' },
     netzbetreiber: NETZBETREIBER,
     direktvermarkter: VERMARKTER,
     einheiten: motoren(a).map((nennKw, i) => ({ teNr: i + 1, art: 'bhkw', typName: null, nennKw, bezeichnung: `Motor ${i + 1}` })),
     werte,
-    wechselHeute: { [P.nbBits]: [{ ab, wert: 0b011 }], [P.dvBits]: [{ ab, wert: 0b11011 }], [P.quelleP]: [{ ab, wert: 2 }] },
+    wechselHeute: { [P.nbBits]: wechsel(0b011, 0b111), [P.dvBits]: [{ ab, wert: 0b11011 }], [P.quelleP]: wechsel(2, 1) },
   };
 }
 
@@ -141,10 +149,14 @@ export function registriereErzeuger(w: Welt): void {
     const b = begrenzungen(a, heute());
     return {
       site_id: a.id, tag: heute(), abgerufen_am: vorMinuten(0), verarbeitet_bis: vorMinuten(1),
-      je_urheber: b.length ? [{
-        urheber: 'netzbetreiber', anzahl: b.length, dauer_s: b.reduce((n, x) => n + Math.round((x.ende - x.beginn) / 1000), 0),
-        energie_kwh: Math.round(b.reduce((n, x) => n + x.kwh, 0) * 10) / 10, wert_eur: null,
-      }] : [],
+      // Der Abruf des Direktvermarkters steht den ganzen Tag (`dvBits`), Kachel und Tagesleiste nennen ihn gleich.
+      je_urheber: [
+        { urheber: 'direktvermarkter', anzahl: 1, dauer_s: Math.round((Date.now() - mitternacht(heute())) / 1000), energie_kwh: null, wert_eur: null },
+        ...(b.length ? [{
+          urheber: 'netzbetreiber' as const, anzahl: b.length, dauer_s: b.reduce((n, x) => n + Math.round((x.ende - x.beginn) / 1000), 0),
+          energie_kwh: Math.round(b.reduce((n, x) => n + x.kwh, 0) * 10) / 10, wert_eur: null,
+        }] : []),
+      ],
       laufend: b.filter((x) => x.laeuft).map((x) => vorgabe(a, x)),
     };
   });

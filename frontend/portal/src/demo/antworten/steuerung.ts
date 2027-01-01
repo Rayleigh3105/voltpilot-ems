@@ -6,7 +6,7 @@ import type { ChargingConfig } from '../../ladepunkte';
 import type { SteuerartErgebnis, SteuerartWunsch } from '../../steuerartDialog';
 import type { RanglisteEintrag, SiteVerbraucher, Steuerart } from '../../verbraucherZone';
 import { get, route } from '../netz';
-import { bisJetzt, lage, tagesgang, viertelStart, type Anlage } from '../modell';
+import { bisJetzt, erzeugungKw, ladeWahl, lage, tagesgang, verbrauchGemessen, viertelStart, type Anlage } from '../modell';
 import type { Welt } from '../welten';
 import { heute, plusTage } from '../zeit';
 import { boxId, meldung, teile } from './anlagen';
@@ -17,7 +17,15 @@ const grenzen = new Map<string, Partial<ChargingConfig>>();
 
 const wallboxId = (a: Anlage) => `${a.id}-wallbox`;
 const speicherId = (a: Anlage) => `${a.id}-speicher`;
-const steuerart = (a: Anlage): Steuerart => arten.get(wallboxId(a)) ?? { quelle: 'ueberschuss', herkunft: 'policy', mindestleistungKw: 4.2 };
+// Zuhause „Nur Sonne“, ein Betrieb lädt sofort - so, wie der Tagesgang (`modell.ts`) die Ladepunkte zieht.
+const steuerart = (a: Anlage): Steuerart =>
+  arten.get(wallboxId(a)) ?? { quelle: a.lastArt === 'haus' ? 'ueberschuss' : 'sofort', herkunft: 'policy', mindestleistungKw: 4.2 };
+
+/** Der gemessene Tag bis jetzt; die laufende Viertelstunde trägt, was ein Besucher eben umgestellt hat. */
+function bisher(a: Anlage) {
+  const werte = tagesgang(a, heute()).slice(0, bisJetzt(a));
+  return werte.length ? [...werte.slice(0, -1), lage(a)] : werte;
+}
 
 function rangliste(a: Anlage): RanglisteEintrag[] {
   const vorhanden = [
@@ -64,9 +72,9 @@ function ladegrenze(a: Anlage): ChargingConfig {
 /** Die Messpunkte seit gestern, im Viertelstundentakt bis zur letzten Meldung. */
 function messpunkte(a: Anlage): TelemetryPoint[] {
   return [plusTage(heute(), -1), heute()].flatMap((tag) =>
-    tagesgang(a, tag).slice(0, tag === heute() ? bisJetzt(a) : undefined).map((w, i): TelemetryPoint => ({
-      ts: viertelStart(tag, i), powerKw: a.bhkwKw ? null : w.gridKw, socPct: w.socPct, pvPowerKw: a.pvKwp ? w.pvKw : null,
-      loadKw: a.lastKw ? w.loadKw : null, gridLimitKw: null,
+    (tag === heute() ? bisher(a) : tagesgang(a, tag)).map((w, i): TelemetryPoint => ({
+      ts: viertelStart(tag, i), powerKw: a.bhkwKw ? null : w.gridKw, socPct: w.socPct, pvPowerKw: erzeugungKw(a, w),
+      loadKw: verbrauchGemessen(a) ? w.loadKw : null, gridLimitKw: null,
     })));
 }
 
@@ -74,13 +82,14 @@ function messpunkte(a: Anlage): TelemetryPoint[] {
 function komponentenVerlauf(a: Anlage, komponente: string): EntityHistory | undefined {
   const teil = teile(a).find((t) => t.id === komponente);
   if (!teil) return undefined;
-  const werte = tagesgang(a, heute()).slice(0, bisJetzt(a));
+  const werte = bisher(a);
   const wert = (kanal: string, w: (typeof werte)[number]): number | null => {
     if (kanal === 'pv_power_kw') return w.pvKw;
     if (kanal === 'load_kw') return w.loadKw;
     if (kanal === 'battery_power_kw') return w.battKw;
     if (kanal === 'soc_pct') return w.socPct;
     if (teil.entityType === 'chp') return w.genKw;
+    if (teil.entityType === 'house-load') return w.loadKw;
     return teil.entityType === 'ev-charger' ? w.ladenKw : w.gridKw;
   };
   return {
@@ -106,6 +115,8 @@ export function registriereSteuerung(w: Welt): void {
   route('PUT', '/sites/:site/verbraucher/:entity/steuerart', ({ teile: t, koerper }): SteuerartErgebnis => {
     const neu: Steuerart = { ...(koerper as SteuerartWunsch), herkunft: 'policy' };
     arten.set(t.entity, neu);
+    if (neu.quelle === 'sofort' && eine(t.site)?.lastArt === 'haus') ladeWahl.set(t.site, 'voll');
+    else ladeWahl.delete(t.site);
     return { steuerart: neu, aktiv: true, verteilt: true };
   });
   route('PUT', '/sites/:site/rangliste', ({ teile: t, koerper }) => {

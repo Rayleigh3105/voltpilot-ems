@@ -5,8 +5,8 @@ import type {
 } from '../../api';
 import { get } from '../netz';
 import {
-  AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
-  tagesgang, viertelStart, wetter, type Anlage, type Summe, type Wert,
+  AUFSCHLAG_CT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
+  tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, type Anlage, type Summe, type Wert,
 } from '../modell';
 import type { Welt } from '../welten';
 import { heute, mitternacht, plusTage, vorMinuten } from '../zeit';
@@ -45,15 +45,15 @@ const summeDerTage = (a: Anlage, tage: string[]) => tage.reduce<Summe>((s, t) =>
 const gemessen = (a: Anlage, tag: string) => (tag < heute() ? VIERTEL : tag === heute() ? bisJetzt(a) : 0);
 
 function bucket(a: Anlage, start: string, w: Wert[]): HistoryBucket {
-  const s = w.reduce((x, y) => ({ pv: x.pv + y.pvKw / 4, last: x.last + y.loadKw / 4, bezug: x.bezug + Math.max(0, y.gridKw) / 4, ein: x.ein + Math.max(0, -y.gridKw) / 4, laden: x.laden + Math.max(0, y.battKw) / 4, ent: x.ent + Math.max(0, -y.battKw) / 4, preis: x.preis + y.preisEurMwh / w.length }),
+  const s = w.reduce((x, y) => ({ pv: x.pv + (erzeugungKw(a, y) ?? 0) / 4, last: x.last + y.loadKw / 4, bezug: x.bezug + Math.max(0, y.gridKw) / 4, ein: x.ein + Math.max(0, -y.gridKw) / 4, laden: x.laden + Math.max(0, y.battKw) / 4, ent: x.ent + Math.max(0, -y.battKw) / 4, preis: x.preis + y.preisEurMwh / w.length }),
     { pv: 0, last: 0, bezug: 0, ein: 0, laden: 0, ent: 0, preis: 0 });
   const soc = w.map((x) => x.socPct).filter((x): x is number => x != null);
   // Biogas hat keinen Netzpunkt: gemessen ist nur die Erzeugung, und die steht nicht in der Hausbilanz.
   const netz = a.bhkwKw === 0;
   return {
     start,
-    pvKwh: a.pvKwp ? s.pv : null,
-    loadKwh: a.lastKw ? s.last : null,
+    pvKwh: a.pvKwp || a.bhkwKw ? s.pv : null,
+    loadKwh: verbrauchGemessen(a) ? s.last : null,
     gridImportKwh: netz ? s.bezug : null,
     gridExportKwh: netz ? s.ein : null,
     batteryChargeKwh: a.akkuKwh ? s.laden : null,
@@ -87,8 +87,8 @@ function history(a: Anlage, range: HistoryRange, at: string): History {
   return {
     range, from, to, bucketMinutes: je === VIERTEL ? 1440 : je * 15, buckets,
     totals: {
-      consumptionKwh: da && a.lastKw ? s.loadKwh : null,
-      pvGenerationKwh: da && a.pvKwp ? s.pvKwh : null,
+      consumptionKwh: da && verbrauchGemessen(a) ? s.loadKwh : null,
+      pvGenerationKwh: da ? erzeugungKwh(a, s) : null,
       gridImportKwh: da && netz ? s.bezugKwh : null,
       gridExportKwh: da && netz ? s.einspeisungKwh : null,
       gridCostEur: da && a.lastKw ? cent(s.stromkostenEur) : null,
@@ -98,7 +98,7 @@ function history(a: Anlage, range: HistoryRange, at: string): History {
       eigenverbrauchPct: da && a.lastKw && erzeugt ? Math.max(0, 100 * (1 - s.einspeisungKwh / erzeugt)) : null,
     },
     protocol: [], plan: [],
-    coverage: a.bhkwKw ? null : {
+    coverage: {
       firstDataAt: '2026-03-02T09:00:00Z', lastDataAt: meldung(a), expectedFrom: from, expectedTo: to,
       expectedBuckets: buckets.length, measuredBuckets: buckets.length, gaps: 0, resolutionMinutes: je === VIERTEL ? 1440 : je * 15,
     },
@@ -125,7 +125,7 @@ function plan(a: Anlage, tag: string): SchedulePlan | undefined {
         start: viertelStart(tag, i), batteryKw: w.battKw, gridKw: w.gridKw, socPct: w.socPct, priceEurMwh: w.preisEurMwh,
         costEur: cent(kosten(w.gridKw)), baselineCostEur: cent(kosten(ohne)), curtailKw: 0, pvKw: w.pvKw, loadKw: w.loadKw,
         measuredLoadKw: vorbei ? w.loadKw : null, measuredPvKw: vorbei ? w.pvKw : null,
-        slotRole: w.battKw > 0.05 ? 'pv_speichern' : w.battKw < -0.05 ? (a.zielKw ? 'spitze_kappen' : 'eigenverbrauch') : 'warten',
+        slotRole: w.battKw > 0.05 ? (w.gridKw > 0.05 ? 'guenstig_laden' : 'pv_speichern') : w.battKw < -0.05 ? (a.zielKw ? 'spitze_kappen' : 'eigenverbrauch') : 'warten',
         slotFlags: [], storedValueCtKwh: 14.2, gridValueCtKwh: bezugCt, peakPressureEurKw: null,
         importPriceCtKwh: bezugCt, exportValueCtKwh: VERGUETUNG_EUR * 100, importPriceSource: 'boerse',
       };
@@ -160,7 +160,7 @@ function geld(a: Anlage, range: string, at: string) {
   const saved = s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur);
   const belegt = tage.reduce((n, t) => n + gemessen(a, t), 0);
   return {
-    from: viertelStart(tage[0], 0), to: vorMinuten(0), plantKind: a.plantKind, tarifArt: 'dynamisch' as const, tarifParamCtKwh: 4.5,
+    from: viertelStart(tage[0], 0), to: vorMinuten(0), plantKind: a.plantKind, tarifArt: 'dynamisch' as const, tarifParamCtKwh: AUFSCHLAG_CT,
     tarifPriced: true, exportVerguetungPriced: true, anzulegenderWertCtKwh: a.plantKind === 'direktvermarktung' ? 7.4 : null,
     coveredSlots: belegt, firstCoveredDate: '2026-03-02', reason: belegt ? null : ('no_data' as const),
     einspeiseErloesEur: cent(s.einspeiseErloesEur), eigenverbrauchsWertEur: cent(s.eigenverbrauchsWertEur),
@@ -170,9 +170,9 @@ function geld(a: Anlage, range: string, at: string) {
     pvShiftEur: a.akkuKwh ? cent(saved * 0.72) : null,
     // Wie der Server: die Stromkosten nach Abzug der Einspeisung, das Portal rechnet den Netzbezug daraus zurück.
     baselineEur: cent(s.stromkostenEur - s.einspeiseErloesEur + Math.max(0, saved)), actualEur: cent(s.stromkostenEur - s.einspeiseErloesEur),
-    selbstverbrauchKwh: cent(Math.max(0, s.loadKwh - s.bezugKwh)), eingespeistKwh: cent(s.einspeisungKwh),
+    selbstverbrauchKwh: cent(s.selbstKwh), eingespeistKwh: cent(s.einspeisungKwh),
     batterieBewegtKwh: cent(s.entladenKwh), peakShaving: spitze(a),
-    marktpraemieEur: null, bezugspreisCtKwh: 27.4, realizedExportCtKwh: VERGUETUNG_EUR * 100, marketValueSolarCtKwh: 5.9,
+    marktpraemieEur: null, bezugspreisCtKwh: s.bezugKwh ? cent((100 * s.stromkostenEur) / s.bezugKwh) : null, realizedExportCtKwh: VERGUETUNG_EUR * 100, marketValueSolarCtKwh: 5.9,
     marketValueProvisional: true, bezogenKwh: cent(s.bezugKwh),
     expectedMarketValueSolarCtKwh: null, expectedMarketValueFrom: null, expectedMarketValueTo: null, expectedMarketValueSlots: 0,
     batteryCapacityKwh: a.akkuKwh || null, socPct: lage(a).socPct,

@@ -7,10 +7,10 @@ import type { ChargingBoostResult } from '../../ladepunkte';
 import type { CockpitLayoutResponse, CockpitLayoutDocument } from '../../cockpitLayout';
 import type { Meldung } from '../../meldungenApi';
 import { get, route } from '../netz';
-import { lage, summe, tagesgang, type Anlage } from '../modell';
-import type { Welt } from '../welten';
+import { ladeWahl, lage, summe, tagesgang, type Anlage } from '../modell';
+import { standorte, type Welt } from '../welten';
 import { heute, plusTage, vorMinuten } from '../zeit';
-import { STANDORT_ID, boxId, meldung, standortVon, still } from './anlagen';
+import { boxId, meldung, standortVon, still } from './anlagen';
 
 const layouts = new Map<string, CockpitLayoutResponse>();
 
@@ -32,9 +32,6 @@ function schicht(schluessel: string, surface: string, ebene: string | null, docu
   return { ...l };
 }
 
-/** Was im Browser von Hand gewählt wurde, je Ladepunkt. */
-const handeingriffe = new Map<string, 'voll' | 'pause'>();
-
 function ladepunkte(a: Anlage): SiteCharging {
   if (!a.wallboxKw) return { budget: null, chargers: [] };
   const l = lage(a);
@@ -52,21 +49,21 @@ function ladepunkte(a: Anlage): SiteCharging {
     },
     chargers: namen.map((name, i) => {
       const id = `${a.id}-lp${i + 1}`;
-      const wahl = i === 0 ? handeingriffe.get(id) : undefined;
-      // Am ersten Punkt steckt immer ein Auto: außerhalb der Ladezeiten wartet es auf die Sonne, und „Schnell“ hat
-      // zu jeder Uhrzeit etwas zu übersteuern.
-      const laedt = i === 0 && wahl !== 'pause' && (wahl === 'voll' || kw > 0);
-      const leistung = wahl === 'voll' ? a.wallboxKw : kw;
+      const wahl = i === 0 ? ladeWahl.get(a.id) : undefined;
+      // Zuhause steckt immer ein Auto: ohne Überschuss wartet es auf die Sonne, und „Schnell“ hat zu jeder Uhrzeit
+      // etwas zu übersteuern. Am Ladepark steckt nur dann eines, wenn auch geladen wird.
+      const steckt = i === 0 && (haus || wahl != null || kw > 0);
+      const laedt = steckt && wahl !== 'pause' && kw > 0;
       return {
         deviceId: boxId(a), chargePointId: id, label: name, priority: i === 0, connected: true, ready: true,
         vendor: 'Wallbox', model: '11 kW', lastSeen: meldung(a), reportedAt: meldung(a), entityId: `${a.id}-wallbox`,
         connectors: [{
-          connectorId: 1, status: laedt ? 'Charging' : i === 0 ? 'SuspendedEVSE' : 'Available', charging: i === 0, boost: wahl === 'voll',
-          allocatedKw: laedt ? leistung : 0, powerKw: laedt ? leistung : 0,
-          energyKwh: 1240 + i * 310, sessionKwh: i === 0 ? 6.8 : null, meteredAt: meldung(a), sessionSince: i === 0 ? vorMinuten(34) : null,
+          connectorId: 1, status: laedt ? 'Charging' : steckt ? 'SuspendedEVSE' : 'Available', charging: steckt, boost: wahl === 'voll',
+          allocatedKw: laedt ? kw : 0, powerKw: laedt ? kw : 0,
+          energyKwh: 1240 + i * 310, sessionKwh: steckt ? 6.8 : null, meteredAt: meldung(a), sessionSince: steckt ? vorMinuten(34) : null,
           readback: 'confirmed', commandStatus: 'accepted',
-          reason: wahl === 'pause' ? 'handeingriff' : i === 0 && !laedt ? 'kein_ueberschuss' : null,
-          reasonText: laedt ? 'Ladevorgang läuft.' : i === 0 ? 'Wartet auf Sonne' : 'Kein Fahrzeug angeschlossen.',
+          reason: wahl === 'pause' ? 'handeingriff' : steckt && !laedt ? 'kein_ueberschuss' : null,
+          reasonText: laedt ? 'Ladevorgang läuft.' : steckt ? 'Wartet auf Sonne' : 'Kein Fahrzeug angeschlossen.',
         }],
       };
     }),
@@ -76,8 +73,8 @@ function ladepunkte(a: Anlage): SiteCharging {
 function meldungen(w: Welt, status: string | null): Meldung[] {
   if (status !== 'jetzt') return [];
   return w.anlagen.filter(still).map((a): Meldung => ({
-    id: `${a.id}-m1`, kennzeichen: 'M-1', wertart: 'verbindung', schwere: 'stoerung' as Meldung['schwere'], anlageId: a.id, anlageName: a.name,
-    standortId: standortVon(w, a).id, ausgeloestAm: meldung(a), zustand: 'offen' as Meldung['zustand'], wiederNormalAm: null,
+    id: `${a.id}-m1`, kennzeichen: 'M-1', wertart: 'box.erreichbar', schwere: 'warnung', anlageId: a.id, anlageName: a.name,
+    standortId: standortVon(w, a).id, ausgeloestAm: meldung(a), zustand: 'aktiv', wiederNormalAm: null,
     gesehenVon: null, gesehenAm: null, erledigtAm: null, bezugKennung: null,
   }));
 }
@@ -124,13 +121,14 @@ export function registriereBedienung(w: Welt): void {
   get('/strings/befunde', () => ({ befunde: [] }));
   get('/meldungen/zahl', () => {
     const offen = meldungen(w, 'jetzt').length;
-    return { ungesehen: offen, dringend: offen > 0 };
+    return { ungesehen: offen, dringend: false };
   });
   get('/meldungen', ({ suche }) => ({ meldungen: meldungen(w, suche.get('status')) }));
-  get('/standorte/:standort/ausfall', () => {
-    const aus = w.anlagen.filter(still);
+  get('/standorte/:standort/ausfall', ({ teile }) => {
+    const hier = standorte(w).find((s) => s.id === teile.standort)?.anlagen ?? [];
+    const aus = hier.filter(still);
     return {
-      standort_id: STANDORT_ID, boxen_gesamt: w.anlagen.length, boxen_ausgefallen: aus.length, messstellen_unvollstaendig: 0,
+      standort_id: teile.standort, boxen_gesamt: hier.length, boxen_ausgefallen: aus.length, messstellen_unvollstaendig: 0,
       boxen: aus.map((a) => ({ id: boxId(a), name: 'VoltPilot Box', seit: meldung(a), anlagen: [a.name] })), messstellen: [],
     };
   });
@@ -138,8 +136,9 @@ export function registriereBedienung(w: Welt): void {
   je('/cockpit-layout', (a) => layout(a.id, 'anlage'));
   route('POST', '/sites/:site/charging-boost', ({ koerper }): ChargingBoostResult => {
     const { chargePointId, connectorId, action, cancel } = koerper as { chargePointId: string; connectorId: number; action?: 'voll' | 'pause'; cancel?: boolean };
-    if (cancel) handeingriffe.delete(chargePointId);
-    else handeingriffe.set(chargePointId, action ?? 'voll');
+    const anlage = chargePointId.replace(/-lp\d+$/, '');
+    if (cancel) ladeWahl.delete(anlage);
+    else ladeWahl.set(anlage, action ?? 'voll');
     return { chargePointId, connectorId, active: !cancel, requestedAt: new Date().toISOString(), note: 'Nur in der Demo.' };
   });
   route('PUT', '/sites/:site/cockpit-layout', ({ teile: t, suche, koerper }) => schicht(t.site, 'anlage', suche.get('layer'), koerper as CockpitLayoutDocument));
