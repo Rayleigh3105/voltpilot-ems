@@ -61,6 +61,14 @@ export function wertartSatzname(wertart: string): string {
   return satzname.charAt(0).toUpperCase() + satzname.slice(1);
 }
 
+/**
+ * Seit wann, wie es die Seite nennt. Bei der Wallbox liegt der letzte Kontakt Tage vor der Auslösung; die anderen
+ * Arten nennen die Auslösezeit.
+ */
+export function meldungBeginn(m: Meldung): string {
+  return (m.wertart === 'ladepunkt.wallbox_meldet_sich_nicht' && m.text?.beginn) || m.ausgeloestAm;
+}
+
 /** Jetzt-Reiter: Dringend vor Warnung vor Hinweis, darin das Älteste zuerst (§6.8). */
 export function sortiereJetzt(meldungen: readonly Meldung[]): Meldung[] {
   return [...meldungen].sort((a, b) => {

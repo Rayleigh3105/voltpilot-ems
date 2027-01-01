@@ -17,6 +17,7 @@ import { NeueUeberwachung } from '../components/NeueUeberwachung';
 import { UeberwachenBlatt } from '../components/UeberwachenBlatt';
 import { VpPicker } from '../components/VpPicker';
 import {
+  meldungBeginn,
   anlageAusHash,
   dauerText,
   einheitAusBezug,
@@ -464,7 +465,7 @@ export function MeldungenPage() {
                       <span className="vp-meldungen-leise-sub">
                         {m.anlageName ?? ''}
                         {m.anlageName ? ' · ' : ''}
-                        {zeitKurz(m.ausgeloestAm, jetzt)}
+                        {zeitKurz(meldungBeginn(m), jetzt)}
                       </span>
                       {zustell && (
                         <span className={`vp-meldung-zustellung ton-${zustell.ton}`} data-testid="leise-zustellung">
@@ -631,10 +632,10 @@ function MeldungKarte({
           <span className="vp-meldung-schwere">{SCHWERE_WORT[m.schwere]}</span>
           {reiter === 'verlauf' && endeAm ? (
             <span className="vp-meldung-seit" data-testid="meldung-dauer">
-              {zeitKurz(m.ausgeloestAm, jetzt)} bis {zeitKurz(endeAm, jetzt)} · {dauerText(m.ausgeloestAm, endeAm)}
+              {zeitKurz(meldungBeginn(m), jetzt)} bis {zeitKurz(endeAm, jetzt)} · {dauerText(meldungBeginn(m), endeAm)}
             </span>
           ) : (
-            <span className="vp-meldung-seit">seit {zeitKurz(m.ausgeloestAm, jetzt)}</span>
+            <span className="vp-meldung-seit">seit {zeitKurz(meldungBeginn(m), jetzt)}</span>
           )}
         </div>
         <h3 className="vp-meldung-titel" data-testid="meldung-titel">

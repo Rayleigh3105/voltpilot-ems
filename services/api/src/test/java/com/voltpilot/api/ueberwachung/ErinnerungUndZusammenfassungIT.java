@@ -307,6 +307,41 @@ class ErinnerungUndZusammenfassungIT {
         }
     }
 
+    /** Vorgabe des Auftraggebers: auch die Mail der Zusammenfassung nennt bei der Wallbox den letzten Kontakt. */
+    @Test
+    void dieZusammenfassungNenntBeiDerWallboxDenLetztenKontakt() {
+        Welt w = welt("Zusammenfassung Wallbox");
+        TenantContext.set(w.tenant());
+        try {
+            app.update("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, zustand) "
+                    + "VALUES (?, 'sub-eva', 'benutzer', 'Eva', 'aktiv')", w.tenant());
+            String token = UUID.randomUUID().toString();
+            app.update("INSERT INTO zustellweg (tenant_id, benutzer_sub, weg, ziel, bestaetigung_token, "
+                    + "bestaetigung_ablauf, zusammenfassung_aktiv, zusammenfassung_uhrzeit) "
+                    + "VALUES (?, 'sub-eva', 'email', 'eva@example.test', ?, now() + interval '1 day', true, ?)",
+                    w.tenant(), token, LocalTime.now(java.time.ZoneId.of("Europe/Berlin")).minusMinutes(1));
+            zustellwege.bestaetigen(token, Instant.now());
+
+            UUID regel = regelAnlegen(w, "warnung");
+            UUID alarm = alarmAnlegen(w, regel, "warnung", Instant.now());
+            Instant kontakt = Instant.now().minusSeconds(20 * 3600);
+            app.update("UPDATE alarm SET wertart = 'ladepunkt.wallbox_meldet_sich_nicht', "
+                    + "wert_beim_ausloesen = jsonb_build_object('seit', ?::text) WHERE id = ?", kontakt.toString(), alarm);
+
+            TagesZusammenfassungService dienst = new TagesZusammenfassungService(repo, zustellwege, ruhezeitRepo,
+                    versandRepo);
+            Einreihung einreihung = new Einreihung();
+            dienst.setAusgang(einreihung);
+
+            Instant jetzt = Instant.now();
+            assertThat(dienst.lauf(jetzt)).isEqualTo(1);
+            assertThat(einreihung.inhalte).singleElement().asString()
+                    .contains("- " + MeldungsText.zeit(kontakt, jetzt) + " · ");
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
     @Test
     void ohneAktiveOderHeutigeMeldungenBleibtDieZusammenfassungAus() {
         Welt w = welt("Zusammenfassung leer");

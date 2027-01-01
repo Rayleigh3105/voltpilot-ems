@@ -66,6 +66,19 @@ describe('MeldungenPage · Text der Meldung (Kunden-Alarmierung P1)', () => {
     expect(text.textContent).not.toMatch(/nicht_erreichbar|box\.erreichbar|\d{4}-\d{2}-\d{2}T/);
   });
 
+  // Vorgabe des Auftraggebers: das Portal nennt als Beginn den letzten Kontakt der Wallbox, nicht die Auslösezeit.
+  it('Wallbox: „seit“ ist der letzte Kontakt, nicht die Auslösezeit', async () => {
+    window.location.hash = '#/meldungen';
+    const b = box('w1', 'AL-2026-000004', 'Hof Lindenberg');
+    vi.spyOn(meldungenApi, 'jetzt').mockResolvedValue([
+      { ...b, wertart: 'ladepunkt.wallbox_meldet_sich_nicht', ausgeloestAm: '2026-12-31T15:20:05Z',
+        text: { ...b.text, wertart: 'ladepunkt.wallbox_meldet_sich_nicht', beginn: '2026-12-02T14:01:00Z' } },
+    ]);
+    render(<MeldungenPage />);
+    expect(await screen.findByText(/^seit 0?2\.12\./)).toBeInTheDocument();
+    expect(screen.queryByText(/^seit 31\.12\./)).toBeNull();
+  });
+
   it('?meldung= hebt die gemeinte Meldung hervor und stellt sie nach vorn', async () => {
     window.location.hash = '#/meldungen?meldung=AL-2026-000009';
     vi.spyOn(meldungenApi, 'jetzt').mockResolvedValue([

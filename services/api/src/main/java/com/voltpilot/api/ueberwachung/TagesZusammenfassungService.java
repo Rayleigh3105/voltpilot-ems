@@ -118,7 +118,10 @@ public class TagesZusammenfassungService {
         for (AlarmZeile a : alarme) {
             MeldungsText.Eingabe eingabe = dienst != null ? dienst.textEingabe(a)
                     : UeberwachungsService.textEingabeNurRepo(repo, a);
-            text.append("- ").append(MeldungsText.zeit(a.ausgeloestAm(), jetzt)).append(" · ")
+            // Bei der Wallbox liegt der letzte Kontakt Tage vor der Auslösung; die anderen Arten nennen die Auslösezeit.
+            java.time.Instant seit = "ladepunkt.wallbox_meldet_sich_nicht".equals(a.wertart())
+                    ? eingabe.beginn() : a.ausgeloestAm();
+            text.append("- ").append(MeldungsText.zeit(seit, jetzt)).append(" · ")
                     .append(texte.titel(eingabe, jetzt)).append(" · ").append(SCHWERE_WORT.getOrDefault(a.schwere(),
                             "Hinweis")).append(" · ").append("erledigt".equals(a.zustand()) ? "erledigt" : "offen")
                     .append(beruhigt.contains(a.id()) ? " · " + BERUHIGT_WORT : "")
