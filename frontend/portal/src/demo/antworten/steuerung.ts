@@ -1,15 +1,16 @@
 /** Verbraucher, Rangliste und Ladepark. Was ein Besucher umschaltet, bleibt nur bis zum Neuladen. */
 import type {
-  BausteinListe, ConsumerSchedule, EntityHistory, LogikListe, SiteScene, SteuerlogikBlatt, SteuerwegAntwort, TelemetryPoint,
+  BausteinListe, ConsumerSchedule, EntityHistory, HistoryRange, LogikListe, SiteScene, SteuerlogikBlatt, SteuerwegAntwort, TelemetryPoint,
 } from '../../api';
 import type { ChargingConfig } from '../../ladepunkte';
 import type { SteuerartErgebnis, SteuerartWunsch } from '../../steuerartDialog';
 import type { RanglisteEintrag, SiteVerbraucher, Steuerart } from '../../verbraucherZone';
 import { get, route } from '../netz';
-import { bisJetzt, erzeugungKw, ladeWahl, lage, tagesgang, verbrauchGemessen, viertelStart, type Anlage } from '../modell';
+import { anschlussKw, bisJetzt, erzeugungKw, ladeQuelle, ladeWahl, lage, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
 import type { Welt } from '../welten';
 import { heute, plusTage } from '../zeit';
 import { boxId, meldung, teile } from './anlagen';
+import { tageVon } from './werte';
 
 const arten = new Map<string, Steuerart>();
 const raenge = new Map<string, string[]>();
@@ -54,7 +55,7 @@ function verbraucher(a: Anlage): SiteVerbraucher {
     ladepunkte: {
       standard: a.wallboxKw ? art : null, standardFolger: a.wallboxKw ? 1 : 0, gesamt: a.wallboxKw ? (haus ? 1 : 2) : 0,
       rahmen: a.wallboxKw ? {
-        netzanschlussKw: haus ? 22 : 100, effektivGrenzeKw: haus ? 22 : 100, sicherheitsabstandPct: 10, mindestleistungKw: 4.2,
+        netzanschlussKw: anschlussKw(a), effektivGrenzeKw: anschlussKw(a), sicherheitsabstandPct: 10, mindestleistungKw: 4.2,
         steckerAnzahl: haus ? 1 : 2, gemeldetAm: meldung(a),
       } : null,
     },
@@ -64,7 +65,7 @@ function verbraucher(a: Anlage): SiteVerbraucher {
 
 function ladegrenze(a: Anlage): ChargingConfig {
   return {
-    gridLimitKw: a.wallboxKw ? (a.lastArt === 'haus' ? 22 : 100) : null, priorityChargePointIds: [], surplusPolicy: 'sonne_zuerst',
+    gridLimitKw: a.wallboxKw ? anschlussKw(a) : null, priorityChargePointIds: [], surplusPolicy: 'sonne_zuerst',
     storagePriority: 'speicher_vor_auto', ...grenzen.get(a.id),
   };
 }
@@ -78,25 +79,34 @@ function messpunkte(a: Anlage): TelemetryPoint[] {
     })));
 }
 
-/** Der heutige Tag einer Komponente je Messkanal, aus demselben Tagesgang wie die Anlage. */
-function komponentenVerlauf(a: Anlage, komponente: string): EntityHistory | undefined {
+/** Ein Zeitraum einer Komponente je Messkanal, aus demselben Tagesgang und im selben Raster wie der Verlauf. */
+function komponentenVerlauf(a: Anlage, komponente: string, range: HistoryRange, at: string): EntityHistory | undefined {
   const teil = teile(a).find((t) => t.id === komponente);
   if (!teil) return undefined;
-  const werte = bisher(a);
-  const wert = (kanal: string, w: (typeof werte)[number]): number | null => {
+  const tage = tageVon(range, at);
+  const je = range === 'day' ? 1 : range === 'week' ? 4 : VIERTEL;
+  const abschnitte = tage.filter((t) => t <= heute()).flatMap((tag) => {
+    const werte = tag === heute() ? bisher(a) : tagesgang(a, tag);
+    return Array.from({ length: Math.ceil(werte.length / je) }, (_, i) => ({ start: viertelStart(tag, i * je), werte: werte.slice(i * je, i * je + je) }));
+  });
+  const wert = (kanal: string, w: Wert): number | null => {
     if (kanal === 'pv_power_kw') return w.pvKw;
     if (kanal === 'load_kw') return w.loadKw;
     if (kanal === 'battery_power_kw') return w.battKw;
     if (kanal === 'soc_pct') return w.socPct;
     if (teil.entityType === 'chp') return w.genKw;
     if (teil.entityType === 'house-load') return w.loadKw;
-    return teil.entityType === 'ev-charger' ? w.ladenKw : w.gridKw;
+    // Am zweiten Ladepunkt steckt nie ein Auto.
+    if (teil.entityType === 'ev-charger') return teil.id === wallboxId(a) ? w.ladenKw : 0;
+    return w.gridKw;
   };
   return {
-    range: 'day', from: viertelStart(heute(), 0), to: viertelStart(plusTage(heute(), 1), 0), bucketMinutes: 15,
-    channels: Object.fromEntries(teil.measures.map(({ channel }) => [channel, werte.map((w, i) => {
-      const v = wert(channel, w);
-      return { start: viertelStart(heute(), i), avg: v, min: v, max: v, last: v, n: v == null ? 0 : 60 };
+    range, from: viertelStart(tage[0], 0), to: viertelStart(plusTage(tage[tage.length - 1], 1), 0), bucketMinutes: je === VIERTEL ? 1440 : je * 15,
+    channels: Object.fromEntries(teil.measures.map(({ channel }) => [channel, abschnitte.map(({ start, werte }) => {
+      const v = werte.map((w) => wert(channel, w)).filter((x): x is number => x != null);
+      return v.length
+        ? { start, avg: v.reduce((n, x) => n + x, 0) / v.length, min: Math.min(...v), max: Math.max(...v), last: v[v.length - 1], n: 60 * v.length }
+        : { start, avg: null, min: null, max: null, last: null, n: 0 };
     })])),
   };
 }
@@ -115,8 +125,11 @@ export function registriereSteuerung(w: Welt): void {
   route('PUT', '/sites/:site/verbraucher/:entity/steuerart', ({ teile: t, koerper }): SteuerartErgebnis => {
     const neu: Steuerart = { ...(koerper as SteuerartWunsch), herkunft: 'policy' };
     arten.set(t.entity, neu);
-    if (neu.quelle === 'sofort' && eine(t.site)?.lastArt === 'haus') ladeWahl.set(t.site, 'voll');
-    else ladeWahl.delete(t.site);
+    const a = eine(t.site);
+    if (a && t.entity === wallboxId(a)) {
+      ladeQuelle.set(a.id, neu.quelle);
+      ladeWahl.delete(a.id);
+    }
     return { steuerart: neu, aktiv: true, verteilt: true };
   });
   route('PUT', '/sites/:site/rangliste', ({ teile: t, koerper }) => {
@@ -148,6 +161,6 @@ export function registriereSteuerung(w: Welt): void {
       geraeteModus: 'alt', geraeteSeit: null, boxKannSteuerarten: false, geraete: [],
     },
   }));
-  get('/sites/:site/entities/:entity/history', ({ teile: t }) => { const a = eine(t.site); return a && komponentenVerlauf(a, t.entity); });
+  get('/sites/:site/entities/:entity/history', ({ teile: t, suche }) => { const a = eine(t.site); return a && komponentenVerlauf(a, t.entity, (suche.get('range') ?? 'day') as HistoryRange, suche.get('at') ?? heute()); });
   get('/admin/sites/:site/steuerlogik', ({ teile: t }): SteuerlogikBlatt => ({ box: boxId(eine(t.site)!), boxKann: false, logiken: [] }));
 }

@@ -7,7 +7,7 @@ import type { ChargingBoostResult } from '../../ladepunkte';
 import type { CockpitLayoutResponse, CockpitLayoutDocument } from '../../cockpitLayout';
 import type { Meldung } from '../../meldungenApi';
 import { get, route } from '../netz';
-import { ladeWahl, lage, summe, tagesgang, type Anlage } from '../modell';
+import { anschlussKw, jetztIndex, ladeQuelle, ladeWahl, lage, summe, tagesgang, type Anlage } from '../modell';
 import { standorte, type Welt } from '../welten';
 import { heute, plusTage, vorMinuten } from '../zeit';
 import { boxId, meldung, standortVon, still } from './anlagen';
@@ -38,7 +38,10 @@ function ladepunkte(a: Anlage): SiteCharging {
   const haus = a.lastArt === 'haus';
   const namen = haus ? ['Wallbox Carport'] : ['Ladepunkt Hof 1', 'Ladepunkt Hof 2'];
   const kw = l.ladenKw;
-  const grenze = haus ? 22 : 100;
+  const grenze = anschlussKw(a);
+  // Geladen seit dem Einstecken vor gut einer halben Stunde.
+  const seitEinstecken = tagesgang(a, heute()).slice(Math.max(0, jetztIndex() - 2), jetztIndex()).reduce((n, x) => n + x.ladenKw / 4, 0);
+  const quelle = ladeQuelle.get(a.id) ?? (haus ? 'ueberschuss' : 'sofort');
   return {
     budget: {
       deviceId: boxId(a), enabled: true, controlEnabled: true, connectorCount: namen.length, gridLimitKw: grenze, effLimitKw: grenze,
@@ -51,19 +54,20 @@ function ladepunkte(a: Anlage): SiteCharging {
       const id = `${a.id}-lp${i + 1}`;
       const wahl = i === 0 ? ladeWahl.get(a.id) : undefined;
       // Zuhause steckt immer ein Auto: ohne Überschuss wartet es auf die Sonne, und „Schnell“ hat zu jeder Uhrzeit
-      // etwas zu übersteuern. Am Ladepark steckt nur dann eines, wenn auch geladen wird.
-      const steckt = i === 0 && (haus || wahl != null || kw > 0);
+      // etwas zu übersteuern. Am Ladepark steckt nur dann eines, wenn geladen wird oder ein Besucher umgestellt hat.
+      const steckt = i === 0 && (haus || wahl != null || ladeQuelle.has(a.id) || kw > 0);
       const laedt = steckt && wahl !== 'pause' && kw > 0;
       return {
         deviceId: boxId(a), chargePointId: id, label: name, priority: i === 0, connected: true, ready: true,
-        vendor: 'Wallbox', model: '11 kW', lastSeen: meldung(a), reportedAt: meldung(a), entityId: `${a.id}-wallbox`,
+        vendor: 'Wallbox', model: '11 kW', lastSeen: meldung(a), reportedAt: meldung(a), entityId: i === 0 ? `${a.id}-wallbox` : `${a.id}-wallbox-2`,
         connectors: [{
           connectorId: 1, status: laedt ? 'Charging' : steckt ? 'SuspendedEVSE' : 'Available', charging: steckt, boost: wahl === 'voll',
           allocatedKw: laedt ? kw : 0, powerKw: laedt ? kw : 0,
-          energyKwh: 1240 + i * 310, sessionKwh: steckt ? 6.8 : null, meteredAt: meldung(a), sessionSince: steckt ? vorMinuten(34) : null,
+          energyKwh: 1240 + i * 310, sessionKwh: steckt ? Math.round(seitEinstecken * 10) / 10 : null, meteredAt: meldung(a), sessionSince: steckt ? vorMinuten(34) : null,
           readback: 'confirmed', commandStatus: 'accepted',
-          reason: wahl === 'pause' ? 'handeingriff' : steckt && !laedt ? 'kein_ueberschuss' : null,
-          reasonText: laedt ? 'Ladevorgang läuft.' : steckt ? 'Wartet auf Sonne' : 'Kein Fahrzeug angeschlossen.',
+          reason: wahl === 'pause' ? 'handeingriff' : steckt && !laedt && quelle === 'ueberschuss' ? 'kein_ueberschuss' : null,
+          reasonText: wahl === 'pause' ? null : laedt ? 'Ladevorgang läuft.' : !steckt ? 'Kein Fahrzeug angeschlossen.'
+            : quelle === 'ueberschuss' ? 'Wartet auf Sonne' : quelle === 'guenstig' ? 'Wartet auf günstigen Strom' : null,
         }],
       };
     }),

@@ -5,6 +5,7 @@
  */
 import type { AusstattungArtId } from '../ausstattung';
 import type { PlantKind } from '../api';
+import type { Steuerart } from '../verbraucherZone';
 import { heute, mitternacht, plusTage } from './zeit';
 
 export interface Anlage {
@@ -113,6 +114,15 @@ function ladepark(a: Anlage, stunde: number): number {
 /** Was ein Besucher am Ladepunkt gewählt hat; neu laden setzt es zurück. */
 export const ladeWahl = new Map<string, 'voll' | 'pause'>();
 
+/** Die gewählte Quelle eines Ladeparks oder einer Wallbox, sobald ein Besucher sie umstellt. */
+export const ladeQuelle = new Map<string, Steuerart['quelle']>();
+
+/** Der Netzanschluss in kW; beim Betrieb über dem Ziel der Lastspitzenkappung. */
+export const anschlussKw = (a: Anlage) => (a.lastArt === 'haus' ? 22 : 250);
+
+/** Nachts und über Mittag ist der Börsenpreis niedrig: nur dann lädt etwas aus dem Netz nach. */
+const guenstig = (stunde: number) => stunde < 6 || stunde >= 22 || (stunde >= 11 && stunde < 15);
+
 /** Wann der Netzbetreiber die Biogasanlagen begrenzt (Stunden des Tages) und auf welchen Anteil. */
 export const NETZ_FENSTER = [{ von: 6.25, bis: 7.5, anteil: 0.3 }, { von: 10.5, bis: 13.5, anteil: 0.6 }] as const;
 export const ABRUF_ANTEIL = 0.8;
@@ -151,9 +161,9 @@ export function tagesgang(a: Anlage, tag: string): Wert[] {
       const voll = ((soc - 10) / 100) * a.akkuKwh * 4;
       if (a.zielKw != null && -rest > a.zielKw * 0.9) batt = -Math.min(-rest - a.zielKw * 0.9, a.akkuKw, voll);
       else if (rest > 0) batt = Math.min(rest * 0.8, a.akkuKw, frei);
-      // Im Winter reicht die Sonne nicht: weit unter dem Ziel lädt der Betrieb aus dem Netz nach, sonst wäre der
-      // Speicher zur Mittagsspitze leer und das Ziel nicht gehalten.
-      else if (a.zielKw != null && -rest < a.zielKw * 0.7) batt = Math.min(a.zielKw * 0.7 + rest, a.akkuKw, frei);
+      // Im Winter reicht die Sonne nicht: weit unter dem Ziel lädt der Betrieb günstig aus dem Netz nach, sonst wäre
+      // der Speicher zur Mittagsspitze leer und das Ziel nicht gehalten.
+      else if (a.zielKw != null && -rest < a.zielKw * 0.7 && guenstig(stunde)) batt = Math.min(a.zielKw * 0.7 + rest, a.akkuKw, frei);
       // Nachts bleibt für die Spitze am Morgen Reserve: der Betrieb entlädt nur zur Kappung.
       else if (a.zielKw == null) batt = -Math.min(-rest, a.akkuKw, voll);
       soc = Math.max(10, Math.min(95, soc + (batt * 25 * (batt > 0 ? 0.95 : 1.04)) / a.akkuKwh));
@@ -180,10 +190,20 @@ export const viertelStart = (tag: string, i: number) => new Date(mitternacht(tag
 export function lage(a: Anlage): Wert {
   const w = planLage(a);
   const wahl = ladeWahl.get(a.id);
-  if (!wahl) return w;
-  const ladenKw = wahl === 'voll' ? a.wallboxKw : 0;
+  const ladenKw = wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : quelleKw(a, w);
+  if (ladenKw == null) return w;
   const mehr = ladenKw - w.ladenKw;
   return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), gridKw: runde(w.gridKw + mehr) };
+}
+/** Was die gewählte Quelle jetzt zieht; `null` = wie im Tagesgang. */
+function quelleKw(a: Anlage, w: Wert): number | null {
+  const quelle = ladeQuelle.get(a.id);
+  if (quelle === 'ueberschuss') {
+    const uebrig = w.pvKw + w.genKw - (w.loadKw - w.ladenKw) - Math.max(0, w.battKw);
+    return uebrig >= MIN_LADEN_KW ? runde(Math.min(uebrig, a.wallboxKw)) : 0;
+  }
+  if (quelle === 'guenstig') return guenstig((Date.now() - mitternacht(heute())) / 3_600_000) ? a.wallboxKw * 0.6 : 0;
+  return quelle === 'sofort' && a.lastArt === 'haus' ? a.wallboxKw : null;
 }
 function planLage(a: Anlage): Wert {
   const ms = Date.now() - (a.stillSeitMin ?? 0) * 60_000;

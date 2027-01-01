@@ -78,6 +78,10 @@ export function teile(a: Anlage): Teil[] {
     out.push(teil('wallbox', 'ev-charger', 'Ladepunkt', 'consumer', 'consumer', a.lastArt === 'haus' ? 'Wallbox Carport' : 'Ladepark Hof', true, [
       messung('power_kw', 'kW', 'consumer', w.ladenKw),
     ]));
+    // Ein Betrieb hat zwei Ladepunkte; jeder ist seine eigene Komponente, sonst zählt eine Leistung doppelt.
+    if (a.lastArt !== 'haus') {
+      out.push(teil('wallbox-2', 'ev-charger', 'Ladepunkt', 'consumer', 'consumer', 'Ladepunkt Hof 2', true, [messung('power_kw', 'kW', 'consumer', 0)]));
+    }
   }
   return out;
 }
@@ -209,7 +213,9 @@ function me(w: Welt): Selbstauskunft {
       sichtbar: demoStandorte(w).length, gesamt: demoStandorte(w).length, unternehmensebene: verwalter, teilansicht: false, kopfzeile: null, export_kopfzeile: null,
       unternehmensweite_objekte: verwalter,
     },
-    unterstuetzungen: { eigene: [], gewaehrte: [] }, kundenadministratoren: [],
+    unterstuetzungen: { eigene: [], gewaehrte: [] },
+    // Die Kundensicht verwaltet der Installateur: ihn nennt das Portal, wo das Recht fehlt.
+    kundenadministratoren: verwalter ? [] : [{ kennung: 'demo-installateur', name: 'Elektro Falkenried' }],
   } as Selbstauskunft;
 }
 

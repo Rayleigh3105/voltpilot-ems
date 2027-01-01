@@ -153,13 +153,21 @@ function spitze(a: Anlage): PeakShaving | null {
   } as PeakShaving;
 }
 
+/** Ohne Solaranlage rechnet der Server kein Geld: die Anlage steht in der Liste, jeder Betrag ist leer (`missing_channels`). */
+const OHNE_BETRAG = {
+  coveredSlots: 0, firstCoveredDate: null, reason: 'missing_channels' as const, einspeiseErloesEur: null, eigenverbrauchsWertEur: null,
+  stromkostenEur: null, nettoErgebnisEur: null, gesamtertragEur: null, savedEur: null, arbitrageEur: null, pvShiftEur: null, baselineEur: null,
+  actualEur: null, selbstverbrauchKwh: null, eingespeistKwh: null, batterieBewegtKwh: null, bezugspreisCtKwh: null, realizedExportCtKwh: null,
+  marketValueSolarCtKwh: null, marketValueProvisional: null, bezogenKwh: null,
+};
+
 function geld(a: Anlage, range: string, at: string) {
   const tage = tageVon(range, at);
   const s = summeDerTage(a, tage);
   const netto = s.eigenverbrauchsWertEur + s.einspeiseErloesEur - s.stromkostenEur;
   const saved = s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur);
   const belegt = tage.reduce((n, t) => n + gemessen(a, t), 0);
-  return {
+  const gerechnet = {
     from: viertelStart(tage[0], 0), to: vorMinuten(0), plantKind: a.plantKind, tarifArt: 'dynamisch' as const, tarifParamCtKwh: AUFSCHLAG_CT,
     tarifPriced: true, exportVerguetungPriced: true, anzulegenderWertCtKwh: a.plantKind === 'direktvermarktung' ? 7.4 : null,
     coveredSlots: belegt, firstCoveredDate: '2026-03-02', reason: belegt ? null : ('no_data' as const),
@@ -177,11 +185,11 @@ function geld(a: Anlage, range: string, at: string) {
     expectedMarketValueSolarCtKwh: null, expectedMarketValueFrom: null, expectedMarketValueTo: null, expectedMarketValueSlots: 0,
     batteryCapacityKwh: a.akkuKwh || null, socPct: lage(a).socPct,
   };
+  return hatGeld(a) ? gerechnet : { ...gerechnet, ...OHNE_BETRAG };
 }
 
-function siteEarnings(a: Anlage, range: string, at: string): SiteEarnings | undefined {
-  if (!hatGeld(a)) return undefined;
-  const tage = tageVon(range, at);
+function siteEarnings(a: Anlage, range: string, at: string): SiteEarnings {
+  const tage = hatGeld(a) ? tageVon(range, at) : [];
   const fein = range === 'day';
   const series = (fein ? tage : tage.filter((t) => t <= heute())).flatMap((tag) => {
     const eintrag = (start: string, s: Summe) => ({
@@ -198,19 +206,19 @@ function siteEarnings(a: Anlage, range: string, at: string): SiteEarnings | unde
       });
     });
   });
-  return { ...geld(a, range, at), siteId: a.id, name: a.name, range: range as SiteEarnings['range'], series } as SiteEarnings;
+  return { ...geld(a, range, at), from: viertelStart(tageVon(range, at)[0], 0), siteId: a.id, name: a.name, range: range as SiteEarnings['range'], series } as SiteEarnings;
 }
 
 function earnings(w: Welt, range: string, at: string) {
-  const sites = w.anlagen.filter(hatGeld).map((a) => {
+  const sites = w.anlagen.map((a) => {
     const g = geld(a, range, at);
-    const tage = tageVon(range === 'day' ? 'month' : range, at).filter((t) => t <= heute());
+    const tage = hatGeld(a) ? tageVon(range === 'day' ? 'month' : range, at).filter((t) => t <= heute()) : [];
     const jeTag = tage.map((t) => ({ day: t, s: tagesSumme(a, t) }));
     return {
       ...g, id: a.id, name: a.name,
       dailySaved: a.akkuKwh ? jeTag.map(({ day, s }) => ({ day, savedEur: cent(s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) })) : [],
       series: jeTag.map(({ day, s }) => ({ start: viertelStart(day, 0), gesamtertragEur: cent(s.einspeiseErloesEur + s.eigenverbrauchsWertEur) })),
-      monthlyStrip: [{ month: heute().slice(0, 7), gesamtertragEur: g.gesamtertragEur }],
+      monthlyStrip: hatGeld(a) ? [{ month: heute().slice(0, 7), gesamtertragEur: g.gesamtertragEur }] : [],
     };
   });
   const feld = (k: 'baselineEur' | 'actualEur' | 'savedEur' | 'arbitrageEur' | 'pvShiftEur') => cent(sites.reduce((n, s) => n + (s[k] ?? 0), 0));

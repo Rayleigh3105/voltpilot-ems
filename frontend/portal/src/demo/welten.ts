@@ -47,17 +47,19 @@ const BETRIEB = [
   gewerbe('erlengrund', 'Lager Erlengrund', 'Erlengrund 11', 51.301, 9.488, 60, 22, 0, { standort: 'Lager Erlengrund' }),
 ];
 
-const ERZEUGER = [
+/** Anlagen an eigenen Orten: jede ist ihr eigener Standort. */
+const jeEigenerStandort = (anlagen: Anlage[]): Anlage[] => anlagen.map((a) => ({ ...a, standort: a.name }));
+
+const ERZEUGER = jeEigenerStandort([
   biogas('amselhof', 'Biogas Amselhof', 'Amselhof 1', 51.27, 9.41, 499),
   solarpark('distelfeld', 'Solarpark Distelfeld', 'Distelfeld 7', 51.34, 9.39, 2400),
   windpark('eulenkamm', 'Windpark Eulenkamm', 'Eulenkamm 3', 51.36, 9.56, 3600),
-];
+]);
 
 /** Die Anlage, die ein Kunde des Installateurs als seine einzige sieht. */
 export const KUNDEN_ANLAGE = 'demo-kiebitzgrund';
 
-/** Zwölf Anlagen an zwölf Orten: jede ist ihr eigener Standort im Bereich des Installateurs. */
-const VIELE = [
+const VIELE = jeEigenerStandort([
   haus('kiebitzgrund', 'Haus Kiebitzgrund', 'Kiebitzgrund 12', 51.291, 9.493, 11.4, 10, true),
   gewerbe('morgenrot', 'Bäckerei Morgenrot', 'Backgasse 3', 51.309, 9.452, 60, 48, 60),
   biogas('reiherwiese', 'Biogas Reiherwiese', 'Reiherwiese 2', 51.252, 9.503, 250),
@@ -70,7 +72,7 @@ const VIELE = [
   { ...gewerbe('dohlenhorst', 'Scheune Dohlenhorst', 'Dohlenhorst 4', 51.37, 9.51, 75, 0, 0), stillSeitMin: 190 },
   solarpark('heidelerche', 'Solarpark Heidelerche', 'Heideweg 2', 51.282, 9.59, 750),
   haus('sonnleite', 'Haus Sonnleite', 'Sonnleite 11', 51.334, 9.485, 7.4, 0, true),
-].map((a): Anlage => ({ ...a, standort: a.name }));
+]);
 
 export interface Welt {
   kachel: KachelId;
