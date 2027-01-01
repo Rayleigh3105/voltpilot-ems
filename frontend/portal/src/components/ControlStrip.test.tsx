@@ -137,7 +137,7 @@ describe('ControlStrip', () => {
       const befund = within(await screen.findByRole('dialog')).getByRole('note');
       expect(befund.textContent).toContain(GRENZE);
       fireEvent.click(within(befund).getByRole('button', { name: /Prüfen/ }));
-      expect(onOpenSub).toHaveBeenCalledWith('technik');
+      expect(onOpenSub).toHaveBeenCalledWith('modell');
     });
 
     it('ohne Spalten trägt der eine Satz die Zeile; ohne Steuerung die Einspeisegrenze', () => {

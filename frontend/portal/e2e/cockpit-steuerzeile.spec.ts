@@ -46,7 +46,8 @@ test('am Rechner: eine Zeile rechts unter der Leitkachel, „Warum?“ öffnet d
   await expect(blatt.getByRole('note')).toContainText('70,0');
   await blatt.getByRole('note').getByRole('button', { name: /Prüfen/ }).click();
   await expect(blatt).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => location.hash)).toContain('/technik');
+  await expect(page).toHaveURL(/#\/anlage\/help-site\/modell$/);
+  await expect(page.getByRole('region', { name: 'Angaben' }).getByRole('button', { name: /^Netzanschluss/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(fehler).toEqual([]);
 });

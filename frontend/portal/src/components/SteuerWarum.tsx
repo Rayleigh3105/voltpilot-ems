@@ -264,7 +264,7 @@ function SteuerDetails({
             <div className="vp-steuer-befund" role="note">
               <span>{guard.deviceLimitLine}</span>
               {onWeiter && (
-                <button type="button" className="vp-steuer-pruefen" onClick={() => onWeiter('technik')}>
+                <button type="button" className="vp-steuer-pruefen" onClick={() => onWeiter('modell')}>
                   Prüfen
                   <Icon name="chevron-right" size={14} />
                 </button>
