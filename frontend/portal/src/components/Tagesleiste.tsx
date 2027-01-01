@@ -43,6 +43,7 @@ export function Tagesleiste({
   heute,
   zielKw = null,
   vorgaben = null,
+  hatSpeicher = true,
   folgtAb = null,
   onQ,
 }: {
@@ -54,6 +55,8 @@ export function Tagesleiste({
   zielKw?: number | null;
   /** Erzeugeranlage: je Urheber eine Spur unter dem Bild (`erzeuger.ts` `vorgabeSpuren`). */
   vorgaben?: VorgabeSpur[] | null;
+  /** Ohne Speicher entfällt beim Börsenpreis die Spur darunter. */
+  hatSpeicher?: boolean;
   /** Ab hier bis jetzt sind die Messwerte noch unterwegs: blau schraffiert „wird nachgeliefert“ statt einer Lücke. */
   folgtAb?: Date | null;
   onQ: (q: number) => void;
@@ -169,7 +172,7 @@ export function Tagesleiste({
           const hh = Math.max(1.5, (pH * Math.max(0, p)) / pMax);
           return <rect key={`p${i}`} x={X(i) - bw / 2} y={top + pH - hh} width={bw} height={hh} fill={farbe} opacity={i > tag.jetzt ? 0.45 : 0.85} />;
         })}
-        <line x1={0} x2={w} y1={mid} y2={mid} stroke={T.axisLine} />
+        {hatSpeicher && <line x1={0} x2={w} y1={mid} y2={mid} stroke={T.axisLine} />}
         {V.map((v, i) => {
           if (i > ende) return null;
           const b = (i <= tag.jetzt ? v.gemessen : v.plan)?.batt;
@@ -177,7 +180,7 @@ export function Tagesleiste({
           const hb = (sH * Math.min(1, Math.abs(b) / bMax));
           return <rect key={`b${i}`} x={X(i) - bw / 2} y={b > 0 ? mid - hb : mid} width={bw} height={hb} fill={b > 0 ? T.charge : T.battDischarge} opacity={i > tag.jetzt ? 0.45 : 0.9} />;
         })}
-        <text x={2} y={base - 1} className="vp-tl-lbl">Speicher</text>
+        {hatSpeicher && <text x={2} y={base - 1} className="vp-tl-lbl">Speicher</text>}
       </>
     );
   } else if (betrieb === 'spitze') {

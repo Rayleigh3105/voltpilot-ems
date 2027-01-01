@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENGELHARDT, HAUS, lageBeispiel, type LagenFall } from './test/lagenFixtures';
 import type { History, HistoryBucket, OverviewSite } from './api';
-import { anlagenKarten, standText, statusZeile, tagesKurve, ueberAnlagen, uebersichtBloecke, type OffeneMeldung } from './kundenUebersicht';
+import { anlagenKarten, jetztBlock, standText, statusZeile, tagesKurve, ueberAnlagen, uebersichtBloecke, type OffeneMeldung } from './kundenUebersicht';
 import type { Overview } from './api';
 import { ausstattungFaehigkeiten, type AusstattungArtId } from './ausstattung';
 
@@ -169,6 +169,34 @@ describe('anlagenKarten - die erste Zahl folgt der Ausstattung (Konzept Anlagena
   });
   it('ohne Ausstattung (Bestand, nicht geladen) bleibt jede Karte bei „Sonne“', () => {
     for (const z of Object.values(erste())) expect(z.name).toBe('Sonne');
+  });
+});
+
+// Ziel „Portal nennt Wind, Biogas und Solarpark richtig“.
+describe('anlagenKarten und jetztBlock - jede Erzeugungsart beim Namen', () => {
+  const now = new Date('2026-09-10T10:00:00Z');
+  const anlage = (id: string, pvKw: number): OverviewSite =>
+    ({
+      id, name: id, deviceCount: 1, onlineCount: 1, waitingCount: 0, lastSeenAt: now.toISOString(), devices: [],
+      live: { ts: now.toISOString(), pvKw, loadKw: 0, gridKw: -pvKw, socPct: null },
+    }) as unknown as OverviewSite;
+  const stand = (arten: AusstattungArtId[]) => ({ arten, quelle: 'angabe' as const, faehigkeiten: ausstattungFaehigkeiten(arten) });
+  const sites = [anlage('Windpark', 4947), anlage('Biogas', 98), anlage('Solarpark', 752)];
+  const ausstattungen = new Map([['Windpark', stand(['wind'])], ['Biogas', stand(['bhkw'])], ['Solarpark', stand(['solar'])]]);
+  const overview = { sites } as unknown as Overview;
+
+  it('die Liste sagt je Anlage, welcher Strom ins Netz geht', () => {
+    const karten = anlagenKarten({ overview, aggregat: null, historien: null, now, ausstattungen });
+    expect(Object.fromEntries(karten.map((k) => [k.name, k.satz]))).toEqual({
+      Windpark: 'Speist Windstrom ins Netz',
+      Biogas: 'Speist Strom ins Netz',
+      Solarpark: 'Speist Sonnenstrom ins Netz',
+    });
+  });
+
+  it('die Summe über mehrere Arten heißt „Erzeugung“, über Solar allein weiter „Sonne“', () => {
+    expect(jetztBlock(overview, now, ausstattungen)?.werte[0].name).toBe('Erzeugung');
+    expect(jetztBlock({ sites: [sites[2]] } as unknown as Overview, now, ausstattungen)?.werte[0].name).toBe('Sonne');
   });
 });
 

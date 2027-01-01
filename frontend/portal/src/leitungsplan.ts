@@ -59,6 +59,25 @@ export const PAAR_TEXT: Record<Paar, string> = {
   'grid>batt': 'Netz in den Speicher',
 };
 
+/** Woraus die Erzeugung am oberen Knoten besteht: nur Solar (und unbekannt), nur Wind oder etwas anderes. */
+export type Quelle = 'sonne' | 'wind' | 'erzeugung';
+
+const QUELLE = {
+  sonne: { name: 'Sonne', subjekt: 'Die Sonne', deckt: 'deckt', strom: 'Sonnenstrom', mit: 'mit Sonnenstrom', mitNetz: 'aus Netz und Sonne' },
+  wind: { name: 'Wind', subjekt: 'Die Windräder', deckt: 'decken', strom: 'Windstrom', mit: 'mit Windstrom', mitNetz: 'aus Netz und Wind' },
+  erzeugung: { name: 'Erzeugung', subjekt: 'Die Erzeugung', deckt: 'deckt', strom: 'Eigener Strom', mit: 'mit eigenem Strom', mitNetz: 'aus Netz und eigener Erzeugung' },
+} as const;
+
+/** Der Weg in Worten, „Sonne ins Netz“ mit dem Namen der Quelle. */
+export function paarText(p: Paar, quelle: Quelle = 'sonne'): string {
+  return PAAR_TEXT[p].replace(/^Sonne/, QUELLE[quelle].name);
+}
+
+/** „Sonnenstrom“, „Windstrom“ bzw. „Eigener Strom“. */
+export function quellenStrom(quelle: Quelle = 'sonne'): string {
+  return QUELLE[quelle].strom;
+}
+
 export function quelleVon(p: Paar): Exclude<Rolle, 'load'> {
   return p.split('>')[0] as Exclude<Rolle, 'load'>;
 }
@@ -234,6 +253,7 @@ export interface KnotenEingabe {
   // die Börsenpreis-Zeile, die Bestätigung die Steuerungs-Zeile (R2).
   /** §7.3 Stelle 3: der Chip am Netz-Knoten, nur solange die Partner-Grenze unter 100 % liegt. */
   direktvermarktungChip?: string | null;
+  quelle?: Quelle;
 }
 
 export function knotenTexte(e: KnotenEingabe): Record<Rolle, KnotenText> {
@@ -252,7 +272,7 @@ export function knotenTexte(e: KnotenEingabe): Record<Rolle, KnotenText> {
   const pvAn = w.pv != null && w.pv > TOTBAND_KW;
   const pv = t(
     'pv',
-    'Sonne',
+    QUELLE[e.quelle ?? 'sonne'].name,
     f(w.pv),
     [heute ? 'erzeugt' : w.pv == null ? 'Erzeugung' : (pvAn ? 'Erzeugung' : 'keine Erzeugung') + erw],
     !heute && w.pv != null && !pvAn,
@@ -313,6 +333,15 @@ export interface SatzEingabe {
   hoechsteKw?: number | null;
   /** Börsenpreis der gewählten Viertelstunde - nur abseits von „jetzt“ (jetzt trägt ihn die Börsenpreis-Zeile). */
   preisCt?: number | null;
+  quelle?: Quelle;
+  /** `false` = die Anlage hat keinen Speicher; dann spricht kein Satz von ihm. Ohne Angabe: es gibt einen. */
+  speicher?: boolean;
+  /** `false` = an der Anlage wird keine Erzeugung gemessen (etwa ein Windpark mit nur einem Zähler am Netz). */
+  erzeugungGemessen?: boolean;
+}
+
+function einspeisung(quelle: Quelle | undefined, exp: number): string {
+  return `${quelle === 'wind' ? 'Die Windräder speisen' : 'Die Anlage speist'} ${kw(exp)} ins Netz.`;
 }
 
 /** Ein Satz zum Moment. Er beschreibt, was gemessen (oder geplant) ist - nie eine erfundene Ursache. */
@@ -331,40 +360,54 @@ export function satz(e: SatzEingabe): string | null {
     }
     return `Bis ${e.uhr} erzeugt: ${kwh(en.pv)}, verbraucht: ${kwh(en.load)}, davon aus dem Netz: ${kwh(en.bezug)}.`;
   }
-  if (!P || w.pv == null || w.load == null || w.grid == null || w.batt == null) return null;
   const pre = e.zeit === 'plan' ? 'Plan: ' : '';
+  // Nur ein Zähler am Netzpunkt: es fehlt nichts, was angeschlossen wäre - der Satz sagt, was er misst.
+  if (e.erzeugungGemessen === false && e.speicher === false && w.load == null && w.grid != null) {
+    if (w.grid < -TOTBAND_KW) return `${pre}${einspeisung(e.quelle, -w.grid)}`;
+    if (w.grid > TOTBAND_KW) return `${pre}Die Anlage bezieht ${kw(w.grid)} aus dem Netz.`;
+    return `${pre}Am Netzanschluss fließt gerade kaum Strom.`;
+  }
+  if (!P || w.pv == null || w.load == null || w.grid == null || w.batt == null) return null;
   const chg = Math.max(w.batt, 0);
   const dis = Math.max(-w.batt, 0);
   const imp = Math.max(w.grid, 0);
   const exp = Math.max(-w.grid, 0);
   const T = TOTBAND_KW;
+  const q = QUELLE[e.quelle ?? 'sonne'];
+  const speicher = e.speicher !== false;
+  // Ein Park ohne Speicher und ohne eigenen Verbrauch, ebenso jede vermarktete Anlage ohne Speicher: die Aussage ist
+  // die Einspeisung, auch bei Eigenverbrauch als Betriebsart.
+  if (!speicher && e.betrieb !== 'spitze' && exp > T && (e.betrieb === 'markt' || w.load <= T)) {
+    const preis = e.betrieb === 'markt' && e.preisCt != null ? ` Börsenpreis ${ct(e.preisCt)}.` : '';
+    return `${pre}${einspeisung(e.quelle, exp)}${preis}`;
+  }
   if (e.betrieb === 'spitze') {
     const s = `${pre}Netzbezug ${kw(imp)}` + (e.zielKw != null ? `, Ziel ${kw(e.zielKw)}.` : '.');
     if (dis > T) return `${s} Der Speicher gibt ${kw(dis)} ab.`;
     if (chg > T) return `${s} Der Speicher lädt mit ${kw(chg)} nach.`;
-    return `${s} Der Speicher wartet.`;
+    return speicher ? `${s} Der Speicher wartet.` : s;
   }
-  if (e.betrieb === 'markt') {
+  if (e.betrieb === 'markt' && speicher) {
     const pr = e.preisCt != null ? ` Börsenpreis ${ct(e.preisCt)}.` : '';
     if (chg > T) {
-      const aus = P['grid>batt'] > T ? (P['pv>batt'] > T ? ' aus Netz und Sonne' : ' aus dem Netz') : ' mit Sonnenstrom';
+      const aus = P['grid>batt'] > T ? (P['pv>batt'] > T ? ` ${q.mitNetz}` : ' aus dem Netz') : ` ${q.mit}`;
       return `${pre}Der Speicher lädt mit ${kw(chg)}${aus}.${pr}`;
     }
     if (dis > T) {
       return `${pre}Der Speicher gibt ${kw(dis)} ab` + (P['batt>grid'] > T ? `, ${kw(P['batt>grid'])} davon gehen ins Netz.` : '.') + pr;
     }
-    return `${pre}Der Speicher wartet.` + (exp > T ? ' Sonnenstrom geht ins Netz.' : '') + pr;
+    return `${pre}Der Speicher wartet.` + (exp > T ? ` ${q.strom} geht ins Netz.` : '') + pr;
   }
   const p2 = e.zeit === 'plan' ? (chg > T || dis > T ? 'Plan: ' : 'Erwartet: ') : '';
   if (w.pv > T && P['pv>load'] >= w.load - T) {
     const ziel: string[] = [];
     if (chg > T) ziel.push('in den Speicher');
     if (exp > T) ziel.push('ins Netz');
-    return `${p2}Die Sonne deckt den ganzen Verbrauch.` + (ziel.length ? ` Der Überschuss geht ${ziel.join(' und ')}.` : '');
+    return `${p2}${q.subjekt} ${q.deckt} den ganzen Verbrauch.` + (ziel.length ? ` Der Überschuss geht ${ziel.join(' und ')}.` : '');
   }
   if (w.pv > T) {
     const eigen = w.load > 0 ? (100 * (P['pv>load'] + P['batt>load'])) / w.load : 0;
-    return `${p2}Sonne${dis > T ? ' und Speicher decken ' : ' deckt '}${prozent(eigen)} des Verbrauchs` +
+    return `${p2}${q.name}${dis > T ? ' und Speicher decken ' : ' deckt '}${prozent(eigen)} des Verbrauchs` +
       (imp > T ? ', der Rest kommt aus dem Netz.' : '.');
   }
   if (dis > T) {

@@ -5,7 +5,7 @@ import { stellenFormat } from '../format';
 import {
   anteile,
   geometrie,
-  PAAR_TEXT,
+  paarText,
   PAARE,
   quelleVon,
   spurBild,
@@ -13,6 +13,7 @@ import {
   type Herkunft,
   type KnotenText,
   type Paar,
+  type Quelle,
   type Rolle,
 } from '../leitungsplan';
 
@@ -44,7 +45,8 @@ export function Leitungsplan({
   zielKw = null,
   reserveProzent = null,
   stale = false,
-  symbol = 'sonne',
+  symbol = 'sun',
+  quelle = 'sonne',
   onKnoten,
 }: {
   /** Herkunft je Weg (kW bzw. kWh); null = unvollständig, dann keine Spuren. */
@@ -62,8 +64,10 @@ export function Leitungsplan({
   zielKw?: number | null;
   reserveProzent?: number | null;
   stale?: boolean;
-  /** Das Symbol am oberen Knoten: Sonne, bei einer BHKW-Anlage der Motor (Erzeuger-Cockpit EZ-8). */
-  symbol?: 'sonne' | 'motor';
+  /** Das Symbol am oberen Knoten: Sonne, Wind, bei einer BHKW-Anlage der Motor (Erzeuger-Cockpit EZ-8). */
+  symbol?: 'sun' | 'flame' | 'wind' | 'zap';
+  /** Woher die Wege vom oberen Knoten heißen („Wind ins Netz“). */
+  quelle?: Quelle;
   onKnoten: (rolle: Rolle, ausloeser: HTMLElement) => void;
 }) {
   const [ref, breite] = useContainerWidth<HTMLDivElement>();
@@ -114,7 +118,7 @@ export function Leitungsplan({
               strokeWidth={s.breite}
               stroke={zeit === 'plan' ? `url(#vp-lp-plan-${quelleVon(s.paar)})` : undefined}
             >
-              <title>{spurTitel(s.paar, herkunft, zeit)}</title>
+              <title>{spurTitel(s.paar, herkunft, zeit, quelle)}</title>
             </path>
             {s.punkte && <path className="vp-lp-punkte" d={s.d} strokeWidth={s.punktBreite} />}
           </g>
@@ -129,7 +133,7 @@ export function Leitungsplan({
             style={{ left: g.cx, top: g.sonneY, width: 2 * g.r, height: 2 * g.r, ['--k' as string]: texte.pv.ruhig ? 0 : 1 }}
           />
           <Knoten rolle="pv" text={texte.pv} style={pos(g.cx, g.sonneY, 2 * g.r, 2 * g.r)} ruhig={texte.pv.ruhig} onKnoten={onKnoten}>
-            <Icon name={symbol === 'motor' ? 'flame' : 'sun'} size={g.stufe === 'breit' ? 26 : 20} />
+            <Icon name={symbol} size={g.stufe === 'breit' ? 26 : 20} />
           </Knoten>
           <Beschriftung text={texte.pv} klasse="r" style={{ left: g.cx + g.r + g.abstand, top: g.sonneY }} />
         </>
@@ -181,11 +185,11 @@ export function Leitungsplan({
   );
 }
 
-function spurTitel(p: Paar, h: Herkunft | null, zeit: string): string {
+function spurTitel(p: Paar, h: Herkunft | null, zeit: string, quelle: Quelle): string {
   const x = h ? h[p] : null;
-  if (x == null) return PAAR_TEXT[p];
+  if (x == null) return paarText(p, quelle);
   const u = zeit === 'heute' ? 'kWh' : 'kW';
-  return `${PAAR_TEXT[p]}: ${stellenFormat(1).format(x)} ${u}`;
+  return `${paarText(p, quelle)}: ${stellenFormat(1).format(x)} ${u}`;
 }
 
 function Knoten({

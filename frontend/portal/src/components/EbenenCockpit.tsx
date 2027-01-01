@@ -495,7 +495,7 @@ export function EbenenCockpit({
         {/* §5.1: die Unternehmens-Übersicht hat eine feste Standardstruktur —
             kein „Anpassen". Die Standort-Übersicht ordnet ihre Leiste weiter. */}
         {overview != null && !layout.anpassen && !nurAnlagen && !unternehmen && (
-          <Recht aktion="cockpit.anpassen"><Button
+          <Recht aktion="cockpit.anpassen" still><Button
             variant="ghost"
             iconLeft={<Icon name="sliders" size={18} />}
             onClick={layout.start}

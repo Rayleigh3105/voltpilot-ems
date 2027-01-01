@@ -20,6 +20,7 @@
  *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab.
  */
 import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFlaechen';
+import { erzeugungsQuelle } from './erzeugungsart';
 import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './api';
 import { siteLiveFresh } from './fleet';
 import { fmtNum, NBSP, seitDauer } from './format';
@@ -313,7 +314,11 @@ function kw(v: number): string {
  * Die vier Live-Werte in Worten. Nur Anlagen mit FRISCHEM Messwert zählen;
  * ohne einen einzigen frischen Wert gibt es den Block nicht (`null`).
  */
-export function jetztBlock(overview: Overview | null, now: Date): JetztBlock | null {
+export function jetztBlock(
+  overview: Overview | null,
+  now: Date,
+  ausstattungen?: ReadonlyMap<string, AusstattungStand> | null,
+): JetztBlock | null {
   const sites = overview?.sites ?? [];
   const frisch = sites.filter((s) => siteLiveFresh(s, now));
   if (frisch.length === 0) return null;
@@ -341,7 +346,11 @@ export function jetztBlock(overview: Overview | null, now: Date): JetztBlock | n
 
   const werte: JetztWert[] = [];
   if (pv.wert != null) {
-    werte.push({ id: 'sonne', name: 'Sonne', wert: kw(pv.wert), unter: ueberAnlagen(pv.n, gesamt), rolle: 'pv' });
+    // Sobald eine mitgezählte Anlage anders als nur mit Solar erzeugt, ist die Summe keine „Sonne“ mehr.
+    const nurSonne = frisch.every(
+      (s) => num(s.live?.pvKw) == null || erzeugungsQuelle(ausstattungen?.get(s.id)) === 'sonne',
+    );
+    werte.push({ id: 'sonne', name: nurSonne ? 'Sonne' : 'Erzeugung', wert: kw(pv.wert), unter: ueberAnlagen(pv.n, gesamt), rolle: 'pv' });
   }
   if (load.wert != null) {
     werte.push({ id: 'verbrauch', name: 'Verbrauch', wert: kw(load.wert), unter: ueberAnlagen(load.n, gesamt), rolle: 'load' });
@@ -401,7 +410,7 @@ export interface AnlagenKarte {
   jetzt: number;
 }
 
-function satzVon(s: OverviewSite, now: Date): string {
+function satzVon(s: OverviewSite, now: Date, ausstattung: AusstattungStand): string {
   const st = siteStatus(s);
   if (st.label === 'Kein Gerät') return 'Noch kein Gerät verbunden';
   if (st.label === 'Wartet auf Daten') return 'Wartet auf die ersten Daten';
@@ -416,11 +425,14 @@ function satzVon(s: OverviewSite, now: Date): string {
   const batt = batteryState(soc, deriveBatteryKw(s.live.pvKw, s.live.loadKw, s.live.gridKw));
   const sonne = (s.live.pvKw ?? 0) > 0.05;
   const netz = gridState(s.live.gridKw);
-  if (batt === 'laedt') return sonne ? 'Lädt den Speicher mit Sonnenstrom' : 'Lädt den Speicher';
+  const quelle = erzeugungsQuelle(ausstattung);
+  const eigen = { sonne: 'mit Sonnenstrom', wind: 'mit Windstrom', erzeugung: 'mit eigenem Strom' }[quelle];
+  if (batt === 'laedt') return sonne ? `Lädt den Speicher ${eigen}` : 'Lädt den Speicher';
   if (batt === 'entlaedt') return 'Versorgt sich aus dem Speicher';
-  if (netz === 'einspeisung') return 'Speist Sonnenstrom ins Netz';
+  if (netz === 'einspeisung') return `Speist ${{ sonne: 'Sonnenstrom', wind: 'Windstrom', erzeugung: 'Strom' }[quelle]} ins Netz`;
   if (netz === 'bezug') return 'Bezieht Strom aus dem Netz';
-  return sonne ? 'Deckt den Verbrauch aus der Sonne' : 'Alles ruhig';
+  const aus = { sonne: 'aus der Sonne', wind: 'mit Windstrom', erzeugung: 'selbst' }[quelle];
+  return sonne ? `Deckt den Verbrauch ${aus}` : 'Alles ruhig';
 }
 
 /**
@@ -489,7 +501,7 @@ export function anlagenKarten(input: {
         id: s.id,
         name: s.name,
         ton: st.tone === 'ok' ? 'ok' : st.label === 'Kein Gerät' ? 'off' : 'warn',
-        satz: satzVon(s, now),
+        satz: satzVon(s, now, input.ausstattungen?.get(s.id) ?? null),
         zahlen,
         kurve,
         jetzt,

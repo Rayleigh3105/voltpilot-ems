@@ -2709,6 +2709,7 @@ export function AnlageSeite({
             siteId: site.id,
             erzeuger: erzBuehne,
             direktvermarktungChip: direktvermarktungNetzChip,
+            ausstattung: surface?.ausstattung ?? null,
           }}
           /* Rechts neben dem Fluss: die Leitkachel (am Rechner). */
           showRail={!isPhone}
@@ -2975,7 +2976,7 @@ export function AnlageSeite({
                 Kunde auf das Cockpit schaut, das er anordnen will. Er erscheint
                 nur, wenn es einen Stapel zum Anordnen gibt. */}
             {showStack && !layout.anpassen && (
-              <Recht aktion="cockpit.anpassen"><button
+              <Recht aktion="cockpit.anpassen" still><button
                 type="button"
                 className="vp-gear-btn"
                 onClick={layout.start}

@@ -20,6 +20,7 @@ import type { VerbrauchKomposition } from '../verbrauchKomposition';
 // seiner Grenze (`test/bundle-smoke.sh`), und der Platzhalter hält ihre Höhe,
 // damit beim Nachladen nichts springt.
 const EnergieBuehne = lazy(() => import('./EnergieBuehne').then((m) => ({ default: m.EnergieBuehne })));
+import type { AusstattungStand } from '../ausstattungFlaechen';
 import type { BuehnenStand } from './EnergieBuehne';
 import './CockpitBlocks.css';
 
@@ -176,6 +177,8 @@ export function CockpitHero({
     erzeuger?: ErzeugerBuehne | null;
     /** §7.3 Stelle 3: der ruhige Chip am Netz-Knoten, nur solange die Partner-Grenze unter 100 % liegt. */
     direktvermarktungChip?: string | null;
+    /** Was die Anlage erzeugt (Wind, Motor, Sonne). */
+    ausstattung?: AusstattungStand;
   } | null;
   /**
    * Der kanonische PV-ROLLEN-Wert der Anlage (`GET …/rollen/pv`, vp-agg §2.4/B). Er ersetzt die Zahl
@@ -266,6 +269,7 @@ export function CockpitHero({
             erzeuger={erzeuger}
             seite={seitenInhalt}
             direktvermarktungChip={buehne?.direktvermarktungChip ?? null}
+            ausstattung={buehne?.ausstattung ?? null}
           />
           </Suspense>
         ) : (

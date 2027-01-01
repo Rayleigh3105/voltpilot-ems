@@ -85,27 +85,30 @@
 }
 
 /* --- Kennzahlen ----------------------------------------------------------- */
-/* Die 1-px-Fugen zwischen den Kacheln sind der Grund des Rasters: so trennt
-   eine Linie jede Kachel in JEDER Aufteilung, ohne Rand-Regeln je Spalte. */
+/* Die 1-px-Fugen zwischen den Kacheln sind der Grund der Reihe: so trennt
+   eine Linie jede Kachel in JEDER Aufteilung, ohne Rand-Regeln je Spalte.
+   Eine Kachel wird nie schmaler als ihre Zahl; was nicht mehr passt, bricht um
+   und füllt die nächste Reihe, statt abgeschnitten zu werden. */
 .vp-vr-kpis {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(var(--vp-vr-kpi-n, 4), minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1px;
   background: var(--vp-border);
   border: 1px solid var(--vp-border);
   border-radius: var(--vp-radius-md);
   overflow: hidden;
 }
-.vp-vr-kpis.gleich {
-  grid-template-columns: repeat(var(--vp-vr-kpi-n, 5), minmax(0, 1fr));
-}
 .vp-vr-kpi {
+  flex: 1 1 0;
   background: var(--vp-surface);
   padding: var(--vp-c-space-4);
   display: grid;
   gap: var(--vp-c-space-1);
   align-content: start;
-  min-width: 0;
+  min-width: min-content;
+}
+.vp-vr-kpis:not(.gleich) > .vp-vr-kpi.haupt {
+  flex-grow: 1.4;
 }
 .vp-vr-kpi.haupt {
   padding-inline: var(--vp-c-space-5);
@@ -114,14 +117,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
   font-size: var(--vp-c-fs-14);
   font-weight: var(--vp-c-fw-600);
   color: var(--vp-text-gray);
 }
 .vp-vr-kpi-l > span:not(.vp-vr-key) {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .vp-vr-key {
   width: 10px;
@@ -164,7 +165,7 @@
   font-size: var(--vp-c-fs-14);
   color: var(--vp-text-gray);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .vp-vr-kpi-s b,
 .vp-vr-dlt {
@@ -583,19 +584,12 @@
   .vp-vr-row {
     grid-template-columns: minmax(0, 1fr);
   }
-  .vp-vr-kpis {
-    grid-template-columns: repeat(var(--vp-vr-kpi-n, 4), minmax(0, 1fr));
+  .vp-vr-kpis:not(.gleich) > .vp-vr-kpi.haupt {
+    flex-basis: 100%;
   }
-  .vp-vr-kpi.haupt {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 721px) and (max-width: 960px) {
-  .vp-vr-kpis.gleich {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .vp-vr-kpis.gleich > .vp-vr-kpi:last-child:nth-child(3n + 2) {
-    grid-column: span 2;
+  /* Höchstens drei je Reihe, sonst bliebe bei großen Zahlen eine Kachel allein. */
+  .vp-vr-kpis.gleich > .vp-vr-kpi {
+    flex-basis: 30%;
   }
 }
 
@@ -608,9 +602,14 @@
   /* Am Telefon werden die Kennzahlen eine LISTE wie auf einem Kontoauszug:
      Name links, Betrag rechts, Menge darunter. Zwei schmale Spalten hätten
      „Eigenverbrauch" mitten im Wort gebrochen. Die Hauptzahl bleibt oben. */
-  .vp-vr-kpis,
-  .vp-vr-kpis.gleich {
-    grid-template-columns: minmax(0, 1fr);
+  .vp-vr-kpis {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .vp-vr-kpi,
+  .vp-vr-kpis:not(.gleich) > .vp-vr-kpi.haupt {
+    flex: none;
+    min-width: 0;
   }
   .vp-vr-kpi,
   .vp-vr-kpi.haupt {

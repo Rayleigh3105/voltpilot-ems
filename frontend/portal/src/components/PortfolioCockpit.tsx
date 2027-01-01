@@ -284,7 +284,7 @@ export function PortfolioCockpit({
       </div>
       <div className="vp-portfolio-aktionen">
         {overview != null && !layout.anpassen && (
-          <Recht aktion="cockpit.anpassen"><Button
+          <Recht aktion="cockpit.anpassen" still><Button
             variant="ghost"
             iconLeft={<Icon name="sliders" size={18} />}
             onClick={layout.start}
@@ -420,7 +420,7 @@ export function PortfolioCockpit({
         heuteLaedt={!earningsLoaded}
         kurve={historien ? tagesKurve(historien, now) : null}
         kurveLaedt={tagesHistorie.loading}
-        jetzt={jetztBlock(overview, now)}
+        jetzt={jetztBlock(overview, now, ausstattungen)}
         anlagen={anlagenKarten({ overview, aggregat: heute.aggregat, historien, now, ausstattungen })}
         hrefFor={(id) => hashForRoute(anlageRoute(id))}
         anpassen={

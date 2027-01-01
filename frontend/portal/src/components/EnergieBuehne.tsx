@@ -9,6 +9,8 @@ import { knotenZiel } from '../livePuls';
 import { verlaufHash } from '../verlauf';
 import { showTechnicalLayer } from '../rollen';
 import type { ErzeugerBuehne } from '../erzeuger';
+import type { AusstattungStand } from '../ausstattungFlaechen';
+import { erzeugungsQuelle, erzeugungWorte } from '../erzeugungsart';
 import type { JetztFluss } from '../flussJetzt';
 import { standTime } from '../datenAlter';
 import type { VerlaufStand } from '../lage';
@@ -19,8 +21,9 @@ import {
   knotenTexte,
   kw,
   kwh,
-  PAAR_TEXT,
+  paarText,
   PAARE,
+  quellenStrom,
   prozent,
   satz,
   TOTBAND_KW,
@@ -30,6 +33,7 @@ import {
   type FlussEnergie,
   type FlussWerte,
   type Herkunft,
+  type Quelle,
   type Rolle,
   type Zeitbezug,
 } from '../leitungsplan';
@@ -83,6 +87,7 @@ export function EnergieBuehne({
   direktvermarktungChip = null,
   stand = JETZT_LIVE,
   verlauf = null,
+  ausstattung = null,
 }: {
   jetzt: JetztFluss;
   stale?: boolean;
@@ -134,7 +139,11 @@ export function EnergieBuehne({
   stand?: BuehnenStand | null;
   /** Bis wohin die Tageswerte reichen, solange das nicht „bis jetzt“ ist (`lage.ts`). */
   verlauf?: VerlaufStand | null;
+  /** Was die Anlage erzeugt: Wörter und Zeichen des oberen Knotens. Unbekannt: Sonne wie vorher. */
+  ausstattung?: AusstattungStand;
 }) {
+  const quelle = erzeugungsQuelle(ausstattung);
+  const symbol = erzeuger?.knoten.symbol === 'motor' ? 'flame' : erzeugungWorte(ausstattung).symbol;
   const [ansicht, setAnsicht] = useState<Ansicht>('jetzt');
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const [blatt, setBlatt] = useState<{ art: Rolle } | null>(null);
@@ -222,6 +231,7 @@ export function EnergieBuehne({
     socPct,
     zielKw: betrieb === 'spitze' ? zielKw : null,
     direktvermarktungChip,
+    quelle,
   });
   if (erzeuger) {
     // Die Knoten tragen die Wörter der Erzeugeranlage; die Werte bleiben die des gewählten Moments.
@@ -245,7 +255,7 @@ export function EnergieBuehne({
   if (jetztLive && !erzeuger && stand?.aeltere) {
     // Was der Herzschlag nicht trägt, behält seinen letzten Wert und sagt, von wann er ist.
     const von = `Stand ${standTime(stand.aeltere.ts, now)}`;
-    const alt = knotenTexte({ ansicht, zeit, werte: { pv: null, load: null, batt: null, grid: null, ...stand.aeltere.werte }, energie, socPct, zielKw: null });
+    const alt = knotenTexte({ ansicht, zeit, werte: { pv: null, load: null, batt: null, grid: null, ...stand.aeltere.werte }, energie, socPct, zielKw: null, quelle });
     for (const rolle of Object.keys(stand.aeltere.werte) as Rolle[]) {
       texte[rolle] = { ...alt[rolle], zeilen: [...alt[rolle].zeilen, von], aria: `${alt[rolle].aria}, ${von}`, alt: true };
     }
@@ -257,6 +267,9 @@ export function EnergieBuehne({
       betrieb,
       ansicht,
       zeit,
+      quelle,
+      speicher: jetzt.hat.batt,
+      erzeugungGemessen: jetzt.hat.pv,
       werte: werteKarte,
       herkunft,
       energie,
@@ -363,7 +376,8 @@ export function EnergieBuehne({
         zielKw={betrieb === 'spitze' ? zielKw : null}
         reserveProzent={reserveProzent}
         stale={stale || (erzeuger?.veraltet ?? false) || standZeit != null}
-        symbol={erzeuger?.knoten.symbol === 'motor' ? 'motor' : 'sonne'}
+        symbol={symbol}
+        quelle={quelle}
         onKnoten={(r, el) => oeffne(r, el)}
       />
     </>
@@ -390,6 +404,7 @@ export function EnergieBuehne({
             heute={heute}
             zielKw={betrieb === 'spitze' ? zielKw : null}
             vorgaben={erzeuger?.vorgaben ?? null}
+            hatSpeicher={jetzt.hat.batt}
             folgtAb={verlauf?.folgt ? verlauf.bis : null}
             onQ={waehle}
           />
@@ -436,7 +451,7 @@ export function EnergieBuehne({
         uhr={uhr}
         tag={tag}
         jetztUhr={uhrText(tagBis)}
-        hatSpeicher={!erzeuger}
+        hatSpeicher={!erzeuger && jetzt.hat.batt}
         lastName={erzeuger?.knoten.lastName}
       />
 
@@ -449,6 +464,7 @@ export function EnergieBuehne({
         {blatt && (
           <BlattInhalt
             art={blatt.art}
+            quelle={quelle}
             werte={werteKarte}
             herkunft={herkunft}
             energie={energie}
@@ -682,6 +698,7 @@ function Herkunftsbalken({ teile }: { teile: [string, number, string][] }) {
 
 function BlattInhalt({
   art,
+  quelle,
   werte,
   herkunft,
   energie,
@@ -702,6 +719,7 @@ function BlattInhalt({
   onVerlauf,
 }: {
   art: Rolle;
+  quelle: Quelle;
   werte: FlussWerte;
   herkunft: Herkunft | null;
   energie: FlussEnergie | null;
@@ -734,7 +752,7 @@ function BlattInhalt({
   const wegZeilen = (ps: typeof PAARE[number][]) =>
     ps.length ? (
       <ul className="vp-eb-wege">
-        {ps.map((p) => <li key={p}><span>{PAAR_TEXT[p]}</span><b>{f(herkunft![p])}</b></li>)}
+        {ps.map((p) => <li key={p}><span>{paarText(p, quelle)}</span><b>{f(herkunft![p])}</b></li>)}
       </ul>
     ) : null;
   // Der Weg weiter: der Verlauf dieses Messwerts und die Geräte, aus denen die Zahlen stammen.
@@ -770,7 +788,7 @@ function BlattInhalt({
   }
   if (art === 'load') {
     const teile: [string, number, string][] = herkunft
-      ? [[erzeuger ? 'Erzeugung' : 'Sonne', herkunft['pv>load'], 'pv'], ['Speicher', herkunft['batt>load'], 'batt'], ['Netz', herkunft['grid>load'], 'grid']]
+      ? [[erzeuger || quelle === 'erzeugung' ? 'Erzeugung' : quelle === 'wind' ? 'Wind' : 'Sonne', herkunft['pv>load'], 'pv'], ['Speicher', herkunft['batt>load'], 'batt'], ['Netz', herkunft['grid>load'], 'grid']]
       : [];
     if (erzeuger) {
       // Der Hof ist gerechnet (Erzeugung + Netzpunkt), kein eigener Zähler; ohne Netzpunkt gibt es ihn nicht.
@@ -805,7 +823,7 @@ function BlattInhalt({
         {zeit === 'plan' && <p className="vp-eb-note">Für den Plan gibt es keine Aufteilung je Gerät.</p>}
         {zeit === 'gemessen' && !heute && <p className="vp-eb-note">Die Aufteilung je Gerät gibt es nur für jetzt und heute.</p>}
         <p className="vp-eb-note">
-          Die Herkunft ist eine bilanzielle Zuordnung: Sonnenstrom zählt zuerst für den Verbrauch, dann für den Speicher, dann für das Netz.
+          Die Herkunft ist eine bilanzielle Zuordnung: {quellenStrom(quelle)} zählt zuerst für den Verbrauch, dann für den Speicher, dann für das Netz.
         </p>
         {weiter}
       </>

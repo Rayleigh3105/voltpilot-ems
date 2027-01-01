@@ -27,8 +27,15 @@ describe('erzeugungsart · Wörter und Zeichen der Erzeugung', () => {
   it('gemischt: neutral „Erzeugung“; ohne Solar nie die Sonne als Zeichen', () => {
     expect(erzeugungWorte(stand(['solar', 'bhkw']))).toMatchObject({ symbol: 'sun', wort: 'Erzeugung' });
     expect(erzeugungWorte(stand(['solar', 'wind']))).toMatchObject({ symbol: 'sun', wort: 'Erzeugung' });
-    expect(erzeugungWorte(stand(['wind']))).toMatchObject({ symbol: 'zap', wort: 'Erzeugung' });
+    expect(erzeugungWorte(stand(['wasserkraft']))).toMatchObject({ symbol: 'zap', wort: 'Erzeugung' });
     expect(erzeugungWorte(stand(['bhkw', 'wasserkraft']))).toMatchObject({ symbol: 'zap', wort: 'Erzeugung' });
+  });
+
+  // Ziel „Windpark mit Windsymbol, „Windstrom“ und „Windräder““.
+  it('Wind allein: Windsymbol, „Windstrom“ und „Windräder“', () => {
+    expect(erzeugungWorte(stand(['wind']))).toMatchObject({
+      symbol: 'wind', wort: 'Wind', liefert: 'die Windräder liefern', wohin: 'Wohin geht der Windstrom?',
+    });
   });
 
   it('das Cockpit nimmt dasselbe Zeichen für dieselbe Anlage', () => {

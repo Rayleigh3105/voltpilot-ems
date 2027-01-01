@@ -4,6 +4,7 @@ import {
   geometrie,
   herkunftMoment,
   knotenTexte,
+  paarText,
   PAARE,
   satz,
   spurBild,
@@ -194,5 +195,41 @@ describe('Der Satz', () => {
   it('ohne vollständige Messung kein Satz', () => {
     const w = { pv: null, load: 3, batt: 0, grid: 3 };
     expect(txt(satz({ betrieb: 'eigenverbrauch', ansicht: 'jetzt', zeit: 'live', werte: w, herkunft: null, uhr: '13:52' }))).toBeNull();
+  });
+});
+
+// Ziel „Portal nennt Wind, Biogas und Solarpark richtig“: kein Satz über Sonne oder Speicher, wo es sie nicht gibt.
+describe('Satz und Knoten je Erzeugungsart', () => {
+  /** Ein Park ohne Speicher, Direktvermarktung: alles geht ins Netz. */
+  const park = (kwJetzt: number, quelle: 'sonne' | 'wind', rest: Partial<Parameters<typeof satz>[0]> = {}) => {
+    const werte = { pv: kwJetzt, load: 0, batt: 0, grid: -kwJetzt };
+    return txt(satz({ betrieb: 'markt', ansicht: 'jetzt', zeit: 'live', uhr: '12:00', werte, herkunft: herkunftMoment(werte), quelle, speicher: false, ...rest }));
+  };
+
+  it('Solarpark und Windpark ohne Speicher sagen, wie viel sie einspeisen', () => {
+    expect(park(752, 'sonne')).toBe('Die Anlage speist 752,0 kW ins Netz.');
+    expect(park(4947, 'wind')).toBe('Die Windräder speisen 4.947,0 kW ins Netz.');
+    expect(park(752, 'sonne', { betrieb: 'eigenverbrauch' })).toBe('Die Anlage speist 752,0 kW ins Netz.');
+  });
+
+  it('Windpark mit nur einem Zähler am Netz: der Zähler genügt für den Satz', () => {
+    const werte = { pv: 0, load: null, batt: 0, grid: -4947 };
+    const e = { betrieb: 'markt' as const, werte, herkunft: herkunftMoment(werte), erzeugungGemessen: false };
+    expect(park(4947, 'wind', e)).toBe('Die Windräder speisen 4.947,0 kW ins Netz.');
+    expect(park(4947, 'wind', { ...e, werte: { ...werte, grid: 12 } })).toBe('Die Anlage bezieht 12,0 kW aus dem Netz.');
+    expect(park(4947, 'wind', { ...e, werte: { ...werte, grid: 0 } })).toBe('Am Netzanschluss fließt gerade kaum Strom.');
+  });
+
+  it('der obere Knoten und seine Wege heißen bei Wind „Wind“', () => {
+    const t = knotenTexte({ ansicht: 'jetzt', zeit: 'live', werte: { pv: 8, load: 0, batt: 0, grid: -8 }, socPct: null, quelle: 'wind' });
+    expect(txt(t.pv.aria)).toBe('Wind: 8,0 kW, Erzeugung');
+    expect(paarText('pv>grid', 'wind')).toBe('Wind ins Netz');
+    expect(paarText('pv>grid')).toBe('Sonne ins Netz');
+  });
+
+  it('ein Haus mit Solar und Speicher liest sich wie vorher', () => {
+    const werte = { pv: 6.2, load: 4, batt: 2.2, grid: 0 };
+    expect(txt(satz({ betrieb: 'markt', ansicht: 'jetzt', zeit: 'live', uhr: '12:00', werte, herkunft: herkunftMoment(werte), speicher: true })))
+      .toBe('Der Speicher lädt mit 2,2 kW mit Sonnenstrom.');
   });
 });
