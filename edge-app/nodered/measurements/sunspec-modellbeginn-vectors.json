@@ -1,0 +1,90 @@
+{
+ "beschreibung": "Registerbild nach den SunSpec-Modelldefinitionen: jeder Versatz zaehlt ab dem Modellbeginn (ID, L). Adressen absolut.",
+ "register": {
+  "40000": 21365,
+  "40001": 28243,
+  "40002": 1,
+  "40003": 66,
+  "40070": 103,
+  "40071": 50,
+  "40080": 2310,
+  "40081": 2330,
+  "40082": 2290,
+  "40083": 65535,
+  "40084": 4100,
+  "40085": 1,
+  "40111": 4,
+  "40113": 8,
+  "40115": 16,
+  "40122": 160,
+  "40123": 48,
+  "40125": 65535,
+  "40129": 32,
+  "40130": 2,
+  "40132": 1,
+  "40142": 6100,
+  "40151": 64,
+  "40152": 2,
+  "40162": 6200,
+  "40171": 128,
+  "40172": 65535
+ },
+ "modelle": {
+  "1": 40002,
+  "103": 40070,
+  "160": 40122
+ },
+ "module_160": 2,
+ "punkte": [
+  {
+   "point_key": "sunspec.model_103.phvpha",
+   "register": 40080,
+   "wert": 231
+  },
+  {
+   "point_key": "sunspec.model_103.phvphb",
+   "register": 40081,
+   "wert": 233
+  },
+  {
+   "point_key": "sunspec.model_103.phvphc",
+   "register": 40082,
+   "wert": 229
+  },
+  {
+   "point_key": "sunspec.model_103.evt1",
+   "register": 40110,
+   "wert": 4
+  },
+  {
+   "point_key": "sunspec.model_103.evt2",
+   "register": 40112,
+   "wert": 8
+  },
+  {
+   "point_key": "sunspec.model_103.evtvnd1",
+   "register": 40114,
+   "wert": 16
+  },
+  {
+   "point_key": "sunspec.model_160.evt",
+   "register": 40128,
+   "wert": 32
+  },
+  {
+   "point_key": "sunspec.model_160.module[0].dcv",
+   "register": 40142,
+   "wert": 610
+  },
+  {
+   "point_key": "sunspec.model_160.module[1].dcv",
+   "register": 40162,
+   "wert": 620
+  },
+  {
+   "point_key": "sunspec.model_160.module[1].dcevt",
+   "register": 40170,
+   "wert": 128
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung` und `biogas_bild`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung` und `biogas_bild`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -167,6 +167,10 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   Ihre Messwerte-Bibliothek gibt die `biogas.*`-Punkte der Katalogfamilie `voltpilot.biogas_bild_v1` (Laufzeitstand 2026.12.23.1) an diesen Leser, und der Server nimmt die Werte über die Metadaten dieses Laufzeitstands an.
   Nur der Go-Kern meldet es (`box_arten: ["edge_light", "edge_industrie"]`); die Palette der Docker-Box hat keinen Leser und lehnt diese Punkte mit `driver_unavailable` ab.
   Die Cloud fragt das Wort noch nirgends ab; die Auswahl von Biogas-Werten im Portal ist noch nicht gebaut.
+- `sunspec_modellbeginn` (01.01.2027): die Box liest SunSpec-Katalogpunkte (Messwerte und Gerätemeldungen) ab dem ID-Register
+  des Modells (`offset_words` zählt wie die SunSpec-Modelldefinitionen); Beleg `messwerte/sunspec_modellbeginn_test.go` und
+  derselbe Vektor in der Palette der Docker-Box. Ältere Stände lesen zwei Register zu weit, deshalb nimmt die Cloud
+  Netzspannung aus SunSpec-Punkten nur von einer Box mit diesem Wort ([netzspannung-v1](../netzspannung-v1.md)).
 - `fern_neustart` (08.12.2026): die Box führt einen [Fern-Neustart](mqtt-fern-neustart.md) auf `.../v2/fern-neustart`
   aus - eine von drei festen Stufen (`programm`, `tunnel`, `box`), ohne Befehl oder Argument aus dem Auftrag - und
   quittiert Empfang und Ausführung (Beleg `internal/fernneustart/leitung_test.go`). Nur Edge Light meldet es

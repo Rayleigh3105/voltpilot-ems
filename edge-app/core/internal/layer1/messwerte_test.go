@@ -305,20 +305,20 @@ func TestTheLibraryDiscoversTheSunSpecModelsBeforeItReads(t *testing.T) {
 		if len(status.Accepted) != 1 || len(status.Rejected) != 0 {
 			t.Fatalf("Status %+v", status)
 		}
-		// Model 1 (header at 40002, 66 words) puts model 103 at base 40072; A is
-		// its offset 2.
+		// Model 1 (header at 40002, 66 words) puts model 103 at 40070; A is its
+		// offset 2, counted from the model's ID register.
 		if bild[40070] != 103 {
 			t.Fatalf("Testbild: Modell 103 nicht an 40070 (%d)", bild[40070])
 		}
 		var b batch
 		_ = json.Unmarshal(l.wait(t, measurements.LocalSamplesTopic, 1, 5*time.Second)[0], &b)
 		// A_SF (offset 6 of model 103) is read in the same tick: the value is raw / 10^-A_SF, not raw.
-		skala := int16(bild[40078])
+		skala := int16(bild[40076])
 		if skala >= 0 {
 			t.Fatalf("Testbild: A_SF %d prueft keine Division", skala)
 		}
-		if len(b.Samples) != 1 || b.Samples[0]["raw"] != float64(bild[40074]) ||
-			b.Samples[0]["decoded"] != float64(bild[40074])/math.Pow(10, float64(-skala)) {
+		if len(b.Samples) != 1 || b.Samples[0]["raw"] != float64(bild[40072]) ||
+			b.Samples[0]["decoded"] != float64(bild[40072])/math.Pow(10, float64(-skala)) {
 			t.Fatalf("A an der erkannten Basis, mit seinem Skalenfaktor A_SF (%d): %v", skala, b.Samples)
 		}
 		if n := sim.refused.Load(); n != 0 {

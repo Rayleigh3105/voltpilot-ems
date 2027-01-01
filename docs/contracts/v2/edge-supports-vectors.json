@@ -162,6 +162,12 @@
       "advertised": true,
       "box_arten": ["edge_light"],
       "evidence": "edge-app/core/internal/fernneustart/leitung_test.go"
+    },
+    {
+      "name": "sunspec_modellbeginn",
+      "meaning": "Die Box liest SunSpec-Katalogpunkte ab dem ID-Register des Modells, wie die SunSpec-Modelldefinitionen zaehlen; ein aelterer Stand liest zwei Register zu weit. Ohne dieses Wort nimmt die Cloud von der Box keine Netzspannung aus SunSpec-Punkten (netzspannung-v1). Beide Box-Arten und die Docker-Box (Go-Kern und Palette, derselbe Release).",
+      "advertised": true,
+      "evidence": "edge-app/core/internal/messwerte/sunspec_modellbeginn_test.go"
     }
   ],
   "cases": [

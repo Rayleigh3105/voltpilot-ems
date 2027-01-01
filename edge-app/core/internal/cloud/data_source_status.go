@@ -8,6 +8,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/direktvermarkter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
 )
 
 // StatusExtension keeps independent additive heartbeat blocks beside the legacy fields.
@@ -169,6 +170,11 @@ type StatusExtension struct {
 // catalog family voltpilot.biogas_bild_v1. Both Go-core box kinds carry the
 // reader; the Docker box's palette refuses those points.
 //
+// sunspec_modellbeginn (edge-supports.md): the box reads SunSpec catalog points
+// from the model's ID register (messwerte/erkennung.go; the Docker box's palette
+// alike, both updated by the same release). An older box reads them two
+// registers too far, so the cloud takes no SunSpec voltage from it.
+//
 // fern_neustart (mqtt-fern-neustart.md): the box runs a remote restart order
 // - programm, tunnel, box - with fixed OpenWrt commands (internal/
 // fernneustart, agent/fern_neustart.go). Only Edge Light: the Docker box runs
@@ -186,7 +192,7 @@ func BuiltSupports(boxArt string) []string {
 	if boxArt == geraetesuche.BoxArtEdgeLight {
 		out = append(out, fernneustart.Faehigkeit)
 	}
-	return out
+	return append(out, messwerte.SunSpecModellbeginn)
 }
 
 // UpdateBackend is the apply backend a box type reports in update.backend and

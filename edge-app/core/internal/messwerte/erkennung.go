@@ -12,6 +12,10 @@ import (
 // target needs before its model-relative points have an address, and how an
 // HTTP point names its request.
 
+// SunSpecModellbeginn is the heartbeat capability word (supports[]) of a box
+// whose Modell.Base is the model's ID register.
+const SunSpecModellbeginn = "sunspec_modellbeginn"
+
 // LeseFunktion reads count holding registers from start of one target.
 type LeseFunktion func(ctx context.Context, start, count int) ([]uint16, error)
 
@@ -39,11 +43,13 @@ func Erkenne(ctx context.Context, lies LeseFunktion) (*Discovery, error) {
 			if id == 0xffff || length > 8192 {
 				break
 			}
-			m := Modell{Base: address + 2, ModuleCount: -1}
+			// The catalog's offset_words count from the model's ID register, as the
+			// SunSpec model definitions do (ID and L are their first two points).
+			m := Modell{Base: address, ModuleCount: -1}
 			if id == 160 {
 				if n, err := lies(ctx, m.Base+8, 1); err != nil {
 					return nil, err
-				} else if len(n) > 0 && 10+int(n[0])*20 <= length {
+				} else if len(n) > 0 && 8+int(n[0])*20 <= length { // L excludes ID and L
 					m.ModuleCount = int(n[0])
 				}
 			}

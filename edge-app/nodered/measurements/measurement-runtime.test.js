@@ -314,10 +314,10 @@ test('shipped flow instantiates the production measurement node',()=>{
 });
 
 test('production transport discovers Model 160 base and live module count',async()=>{
-  const image=new Map([[40000,0x5375],[40001,0x6e53],[40002,160],[40003,50],
-    [40012,2],[40054,0xffff],[40055,0]]);
+  const image=new Map([[40000,0x5375],[40001,0x6e53],[40002,160],[40003,48],
+    [40010,2],[40052,0xffff],[40053,0]]);
   const discovery=await discoverSunSpec(async ({start,count})=>Array.from({length:count},(_,i)=>image.get(start+i)??0));
-  assert.deepEqual(discovery.models[160],{base:40004,length:50,moduleCount:2});
+  assert.deepEqual(discovery.models[160],{base:40002,length:48,moduleCount:2});
 });
 
 test('production Shelly transport expands live component ids into concrete samples',async()=>{
@@ -354,4 +354,22 @@ test('production KACO transport interpolates and URL-escapes the configured seri
     '/getdevdata.cgi?device=2&sn=NX%2012%2F34');
   assert.throws(()=>inverterJSONEndpoint('/getdevdata.cgi?device=2&sn={serial}#pac',''),
     /Seriennummer/);
+});
+
+// Intent: measurement points and device messages of a SunSpec device are read
+// from the registers the SunSpec model definitions name (offsets count from the
+// model's ID register). Same image as the Go core's test.
+test('SunSpec values come from the registers of the model definitions', async () => {
+  const v = require('./sunspec-modellbeginn-vectors.json');
+  const lies = async ({start,count}) => Array.from({length:count},(_,i)=>v.register[start+i]??0);
+  const discovery = await discoverSunSpec(lies);
+  assert.deepEqual(Object.fromEntries(Object.entries(discovery.models).map(([id,m])=>[id,m.base])), v.modelle);
+  assert.equal(discovery.models[160].moduleCount, v.module_160);
+  const runtime = new MeasurementRuntime({discovery, readModbus:lies}, ()=>{},
+    ()=>new Date('2027-01-01T12:00:00Z'));
+  const plan = runtime.apply(config(v.punkte.map((p)=>({point_key:p.point_key,cadence_s:60}))));
+  assert.deepEqual(plan.rejected, []);
+  const werte = new Map((await runtime.tick()).map((s)=>[s.point_key, Number(s.decoded)]));
+  assert.deepEqual(v.punkte.map((p)=>[p.point_key, werte.get(p.point_key)]),
+    v.punkte.map((p)=>[p.point_key, p.wert]));
 });

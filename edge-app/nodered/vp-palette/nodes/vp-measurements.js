@@ -106,13 +106,15 @@ async function discoverSunSpec(read) {
       const id=header[0], length=header[1];
       if (id===0xffff) break;
       if (length>8192) break;
-      const model={ base:address+2, length };
-      // Model 160's N field is at relative offset 8. Read that live field;
+      // The catalog's offset_words count from the model's ID register, as the
+      // SunSpec model definitions do (ID and L are their first two points).
+      const model={ base:address, length };
+      // Model 160's N field is at offset 8. Read that live field;
       // never infer a module count from a length or portal selection.
       if (id===160) {
         const count=await read({start:model.base+8,count:1,source_kind:'sunspec_model'});
         const n=Array.isArray(count)?Number(count[0]):NaN;
-        if (Number.isInteger(n)&&n>=0&&10+n*20<=length) model.moduleCount=n;
+        if (Number.isInteger(n)&&n>=0&&8+n*20<=length) model.moduleCount=n; // L excludes ID and L
       }
       models[id]=model; address+=2+length;
     }

@@ -35,7 +35,7 @@ func TestShellyStatusAndEndpointLikeThePalette(t *testing.T) {
 }
 
 func TestErkenneWalksTheModelChain(t *testing.T) {
-	bild := map[int]uint16{50000: 0x5375, 50001: 0x6e53, 50002: 1, 50003: 4, 50008: 160, 50009: 50, 50018: 2, 50060: 0xffff}
+	bild := map[int]uint16{50000: 0x5375, 50001: 0x6e53, 50002: 1, 50003: 4, 50008: 160, 50009: 48, 50016: 2, 50058: 0xffff}
 	lies := func(_ context.Context, start, count int) ([]uint16, error) {
 		if start == 40000 {
 			return nil, errors.New("keine Antwort")
@@ -50,7 +50,7 @@ func TestErkenneWalksTheModelChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Models[1].Base != 50004 || d.Models[160].Base != 50010 || d.Models[160].ModuleCount != 2 || len(d.Models) != 2 {
+	if d.Models[1].Base != 50002 || d.Models[160].Base != 50008 || d.Models[160].ModuleCount != 2 || len(d.Models) != 2 {
 		t.Fatalf("Modelle %+v", d.Models)
 	}
 }
