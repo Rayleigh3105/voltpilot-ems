@@ -28,6 +28,8 @@ window.VoltPilotSpeicherRechner = {
 };
 ```
 
+Wie voltpilot.de die Seite einbaut und den Versand setzt, steht in [website/README.md](website/README.md).
+
 Ohne `sende` bietet die Seite weder Bericht noch Anfrage an und sagt das.
 Spamschutz gehört in `sende`, damit er erst beim Absenden lädt.
 Die 15-Minuten-Werte als CSV gibt es ohne Angaben.
@@ -69,7 +71,7 @@ npm ci
 npm run typecheck
 npm test
 npm run probe:stand     # Datendatei nicht älter als ein Jahr
-npm run probe:browser   # gebaute Seite in Chromium (einmalig: npx playwright install chromium)
+npm run probe:browser   # gebaute Seite in Chromium; BROWSER=firefox oder webkit (einmalig: npx playwright install)
 ```
 
 Die Vergleichswerte in `test/referenzen/` schreibt `pruefung/referenz.py` (Python 3.11, numpy, scipy, highspy und die Abhängigkeiten von `services/optimization`).
