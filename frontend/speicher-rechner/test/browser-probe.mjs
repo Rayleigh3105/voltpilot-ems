@@ -1,5 +1,6 @@
-// Die gebaute Seite in Chromium, so wie die Website sie einbindet: ein Element, ein Skript, eine
-// Datendatei. Geprüft wird, was nur im Browser sichtbar ist.
+// Die gebaute Seite im Browser (Chromium, Firefox oder WebKit): allein mit einem Element, einem Skript
+// und einer Datendatei, und als Seite aus website/seite.xml mit einbau.js. Geprüft wird, was nur im
+// Browser sichtbar ist.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";

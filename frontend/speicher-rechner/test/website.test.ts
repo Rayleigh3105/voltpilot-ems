@@ -61,7 +61,9 @@ describe("Einbau auf der Website", () => {
     expect(text).toContain("Herkunft: Speicher-Rechner");
     expect(text).toContain("7 kWh");
     expect(text).toContain("Wechselrichter: Deye SUN-12K");
-    expect(text).toContain("Bitte &lt;bald&gt; melden");
+    // Odoo liest das Feld als reinen Text und maskiert ihn selbst: Markup stünde wörtlich im Lead.
+    expect(text).toContain("Nachricht\nBitte <bald> melden");
+    expect(text).not.toMatch(/<\/?(p|br|b)>|&lt;/);
     expect(text).toContain("Stromverbrauch: 4.500 kWh");
     expect((daten.get("bericht") as File).name).toBe("speicher-rechner-bericht.pdf");
     expect(felder(daten).filter(([k]) => k.startsWith("messwerte"))).toEqual([]);

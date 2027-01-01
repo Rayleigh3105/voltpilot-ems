@@ -8,8 +8,6 @@
   const ziel = document.getElementById("speicher-rechner");
   let geladen = null;
 
-  const html = (t) => String(t).replace(/[&<>"]/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[z]);
-
   // Google wird erst beim Absenden angefragt: wer nur rechnet, schickt nichts dorthin.
   function ladeRecaptcha(schluessel) {
     geladen ??= new Promise((ok, fehler) => {
@@ -23,8 +21,9 @@
     return geladen;
   }
 
+  // Reiner Text: Odoo maskiert ihn selbst und setzt die Zeilenumbrüche, Markup stünde wörtlich im Lead.
   function beschreibung(a) {
-    const zeilen = (paare) => "<p>" + paare.map(([k, v]) => `${html(k)}: ${html(v)}`).join("<br>") + "</p>";
+    const zeilen = (paare) => paare.map(([k, v]) => `${k}: ${v}`).join("\n");
     const kopf = [
       ["Herkunft", "Speicher-Rechner"],
       ["Empfohlene oder gewählte Größe", a.groesseKwh === null ? "keine" : `${a.groesseKwh} kWh`],
@@ -37,9 +36,7 @@
       : a.werbung
         ? "Nur Bericht angefordert."
         : "Nur Bericht angefordert. Die Adresse dient dem Bericht, nicht anschreiben.";
-    return zeilen(kopf) + `<p><b>${html(hinweis)}</b></p>` +
-      (a.nachricht ? `<p><b>Nachricht</b><br>${html(a.nachricht).replace(/\n/g, "<br>")}</p>` : "") +
-      "<p><b>Angaben</b></p>" + zeilen(a.angaben);
+    return [zeilen(kopf), hinweis, ...(a.nachricht ? [`Nachricht\n${a.nachricht}`] : []), `Angaben\n${zeilen(a.angaben)}`].join("\n\n");
   }
 
   async function sende(a) {

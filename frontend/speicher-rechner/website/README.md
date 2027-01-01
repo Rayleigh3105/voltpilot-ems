@@ -12,7 +12,6 @@ Die Seite `/speicher-rechner` der Odoo-Website „VoltPilot“ (Website 3), nach
 ## Einspielen
 
 1. `npm ci && npm run build`, dann die drei Dateien als öffentliche Anhänge (`ir.attachment`, `public`) anlegen.
-   Die Datendatei ist rund 2 MB groß; ein Aufruf über eine Befehlszeile fasst das nicht, sie wird im Browser hochgeladen.
 2. In `seite.xml` `__EINBAU__`, `__SKRIPT__` und `__DATEN__` durch `/web/content/<Nummer>/<Dateiname>` ersetzen.
 3. Ansicht und `website.page` (`website_id` 3, `is_published` aus) anlegen.
    Seitentitel: „Speicher-Rechner: Welche Speichergröße lohnt sich? | VoltPilot“.
@@ -32,4 +31,5 @@ Menüeintrag, Links auf anderen Seiten, Datenschutz-Abschnitt und Blogbeitrag si
 Bericht und Anfrage kommen als Lead in Odoo an (`/website/form/crm.lead`, wie das Kontaktformular, mit reCAPTCHA).
 Der Lead trägt „Herkunft: Speicher-Rechner“, Größe, Angaben, bei Anfragen den Wechselrichter, das PDF und nur mit Häkchen die Messdateien.
 Vor dem Kauf wird die Größe mit dem Planer aus `services/optimization` nachgerechnet.
-Leads ohne Auftrag sind nach 6 Monaten samt Anhängen zu löschen; das macht heute niemand automatisch.
+Leads ohne Auftrag sind nach 6 Monaten samt Anhängen zu löschen.
+Die geplante Aktion dafür steht in [loeschregel.md](loeschregel.md) und ist noch nicht eingeschaltet; ohne sie darf die Löschfrist nicht veröffentlicht werden.

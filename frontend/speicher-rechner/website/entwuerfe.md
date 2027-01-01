@@ -21,9 +21,11 @@ Ihre Messwert-Dateien erhalten wir nur, wenn Sie „Meine Messwerte mitsenden“
 Aus Messwerten je Viertelstunde lässt sich ablesen, wann in Ihrem Haus oder Betrieb Strom verbraucht wird.
 
 Wir nutzen die Angaben, um Ihre Anfrage zu beantworten und die Speichergröße vor einem Angebot nachzurechnen.
-Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Bericht Art. 6 Abs. 1 lit. f DSGVO und für Werbung Ihre Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die Sie jederzeit widerrufen können.
+Rechtsgrundlage für die Anfrage ist Art. 6 Abs. 1 lit. b DSGVO.
+Für den Bericht und für Werbung ist es Ihre Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO: für den Bericht mit dem Absenden, für Werbung mit dem Häkchen.
+Sie können jede Einwilligung jederzeit widerrufen.
 
-Kommt es zu keinem Auftrag, löschen wir Anfrage, Bericht und Messwerte spätestens 6 Monate nach Eingang.
+Wird daraus kein Auftrag, löschen wir Anfrage, Bericht und Messwerte 6 Monate nach Eingang, spätestens am Tag darauf.
 
 Zum Schutz vor automatisierten Eingaben nutzen wir auch hier Google reCAPTCHA (siehe unten), beim Speicher-Rechner erst beim Absenden.
 
