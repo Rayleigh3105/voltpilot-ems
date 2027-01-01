@@ -19,19 +19,8 @@ faellig = alle.search([
 ])
 
 
-def ist_kunde(lead):
-    gewonnen = ['|', ('stage_id.is_won', '=', True), ('order_ids.state', '=', 'sale')]
-    wer = [('id', '=', lead.id)]
-    if lead.email_normalized:
-        wer = [('email_normalized', '=', lead.email_normalized)]
-    if alle.search_count(wer + gewonnen):
-        return True
-    firma = lead.partner_id.commercial_partner_id
-    return bool(firma) and bool(env['sale.order'].search_count(
-        [('partner_id', 'child_of', firma.id), ('state', '=', 'sale')]))
-
-
-weg = faellig.filtered(lambda lead: not ist_kunde(lead))
+weg = faellig.filtered(
+    lambda lead: not (lead.stage_id.is_won or 'sale' in lead.order_ids.mapped('state')))
 if weg:
     log("Speicher-Rechner: Leads gelöscht, ids %s" % weg.ids)
     weg.unlink()
@@ -41,7 +30,8 @@ if weg:
 
 - Sie fasst nur Leads mit der Herkunft Speicher-Rechner an (Betreff oder Zeile „Herkunft: Speicher-Rechner“), auch archivierte und verlorene.
 - Sie löscht sie 6 Monate nach Eingang samt Bericht, Messwert-Dateien und Verlauf am Lead.
-- Kunden bleiben: der Lead oder dieselbe E-Mail-Adresse ist gewonnen oder hat einen bestätigten Auftrag, oder der verknüpfte Kontakt hat einen.
+- Ein Lead bleibt nur, wenn aus ihm selbst ein Auftrag wurde: gewonnen oder mit eigenem bestätigtem Auftrag.
+  Frühere Aufträge derselben Person oder Firma zählen nicht.
 
 ## Grenzen
 
