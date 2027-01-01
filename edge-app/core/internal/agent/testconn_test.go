@@ -246,12 +246,12 @@ func TestProbeUnitsRoundTripCarriesFlagAndFoundUnits(t *testing.T) {
 	}
 }
 
-// The probe only exists for fronius_sunspec: any other transport is refused
+// The probe only exists for SunSpec over TCP: any other transport is refused
 // before any I/O (there is no unit-id fan-out to scan).
 func TestProbeUnitsRejectsNonSunspecTransport(t *testing.T) {
 	a, _ := startTestConnAgent(t, config.Config{DataDir: t.TempDir()})
 	res := a.ProbeUnits(testconn.Request{
-		Brand: "generic_modbus", Model: "sunspec",
+		Brand: "huawei", Model: "sun2000-m1",
 		Connection: testconn.Connection{"ip": "192.168.0.70"},
 	})
 	if res.OK || res.ErrorCode != testconn.ErrInvalidRequest || res.Message == "" {

@@ -33,10 +33,10 @@ func TestNormalizeValidErzeugerDefaultsAndDerivations(t *testing.T) {
 	if src.Role != RoleErzeuger {
 		t.Fatalf("role = %q", src.Role)
 	}
-	if src.Communication != inverter.CommModbusTCP {
+	if src.Communication != inverter.CommSunSpecTCP {
 		t.Fatalf("communication derived wrong: %q", src.Communication)
 	}
-	if src.Family != inverter.FamSunSpec {
+	if src.Family != inverter.FamSunSpecLive {
 		t.Fatalf("family = %q", src.Family)
 	}
 	if src.IntervalS != defaultIntervalS {
@@ -69,7 +69,7 @@ func TestNormalizeAcceptsNetzMeterRoleWithoutCapacity(t *testing.T) {
 		t.Fatalf("a meter should carry no capacity, got %v", src.CapacityKwp)
 	}
 	// Transport validation is reused exactly like the Erzeuger path.
-	if src.Communication != inverter.CommModbusTCP || src.Connection.Port != 502 {
+	if src.Communication != inverter.CommSunSpecTCP || src.Connection.Port != 502 {
 		t.Fatalf("Netz transport not derived: comm=%q port=%d", src.Communication, src.Connection.Port)
 	}
 }
@@ -143,7 +143,7 @@ func TestBusConfigShape(t *testing.T) {
 		t.Fatalf("bus config shape wrong: %s", raw)
 	}
 	e := m.Sources[0]
-	if e["id"] != "src-abc" || e["role"] != RoleErzeuger || e["communication"] != inverter.CommModbusTCP {
+	if e["id"] != "src-abc" || e["role"] != RoleErzeuger || e["communication"] != inverter.CommSunSpecTCP {
 		t.Fatalf("bus entry wrong: %+v", e)
 	}
 	if _, ok := e["connection"]; !ok {

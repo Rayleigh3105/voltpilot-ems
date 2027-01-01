@@ -237,7 +237,9 @@ func TestEveryLegacySelectionStillResolvesUnchanged(t *testing.T) {
 		{CommFroniusSunSpec, FamSunSpecLive},
 		{CommFroniusSolarAPI, FamFroniusSolarAPI},
 		{CommSolarmanV5, FamHybrid3p},
-		{CommModbusTCP, FamSunSpec},
+		// Ziel: "SunSpec-kompatibel" neu gewählt liest echtes SunSpec. Eine schon
+		// gespeicherte Auswahl trägt ihren Weg und wird nie neu abgeleitet.
+		{CommSunSpecTCP, FamSunSpecLive},
 		{CommGoeHTTP, FamGoeHTTP},
 		{CommShellyHTTP, FamShellyHTTP},
 		{CommKostalModbus, FamKostalPlenticore},
