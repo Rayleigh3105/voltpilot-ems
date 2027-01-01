@@ -4,9 +4,11 @@
 #
 # box_stubs <dir>   docker + curl in <dir>/bin: `compose config` goes to the real
 #                   compose (so pins really resolve), everything that would pull
-#                   or start something is only recorded in <dir>/docker.log. curl
-#                   answers /health and, if <dir>/target.json exists,
-#                   /api/ota/target; every other URL fails.
+#                   or start something is only recorded in <dir>/docker.log.
+#                   `compose cp core:/data/ota/<file>` copies from <dir>/box-ota.
+#                   curl records each URL in <dir>/curl.log and answers /health
+#                   and, if <dir>/target.json exists, /api/ota/target; every
+#                   other URL fails.
 # box_release <dir> [artifact...]   release.json + trust-set signed by fresh keys
 #                   with the repo's own signer (vp-ota); the root goes to
 #                   <dir>/root.json.
@@ -20,6 +22,9 @@ box_stubs() {
 #!/bin/sh
 printf '%s\n' "\$*" >> "$dir/docker.log"
 case " \$* " in
+  *" cp core:/data/ota/"*)
+    for a; do case "\$a" in core:/data/ota/*) src="$dir/box-ota/\${a##*/}" ;; esac; dst="\$a"; done
+    cp "\$src" "\$dst" 2>/dev/null || exit 1 ;;
   *" config "*) unset DOCKER_CONFIG; exec "$real" "\$@" ;;
   *" version "*|" --version "*) echo "Docker version stand-in" ;;
   *" ps --status running --services "*) printf 'core\nnodered\n' ;;
@@ -28,6 +33,7 @@ STUB
   cat > "$dir/bin/curl" <<STUB
 #!/bin/sh
 for url; do :; done
+printf '%s\n' "\$url" >> "$dir/curl.log"
 case "\$url" in
   */health) echo '{"ref":"edge-selfch","pairing_state":"verbunden","cloud_connected":true}' ;;
   */api/ota/target) [ -f "$dir/target.json" ] && cat "$dir/target.json" || exit 22 ;;
@@ -58,7 +64,7 @@ box_release() {
     go run ./cmd/vp-ota trust-set --key "$dir/rel-test.pub" --out "$dir/trust-set.json" >/dev/null &&
     go run ./cmd/vp-ota sign --key "$dir/root-test.key" --domain trust-set --in "$dir/trust-set.json" >/dev/null &&
     go run ./cmd/vp-ota manifest --release edge-2026.12.1 --seq 7 --commit 0123456789ab \
-      --key-id rel-test "${args[@]}" --out "$dir/release.json" >/dev/null &&
+      --key-id rel-test ${BOX_VALID_UNTIL:+--valid-until "$BOX_VALID_UNTIL"} "${args[@]}" --out "$dir/release.json" >/dev/null &&
     go run ./cmd/vp-ota sign --key "$dir/rel-test.key" --domain release --in "$dir/release.json" >/dev/null
   ) || return 1
   python3 -I -c 'import json,sys

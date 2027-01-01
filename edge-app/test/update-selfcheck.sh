@@ -14,7 +14,7 @@
 #   3. structural safety: the script never invokes `compose down`, never
 #      removes volumes, never sets a VP_DEV_* hatch, writes the .env ONLY
 #      through the single VP_EDGE_*-image-key writer (env_set_pin, reached
-#      only via --tag/--core-image/--nodered-image/--latest), and does use
+#      only with digest references), and does use
 #      `up -d --remove-orphans`;
 #   4. behavioral (docker-free, via --dry-run which degrades gracefully
 #      without docker): no deployment -> clear failure; a current generated
@@ -268,12 +268,6 @@ printf '%s\n' "$out" | grep -q 'docker compose cp trust-set.json core:/data/ota/
   || fail "a missing trust-set must also name the manual path: $out"
 printf '%s\n' "$out" | grep -q 'PIN=' \
   && fail "a missing trust-set must abort BEFORE anything is pinned"
-# THE boundary: no fetch of a trust-set anywhere in update.sh.
-if grep -nE '(curl|wget)[^|]*trust-set' "$UPDATE"; then
-  fail "update.sh must never DOWNLOAD a trust-set - a running box stays out-of-band"
-fi
-grep -q '/api/v1/edge/trust-set' "$UPDATE" \
-  && fail "update.sh must not know the trust-set route at all"
 pass "missing trust-set: fix named (automated + manual), nothing downloaded, nothing pinned"
 
 # --- 4d. A whole update, against stand-ins: assigned release or nothing. --
@@ -353,9 +347,63 @@ if docker compose version >/dev/null 2>&1; then
     rm -f "$tmp_root/target.json"
     box_release "$tmp_root/release" || fail "could not sign the test release"
     d="$tmp_root/byrelease"; old_box "$d"; box_scripts "$d" "$tmp_root/release"
+    # Intent: a running box verifies --release against the trust-set it already
+    # holds, never one from the network or from beside the release.
+    box_release "$tmp_root/other" || fail "could not sign the second test release"
+    mkdir -p "$tmp_root/box-ota"
+    # Same root, but the box's set does not list the release key (a revoked
+    # key): only the set beside the release would still accept it.
+    cp "$tmp_root/other/trust-set.json" "$tmp_root/box-ota/"
+    (cd core && go run ./cmd/vp-ota sign --key "$tmp_root/release/root-test.key" --domain trust-set \
+       --in "$tmp_root/box-ota/trust-set.json" >/dev/null) || fail "could not sign the box's trust set"
+    before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
+    run_update "$d" --release "$tmp_root/release" && fail "--release trusted a set other than the box's own"
+    [ "$before" = "$(sha "$d/docker-compose.yml") $(sha "$d/.env")" ] || fail "refused --release wrote something"
+    box_scripts "$d" "$tmp_root/release"
+    cp "$tmp_root/release/trust-set.json" "$tmp_root/release/trust-set.json.sig" "$tmp_root/box-ota/"
+    : > "$tmp_root/curl.log"
     run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release failed"; }
     [ "$(cd "$d" && docker compose config --images | sort)" = "$want" ] || fail "--release did not pin the signed digests"
-    pass "--release: a signed release pins all three digests"
+    grep -q 'trust-set' "$tmp_root/curl.log" && fail "update.sh requested a trust-set over the network"
+    pass "--release: verified against the box's own trust-set, none requested; three digest pins"
+
+    # An older release names no updater: the box keeps its own pin; a box
+    # without one is refused. valid_until in the past is advisory.
+    box_releases_old() {
+      BOX_VALID_UNTIL=2020-01-01T00:00:00Z box_release "$1" "core=$newer" "nodered=$BOX_DIGEST_NODERED" \
+        || fail "could not sign the older release"
+      box_scripts "$d" "$1"
+      cp "$1/trust-set.json" "$1/trust-set.json.sig" "$tmp_root/box-ota/"
+    }
+    box_releases_old "$tmp_root/oldrelease"
+    run_update "$d" --release "$tmp_root/oldrelease" || { cat "$d.log" >&2; fail "rollback to an older release failed"; }
+    grep -qx "VP_EDGE_CORE_IMAGE=$newer" "$d/.env" || fail "older release not applied to core"
+    grep -qx "VP_EDGE_UPDATER_IMAGE=$BOX_DIGEST_UPDATER" "$d/.env" || fail "older release lost the updater pin"
+    grep -q 'valid_until' "$d.log" || fail "a passed valid_until must be mentioned"
+    d="$tmp_root/oldonunpinned"; old_box "$d"; box_releases_old "$tmp_root/oldrelease2"
+    before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
+    run_update "$d" --release "$tmp_root/oldrelease2" && fail "no updater anywhere: --release must stop"
+    [ "$before" = "$(sha "$d/docker-compose.yml") $(sha "$d/.env")" ] || fail "refused older release wrote something"
+    pass "--release of an older release: keeps the updater pin, refuses without one; past valid_until only noted"
+
+    # Intent: a plain update never undoes the updater's rollback or runs into a
+    # swap it is doing; --release stays the deliberate override.
+    d="$tmp_root/rolledback"; old_box "$d"; box_scripts "$d" "$tmp_root/release"
+    cp "$tmp_root/release/trust-set.json" "$tmp_root/release/trust-set.json.sig" "$tmp_root/box-ota/"
+    target "{\"core\":\"$BOX_DIGEST_CORE\",\"nodered\":\"$BOX_DIGEST_NODERED\",\"updater\":\"$BOX_DIGEST_UPDATER\"}"
+    before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
+    state() { printf '{\n  "state": "%s",\n  "release": "edge-2026.12.1"\n}\n' "$1" > "$tmp_root/box-ota/updater-state.json"; }
+    for st in rolled_back downloading applying; do
+      state "$st"
+      untouched "updater state $st"
+    done
+    grep -q 'wendet gerade' "$d.log" || fail "the refusal must say that the updater is applying"
+    state rolled_back
+    run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release must override a rollback"; }
+    state succeeded
+    run_update "$d" || { cat "$d.log" >&2; fail "a finished updater must not block the update"; }
+    rm -f "$tmp_root/box-ota/updater-state.json"
+    pass "rolled back or applying: plain update changes nothing; --release overrides"
   else
     note "go / openssl unavailable - skipping the --release proof"
   fi

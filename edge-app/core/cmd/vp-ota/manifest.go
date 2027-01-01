@@ -58,6 +58,7 @@ Beispiel:
     --release edge-2026.08.0 --seq 12 --commit 3bf8c03 \
     --artifact core=git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core@sha256:… \
     --artifact nodered=git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered@sha256:… \
+    --artifact updater=git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-updater@sha256:… \
     --min-from-seq 9 --state-schema 3 --key-id rel-2026-a \
     --out release.json
 

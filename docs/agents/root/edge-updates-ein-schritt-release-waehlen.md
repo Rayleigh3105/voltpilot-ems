@@ -348,9 +348,10 @@ gibt **nirgends** einen zweiten Knopf am Gerät.
   Deploy-Verzeichnis eingehängt — **kein Profil mehr**. `install-selfcheck.sh`
   nagelt fest, dass ein Geräte-Compose GAR KEIN Profil trägt und dass
   `pull`/`up -d` den Sidecar ohne jedes Flag mitnehmen.
-- **Bestandsboxen:** EIN Befehl je Box, danach nie wieder —
-  `cd <deploy-dir> && ./update.sh`. Er zieht die neue `docker-compose.yml`, holt
-  die Images und startet den `updater` dauerhaft mit.
+- **Bestandsboxen:** im Portal ein Release zuweisen, dann je Box
+  `./update.sh` ([Schritte](../../ota-autonomie.md#bestehende-box-auf-digests-umstellen)).
+  Er zieht die neue `docker-compose.yml`, holt die Images per Digest und startet
+  den `updater` dauerhaft mit.
 
 ### Vertrauens-Identität je Gerät (aus Stufe 4, unverändert)
 

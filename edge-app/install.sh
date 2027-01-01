@@ -2,13 +2,14 @@
 #
 # VoltPilot Edge-App - standalone guided installer for a NEW edge device.
 #
-# This is the ONLY file that needs to be on the device. It WRITES its own
-# docker-compose.yml (real mode: core + nodered pulled from the registry, NO
+# A first install needs this script and a signed release directory (--release);
+# update.sh belongs next to it for later updates. It WRITES its own
+# docker-compose.yml (real mode: images pulled by digest, NO
 # build contexts, NO simulator) plus the .env into the current directory, then
 # runs the manual DEPLOY.md flow as a guided, idempotent install: prerequisite
 # checks, registry login, .env creation, pull + up, Reference-ID display +
 # portal-claim guidance, and honest connection verification. No repo clone
-# required - hand a technician just this script.
+# required.
 #
 # The generated compose mirrors the repo's real-mode services (image names,
 # env wiring, volumes, ports) so a pulled stack behaves identically to a
@@ -99,7 +100,8 @@ usage() {
   cat <<EOF
 ${C_BOLD}VoltPilot Edge-App - eigenständiger Installer${C_RESET}
 
-Die einzige Datei, die auf dem Gerät liegen muss: sie SCHREIBT ihre eigene
+Braucht auf dem Gerät nur sich selbst und ein signiertes Release (--release);
+update.sh gehört für spätere Updates daneben. Das Skript SCHREIBT seine eigene
 docker-compose.yml und die .env in das aktuelle Verzeichnis und richtet ein
 NEUES Edge-Gerät gegen die VoltPilot-Live-Cloud ein - prüft die
 Voraussetzungen, meldet an der Image-Registry an, erstellt die .env,
@@ -109,7 +111,7 @@ zeigt die Referenz-ID an und verifiziert die Anbindung. Kein Repo-Klon nötig.
 Die erzeugte docker-compose.yml nutzt ausschließlich vorgefertigte
 Registry-Images (${C_BOLD}pull_policy: always${C_RESET}, kein lokaler Build, kein Simulator).
 
-Mehrfaches Ausführen ist sicher: es konfiguriert neu / zieht die neuesten Images
+Mehrfaches Ausführen ist sicher: es konfiguriert neu / zieht die festgehaltenen Images
 / startet erneut mit 'up -d' und löscht dabei NIE die Datenvolumes
 (vp-edge-data / vp-nodered-data) oder die Geräteidentität. Eine bestehende,
 selbst erzeugte docker-compose.yml wird aktualisiert; eine ${C_BOLD}handbearbeitete${C_RESET}
@@ -436,13 +438,20 @@ def main(release_dir, trust_dir, roots):
     if "compose" not in manifest.get("compat", {}).get("backends", []):
         fail("das ist kein Release für die Docker-Box.")
     if manifest.get("valid_until") and expired(manifest["valid_until"]):
-        fail("das Release ist seit %s abgelaufen." % manifest["valid_until"])
+        # Nur ein Hinweis, wie im Vertrag und im Prüfer der Box.
+        sys.stderr.write("    Hinweis: valid_until des Releases ist seit %s überschritten.\n"
+                         % manifest["valid_until"])
     release = manifest.get("release", "")
     if not re.fullmatch(r"edge-\d{4}\.\d{2}\.\d+", release):
         fail("unerwarteter Release-Name.")
     refs = []
     for name in ("core", "nodered", "updater"):
         found = [a for a in manifest.get("artifacts", []) if a.get("name") == name]
+        # Releases von vor der Aufnahme des Aktualisierers nennen keinen;
+        # was dann gilt, entscheidet der Aufrufer.
+        if name == "updater" and not found:
+            refs.append("")
+            continue
         if len(found) != 1 or found[0].get("type") != "oci-image" or not re.fullmatch(
                 r"[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}", found[0].get("ref", "")):
             fail("%s nennt kein Image '%s' mit Digest." % (release, name))
@@ -463,24 +472,30 @@ load_release() {
   RELEASE_NAME=""; RELEASE_SEQ=""; RELEASE_CORE=""; RELEASE_NODERED=""; RELEASE_UPDATER=""
   out="$(verify_release "$1" "$2")" || return 1
   { read -r RELEASE_NAME; read -r RELEASE_SEQ; read -r RELEASE_CORE
-    read -r RELEASE_NODERED; read -r RELEASE_UPDATER; } <<<"$out"
+    read -r RELEASE_NODERED; read -r RELEASE_UPDATER || true; } <<<"$out"
 }
 
-# check_release_dir <dir>: das Vertrauens-Set kommt bevorzugt aus dem Portal (es
-# trägt einen Widerruf), sonst aus dem Release-Verzeichnis; beide gelten nur mit
-# gültiger Wurzel-Signatur.
+# release_trust_set <ziel> <release-dir>: das Vertrauens-Set für die Prüfung
+# bereitlegen. Beim Einrichten bevorzugt aus dem Portal (es trägt einen
+# Widerruf), sonst aus dem Release-Verzeichnis. update.sh ersetzt diese Funktion:
+# eine laufende Box holt sich nie ein Vertrauens-Set über das Netz.
+release_trust_set() {
+  local to="$1" dir="$2"
+  if command -v curl >/dev/null 2>&1 \
+     && VP_PORTAL_BASE_URL="${VP_PORTAL_BASE_URL:-$(env_get VP_PORTAL_BASE_URL "$ENV_FILE")}" fetch_trust_set "$to"; then
+    return 0
+  fi
+  warn "Vertrauens-Set nicht aus dem Portal lesbar - es gilt das aus ${dir}."
+  cp "${dir}/${TRUST_SET_FILE}" "${dir}/${TRUST_SIG_FILE}" "$to/" 2>/dev/null || true
+}
+
+# check_release_dir <dir>: das Vertrauens-Set gilt nur mit gültiger
+# Wurzel-Signatur, woher es auch kommt.
 check_release_dir() {
   local dir="$1" tmp rc=0
   [ -d "$dir" ] || die "Kein Release-Verzeichnis: ${dir}"
   tmp="$(mktemp -d)"
-  if command -v curl >/dev/null 2>&1 \
-     && VP_PORTAL_BASE_URL="${VP_PORTAL_BASE_URL:-$(env_get VP_PORTAL_BASE_URL "$ENV_FILE")}" fetch_trust_set "$tmp"; then
-    load_release "$dir" "$tmp" || rc=1
-  else
-    warn "Vertrauens-Set nicht aus dem Portal lesbar - es gilt das aus ${dir}."
-    load_release "$dir" "$dir" || rc=1
-  fi
-  rm -rf "$tmp"
+  release_trust_set "$tmp" "$dir" && load_release "$dir" "$tmp" || rc=1
   [ "$rc" -eq 0 ] || die "Das Release ist nicht geprüft - es wurde nichts verändert."
   ok "Release ${RELEASE_NAME} (Stand ${RELEASE_SEQ}) geprüft: Signatur und Vertrauens-Set gültig."
 }
@@ -557,6 +572,8 @@ resolve_install_pins() {
   step "2b/8 Geprüftes Release bestimmen"
   if [ -n "$RELEASE_DIR" ]; then
     check_release_dir "$RELEASE_DIR"
+    [ -n "$RELEASE_UPDATER" ] \
+      || die "${RELEASE_NAME} nennt keinen Aktualisierer - bitte ein neueres Release nehmen. Es wurde nichts verändert."
     return
   fi
   RELEASE_CORE="$(current_pin VP_EDGE_CORE_IMAGE)"

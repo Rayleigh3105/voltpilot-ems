@@ -23,7 +23,8 @@
 #
 # Image version: a device runs the three images from digest references only
 # (VP_EDGE_CORE_IMAGE / VP_EDGE_NODERED_IMAGE / VP_EDGE_UPDATER_IMAGE in .env),
-# written by ./install.sh and ./update.sh from a signed release. Unset, the
+# written by ./install.sh and ./update.sh from a signed release (update.sh
+# --core-image / --nodered-image takes a digest given by hand). Unset, the
 # services resolve to a local name that no registry serves: a checkout builds it
 # with `docker compose up -d --build`, a device without pins pulls nothing.
 

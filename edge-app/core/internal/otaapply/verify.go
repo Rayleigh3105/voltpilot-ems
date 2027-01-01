@@ -101,7 +101,7 @@ func LoadTarget(dataDir string) (*otatarget.Envelope, error) {
 }
 
 // UpdaterComponent ist der Name, unter dem der Sidecar SELBST in einem Release
-// stehen wuerde.
+// steht.
 //
 // Er wird von [TargetRefs] ausgelassen - die Sperre gegen die
 // Selbstaktualisierung (Vorentwurf §3 „who updates the updater"). Ein Prozess,

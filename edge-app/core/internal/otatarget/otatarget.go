@@ -234,7 +234,7 @@ type View struct {
 	// Running sagt, ob dieses Geraet den zugewiesenen Stand BEREITS faehrt.
 	Running bool `json:"running"`
 	// Images sind die digest-gepinnten Artefakt-Referenzen, nach Name
-	// (core, nodered). Nur bei Verdict == "ok" gefuellt.
+	// (core, nodered, updater). Nur bei Verdict == "ok" gefuellt.
 	Images map[string]string `json:"images,omitempty"`
 	// AppliedRelease/AppliedSeq sind der zuletzt beaufsichtigt ANGEWANDTE
 	// Stand dieses Geraets (<data>/ota/current.json), falls bekannt.

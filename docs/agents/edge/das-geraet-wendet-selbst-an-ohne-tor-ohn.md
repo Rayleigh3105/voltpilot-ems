@@ -117,7 +117,8 @@ inkl. Betreiber-Ablauf: root `AGENTS.md` „Edge-Updates: EIN Schritt" und
     `otaapply.BlockedPrefix` - **beide zusammen aendern**).
 - **Der Sidecar ist ein NORMALER Dienst** (kein Profil mehr), also nimmt
   `up -d --remove-orphans` ihn selbstverstaendlich mit. Genau das ist der Weg
-  fuer Bestandsboxen: EIN `./update.sh` je Box holt ihn dauerhaft dazu.
+  fuer Bestandsboxen: `./update.sh` mit zugewiesenem Release holt ihn dauerhaft
+  dazu ([Schritte](../../ota-autonomie.md#bestehende-box-auf-digests-umstellen)).
 - **Der Sidecar tauscht sich NIE selbst** (`otaapply.TargetRefs` laesst
   `updater` aus, `ReleaseNamesUpdater` protokolliert es laut); seine eigenen
   Updates sind beaufsichtigt und out-of-band.

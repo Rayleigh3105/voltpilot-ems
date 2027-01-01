@@ -558,6 +558,32 @@ target_image_ref() {
     | head -n1
 }
 
+# Überschreibt install.sh: nur das Vertrauens-Set, das schon auf der Box liegt.
+# Eines aus dem Netz oder neben dem Release könnte einen widerrufenen Schlüssel
+# noch führen.
+release_trust_set() {
+  local to="$1" file
+  for file in "$TRUST_SET_FILE" "$TRUST_SIG_FILE"; do
+    if ! dcu cp "core:${EDGE_OTA_DIR}/${file}" "${to}/${file}" >/dev/null 2>&1; then
+      err "Das Vertrauens-Set der Box ist nicht lesbar (${EDGE_OTA_DIR}/${file})."
+      info "Fehlt es, einmalig nachlegen: ${C_CYAN}./install.sh --refresh-trust${C_RESET}"
+      return 1
+    fi
+  done
+}
+
+# Der Stand, den der Aktualisierer der Box zuletzt geschrieben hat (leer = keiner).
+# Aus der Datei statt aus /health: die schreibt jeder Aktualisierer, ältere Cores
+# zeigen sie dort noch nicht.
+updater_state() {
+  local tmp
+  tmp="$(mktemp -d)"
+  if dcu cp "core:${EDGE_OTA_DIR}/updater-state.json" "${tmp}/state.json" >/dev/null 2>&1; then
+    cat "${tmp}/state.json"
+  fi
+  rm -rf "$tmp"
+}
+
 # Nichts Geprüftes anzuwenden: mit vollständigen Digest-Pins läuft das Update
 # ohne Versionswechsel weiter, sonst wird die Box nicht angefasst.
 without_release() {
@@ -608,7 +634,10 @@ resolve_release() {
 
   if [ -n "$RELEASE_DIR" ]; then
     check_release_dir "$RELEASE_DIR"
-    PIN_CORE_IMAGE="$RELEASE_CORE"; PIN_NODERED_IMAGE="$RELEASE_NODERED"; PIN_UPDATER_IMAGE="$RELEASE_UPDATER"
+    PIN_CORE_IMAGE="$RELEASE_CORE"; PIN_NODERED_IMAGE="$RELEASE_NODERED"
+    PIN_UPDATER_IMAGE="${RELEASE_UPDATER:-$(current_pin VP_EDGE_UPDATER_IMAGE)}"
+    [ -n "$PIN_UPDATER_IMAGE" ] \
+      || die "${RELEASE_NAME} nennt keinen Aktualisierer und die Box hat keinen Digest-Pin für ihn - es wurde nichts verändert."
     TARGET_RELEASE="$RELEASE_NAME"; TARGET_RELEASE_SEQ="$RELEASE_SEQ"
     return 0
   fi
@@ -622,6 +651,15 @@ resolve_release() {
     fi
     return 0
   fi
+
+  local state_json state state_release
+  state_json="$(updater_state)"
+  state="$(json_field "$state_json" state)"
+  state_release="$(json_field "$state_json" release)"
+  case "$state" in
+    downloading|applying)
+      die "Der Aktualisierer der Box wendet gerade ${state_release:-ein Release} an - es wurde nichts verändert. Nach seinem Abschluss erneut ausführen." ;;
+  esac
 
   local json=""
   if command -v curl >/dev/null 2>&1; then
@@ -642,6 +680,15 @@ resolve_release() {
     explain_refused_target "$(json_field "$json" reason)"
     without_release "Das zugewiesene Release ist auf diesem Gerät nicht anwendbar (${verdict:-unbekannt})."
     return 0
+  fi
+
+  # Die Prüfung der Signatur bleibt auch nach einem Rückfall 'ok' - ohne diese
+  # Sperre käme das gescheiterte Release ohne Selbsttest und Rückfall wieder.
+  if [ "$state" = "rolled_back" ] && [ "$state_release" = "$release" ]; then
+    info "Grund: $(json_field "$state_json" reason)"
+    info "Im Portal erneut zuweisen versucht es mit Selbsttest wieder; bewusst übergehen:"
+    info "  ${C_CYAN}./update.sh --release <verzeichnis>${C_RESET}"
+    die "Der Aktualisierer der Box hat ${release} zurückgenommen - es wurde nichts verändert."
   fi
 
   core="$(target_image_ref "$json" core)"

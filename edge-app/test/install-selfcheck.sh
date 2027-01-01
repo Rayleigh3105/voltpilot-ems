@@ -242,7 +242,7 @@ if command -v go >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 \
   (cd "$rdir/noupdaterrun" && env PATH="$rdir/bin:$PATH" DOCKER_CONFIG="$rdir/docker-config" \
      VP_NODERED_PASSWORD=selfcheck-passwort bash install.sh --non-interactive --release "$rdir/noupdater") \
      > "$rdir/noupdaterrun.log" 2>&1 && fail "a release without updater digest must be refused"
-  grep -q "kein Image 'updater'" "$rdir/noupdaterrun.log" || fail "the refusal must name the missing updater"
+  grep -q 'nennt keinen Aktualisierer' "$rdir/noupdaterrun.log" || fail "the refusal must name the missing updater"
   [ ! -e "$rdir/noupdaterrun/.env" ] || fail "release without updater: .env written"
   pass "refused without writing: no release, altered manifest, foreign root, release without updater"
 
@@ -258,6 +258,13 @@ if command -v go >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 \
   [ "$(cd "$rdir/signed" && docker compose config --images | sort)" = "$want" ] \
     || fail "a re-run lost the digest pins"
   pass "signed release -> all three images by digest, no tag; a re-run keeps them"
+  BOX_VALID_UNTIL=2020-01-01T00:00:00Z box_release "$rdir/stale" || fail "could not sign the stale release"
+  box_scripts "$rdir/stalerun" "$rdir/stale"
+  (cd "$rdir/stalerun" && env PATH="$rdir/bin:$PATH" DOCKER_CONFIG="$rdir/docker-config" \
+     VP_NODERED_PASSWORD=selfcheck-passwort bash install.sh --non-interactive --release "$rdir/stale") \
+     > "$rdir/stalerun.log" 2>&1 || { cat "$rdir/stalerun.log" >&2; fail "valid_until is advisory: must install"; }
+  grep -q 'valid_until' "$rdir/stalerun.log" || fail "a passed valid_until must be mentioned"
+  pass "past valid_until -> installed with a note"
   rm -rf "$rdir"
 else
   note "go / openssl / docker compose unavailable - skipping the signed-release proof"

@@ -38,7 +38,7 @@ Schritt"; Betreiber-Ablauf: `docs/ota-autonomie.md`. Was hier gelten muss:
   nicht ein. `last_known_good` bleibt weiterhin LEER: es gibt keinen
   Rollback-Mechanismus, und die laufende Version als solches auszugeben
   erfaende ein Rueckfallziel.
-- **Der beaufsichtigte Anwendungspfad** ist `update.sh --from-target`: er liest
+- **Der beaufsichtigte Anwendungspfad** ist `update.sh` (ohne Option): er liest
   ueber `GET /api/ota/target` genau die Artefakt-Digests, die DIESES Geraet
   verifiziert hat - bei `verdict != ok` gibt der Core sie GAR NICHT heraus, ein
   Lauf kann also nie etwas Ungeprueftes anwenden. Danach meldet er ueber
