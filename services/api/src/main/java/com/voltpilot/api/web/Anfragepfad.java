@@ -1,6 +1,9 @@
 package com.voltpilot.api.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Optional;
+import org.springframework.core.convert.ConversionException;
+import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.http.server.PathContainer;
 
 /**
@@ -29,6 +32,19 @@ public final class Anfragepfad {
             pfad.append(e instanceof PathContainer.PathSegment s ? s.valueToMatch() : e.value());
         }
         return pfad.toString();
+    }
+
+    /**
+     * Ein Wert aus dem Pfad, gelesen wie Spring ihn dem Handler übergibt: eine UUID getrimmt, eine Zahl ohne
+     * Leerraum. Eine Prüfung mit eigenem Parser hält {@code %20<uuid>} für keine Kennung und lässt durch, was der
+     * Handler dann mit der echten Kennung ausführt. Leer, wenn auch der Handler keinen Wert bekäme.
+     */
+    public static <T> Optional<T> wert(String text, Class<T> typ) {
+        try {
+            return Optional.ofNullable(DefaultConversionService.getSharedInstance().convert(text, typ));
+        } catch (ConversionException e) {
+            return Optional.empty();
+        }
     }
 
     public static boolean adminroute(String pfad) {

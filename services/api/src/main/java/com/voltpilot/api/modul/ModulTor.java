@@ -1,6 +1,7 @@
 package com.voltpilot.api.modul;
 
 import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.web.Anfragepfad;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,25 +74,9 @@ public class ModulTor {
     private Optional<ZielArt> ziel(ModulZiel ziel, Map<String, String> pfad) {
         return switch (ziel.quelle()) {
             case FEST -> Optional.of(ziel.value());
-            case VERBRAUCHER -> uuid(pfad.get(ziel.variable())).flatMap(ziele::verbraucher);
-            case IO_AUSGANG -> uuid(pfad.get(ziel.variable())).flatMap(
-                    id -> ganzzahl(pfad.get("channel")).flatMap(k -> ziele.ioAusgang(id, k)));
+            case VERBRAUCHER -> Anfragepfad.wert(pfad.get(ziel.variable()), UUID.class).flatMap(ziele::verbraucher);
+            case IO_AUSGANG -> Anfragepfad.wert(pfad.get(ziel.variable()), UUID.class).flatMap(
+                    id -> Anfragepfad.wert(pfad.get("channel"), Integer.class).flatMap(k -> ziele.ioAusgang(id, k)));
         };
-    }
-
-    private static Optional<UUID> uuid(String text) {
-        try {
-            return text == null ? Optional.empty() : Optional.of(UUID.fromString(text));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<Integer> ganzzahl(String text) {
-        try {
-            return text == null ? Optional.empty() : Optional.of(Integer.parseInt(text));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
     }
 }

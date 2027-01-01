@@ -160,9 +160,9 @@ public class RechtPruefung {
         UUID id = null;
         if (recht.ziel() != RechtZiel.UNTERNEHMEN) {
             String variable = recht.variable().isEmpty() ? recht.ziel().variable() : recht.variable();
-            id = uuid(pfad.get(variable));
+            id = Anfragepfad.wert(pfad.get(variable), UUID.class).orElse(null);
             if (id == null) {
-                // Keine Kennung, die es geben kann: die Route antwortet selbst (400 bzw. 404), geschrieben wird nichts.
+                // Auch der Handler bekommt daraus keine Kennung (Anfragepfad.wert): er antwortet selbst mit 400 bzw. 404.
                 return zaehle(new Urteil(Ergebnis.UNSICHTBAR, null));
             }
         }
@@ -260,7 +260,8 @@ public class RechtPruefung {
     /**
      * Der Aufrufer als Benutzer der Rechte-Ableitung — für die Dienste, die ihr Urteil selbst sprechen (Kennzahlen,
      * Berichte, Korrekturen, Überwachungen, Stummschaltungen). Im Mandantensprung der Kundenadministrator des Sprungs
-     * ({@link #SPRUNGRECHT}). Leer nur ohne Kontext: dort bleibt die Festlegung von vor IP-6.
+     * ({@link #SPRUNGRECHT}). Leer nur ohne Kontext: dort bleibt die Festlegung von vor IP-6 - außer für ein Konto auf
+     * einer Kundenroute, das bekommt 404.
      */
     public static Optional<Benutzer> aufrufer() {
         Zugriff z = ZugriffContext.get();
@@ -729,17 +730,6 @@ public class RechtPruefung {
                 yield new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
         };
-    }
-
-    private static UUID uuid(String s) {
-        if (s == null) {
-            return null;
-        }
-        try {
-            return UUID.fromString(s);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private Urteil zaehle(Urteil u) {

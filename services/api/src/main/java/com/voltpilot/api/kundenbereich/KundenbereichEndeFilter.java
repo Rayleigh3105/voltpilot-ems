@@ -61,13 +61,14 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
     /** Die Route, die jede Person eines beendeten Kundenbereichs noch liest — die Selbstauskunft trägt den Zustand. */
     public static final Set<String> IMMER_LESBAR = Set.of("/api/v1/me");
 
-    private static final String UUID_MUSTER = "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})";
-    private static final Pattern ADMIN_KUNDENBEREICH = Pattern.compile("^/api/v1/admin/tenants/" + UUID_MUSTER + "(/.*)?$");
+    /** Das Segment mit der Kennung: gelesen wird es wie im Handler ({@link Anfragepfad#wert}), nicht per Muster. */
+    private static final String KENNUNG = "([^/]+)";
+    private static final Pattern ADMIN_KUNDENBEREICH = Pattern.compile("^/api/v1/admin/tenants/" + KENNUNG + "(/.*)?$");
     /** Die Entscheidung der Umstellung auf Pakete gilt einem Kundenbereich; ein beendeter nimmt keine mehr an. */
     private static final Pattern ADMIN_UMSTELLUNG =
-            Pattern.compile("^/api/v1/admin/modul-umstellung/kunden/" + UUID_MUSTER + "(/.*)?$");
-    private static final Pattern ADMIN_ANLAGE = Pattern.compile("^/api/v1/admin/sites/" + UUID_MUSTER + "(/.*)?$");
-    private static final Pattern ADMIN_BOX = Pattern.compile("^/api/v1/admin/devices/" + UUID_MUSTER + "(/.*)?$");
+            Pattern.compile("^/api/v1/admin/modul-umstellung/kunden/" + KENNUNG + "(/.*)?$");
+    private static final Pattern ADMIN_ANLAGE = Pattern.compile("^/api/v1/admin/sites/" + KENNUNG + "(/.*)?$");
+    private static final Pattern ADMIN_BOX = Pattern.compile("^/api/v1/admin/devices/" + KENNUNG + "(/.*)?$");
     /** Die Box-Lebenszyklus-Aktionen über ihre externe Referenz, kein UUID-Pfad (Vertrag Abschnitt 3.3/3.5). */
     private static final Pattern ADMIN_BOX_REF = Pattern.compile("^/api/v1/admin/geraete/([^/]+)/([^/]+)$");
 
@@ -168,19 +169,19 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
         if (m.matches()) {
             String rest = m.group(2) == null ? "" : m.group(2);
             boolean ausnahme = ADMIN_AUSNAHMEN.stream().anyMatch(a -> a.matcher(rest).matches());
-            return ausnahme ? Optional.empty() : Optional.of(UUID.fromString(m.group(1)));
+            return ausnahme ? Optional.empty() : Anfragepfad.wert(m.group(1), UUID.class);
         }
         m = ADMIN_UMSTELLUNG.matcher(pfad);
         if (m.matches()) {
-            return Optional.of(UUID.fromString(m.group(1)));
+            return Anfragepfad.wert(m.group(1), UUID.class);
         }
         m = ADMIN_ANLAGE.matcher(pfad);
         if (m.matches()) {
-            return repo.kundenbereichDerAnlage(UUID.fromString(m.group(1)));
+            return Anfragepfad.wert(m.group(1), UUID.class).flatMap(repo::kundenbereichDerAnlage);
         }
         m = ADMIN_BOX.matcher(pfad);
         if (m.matches()) {
-            return repo.kundenbereichDerBox(UUID.fromString(m.group(1)));
+            return Anfragepfad.wert(m.group(1), UUID.class).flatMap(repo::kundenbereichDerBox);
         }
         m = ADMIN_BOX_REF.matcher(pfad);
         if (m.matches()) {

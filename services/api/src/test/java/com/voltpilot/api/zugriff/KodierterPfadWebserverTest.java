@@ -35,7 +35,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *
  * <p>Zwei Schreibweisen je Fall: ein kodierter Buchstabe ({@code %61pi}, {@code %761}) wird abgewiesen, eine kodierte
  * Ziffer ({@code v%31}) läuft durch und muss dieselbe Antwort bekommen wie die normale - sie belegt, dass die Filter
- * selbst den dekodierten Pfad prüfen.
+ * selbst den dekodierten Pfad prüfen. Dazu das kodierte Leerzeichen vor einer Kennung, das Spring wegtrimmt.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -143,6 +143,8 @@ class KodierterPfadWebserverTest {
         assertThat(post("/api/v%31" + eingriff, nurLesen, EINGRIFF).status()).isEqualTo(403);
         abgewiesen(post("/api/%761" + eingriff, nurLesen, EINGRIFF));
         abgewiesen(post("/api/v1/sites/" + SITE + "/battery-%6Fverride", nurLesen, EINGRIFF));
+        // Spring trimmt die Kennung vor dem Handler; die Rechteprüfung muss dieselbe lesen.
+        assertThat(post("/api/v1/sites/%20" + SITE + "/battery-override", nurLesen, EINGRIFF).status()).isEqualTo(403);
         assertThat(eingriffe(DEMO)).isZero();
     }
 
@@ -189,8 +191,15 @@ class KodierterPfadWebserverTest {
         }
         abgewiesen(get("/api/%761/sites/" + anlage, leser));
         abgewiesen(post("/api/%761/sites/" + anlage + "/battery-override", admin, EINGRIFF));
-        // Auch die Plattform-Route zum beendeten Kundenbereich hält ihre Sperre in der anderen Schreibweise.
-        assertThat(post("/api/v%31/admin/tenants/" + tenant + "/beenden", PLATTFORM, "{}").status()).isNotEqualTo(200);
+        // Auch die Plattform-Routen zum beendeten Kundenbereich halten ihre Sperre in jeder Schreibweise.
+        for (String pfad : List.of("/api/v1/admin/tenants/" + tenant + "/personen",
+                "/api/v%31/admin/tenants/" + tenant + "/personen",
+                "/api/v1/admin/tenants/%20" + tenant + "/personen",
+                "/api/v1/admin/sites/%20" + anlage + "/flows")) {
+            Antwort gesperrt = post(pfad, PLATTFORM, "{}");
+            assertThat(gesperrt.status()).as(pfad).isEqualTo(409);
+            assertThat(gesperrt.body()).as(pfad).contains("kundenbereich_beendet");
+        }
         assertThat(eingriffe(tenant)).isZero();
     }
 

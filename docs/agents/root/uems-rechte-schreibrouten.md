@@ -32,7 +32,8 @@ Code: `zugriff/Recht`, `zugriff/RechtZiel`, `zugriff/RechtInterceptor` (über `z
   Körper) im Controller über `RechtPruefung.pruefen`/`pruefenGeltung`.
 - **Körper-Ziele:** Ort verschieben prüft den neuen Elternknoten (`pruefenStandortOderOrt`); „gültig ab" vor heute
   braucht `aenderung.rueckwirkend` (`RechtPruefung.rueckwirkend`, Ort anlegen/Fläche/verschieben).
-- **Nicht geprüft, gezählt:** ohne Zugriff-Kontext (Token ohne Kontoart, OIDC aus) und die Plattform im Mandantensprung
+- **Nicht geprüft, gezählt:** ohne Zugriff-Kontext (Token ohne Kontoart, OIDC aus; ein Konto mit Kundenbereich auf einer
+  Kundenroute bekommt ohne Kontext dagegen 404) und die Plattform im Mandantensprung
   (Zugang `umschalter`, W3) — sie darf dort jede Aktion des Kundenadministrators und P (`RechtPruefung.SPRUNGRECHT`,
   29.10.2026). Zähler `voltpilot_recht_total{ergebnis=erlaubt|recht_fehlt|ausserhalb|unsichtbar|
   ohne_kontext|umschalter}`, Anfrage-Attribut `RechtInterceptor.URTEIL`.

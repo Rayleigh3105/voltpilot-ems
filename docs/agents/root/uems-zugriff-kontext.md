@@ -70,7 +70,8 @@ Routen), `SelbstauskunftSchnittstelleVertragTest`, `RechteKennungenDerRoutenTest
   IP-7. Heute legt keine Route eine Unterstützung an (IP-8). Wer IP-8 vor IP-7 ausliefert, öffnet genau das.
 - ⚠ **Seit IP-6 umgestellt:** `KennzahlAufrufer` (Kennzahlen, Berichte) und `KorrekturRechte.aufrufer` lesen die
   Zuweisungen aus dem Kontext. Nur ohne Kontext gilt weiter `KorrekturRechte.benutzer` (Kundenkonto =
-  Kundenadministrator, Plattform = VoltPilot-Unterstützung). `ProtokollAkteur` legt das Protokoll-Wort weiter fest
+  Kundenadministrator, Plattform = VoltPilot-Unterstützung). Ein Konto auf einer Kundenroute ohne Kontext erreicht diesen
+  Rückfall nicht: `RechtPruefung.aufrufer()` antwortet 404. `ProtokollAkteur` legt das Protokoll-Wort weiter fest
   (IP-7). Wer durchsetzt, liest `ZugriffContext.get()`, nie einen Anfragekörper.
 - ⚠ **Mandantensprung (Auftrag vom 29.10.2026, „als Admin in der Mandantensicht alles können“):** im Zugang `umschalter`
   ist der Aufrufer `RechtPruefung.imSprung` — Plattform-Konto mit der gedachten Zuweisung `SPRUNGRECHT`

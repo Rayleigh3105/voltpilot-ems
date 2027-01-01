@@ -82,7 +82,7 @@ public final class KorrekturRechte {
      * Der Aufrufer, seit AP-03 IP-6: die Zuweisungen aus dem Zugriff-Kontext ({@link RechtPruefung#aufrufer};
      * seit IP-9 auch die BEENDETEN, die nichts freigeben und nur die Ablehnung benennen; im Mandantensprung der
      * Kundenadministrator des Sprungs, {@code RechtPruefung.SPRUNGRECHT}) — nur ohne Kontext bleibt es bei
-     * {@link #benutzer}. Das Ziel bleibt das Unternehmen: ein Bearbeiter je Standort wird abgewiesen, bis die
+     * {@link #benutzer}, auf einer Kundenroute nicht für ein Konto (dort 404). Das Ziel bleibt das Unternehmen: ein Bearbeiter je Standort wird abgewiesen, bis die
      * Korrektur ihren Standort nennt.
      */
     public static Benutzer aufrufer(ProtokollAkteur wer) {
