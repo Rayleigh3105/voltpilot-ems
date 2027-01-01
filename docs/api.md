@@ -147,3 +147,10 @@ Gezielte Belege: `PortalApiTest`, `RegistrationApiTest`, `AdminApiTest`, `Enroll
 - **Lauf:** `UeberwachungsLaeufer` prüft die Kundenbereiche in einem begrenzten Pool (`voltpilot.ueberwachung.parallel`, Vorgabe 3; der Hintergrund-Pool der Datenbank hat 4 Verbindungen, `DB_POOL_BACKGROUND_MAX_SIZE`). Ein scheiternder Kundenbereich hält die anderen nicht auf. Der Messwert `voltpilot_ueberwachung_rueckstand_s` speist die Alarmregel `VoltPilotUeberwachungHinterher` (ab 60 s; Vorschlag für gitops unter [docs/bewertung/vorschlaege/gitops](bewertung/vorschlaege/gitops/README.md)).
 - **Beleg:** `GET /api/v1/meldungen/zustellung` liefert zusätzlich `empfaenger` je Meldung: Name, Art (`person`, `vertretung`, `installateur`, `extern`), `ich` und die Wege mit Zeit. Eine Adresse steht nie in der Antwort, eine freie Adresse hat keinen Namen.
 - **Installateure:** `GET /regeln/{id}/installateure` nennt die Partner-Konten mit Installateur-Zugriff am Standort der Regel; `POST /regeln/{id}/externe-empfaenger` mit `{"installateur": "<id>"}` trägt sie als externen Empfänger ein, die Bestätigung per Link bleibt.
+
+## Push-Ziele
+
+Ein Push-Abo nimmt nur https-Endpunkte bekannter Push-Dienste an (Google, Mozilla, Apple, Windows), sonst antwortet das Anlegen mit 400.
+Die Liste steht in `versand/webpush/PushZielPruefung.java`; sie gilt vor jedem Versand erneut, also auch für früher gespeicherte Abos.
+Ein neuer Dienst oder Host muss dort ergänzt werden, sonst bekommen seine Geräte keine Meldungen.
+Die Push-Probe antwortet nur mit den Codes `push_ziel_nicht_erlaubt`, `push_abo_abgelaufen`, `push_abgelehnt` und `push_nicht_erreichbar`; Einzelheiten stehen im Log der API.

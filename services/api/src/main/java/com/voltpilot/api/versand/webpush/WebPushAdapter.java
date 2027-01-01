@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.function.Function;
 import org.bouncycastle.crypto.params.ECPrivateKeyParameters;
 
 /**
@@ -17,6 +18,9 @@ import org.bouncycastle.crypto.params.ECPrivateKeyParameters;
  * Mozilla Autopush, …) - derselbe Aufbau wie {@link com.voltpilot.api.versand.EmailVersandAdapter}:
  * EINE {@code senden}-Methode, die eine Laufzeitausnahme wirft, die der {@code Zusteller} als
  * Fehlschlag verbucht.
+ *
+ * <p>Der Endpunkt kommt aus dem Konto: vor jedem Versand gilt {@link PushZielPruefung}, und der Client
+ * folgt keiner Weiterleitung, die an ihr vorbeiführte.
  *
  * <p>Ein leerer VAPID-Schlüssel führt NICHT zu einem abweichenden Bean - wie beim SMTP-Adapter
  * (VersandConfig) - sondern zu einem ehrlichen Fehler beim ersten tatsächlichen Versand.
@@ -43,30 +47,41 @@ public class WebPushAdapter {
     private final String subjectMailto;
     private final HttpClient http;
     private final Duration antwortZeitgrenze;
+    private final Function<String, URI> zielPruefung;
     private final SecureRandom zufall = new SecureRandom();
 
     public WebPushAdapter(String vapidPublicKeyBase64Url, String vapidPrivateKeyBase64Url, String subjectMailto) {
-        this(vapidPublicKeyBase64Url, vapidPrivateKeyBase64Url, subjectMailto, ANTWORT_ZEITGRENZE);
+        this(vapidPublicKeyBase64Url, vapidPrivateKeyBase64Url, subjectMailto, ANTWORT_ZEITGRENZE,
+                PushZielPruefung::pruefen);
     }
 
-    /** Package-sichtbar für den Drahtebene-Test: eine kurze Zeitgrenze gegen einen hängenden Fänger. */
-    WebPushAdapter(String vapidPublicKeyBase64Url, String vapidPrivateKeyBase64Url, String subjectMailto,
-            Duration antwortZeitgrenze) {
+    /** Nur für Drahtebene-Tests: eigene Zeitgrenze, und ihr lokaler Fänger muss ausdrücklich erlaubt sein. */
+    public WebPushAdapter(String vapidPublicKeyBase64Url, String vapidPrivateKeyBase64Url, String subjectMailto,
+            Duration antwortZeitgrenze, Function<String, URI> zielPruefung) {
+        this.zielPruefung = zielPruefung;
         this.vapidPublicKeyBase64Url = vapidPublicKeyBase64Url;
         this.vapidPrivateKey = P256.schluesselPrivat(Base64Url.decode(vapidPrivateKeyBase64Url));
         this.subjectMailto = subjectMailto;
         this.antwortZeitgrenze = antwortZeitgrenze;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
     }
 
-    /** @throws WebPushException wenn der Push-Dienst nicht erfolgreich (2xx) antwortet. */
+    /** @throws WebPushException wenn das Ziel unerlaubt ist oder der Push-Dienst nicht mit 2xx antwortet. */
     public void senden(Abo abo, String payloadJson) {
+        URI endpoint;
+        try {
+            endpoint = zielPruefung.apply(abo.endpoint());
+        } catch (PushZielPruefung.UnerlaubtesZielException e) {
+            throw WebPushException.zielNichtErlaubt(e.getMessage());
+        }
         byte[] uaOeffentlich = Base64Url.decode(abo.p256dh());
         byte[] authGeheimnis = Base64Url.decode(abo.auth());
         byte[] koerper = WebPushEncryption.verschluesseln(uaOeffentlich, authGeheimnis,
                 payloadJson.getBytes(StandardCharsets.UTF_8), zufall);
 
-        URI endpoint = URI.create(abo.endpoint());
         int port = endpoint.getPort();
         String audience = endpoint.getScheme() + "://" + endpoint.getHost() + (port > 0 ? ":" + port : "");
         String jwt = VapidJwt.erzeugen(audience, subjectMailto, VAPID_GUELTIGKEIT, vapidPrivateKey);

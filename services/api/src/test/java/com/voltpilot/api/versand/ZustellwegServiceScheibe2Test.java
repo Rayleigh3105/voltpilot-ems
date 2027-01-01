@@ -15,12 +15,17 @@ import static org.mockito.Mockito.when;
 import com.voltpilot.api.versand.telegram.TelegramAdapter;
 import com.voltpilot.api.versand.webhook.WebhookVersandAdapter;
 import com.voltpilot.api.versand.webpush.WebPushAdapter;
+import com.voltpilot.api.versand.webpush.WebPushException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailSendException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -104,6 +109,30 @@ class ZustellwegServiceScheibe2Test {
 
         assertThat(ergebnis.erfolgreich()).isTrue();
         verify(push).senden(eq(abo), anyString());
+    }
+
+    /** Audit-Fund 3 (VOE-487). Die ganze Liste prüft {@code PushZielPruefungTest}. */
+    @ParameterizedTest
+    @ValueSource(strings = {"http://fcm.googleapis.com/fcm/send/x", "https://127.0.0.1/x", "https://10.0.0.5/x",
+            "https://keycloak/admin"})
+    void einUnerlaubtesPushZielErgibt400UndWirdNichtGespeichert(String endpoint) {
+        assertThatThrownBy(() -> dienst.pushAbonnieren("sub", endpoint, "p", "a", "Gerät", "UA"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(repo);
+    }
+
+    /** Audit-Fund 3 (VOE-487): die Probe nennt dem Konto nur einen festen Code. */
+    @ParameterizedTest
+    @CsvSource({"410, push_abo_abgelaufen", "500, push_abgelehnt", "0, push_nicht_erreichbar"})
+    void eineFehlgeschlageneProbeAntwortetNurMitEinemFestenCode(int status, String code) {
+        UUID id = UUID.randomUUID();
+        var abo = new WebPushAdapter.Abo("https://fcm.googleapis.com/fcm/send/x", "p256dh", "auth");
+        when(repo.pushAboFuerProbe(id, "sub")).thenReturn(Optional.of(abo));
+        doThrow(new WebPushException(status, "Connection refused: 10.0.0.5:8080")).when(push)
+                .senden(eq(abo), anyString());
+
+        assertThat(dienst.pushProbeSenden(id, "sub").fehler()).isEqualTo(code);
     }
 
     @Test

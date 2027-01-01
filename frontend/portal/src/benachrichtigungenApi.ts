@@ -147,6 +147,14 @@ export interface WegAusfall {
   seit: string;
 }
 
+/** Die API nennt bei der Push-Probe nur feste Codes (`WebPushException.code()`). */
+const PUSH_PROBE_FEHLER: Record<string, string> = {
+  push_ziel_nicht_erlaubt: 'VoltPilot unterstützt den Push-Dienst dieses Geräts nicht.',
+  push_abo_abgelaufen: 'Der Browser hat diese Push-Anmeldung beendet. Bitte schalten Sie Push auf dem Gerät neu ein.',
+  push_abgelehnt: 'Der Push-Dienst hat die Testnachricht nicht angenommen. Bitte versuchen Sie es später erneut.',
+  push_nicht_erreichbar: 'Der Push-Dienst ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.',
+};
+
 export const benachrichtigungenApi = {
   // ----------------------------------------------------------------- Zustellstand und Ausfall (Kunden-Alarmierung P4)
   /** Der Zustellstand je Meldung - höchstens 200 Kennungen je Anfrage (so viele zeigt auch die Liste). */
@@ -203,7 +211,8 @@ export const benachrichtigungenApi = {
     }),
   /** "Probe-Mitteilung senden" (Entscheid 10A). */
   pushProbe: (id: string) =>
-    request<ProbeErgebnis>(`/api/v1/zustellwege/push/${encodeURIComponent(id)}/probe`, { method: 'POST' }),
+    request<ProbeErgebnis>(`/api/v1/zustellwege/push/${encodeURIComponent(id)}/probe`, { method: 'POST' })
+      .then((e) => ({ ...e, fehler: e.fehler && (PUSH_PROBE_FEHLER[e.fehler] ?? null) })),
 
   // ----------------------------------------------------------------- Webhook (Scheibe 6, §7 Scheibe 6)
   webhookZiele: () => request<WebhookZiel[]>('/api/v1/zustellwege/webhook'),

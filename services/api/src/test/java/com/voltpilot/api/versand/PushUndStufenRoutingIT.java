@@ -8,9 +8,12 @@ import com.voltpilot.api.tenant.TenantAwareDataSource;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.versand.telegram.TelegramAdapter;
 import com.voltpilot.api.versand.webhook.WebhookVersandAdapter;
+import com.voltpilot.api.versand.webpush.PushZielPruefung;
 import com.voltpilot.api.versand.webpush.WebPushAdapter;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -229,7 +232,9 @@ class PushUndStufenRoutingIT {
             }
 
             WebPushAdapter push = new WebPushAdapter(platzhalter(65), platzhalterPrivatschluessel(),
-                    "mailto:test@voltpilot.de");
+                    "mailto:test@voltpilot.de", Duration.ofSeconds(5),
+                    endpoint -> endpoint.startsWith(basis + "/") ? URI.create(endpoint)
+                            : PushZielPruefung.pruefen(endpoint));
             EmailVersandAdapter email = new EmailVersandAdapter(
                     new org.springframework.mail.javamail.JavaMailSenderImpl(), "meldungen@voltpilot.de");
             WebhookVersandAdapter webhook = new WebhookVersandAdapter();

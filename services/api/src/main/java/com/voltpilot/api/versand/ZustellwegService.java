@@ -5,6 +5,7 @@ import com.voltpilot.api.versand.telegram.TelegramException;
 import com.voltpilot.api.versand.webhook.WebhookException;
 import com.voltpilot.api.versand.webhook.WebhookVersandAdapter;
 import com.voltpilot.api.versand.webhook.WebhookZielPruefung;
+import com.voltpilot.api.versand.webpush.PushZielPruefung;
 import com.voltpilot.api.versand.webpush.WebPushAdapter;
 import com.voltpilot.api.versand.webpush.WebPushException;
 import java.time.Clock;
@@ -197,10 +198,16 @@ public class ZustellwegService {
     /**
      * Ein neues Geräte-Abo (Alerting Scheibe 3, §7 Punkt 1): die Browser-Erlaubnis selbst ist die
      * Bestätigung (ein Tippen vor der Nachfrage des Browsers, §5 [K1]) - kein Bestätigungslink wie
-     * bei E-Mail nötig.
+     * bei E-Mail nötig. Der Endpunkt muss zu einem bekannten Push-Dienst gehören ({@link PushZielPruefung}).
      */
     public UUID pushAbonnieren(String benutzerSub, String endpoint, String p256dh, String auth, String geraet,
             String userAgent) {
+        try {
+            PushZielPruefung.pruefen(endpoint);
+        } catch (PushZielPruefung.UnerlaubtesZielException e) {
+            log.warn("Push-Abo abgelehnt: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dieser Push-Dienst wird nicht unterstützt.");
+        }
         return zustellwege.pushAboAnlegen(benutzerSub, endpoint, p256dh, auth, geraet, userAgent);
     }
 
@@ -228,7 +235,9 @@ public class ZustellwegService {
         try {
             push.senden(abo, PROBE_PUSH_PAYLOAD);
         } catch (WebPushException e) {
-            return ProbeErgebnis.fehlgeschlagen(e.getMessage());
+            // Status, Netzfehler und Zielname bleiben im Log: sonst ließe sich über die Probe das Netz abfragen.
+            log.warn("Push-Probe für Gerät {} fehlgeschlagen ({}): {}", id, e.status(), e.getMessage(), e.getCause());
+            return ProbeErgebnis.fehlgeschlagen(e.code());
         }
         return ProbeErgebnis.ok();
     }
