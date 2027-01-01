@@ -72,7 +72,9 @@ class GeraeteMeldetApiTest {
     @Autowired MockMvc mvc;
     @Autowired GeraeteStoerungAbgleich abgleich;
     @Autowired MeasurementSelectionService selections;
+    @Autowired com.voltpilot.api.measurement.MeasurementSelectionRepository auswahl;
     @Autowired com.voltpilot.api.ueberwachung.UeberwachungsService ueberwachung;
+    @Autowired com.voltpilot.api.ueberwachung.UeberwachungRepository ueberwachungen;
     private static JdbcTemplate root;
 
     private record Welt(UUID tenant, UUID site, UUID box, UUID wr) {}
@@ -181,6 +183,96 @@ class GeraeteMeldetApiTest {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /** VOE-598 Kriterium 6: zum Bestand gehört nur, was es beim Einschalten der Prüfung schon gab. */
+    @Test
+    void eineStoerungEinesSpaeterHinzugekommenenGeraetsGehtHinaus() throws Exception {
+        Welt w = welt("Meldet Neues Geraet");
+        Instant jetzt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        pruefungAusMitRegel(w);
+        TenantContext.set(w.tenant());
+        try {
+            ueberwachung.lauf(jetzt.minusSeconds(1200));
+            liesStoerungswort(w);
+            probe(w, "0000000000008000", jetzt.minusSeconds(60));
+
+            ueberwachung.lauf(jetzt);
+            ueberwachung.lauf(jetzt.plusSeconds(15));
+
+            assertThat(versand(w)).isNotEmpty().doesNotContain(BESTAND);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    // VOE-598 Kriterium 2 und 6: eine geänderte Einstellung macht aus einer wartenden Störung keinen Bestand
+    @Test
+    void eineWartendeStoerungGehtNachEinerAenderungDerRegelHinaus() throws Exception {
+        Welt w = welt("Meldet Aenderung");
+        Instant jetzt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        root.update("UPDATE measurement_point SET created_at = ? WHERE id = ?",
+                Timestamp.from(jetzt.minus(java.time.Duration.ofDays(3))), w.wr());
+        UUID regel = pruefungAusMitRegel(w);
+        TenantContext.set(w.tenant());
+        try {
+            liesStoerungswort(w);
+            ueberwachung.lauf(jetzt.minusSeconds(1200));
+            alleWoerterOhneStoerung(w, jetzt.minusSeconds(600));
+            ueberwachung.lauf(jetzt.minusSeconds(590));
+            probe(w, "0000000000008000", jetzt.minusSeconds(60));
+            ueberwachung.lauf(jetzt.minusSeconds(30));
+
+            ueberwachungen.instanzenZuruecksetzen(regel);
+            ueberwachung.lauf(jetzt);
+            ueberwachung.lauf(jetzt.plusSeconds(15));
+
+            assertThat(versand(w)).isNotEmpty().doesNotContain(BESTAND);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private static final String BESTAND = "nur im Portal: der Zustand bestand schon vorher";
+
+    private static UUID pruefungAusMitRegel(Welt w) {
+        root.update("INSERT INTO ueberwachung_pruefung (tenant_id, pruefung, eingeschaltet_seit) "
+                + "VALUES (?, 'geraet_meldet', NULL)", w.tenant());
+        return root.queryForObject("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, "
+                + "empfaenger, herkunft, angelegt_von) VALUES (?, 'Störung', 'geraet.meldet_stoerung', "
+                + "jsonb_build_object('anlage', ?::text), '{\"art\":\"zustand\",\"ziel\":[\"stoerung\"],\"dauer_s\":0,"
+                + "\"erholen_s\":300}', 'warnung', '[]', 'ab_werk', 'system') RETURNING id", UUID.class, w.tenant(),
+                w.site().toString());
+    }
+
+    private void liesStoerungswort(Welt w) {
+        selections.punktErgaenzen(w.box(), w.wr(), BASIS, "test");
+        abgleich.abgleichen(abgleich.kandidaten().stream().filter(c -> c.entityId().equals(w.wr())).findFirst()
+                .orElseThrow());
+    }
+
+    /** In Ordnung ist ein Gerät erst, wenn jedes Wort aus dem Messplan frisch gelesen ist und nichts meldet. */
+    private void alleWoerterOhneStoerung(Welt w, Instant zeit) {
+        auswahl.current(w.box()).stream().filter(r -> r.enabled() && w.wr().equals(r.entityId()) && !BASIS.equals(r.pointKey()))
+                .forEach(r -> root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, "
+                        + "site_id, device_id, entity_id, point_key, raw_text, quality, "
+                        + "catalog_version, edge_sequence, aggregation_kind, long_term_cadence_s) "
+                        + "VALUES (?, now(), ?, ?, ?, ?, ?, '0000000000000000', 'good', '2026.12.22.1', ?, "
+                        + "'bitfield', 900)", Timestamp.from(zeit), w.tenant(), w.site(), w.box(), w.wr(),
+                        r.pointKey(), SEQ.getAndIncrement()));
+    }
+
+    private static void probe(Welt w, String wort, Instant zeit) {
+        root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, "
+                + "entity_id, point_key, raw_text, quality, catalog_version, edge_sequence, aggregation_kind, "
+                + "long_term_cadence_s) VALUES (?, now(), ?, ?, ?, ?, ?, ?, 'good', '2026.12.22.1', ?, 'bitfield', 900)",
+                Timestamp.from(zeit), w.tenant(), w.site(), w.box(), w.wr(), FEHLER, wort, SEQ.getAndIncrement());
+    }
+
+    private static java.util.List<String> versand(Welt w) {
+        return root.queryForList("SELECT v.text FROM alarm_verlauf v JOIN alarm a ON a.id = v.alarm_id "
+                + "WHERE a.tenant_id = ? AND a.wertart = 'geraet.meldet_stoerung' AND v.art = 'versand'", String.class,
+                w.tenant());
     }
 
 }

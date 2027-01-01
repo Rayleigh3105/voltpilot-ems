@@ -150,7 +150,7 @@ public class DingMeldungenService {
         if (eigene == null) {
             id = anlegen(e, eintrag, ziel, teil, anlageId, anfrage.grenze());
         } else if (ziel.schluessel() != null && !eigene.regel().bezug().hasNonNull("ding")) {
-            id = abzweigen(eigene.regel().id(), anlageId, ziel.schluessel(), jetzt);
+            id = abzweigen(eigene.regel().id(), anlageId, ziel.schluessel());
         } else {
             id = eigene.regel().id();
         }
@@ -296,15 +296,13 @@ public class DingMeldungenService {
     }
 
     /** Das Ding bekommt seine eigene Zeile und nimmt seinen Stand samt offener Meldung mit. */
-    private UUID abzweigen(UUID vorlage, UUID anlageId, String schluessel, Instant jetzt) {
+    private UUID abzweigen(UUID vorlage, UUID anlageId, String schluessel) {
         UUID id = repo.kopiereFuerDing(vorlage, schluessel);
         String kennung = WerteLeser.Bezug.ding(anlageId, schluessel).kennung();
         InstanzZeile stand = repo.instanz(vorlage, kennung);
-        if (stand.seit() != null || stand.offenerAlarm() != null) {
-            repo.instanzSpeichern(id, kennung, stand.zustand(), stand.seit(), null, null, stand.offenerAlarm(), jetzt);
-            if (stand.offenerAlarm() != null) {
-                repo.alarmUmhaengen(stand.offenerAlarm(), id, kennung);
-            }
+        repo.instanzKopieren(vorlage, id, kennung);
+        if (stand.offenerAlarm() != null) {
+            repo.alarmUmhaengen(stand.offenerAlarm(), id, kennung);
         }
         repo.instanzLoeschen(vorlage, kennung);
         return id;

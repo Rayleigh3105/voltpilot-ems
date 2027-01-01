@@ -115,7 +115,7 @@ class UeberwachungWallboxTest {
     }
 
     private void instanz(String zustand, Instant seit, UUID offen) {
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile(zustand, seit, null, null, offen, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile(zustand, seit, null, null, offen, null, null));
     }
 
     /** Löst aus (Wartezeit seit {@code erkannt} abgelaufen) und gibt den gespeicherten Wert beim Auslösen zurück. */

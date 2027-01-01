@@ -825,10 +825,12 @@ function DasMeldenWir({
                 {istOffen && (
                   <div className="vp-melden-wir-details" data-testid="melden-wir-details">
                     <dl>
-                      <div>
-                        <dt>Meldet</dt>
-                        <dd>{grund ?? wartezeit ?? 'sobald es eintritt'}</dd>
-                      </div>
+                      {!grund && (
+                        <div>
+                          <dt>Meldet</dt>
+                          <dd>{wartezeit ?? 'sobald es eintritt'}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt>Wie wichtig</dt>
                         <dd>{SCHWERE_WORT[r.schwere]}</dd>

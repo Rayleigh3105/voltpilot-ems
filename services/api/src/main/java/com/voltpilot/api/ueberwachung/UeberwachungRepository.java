@@ -39,8 +39,8 @@ public class UeberwachungRepository {
     }
 
     public record InstanzZeile(String zustand, Instant seit, JsonNode letzterWert, Instant letzteMesszeit,
-            UUID offenerAlarm, Instant ausgewertetAm) {
-        static final InstanzZeile NEU = new InstanzZeile("normal", null, null, null, null, null);
+            UUID offenerAlarm, Instant ausgewertetAm, Instant gesundAm) {
+        static final InstanzZeile NEU = new InstanzZeile("normal", null, null, null, null, null, null);
     }
 
     public record AlarmZeile(UUID id, String kennzeichen, UUID ueberwachungId, UUID standortId,
@@ -360,7 +360,12 @@ public class UeberwachungRepository {
      * neue Fassung beginnt bei "normal", statt eine halb abgelaufene Wartezeit der alten Bedingung zu erben.
      */
     public void instanzenZuruecksetzen(UUID ueberwachungId) {
-        jdbc.update("DELETE FROM ueberwachung_instanz WHERE ueberwachung_id = ?", ueberwachungId);
+        // Dass ein Bezug schon in Ordnung war, hängt nicht an der Bedingung: ohne das ginge eine wartende Störung nach
+        // einer Änderung als "bestand schon" ohne Nachricht in die Liste.
+        jdbc.update("DELETE FROM ueberwachung_instanz WHERE ueberwachung_id = ? AND gesund_am IS NULL", ueberwachungId);
+        jdbc.update("UPDATE ueberwachung_instanz SET zustand = 'normal', seit = NULL, letzter_wert = NULL, "
+                + "letzte_messzeit = NULL, ausgewertet_am = NULL, offener_alarm = NULL WHERE ueberwachung_id = ?",
+                ueberwachungId);
     }
 
     /**
@@ -629,11 +634,15 @@ public class UeberwachungRepository {
         }
     }
 
-    /** Seit wann die Prüfung läuft; {@code null}, wenn sie nie aus war oder gerade aus ist. */
-    public Instant pruefungSeit(String pruefung) {
-        return jdbc.query("SELECT eingeschaltet_seit FROM ueberwachung_pruefung WHERE pruefung = ?",
-                (rs, n) -> instant(rs.getTimestamp(1)), pruefung).stream().filter(java.util.Objects::nonNull)
-                .findFirst().orElse(null);
+    /** Seit wann jede Prüfung läuft; kein Eintrag, wenn sie nie aus war oder gerade aus ist. */
+    public java.util.Map<String, Instant> pruefungenSeit() {
+        java.util.Map<String, Instant> seit = new java.util.HashMap<>();
+        jdbc.query("SELECT pruefung, eingeschaltet_seit FROM ueberwachung_pruefung "
+                + "WHERE eingeschaltet_seit IS NOT NULL",
+                rs -> {
+                    seit.put(rs.getString(1), instant(rs.getTimestamp(2)));
+                });
+        return seit;
     }
 
     /** Legt eine fertige Regel an ({@code herkunft = 'ab_werk'}); {@code null}, wenn es sie schon gibt. */
@@ -663,11 +672,12 @@ public class UeberwachungRepository {
     public InstanzZeile instanz(UUID ueberwachungId, String bezugKennung) {
         List<InstanzZeile> rows = jdbc.query("""
                 SELECT zustand, seit, letzter_wert::text AS letzter_wert_json, letzte_messzeit, offener_alarm,
-                       ausgewertet_am
+                       ausgewertet_am, gesund_am
                   FROM ueberwachung_instanz WHERE ueberwachung_id = ? AND bezug_kennung = ?
                 """, (rs, n) -> new InstanzZeile(rs.getString("zustand"), instant(rs.getTimestamp("seit")),
                         json(rs.getString("letzter_wert_json")), instant(rs.getTimestamp("letzte_messzeit")),
-                        rs.getObject("offener_alarm", UUID.class), instant(rs.getTimestamp("ausgewertet_am"))),
+                        rs.getObject("offener_alarm", UUID.class), instant(rs.getTimestamp("ausgewertet_am")),
+                        instant(rs.getTimestamp("gesund_am"))),
                 ueberwachungId, bezugKennung);
         return rows.isEmpty() ? InstanzZeile.NEU : rows.get(0);
     }
@@ -870,16 +880,53 @@ public class UeberwachungRepository {
                 """, TenantContext.get(), ueberwachungId, bezugKennung, ts(jetzt), ts(jetzt), ts(ab));
     }
 
-    public boolean warGesund(UUID ueberwachungId, String bezugKennung, Instant ab) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM ueberwachung_instanz "
-                + "WHERE ueberwachung_id = ? AND bezug_kennung = ? AND gesund_am >= ?)", Boolean.class, ueberwachungId,
-                bezugKennung, ts(ab)));
+    /** Der Stand eines Bezugs geht samt allem, was an ihm gemerkt ist, an die eigene Zeile eines Dings. */
+    public void instanzKopieren(UUID vonRegel, UUID nachRegel, String bezugKennung) {
+        jdbc.update("""
+                INSERT INTO ueberwachung_instanz (tenant_id, ueberwachung_id, bezug_kennung, zustand, seit,
+                       letzter_wert, letzte_messzeit, ausgewertet_am, offener_alarm, gesund_am)
+                SELECT tenant_id, ?, bezug_kennung, zustand, seit, letzter_wert, letzte_messzeit, ausgewertet_am,
+                       offener_alarm, gesund_am
+                  FROM ueberwachung_instanz WHERE ueberwachung_id = ? AND bezug_kennung = ?
+                """, nachRegel, vonRegel, bezugKennung);
     }
 
-    /** Nimmt die Anlage an Steuern &amp; Optimieren teil? Ohne Teilnahme ist der Kunde ein reiner Messkunde. */
+    /**
+     * Seit wann es das Ding dieses Bezugs gibt; an der Anlage als Ganzes seit ihrem ersten Gerät. {@code null}, wenn es
+     * nicht mehr da ist.
+     */
+    public Instant angelegtAm(WerteLeser.Bezug bezug, UUID anlageId) {
+        String ding = bezug.ding();
+        if ("komponente".equals(bezug.art())
+                || ding != null && (ding.startsWith(Fertigmeldungen.WECHSELRICHTER + ":")
+                        || ding.startsWith(Fertigmeldungen.SPEICHER + ":"))) {
+            Object id = ding == null ? bezug.id() : UUID.fromString(Dinge.kennung(ding));
+            return einZeitpunkt("SELECT created_at FROM measurement_point WHERE id = ?", id);
+        }
+        if (ding != null && ding.startsWith(Fertigmeldungen.MOTOR + ":")) {
+            return einZeitpunkt("SELECT min(t.created_at) FROM geraet_teil t JOIN geraet g ON g.id = t.geraet_id "
+                    + "WHERE g.site_id = ? AND t.te_nr = ? AND g.ausgebaut_am IS NULL AND t.ausgebaut_am IS NULL",
+                    anlageId, Integer.valueOf(Dinge.kennung(ding)));
+        }
+        return einZeitpunkt("SELECT coalesce((SELECT min(created_at) FROM measurement_point WHERE site_id = s.id), "
+                + "s.created_at) FROM site s WHERE s.id = ?", anlageId);
+    }
+
+    private Instant einZeitpunkt(String sql, Object... args) {
+        return jdbc.query(sql, rs -> rs.next() ? instant(rs.getTimestamp(1)) : null, args);
+    }
+
+    /**
+     * Reiner Messkunde: eine bestehende Funktion „Messen“ an einem nicht archivierten Standort und keine Teilnahme am
+     * Steuern. Ohne jede Funktion ist niemand Messkunde - die Zeilen legt nur der Assistent „Steuern &amp; Optimieren“
+     * oder der Start einer Funktion an, und ein neuer Kunde hat sie noch nicht.
+     */
     public boolean nurMessen() {
-        return !Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM funktion_teilnahme WHERE zustand <> 'archiviert')", Boolean.class));
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM funktion f JOIN standort s ON s.id = f.standort_id
+                                WHERE f.funktion = 'messen' AND f.zustand <> 'archiviert' AND s.archiviert_am IS NULL)
+                   AND NOT EXISTS (SELECT 1 FROM funktion_teilnahme WHERE zustand <> 'archiviert')
+                """, Boolean.class));
     }
 
     private java.util.Set<UUID> mitVersandVermerk(List<UUID> ids, String vermerk) {

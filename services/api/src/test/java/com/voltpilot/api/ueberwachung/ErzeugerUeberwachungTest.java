@@ -88,7 +88,7 @@ class ErzeugerUeberwachungTest {
                 .thenAnswer(a -> instanzen.getOrDefault(a.<String>getArgument(1), InstanzZeile.NEU));
         doAnswer(a -> {
             instanzen.put(a.getArgument(1), new InstanzZeile(a.getArgument(2), a.getArgument(3), null,
-                    a.getArgument(5), a.getArgument(6), a.getArgument(7)));
+                    a.getArgument(5), a.getArgument(6), a.getArgument(7), null));
             return null;
         }).when(repo).instanzSpeichern(eq(REGEL), anyString(), anyString(), any(), any(), any(), any(), any());
         when(repo.alarmErzeugen(any(), anyString(), any(), any(), any(), anyBoolean(), any())).thenAnswer(a -> {

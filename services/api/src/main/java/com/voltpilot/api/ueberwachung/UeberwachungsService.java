@@ -268,20 +268,35 @@ public class UeberwachungsService {
         return pruefungen == null || pruefungen.verfuegbar(eintrag);
     }
 
-    /** Warum dieses Ereignis heute nichts melden würde; {@code null}, wenn seine Prüfung läuft. */
-    public String nichtVerfuegbar(String wertart) {
+    private static final String PRUEFUNG_AUS = "Die Prüfung dafür läuft noch nicht.";
+    private static final String NICHT_GEBUCHT = "Diese Überwachung ist nicht gebucht.";
+
+    /**
+     * Warum diese gespeicherte Regel gerade nicht ausgewertet wird; {@code null}, wenn sie läuft. Anders als beim
+     * Angebot eines Ereignisses zählen nur ihre Prüfung und ihr eigenes Modul: eine Regel, die läuft und verschickt,
+     * behält ihren Schalter, auch wenn ihre Art nicht mehr angeboten wird oder die fertige Meldung dazu nicht gebucht
+     * ist.
+     */
+    public String ruhtGrund(String herkunft, String wertart) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(wertart);
-        return eintrag == null ? null : nichtVerfuegbar(eintrag);
+        if (eintrag == null) {
+            return null;
+        }
+        if (!verfuegbar(eintrag)) {
+            return PRUEFUNG_AUS;
+        }
+        return laeuft(herkunft, wertart) ? null : NICHT_GEBUCHT;
     }
 
+    /** Warum dieses Ereignis heute nicht angeboten wird; {@code null}, wenn es sich einschalten lässt. */
     String nichtVerfuegbar(WerteKatalog.Eintrag eintrag) {
         if (eintrag.nichtAngeboten() != null) {
             return eintrag.nichtAngeboten();
         }
         if (!verfuegbar(eintrag)) {
-            return "Die Prüfung dafür läuft noch nicht.";
+            return PRUEFUNG_AUS;
         }
-        return laeuft("ab_werk", eintrag.wertart()) ? null : "Diese Überwachung ist nicht gebucht.";
+        return laeuft("ab_werk", eintrag.wertart()) ? null : NICHT_GEBUCHT;
     }
 
     /** Die Grenze, mit der ein Ereignis dieser Anlage beginnt; {@code null}, wenn ihre Daten keine hergeben. */
@@ -335,6 +350,7 @@ public class UeberwachungsService {
         if (pruefungen != null) {
             pruefungen.abschaltbare().forEach((pruefung, an) -> repo.pruefungStand(pruefung, an, jetzt));
         }
+        Map<String, Instant> pruefungSeit = pruefungen == null ? Map.of() : repo.pruefungenSeit();
         int gesaet = aussaat();
         int ausgeloest = 0;
         int erledigt = 0;
@@ -390,7 +406,7 @@ public class UeberwachungsService {
                 if (anlageId == null && brauchtAnlage(bezug.art())) {
                     continue; // Bezug zeigt auf nichts (mehr) Sichtbares - Instanz bleibt unverändert liegen
                 }
-                Ergebnis e = werte(regel, eintrag, leser, bezug, anlageId, auswahl, jetzt);
+                Ergebnis e = werte(regel, eintrag, leser, bezug, anlageId, auswahl, pruefungSeit, jetzt);
                 ausgeloest += e.ausgeloest ? 1 : 0;
                 erledigt += e.erledigt ? 1 : 0;
             }
@@ -425,8 +441,11 @@ public class UeberwachungsService {
             List<WerteLeser.Bezug> teile, List<UeberwachungZeile> regeln, Instant jetzt) {
         String alteKennung = WerteLeser.Bezug.anlage(anlageId).kennung();
         InstanzZeile alt = repo.instanz(regel.id(), alteKennung);
-        if (alt.seit() == null && alt.offenerAlarm() == null) {
+        if (alt.seit() == null && alt.offenerAlarm() == null && alt.gesundAm() == null) {
             return;
+        }
+        if (alt.gesundAm() != null) {
+            teile.forEach(teil -> repo.gesundGesehen(regel.id(), teil.kennung(), alt.gesundAm(), alt.gesundAm()));
         }
         if (!teile.isEmpty() && (alt.offenerAlarm() != null || "ausstehend".equals(alt.zustand()))) {
             Map<WerteLeser.Bezug, WerteLeser.Lesung> betroffen = new java.util.LinkedHashMap<>();
@@ -852,7 +871,7 @@ public class UeberwachungsService {
      * gegenüber Scheibe 1.
      */
     private Ergebnis werte(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, WerteLeser leser,
-            WerteLeser.Bezug bezug, UUID anlageId, boolean auswahl, Instant jetzt) {
+            WerteLeser.Bezug bezug, UUID anlageId, boolean auswahl, Map<String, Instant> pruefungSeit, Instant jetzt) {
         InstanzZeile instanz = repo.instanz(regel.id(), bezug.kennung());
         String leserArt = eintrag.leser().art();
         if (periodisch(leserArt) && instanz.ausgewertetAm() != null
@@ -900,8 +919,7 @@ public class UeberwachungsService {
                 erfuellung = new BedingungsPruefung.Erfuellung(false, true);
             }
         }
-        String pruefung = pruefungen != null && pruefungen.abschaltbare().containsKey(leserArt) ? leserArt : null;
-        Instant eingeschaltet = pruefung == null ? null : repo.pruefungSeit(pruefung);
+        Instant eingeschaltet = pruefungSeit.get(leserArt);
         boolean sichtVerloren = false;
         if (leser == ladepunktLeser && instanz.offenerAlarm() != null && !erfuellung.nochAktiv()
                 && LadepunktWerteLeser.FELD_WALLBOX_MELDET_SICH_NICHT.equals(eintrag.leser().feld())) {
@@ -920,7 +938,8 @@ public class UeberwachungsService {
         switch (instanz.zustand()) {
             case "normal" -> {
                 if (eingeschaltet != null && !erfuellung.ausgeloest() && lesung.bekannt()
-                        && !jetzt.isBefore(eingeschaltet.plus(PRUEFUNG_ANLAUF))) {
+                        && !jetzt.isBefore(eingeschaltet.plus(PRUEFUNG_ANLAUF))
+                        && !gesundSeit(instanz, eingeschaltet)) {
                     repo.gesundGesehen(regel.id(), bezug.kennung(), eingeschaltet.plus(PRUEFUNG_ANLAUF), jetzt);
                 }
                 if (erfuellung.ausgeloest()) {
@@ -946,7 +965,7 @@ public class UeberwachungsService {
                         lesung = lesung.seit(geraeteMeldetLeser.beginn(eintrag, bezug, jetzt));
                     }
                     UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, instanz.seit(), jetzt, lesung,
-                            bestandSchon(regel, bezug, eingeschaltet, lesung));
+                            bestandSchon(bezug, anlageId, instanz, eingeschaltet, lesung));
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "aktiv", jetzt, letzterWertJson,
                             lesung.messzeit(), alarmId, jetzt);
                     return new Ergebnis(true, false);
@@ -1014,17 +1033,28 @@ public class UeberwachungsService {
     // --------------------------------------------------------------------- Ausgelöst / wieder normal (§6.8)
 
     /**
-     * Bestand dieser Zustand schon, als seine Prüfung eingeschaltet wurde? Ja, wenn er vorher begann oder sein Ding
-     * seither nie in Ordnung war: ein Befund nennt oft nur, seit wann die Prüfung ihn belegen kann.
+     * Bestand dieser Zustand schon, als seine Prüfung eingeschaltet wurde? Ja, wenn er vorher begann, oder wenn es sein
+     * Ding damals schon gab und es seither nie in Ordnung war: ein Befund nennt oft nur, seit wann die Prüfung ihn
+     * belegen kann. Ein später hinzugekommenes Gerät ist von Anfang an eine neue Störung.
      */
-    private boolean bestandSchon(UeberwachungZeile regel, WerteLeser.Bezug bezug, Instant eingeschaltet,
+    private boolean bestandSchon(WerteLeser.Bezug bezug, UUID anlageId, InstanzZeile instanz, Instant eingeschaltet,
             WerteLeser.Lesung lesung) {
         if (eingeschaltet == null) {
             return false;
         }
         Instant beginn = beginnDesZustands(lesung);
-        return beginn != null && beginn.isBefore(eingeschaltet)
-                || !repo.warGesund(regel.id(), bezug.kennung(), eingeschaltet.plus(PRUEFUNG_ANLAUF));
+        if (beginn != null && beginn.isBefore(eingeschaltet)) {
+            return true;
+        }
+        if (gesundSeit(instanz, eingeschaltet)) {
+            return false;
+        }
+        Instant angelegt = repo.angelegtAm(bezug, anlageId);
+        return angelegt == null || !angelegt.isAfter(eingeschaltet);
+    }
+
+    private static boolean gesundSeit(InstanzZeile instanz, Instant eingeschaltet) {
+        return instanz.gesundAm() != null && !instanz.gesundAm().isBefore(eingeschaltet.plus(PRUEFUNG_ANLAUF));
     }
 
     private static Instant beginnDesZustands(WerteLeser.Lesung lesung) {

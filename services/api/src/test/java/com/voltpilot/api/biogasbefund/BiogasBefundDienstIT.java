@@ -941,6 +941,9 @@ class BiogasBefundDienstIT {
                 + "jsonb_build_object('anlage', ?::text), '{\"art\":\"zustand\",\"ziel\":[\"steht\"],\"dauer_s\":0,"
                 + "\"erholen_s\":300}', 'dringend', '[]', 'ab_werk', 'system')", w.mandant(), w.site().toString());
 
+        // Seit 09:00 UTC steht der Motor bei anstehendem Soll; davor lief er.
+        verlauf(w, "erzeuger.te[1].t_zustand", JETZT.minus(5, ChronoUnit.HOURS), JETZT,
+                "CASE WHEN g.m < '2026-12-23T09:00:00Z' THEN 2 ELSE 1 END");
         ueberwache(w, JETZT.minusSeconds(1200));
         lauf(w, JETZT);
         ueberwache(w, JETZT);
@@ -949,6 +952,9 @@ class BiogasBefundDienstIT {
         assertThat(root.queryForList("SELECT v.text FROM alarm_verlauf v JOIN alarm a ON a.id = v.alarm_id "
                 + "WHERE a.tenant_id = ? AND a.wertart = 'biogas.motor_steht' AND v.art = 'versand'", String.class,
                 w.mandant())).containsExactly("nur im Portal: der Zustand bestand schon vorher");
+        assertThat(root.queryForObject("SELECT seit FROM biogas_befund WHERE site_id = ?", java.sql.Timestamp.class,
+                w.site()).toInstant()).isEqualTo(Instant.parse("2026-12-23T09:00:30Z"));
+        assertThat(lies(w, "biogas.motor_steht", JETZT).text()).startsWith("BHKW 1 steht seit 10:00 Uhr");
     }
 
     private void ueberwache(Welt w, Instant jetzt) {

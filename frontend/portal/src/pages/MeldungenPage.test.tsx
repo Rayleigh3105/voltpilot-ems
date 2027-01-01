@@ -220,6 +220,28 @@ describe('MeldungenPage · ein Ort (Kunden-Alarmierung P3)', () => {
     expect(wege).toHaveTextContent('Ihre Anmelde-Adresse - ab Werk eingeschaltet');
     expect(wege).toHaveTextContent('Vorgabe - gilt, bis Sie etwas ändern');
   });
+
+  // VOE-598 Kriterium 4: eine nicht ausgewertete Regel sagt einmal, warum - auch aufgeklappt
+  it('eine aufgeklappte, nicht verfügbare Meldung nennt den Grund nur einmal und keine Wartezeit', async () => {
+    window.location.hash = '#/meldungen?reiter=einstellen';
+    ohneWeg();
+    vi.spyOn(benachrichtigungenApi, 'webhookZiele').mockResolvedValue([]);
+    vi.spyOn(benachrichtigungenApi, 'telegramStatus').mockResolvedValue({ verfuegbar: false, ziele: [] });
+    vi.spyOn(benachrichtigungenApi, 'ruhezeit').mockResolvedValue(undefined as never);
+    vi.spyOn(benachrichtigungenApi, 'ruhezeitProbe').mockResolvedValue(null);
+    vi.spyOn(api, 'listSites').mockResolvedValue({ eintraege: [], teilansicht: { sichtbar: 0 } } as never);
+    vi.spyOn(meldungenApi, 'regeln').mockResolvedValue([{
+      id: 'r2', name: 'Gerät meldet Störung', wertart: 'geraet.meldet_stoerung', schwere: 'warnung', herkunft: 'eigen',
+      aktiv: true, probelaufBis: null, bezugJson: '{"anlage":"anl-1"}', standortId: null,
+      bedingung: { art: 'zustand', ziel: ['stoerung'], dauer_s: 900 }, empfaenger: [], fassung: 1,
+      nichtVerfuegbar: 'Die Prüfung dafür läuft noch nicht.',
+    }]);
+    render(<MeldungenPage />);
+    const zeile = await screen.findByTestId('melden-wir-zeile');
+    fireEvent.click(screen.getByRole('button', { name: /Gerät meldet Störung/ }));
+    expect(zeile.textContent?.split('Die Prüfung dafür läuft noch nicht.')).toHaveLength(2);
+    expect(screen.getByTestId('melden-wir-details')).not.toHaveTextContent('Meldet');
+  });
 });
 
 describe('MeldungenPage · Zustellstand und Ausfall (Kunden-Alarmierung P4)', () => {

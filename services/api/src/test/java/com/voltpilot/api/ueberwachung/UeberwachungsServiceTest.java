@@ -109,7 +109,7 @@ class UeberwachungsServiceTest {
         nichtsGesaet();
         when(repo.aktive()).thenReturn(List.of(regel("warnung")));
         Instant seit = Instant.now().minusSeconds(100); // unter den 900 s Dauer
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", seit, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", seit, null, null, null, null, null));
         lese(WerteLeser.Lesung.zustand("erreichbar", Instant.now())); // nicht mehr erfüllt
 
         dienst.lauf(Instant.now());
@@ -124,7 +124,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(regel("warnung")));
         Instant jetzt = Instant.now();
         Instant seit = jetzt.minusSeconds(901); // über die 900 s Dauer
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", seit, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", seit, null, null, null, null, null));
         lese(WerteLeser.Lesung.zustand("nicht_erreichbar", jetzt));
         UUID alarmId = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(alarmId);
@@ -149,7 +149,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(regel("hinweis")));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt.minusSeconds(901), null,
-                null, null, null));
+                null, null, null, null));
         lese(WerteLeser.Lesung.zustand("nicht_erreichbar", jetzt));
         UUID alarmId = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(alarmId);
@@ -177,7 +177,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(preisHinweis()));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt.minusSeconds(301), null,
-                null, null, null));
+                null, null, null, null));
         when(anlagenflussLeser.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.zahl(6.6, "ct/kWh", jetzt));
         UUID alarmId = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(alarmId);
@@ -197,7 +197,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(preisHinweis()));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt.minusSeconds(301), null,
-                null, null, null));
+                null, null, null, null));
         when(anlagenflussLeser.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.zahl(6.6, "ct/kWh", jetzt));
         UUID alarmId = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(alarmId);
@@ -218,7 +218,7 @@ class UeberwachungsServiceTest {
         Instant erholendSeit = jetzt.minusSeconds(60); // unter den 300 s Erholdauer
         UUID offenerAlarm = UUID.randomUUID();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("erholend", erholendSeit, null, null,
-                offenerAlarm, null));
+                offenerAlarm, null, null));
         lese(WerteLeser.Lesung.zustand("nicht_erreichbar", jetzt)); // wieder erfüllt - Rückfall
 
         dienst.lauf(jetzt);
@@ -236,7 +236,7 @@ class UeberwachungsServiceTest {
         Instant erholendSeit = jetzt.minusSeconds(301); // über die 300 s Erholdauer
         UUID offenerAlarm = UUID.randomUUID();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("erholend", erholendSeit, null, null,
-                offenerAlarm, null));
+                offenerAlarm, null, null));
         lese(WerteLeser.Lesung.zustand("erreichbar", jetzt)); // nicht mehr erfüllt
 
         dienst.lauf(jetzt);
@@ -266,8 +266,8 @@ class UeberwachungsServiceTest {
         Instant jetzt = Instant.now();
         // "ausstehend" schon mit seit = jetzt (Dauer 0 ist damit sofort erreicht) - wie die bestehenden
         // Tests dieser Klasse prüft ein Mock den Übergang ausstehend -> aktiv direkt, ohne zwei Takte.
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
-        when(repo.instanz(REGEL, BEZUG2)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG2)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null, null));
         lese(WerteLeser.Lesung.zustand("nicht_erreichbar", jetzt));
         when(repo.alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(UUID.randomUUID());
@@ -330,7 +330,7 @@ class UeberwachungsServiceTest {
         nichtsGesaet();
         when(repo.aktive()).thenReturn(List.of(deviceRegel()));
         Instant jetzt = Instant.now();
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null, null));
         UUID boxAlarm = UUID.randomUUID();
         when(repo.offeneAlarmeAufAnlage(eq(ANLAGE), any()))
                 .thenReturn(List.of(new UeberwachungRepository.OffenerAlarm(boxAlarm, "anlage:" + ANLAGE)));
@@ -350,7 +350,7 @@ class UeberwachungsServiceTest {
         nichtsGesaet();
         when(repo.aktive()).thenReturn(List.of(deviceRegel()));
         Instant jetzt = Instant.now();
-        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null, null));
         when(repo.offeneAlarmeAufAnlage(eq(ANLAGE), any())).thenReturn(List.of());
         when(anlagenflussLeser.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.zahl(5.0, "kW", jetzt));
         UUID alarmId = UUID.randomUUID();
@@ -379,7 +379,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(mengeRegel()));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("normal", null, null, null, null,
-                jetzt.minusSeconds(60))); // vor einer Minute gelesen - unter dem 5-Minuten-Mindestabstand
+                jetzt.minusSeconds(60), null)); // vor einer Minute gelesen - unter dem 5-Minuten-Mindestabstand
 
         dienst.lauf(jetzt);
 
@@ -392,7 +392,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(mengeRegel()));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("normal", null, null, null, null,
-                jetzt.minusSeconds(600))); // vor 10 Minuten gelesen - über dem 5-Minuten-Mindestabstand
+                jetzt.minusSeconds(600), null)); // vor 10 Minuten gelesen - über dem 5-Minuten-Mindestabstand
         when(mengeLeser.lesePeriode(any(), any(), any(), anyBoolean(), any())).thenReturn(WerteLeser.Lesung.zahl(
                 500, "kWh", jetzt));
 
@@ -441,7 +441,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(biogasRegel()));
 
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("aktiv", Instant.now().minusSeconds(3600), null,
-                null, UUID.randomUUID(), null));
+                null, UUID.randomUUID(), null, null));
         dienst.lauf(Instant.now());
         verify(repo, never()).instanzSpeichern(any(), any(), eq("erholend"), any(), any(), any(), any(), any());
 

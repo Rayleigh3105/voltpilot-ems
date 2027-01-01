@@ -277,7 +277,7 @@ public class MeldungenController {
                 .map(r -> UeberwachungAnlegenService.mitVertretung(
                         UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen),
                         vertretungen.get(r.regel().id()), namen)
-                        .mitNichtVerfuegbar(dienst.nichtVerfuegbar(r.regel().wertart())))
+                        .mitNichtVerfuegbar(dienst.ruhtGrund(r.regel().herkunft(), r.regel().wertart())))
                 .toList();
         return new UeberwachungDto.Liste(liste);
     }

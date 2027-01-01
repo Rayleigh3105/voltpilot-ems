@@ -20,6 +20,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.DoublePredicate;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -199,7 +201,16 @@ public class BiogasBefundDienst {
             String name = EinheitName.von(t, null);
             // Kippt das Gassignal, bleibt der Befund der anderen Art unberührt: er altert zu „unbekannt" und hält.
             String art = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT : BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND;
-            Instant seit = b.minute.minus(BiogasBefundRegel.STEHT_MINUTEN, ChronoUnit.MINUTES);
+            Instant fenster = b.minute.minus(BiogasBefundRegel.STEHT_MINUTEN, ChronoUnit.MINUTES);
+            boolean gestoert = zustand == BiogasBefundRegel.ZUSTAND_STOERUNG;
+            Supplier<Instant> seit = () -> {
+                Instant steht = belegt(mandant, s, p + "t_zustand",
+                        z -> gestoert ? z == BiogasBefundRegel.ZUSTAND_STOERUNG
+                                : BiogasBefundRegel.STEHT.contains((int) z), jetzt);
+                // Ein gewollter Halt davor (Soll 0) gehört nicht zum Stillstand, den der Befund meldet.
+                Instant gewollt = u.sollKw() == null ? null : belegt(mandant, s, p + "t_p_soll_w", w -> w > 0, jetzt);
+                return frueher(steht == null || gewollt == null || steht.isAfter(gewollt) ? steht : gewollt, fenster);
+            };
             anwenden(mandant, siteId, art, t.teNr(), name, jetzt, u.steht(), seit, u.sollKw(), fuellstand, null, false,
                     true);
         }
@@ -216,7 +227,9 @@ public class BiogasBefundDienst {
                 new BiogasBefundRegel.Speicher(fuellstand, vorTrend, vollOffen != null, motorFlag));
         if (v.grund() == null) {
             anwenden(mandant, siteId, BiogasBefundRegel.ART_GASSPEICHER_VOLL, null, null, jetzt, v.voll(),
-                    jetzt, null, fuellstand, v.vollInMin(), v.motorSteht(), false);
+                    belegtOder(mandant, s, "erzeuger.a.speicher_fuellstand", w -> w >= BiogasBefundRegel.VOLL_PROZENT,
+                            jetzt, jetzt),
+                    null, fuellstand, v.vollInMin(), v.motorSteht(), false);
         }
 
         List<Double> leerReihe = speicherGueltig
@@ -225,7 +238,9 @@ public class BiogasBefundDienst {
         BiogasBefundRegel.LeerUrteil leer = BiogasBefundRegel.gasspeicherFastLeer(true, leerReihe, leerOffen);
         if (leer.grund() == null) {
             anwenden(mandant, siteId, BiogasBefundRegel.ART_GASSPEICHER_FAST_LEER, null, null, jetzt, leer.fastLeer(),
-                    b.minute.minus(BiogasBefundRegel.LEER_MINUTEN, ChronoUnit.MINUTES), null, fuellstand, null, false,
+                    belegtOder(mandant, s, "erzeuger.a.speicher_fuellstand", w -> w < BiogasBefundRegel.LEER_PROZENT,
+                            b.minute.minus(BiogasBefundRegel.LEER_MINUTEN, ChronoUnit.MINUTES), jetzt),
+                    null, fuellstand, null, false,
                     false);
         }
 
@@ -234,8 +249,10 @@ public class BiogasBefundDienst {
         BiogasBefundRegel.SammelUrteil sammel = BiogasBefundRegel.sammelstoerung(true, sammelReihe);
         if (sammel.grund() == null) {
             anwenden(mandant, siteId, BiogasBefundRegel.ART_SAMMELSTOERUNG, null, null, jetzt,
-                    sammel.sammelstoerung(), b.minute.minus(BiogasBefundRegel.SAMMEL_MINUTEN, ChronoUnit.MINUTES), null,
-                    null, null, false, false);
+                    sammel.sammelstoerung(),
+                    belegtOder(mandant, s, "erzeuger.a.a_bits", w -> BiogasBefundRegel.bit((long) w, 2),
+                            b.minute.minus(BiogasBefundRegel.SAMMEL_MINUTEN, ChronoUnit.MINUTES), jetzt),
+                    null, null, null, false, false);
         }
         gasBefunde(mandant, siteId, s, jetzt);
         behaelterBefunde(mandant, siteId, s, jetzt);
@@ -273,9 +290,13 @@ public class BiogasBefundDienst {
         if (druck.grund() == null) {
             BiogasBefundRepository.Zahlen z = new BiogasBefundRepository.Zahlen(b.jetzt.get(P + "speicherdruck"), null,
                     null, null, null, null, null);
-            anwenden(mandant, siteId, BiogasBefundRegel.ART_UEBERDRUCK, null, null, jetzt, druck.ueberdruck(), jetzt,
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_UEBERDRUCK, null, null, jetzt, druck.ueberdruck(),
+                    belegtOder(mandant, s, P + "gas_bits",
+                            w -> BiogasBefundRegel.bit((long) w, BiogasBefundRegel.BIT_UEBERDRUCK), jetzt, jetzt),
                     null, null, null, false, false, z);
-            anwenden(mandant, siteId, BiogasBefundRegel.ART_UNTERDRUCK, null, null, jetzt, druck.unterdruck(), jetzt,
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_UNTERDRUCK, null, null, jetzt, druck.unterdruck(),
+                    belegtOder(mandant, s, P + "gas_bits",
+                            w -> BiogasBefundRegel.bit((long) w, BiogasBefundRegel.BIT_UNTERDRUCK), jetzt, jetzt),
                     null, null, null, false, false, z);
         }
 
@@ -284,7 +305,9 @@ public class BiogasBefundDienst {
                 b.reihe(P + "fackel", BiogasBefundRegel.FACKEL_MINUTEN), fackelOffen);
         if (fackel.grund() == null) {
             anwenden(mandant, siteId, BiogasBefundRegel.ART_FACKEL, null, null, jetzt, fackel.brennt(),
-                    minute.minus(BiogasBefundRegel.FACKEL_MINUTEN - 1, ChronoUnit.MINUTES), null, null, null, false,
+                    belegtOder(mandant, s, P + "fackel", w -> w >= 0.5,
+                            minute.minus(BiogasBefundRegel.FACKEL_MINUTEN - 1, ChronoUnit.MINUTES), jetzt),
+                    null, null, null, false,
                     false, new BiogasBefundRepository.Zahlen(null, b.jetzt.get(P + "fackel_stunden"), null, null, null,
                             null, null));
         }
@@ -309,9 +332,25 @@ public class BiogasBefundDienst {
             if (gas.sauerstoff()) {
                 gruende.add("sauerstoff");
             }
-            anwenden(mandant, siteId, BiogasBefundRegel.ART_GASQUALITAET, null, null, jetzt, gas.schlecht(),
-                    minute.minus(gas.h2s() ? BiogasBefundRegel.H2S_MINUTEN : BiogasBefundRegel.GAS_MINUTEN,
-                            ChronoUnit.MINUTES), null, null, null, false, false,
+            Instant fenster = minute.minus(gas.h2s() ? BiogasBefundRegel.H2S_MINUTEN : BiogasBefundRegel.GAS_MINUTEN,
+                    ChronoUnit.MINUTES);
+            Supplier<Instant> seit = () -> {
+                Instant frueh = fenster;
+                if (gas.h2s()) {
+                    frueh = frueher(belegt(mandant, s, P + "schwefelwasserstoff", w -> w > h2sGrenze, jetzt), frueh);
+                }
+                if (gas.methan()) {
+                    frueh = frueher(belegt(mandant, s, P + "methan",
+                            w -> w < BiogasBefundRegel.METHAN_MIN_PROZENT, jetzt), frueh);
+                }
+                if (gas.sauerstoff()) {
+                    frueh = frueher(belegt(mandant, s, P + "sauerstoff",
+                            w -> w > BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT, jetzt), frueh);
+                }
+                return frueh;
+            };
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_GASQUALITAET, null, null, jetzt, gas.schlecht(), seit,
+                    null, null, null, false, false,
                     new BiogasBefundRepository.Zahlen(null, null, b.jetzt.get(P + "methan"),
                             b.jetzt.get(P + "sauerstoff"), b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze,
                             String.join(",", gruende)));
@@ -473,11 +512,16 @@ public class BiogasBefundDienst {
             if (t.grund() == null) {
                 BiogasBefundRepository.Zahlen z = BiogasBefundRepository.Zahlen.temperatur(
                         b.jetzt.get(tKey), bereich == null ? null : bereich.von(), bereich == null ? null : bereich.bis());
-                Instant seit = minute.minus(BiogasBehaelterRegel.TEMPERATUR_MINUTEN - 1, ChronoUnit.MINUTES);
-                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n, name, jetzt, t.warm(), seit, null,
-                        null, null, false, false, z);
-                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n, name, jetzt, t.kalt(), seit, null,
-                        null, null, false, false, z);
+                Instant fenster = minute.minus(BiogasBehaelterRegel.TEMPERATUR_MINUTEN - 1, ChronoUnit.MINUTES);
+                BiogasBehaelterRegel.Bereich ueblich = bereich;
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n, name, jetzt, t.warm(),
+                        belegtOder(mandant, s, tKey,
+                                w -> w > ueblich.bis() + BiogasBehaelterRegel.TEMPERATUR_SPIELRAUM_K, fenster, jetzt),
+                        null, null, null, false, false, z);
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n, name, jetzt, t.kalt(),
+                        belegtOder(mandant, s, tKey,
+                                w -> w < ueblich.von() - BiogasBehaelterRegel.TEMPERATUR_SPIELRAUM_K, fenster, jetzt),
+                        null, null, null, false, false, z);
             }
 
             BiogasBefundRepository.Anstieg an = g.anstiege().get(bp("b", "fuellstand", n));
@@ -486,7 +530,9 @@ public class BiogasBefundDienst {
                     b.jetzt.get(bp("b", "fuellstand", n)), proTag,
                     repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL, n) != null));
             if (v.grund() == null) {
-                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL, n, name, jetzt, v.fastVoll(), jetzt,
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL, n, name, jetzt, v.fastVoll(),
+                        belegtOder(mandant, s, bp("b", "fuellstand", n),
+                                w -> w >= BiogasBehaelterRegel.VOLL_PROZENT, jetzt, jetzt),
                         null, b.jetzt.get(bp("b", "fuellstand", n)),
                         v.vollInTagen() == null ? null : v.vollInTagen() * 24 * 60, false, false);
             }
@@ -503,7 +549,9 @@ public class BiogasBefundDienst {
                             .map(d -> d == null ? null : d.intValue()).toList(), gestoertOffen);
             if (st.grund() == null) {
                 anwenden(mandant, siteId, BiogasBefundRegel.ART_ANTRIEB_GESTOERT, n, name, jetzt, st.gestoert(),
-                        minute.minus(BiogasBehaelterRegel.STOERUNG_MINUTEN, ChronoUnit.MINUTES), null, null, null, false,
+                        belegtOder(mandant, s, zKey, w -> w == BiogasBehaelterRegel.STOERUNG,
+                                minute.minus(BiogasBehaelterRegel.STOERUNG_MINUTEN, ChronoUnit.MINUTES), jetzt),
+                        null, null, null, false,
                         false, BiogasBefundRepository.Zahlen.antrieb(behaelterNr, null, null));
             }
 
@@ -516,7 +564,7 @@ public class BiogasBefundDienst {
                             sl == null ? 0 : sl.abgeschlossen(), sl != null && !sl.erste().isAfter(lernEnde)));
             if (u.grund() == null) {
                 anwenden(mandant, siteId, BiogasBefundRegel.ART_ANTRIEB_STEHT_LANG, n, name, jetzt, u.stehtLang(),
-                        stehtSeit != null ? stehtSeit : jetzt, null, null, null, false, false,
+                        () -> stehtSeit != null ? stehtSeit : jetzt, null, null, null, false, false,
                         BiogasBefundRepository.Zahlen.antrieb(behaelterNr, u.minuten(), u.laengsteMin()));
             }
         }
@@ -573,6 +621,24 @@ public class BiogasBefundDienst {
         return Math.max(BiogasBild.FRISCHE_GRENZE_S, 2 * takt);
     }
 
+    private Instant belegt(UUID mandant, Steuerung s, String punkt, DoublePredicate gilt, Instant jetzt) {
+        return repo.belegtSeit(mandant, s.entityId(), punkt, gilt, jetzt, Duration.ofSeconds(
+                Math.max(BiogasBefundRepository.LUECKE_MIN * 60L, gasFrischeS(punkt))));
+    }
+
+    /**
+     * Der Beginn eines Befunds aus den aufbewahrten Proben; {@code fenster} gilt, wenn sie nicht weiter zurückreichen.
+     * So steht ein Zustand, der schon vor dem ersten Lauf bestand, mit seinem echten Beginn in der Liste.
+     */
+    private Supplier<Instant> belegtOder(UUID mandant, Steuerung s, String punkt, DoublePredicate gilt, Instant fenster,
+            Instant jetzt) {
+        return () -> frueher(belegt(mandant, s, punkt, gilt, jetzt), fenster);
+    }
+
+    private static Instant frueher(Instant belegt, Instant fenster) {
+        return belegt != null && belegt.isBefore(fenster) ? belegt : fenster;
+    }
+
     private void schliessen(UUID siteId, String art, Integer nr, Instant jetzt) {
         BiogasBefundRepository.Befund offen = repo.offener(siteId, art, nr);
         if (offen != null) {
@@ -581,14 +647,14 @@ public class BiogasBefundDienst {
     }
 
     private void anwenden(UUID mandant, UUID siteId, String art, Integer nr, String name, Instant jetzt,
-            boolean befund, Instant seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
+            boolean befund, Supplier<Instant> seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
             boolean mitVerlust) {
         anwenden(mandant, siteId, art, nr, name, jetzt, befund, seit, sollKw, fuellstand, vollInMin, motorSteht,
                 mitVerlust, BiogasBefundRepository.Zahlen.LEER);
     }
 
     private void anwenden(UUID mandant, UUID siteId, String art, Integer nr, String name, Instant jetzt,
-            boolean befund, Instant seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
+            boolean befund, Supplier<Instant> seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
             boolean mitVerlust, BiogasBefundRepository.Zahlen zahlen) {
         BiogasBefundRepository.Befund offen = repo.offener(siteId, art, nr);
         if (!befund) {
@@ -597,11 +663,12 @@ public class BiogasBefundDienst {
             }
             return;
         }
-        Instant beginn = offen == null ? seit : offen.seit();
+        // Erst beim Öffnen: ein offener Befund behält den Beginn, mit dem er aufging.
+        Instant beginn = offen == null ? seit.get() : offen.seit();
         Double verlust = mitVerlust
                 ? BiogasBefundRegel.verlustKwh(sollKw, Duration.between(beginn, jetzt).toMinutes()) : null;
         if (offen == null) {
-            repo.oeffnen(mandant, siteId, art, nr, name, seit, jetzt, sollKw, fuellstand, vollInMin, motorSteht,
+            repo.oeffnen(mandant, siteId, art, nr, name, beginn, jetzt, sollKw, fuellstand, vollInMin, motorSteht,
                     verlust, zahlen);
         } else {
             // Der Name geht mit jeder Bestätigung neu mit: ein umbenannter Motor heißt im offenen Befund ab dem

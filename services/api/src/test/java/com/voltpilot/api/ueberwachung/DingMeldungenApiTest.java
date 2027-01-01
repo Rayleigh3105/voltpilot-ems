@@ -244,6 +244,32 @@ class DingMeldungenApiTest {
         assertThat(JSON.readTree(koerper(zustellung)).findValuesAsText("still")).containsExactly("bestand");
     }
 
+    // Kriterium 2 und 6: die eigene Zeile eines Geräts weiß weiter, dass es seit dem Einschalten schon in Ordnung war
+    @Test
+    void dieEigeneZeileEinesGeraetsBehaeltDassEsSchonInOrdnungWar() throws Exception {
+        Kunde k = kunde("Gesund");
+        UUID wr = wechselrichter(k);
+        root.update("INSERT INTO register_einheit (tenant_id, site_id, art, bestaetigt_am) VALUES (?, ?, 'pv', now())",
+                k.tenant(), k.anlage());
+        takt(k, Instant.now());
+        String kennung = "anlage:" + k.anlage() + ";ding=wechselrichter:" + wr;
+        Timestamp gesund = Timestamp.from(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+        assertThat(root.update("INSERT INTO ueberwachung_instanz (tenant_id, ueberwachung_id, bezug_kennung, "
+                + "zustand, gesund_am) SELECT tenant_id, id, ?, 'normal', ? FROM ueberwachung WHERE tenant_id = ? "
+                + "AND wertart = 'pv.wechselrichter_liefert_nichts' "
+                + "ON CONFLICT (tenant_id, ueberwachung_id, bezug_kennung) DO UPDATE SET gesund_am = EXCLUDED.gesund_am",
+                kennung, gesund, k.tenant())).isEqualTo(1);
+
+        MvcResult r = ruf(put("/api/v1/meldungen/dinge/wechselrichter:" + wr + "/liefert_nichts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"anlage\":\"" + k.anlage() + "\",\"wartezeitS\":3600}"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        assertThat(root.queryForList("SELECT i.gesund_am FROM ueberwachung_instanz i JOIN ueberwachung u "
+                + "ON u.id = i.ueberwachung_id WHERE i.tenant_id = ? AND i.bezug_kennung = ? "
+                + "AND u.bezug ->> 'ding' IS NOT NULL", Timestamp.class, k.tenant(), kennung)).containsExactly(gesund);
+    }
+
     // Kriterium 7
     @Test
     void beimBestandBleibtWasWarUndDieOffeneMeldungWandertOhneZweiteZumGeraet() throws Exception {
@@ -380,6 +406,22 @@ class DingMeldungenApiTest {
         assertThat(regel.path("nichtVerfuegbar").asText()).isNotBlank();
     }
 
+    // Kriterium 4 und 5: eine Regel einer nicht mehr angebotenen Art läuft weiter und behält ihren Schalter
+    @Test
+    void eineLaufendeRegelEinerNichtMehrAngebotenenArtGiltNichtAlsNichtVerfuegbar() throws Exception {
+        Kunde k = kunde("Liste nicht angeboten");
+        root.update("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, empfaenger, "
+                + "herkunft, angelegt_von) VALUES (?, 'Lücke', 'box.luecke', jsonb_build_object('anlage', ?::text), "
+                + "'{\"art\":\"ereignis\"}', 'warnung', '[]', 'eigen', 'chef')", k.tenant(), k.anlage().toString());
+
+        MvcResult r = ruf(get("/api/v1/meldungen/regeln"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        JsonNode regel = JSON.readTree(koerper(r)).path("ueberwachungen").get(0);
+        assertThat(regel.path("wertart").asText()).isEqualTo("box.luecke");
+        assertThat(regel.hasNonNull("nichtVerfuegbar")).isFalse();
+    }
+
     // Kriterium 3 und 7: eine selbst angelegte Regel der Anlage überwacht auch das Gerät mit eigener Zeile weiter
     @Test
     void eineEigeneRegelLaesstKeinGeraetAus() throws Exception {
@@ -458,23 +500,33 @@ class DingMeldungenApiTest {
         assertThat(regeln(k)).isZero();
     }
 
-    // Auftrag: wer nur misst, sieht nichts über Steuern und Optimieren; mit der Teilnahme erscheint es
+    // Auftrag: wer nur misst, sieht nichts über Steuern und Optimieren; ein neuer Kunde ohne Funktion ist das nicht
     @Test
-    void reineMesskundenSehenKeinenStrompreisUndKeineLastspitze() throws Exception {
-        Kunde k = kunde("Nur messen");
-        root.update("DELETE FROM funktion_teilnahme WHERE tenant_id = ?", k.tenant());
-        takt(k, Instant.now());
+    void nurWerBeimMessenBleibtSiehtKeinenStrompreisUndKeineLastspitze() throws Exception {
+        Kunde neu = kunde("Neu ohne Funktion");
+        Kunde messkunde = kunde("Nur messen");
+        messen(messkunde);
+        takt(neu, Instant.now());
+        takt(messkunde, Instant.now());
 
-        MvcResult messen = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
+        assertThat(arten(neu)).contains(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+        assertThat(bedingungen(neu, "anlage.preis.jetzt")).isNotEmpty();
+        assertThat(arten(messkunde)).contains(Fertigmeldungen.BOX)
+                .doesNotContain(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+        assertThat(bedingungen(messkunde, "anlage.preis.jetzt")).isEmpty();
 
-        assertThat(JSON.readTree(koerper(messen)).path("dinge").findValuesAsText("art"))
-                .contains(Fertigmeldungen.BOX).doesNotContain(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
-        assertThat(bedingungen(k, "anlage.preis.jetzt")).isEmpty();
+        steuern(messkunde);
+        assertThat(arten(messkunde)).contains(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+    }
 
-        steuern(k);
-        MvcResult danach = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
-        assertThat(JSON.readTree(koerper(danach)).path("dinge").findValuesAsText("art"))
-                .contains(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+    private List<String> arten(Kunde k) throws Exception {
+        MvcResult r = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
+        return JSON.readTree(koerper(r)).path("dinge").findValuesAsText("art");
+    }
+
+    private void messen(Kunde k) {
+        root.update("INSERT INTO funktion (tenant_id, standort_id, funktion, zustand, geaendert_von) "
+                + "VALUES (?, ?, 'messen', 'aktiv', 'Test')", k.tenant(), k.standort());
     }
 
     // Kriterium 2: die Grenze des Vorperioden-Vergleichs ist lesbar und änderbar

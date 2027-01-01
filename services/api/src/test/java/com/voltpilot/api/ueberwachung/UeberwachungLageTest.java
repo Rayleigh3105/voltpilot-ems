@@ -88,7 +88,7 @@ class UeberwachungLageTest {
         when(repo.aktive()).thenReturn(List.of(new UeberwachungZeile(REGEL, null, 1, "Regel", wertart, json(bezug),
                 json(bedingung), "warnung", json("[]"), "eigen", "sub", null, null)));
         when(repo.instanz(REGEL, kennung)).thenReturn(new InstanzZeile(zustandDerInstanz, JETZT.minusSeconds(3600),
-                null, null, "aktiv".equals(zustandDerInstanz) ? UUID.randomUUID() : null, null));
+                null, null, "aktiv".equals(zustandDerInstanz) ? UUID.randomUUID() : null, null, null));
     }
 
     private void kommtDurch() {

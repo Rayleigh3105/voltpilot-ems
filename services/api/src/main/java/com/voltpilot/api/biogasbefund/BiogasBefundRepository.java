@@ -3,9 +3,11 @@ package com.voltpilot.api.biogasbefund;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.DoublePredicate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -122,6 +124,37 @@ public class BiogasBefundRepository {
         }
         return l.isEmpty() ? null : l.get(0);
     }
+
+    /**
+     * Seit wann die Messreihe dieses Punkts ununterbrochen zeigt, was {@code gilt}: die älteste Probe vor {@code jetzt},
+     * zwischen der und {@code jetzt} keine andere dagegen spricht und keine Lücke länger als {@code luecke} liegt.
+     * Höchstens {@link #RUECKBLICK_TAGE} Tage zurück; {@code null} = die Reihe belegt es nicht.
+     */
+    public Instant belegtSeit(UUID tenantId, UUID entityId, String pointKey, DoublePredicate gilt, Instant jetzt,
+            Duration luecke) {
+        return jdbc.query("SELECT d.time, coalesce(d.decoded_numeric, d.raw_numeric) FROM device_measurement_sample d "
+                + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ? AND d.time > ? AND d.time <= ? "
+                + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' ORDER BY d.time DESC",
+                rs -> {
+                    Instant seit = null;
+                    Instant danach = jetzt;
+                    while (rs.next()) {
+                        Instant zeit = rs.getTimestamp(1).toInstant();
+                        java.math.BigDecimal wert = rs.getBigDecimal(2);
+                        if (wert == null || !gilt.test(wert.doubleValue())
+                                || Duration.between(zeit, danach).compareTo(luecke) > 0) {
+                            break;
+                        }
+                        seit = zeit;
+                        danach = zeit;
+                    }
+                    return seit;
+                },
+                tenantId, entityId, pointKey, Timestamp.from(jetzt.minus(Duration.ofDays(RUECKBLICK_TAGE))),
+                Timestamp.from(jetzt));
+    }
+
+    private static final int RUECKBLICK_TAGE = 7;
 
     /** Anlagen, deren Anlagensteuerung diesen Punkt des Biogas-Bilds je gesendet hat (Behälter 1, Antrieb 1). */
     public List<UUID> anlagenMitPunkt(String pointKey) {
