@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -157,17 +159,18 @@ class GeraeteStoerungDbTest {
                 + "AND point_key = ?", Boolean.class, w.box(), FEHLER)).isFalse();
     }
 
-    /** Fehler aus dem Review der Netzspannung: Planzeilen beider SunSpec-Kodierungen dürfen die Karte nicht lahmlegen. */
-    @Test
-    void sunSpecWoerterKommenNurAusModellenDieDieBoxAngenommenHat() {
-        Welt w = welt("Woerter SunSpec", "fronius", "sunspec");
+    /** Planzeilen beider SunSpec-Kodierungen dürfen die Karte nicht lahmlegen. */
+    @ParameterizedTest
+    @ValueSource(strings = {"applied", "first_sample"})
+    void sunSpecWoerterKommenNurAusModellenDieDieBoxAngenommenHat(String angenommen) {
+        Welt w = welt("Woerter SunSpec " + angenommen, "fronius", "sunspec");
         als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_103.phvpha", "test"));
         als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_113.phvpha", "test"));
 
         assertThat(abgleichen(w)).as("vor der Antwort der Box ist kein Modell belegt").isEmpty();
 
-        root.update("UPDATE device_measurement_selection SET apply_status = 'applied', applied_at = now() "
-                + "WHERE device_id = ? AND point_key = 'sunspec.model_103.phvpha'", w.box());
+        root.update("UPDATE device_measurement_selection SET apply_status = ?, applied_at = now() "
+                + "WHERE device_id = ? AND point_key = 'sunspec.model_103.phvpha'", angenommen, w.box());
         root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
                 + "apply_reason = 'driver_unavailable' WHERE device_id = ? AND point_key = 'sunspec.model_113.phvpha'",
                 w.box());

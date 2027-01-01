@@ -37,6 +37,8 @@ public class GeraeteStoerungAbgleich {
     private static final Logger log = LoggerFactory.getLogger(GeraeteStoerungAbgleich.class);
     private static final Pattern SUNSPEC_MODELL = Pattern.compile("^sunspec\\.model_(\\d+)\\.");
 
+    private static final Set<String> ANGENOMMEN = Set.of("applied", "first_sample");
+
     /** Eine Komponente an einer eingebauten Box mit ihrer Familie. */
     public record Kandidat(UUID tenantId, UUID siteId, UUID entityId, UUID deviceId, String familie) {}
 
@@ -133,8 +135,9 @@ public class GeraeteStoerungAbgleich {
                 .filter(r -> k.entityId().equals(r.entityId())).toList();
         // Eine Planzeile ist nur ein Wunsch: ein Modell, das das Gerät nicht hat, lehnt die Box ab, und dessen Wörter
         // blieben für immer ungelesen ("Stand unbekannt").
+        // Angenommen heißt beides: den ersten gespeicherten Wert führt der Writer als eigenen Stand weiter.
         Set<String> modelle = imPlan.stream()
-                .filter(r -> r.enabled() && "applied".equals(r.applyStatus()))
+                .filter(r -> r.enabled() && ANGENOMMEN.contains(r.applyStatus()))
                 .map(r -> SUNSPEC_MODELL.matcher(r.pointKey()))
                 .filter(Matcher::find).map(m -> m.group(1)).collect(Collectors.toSet());
         // Wie bei SunSpec: nur Motoren, deren Block die Komponente schon liest (die Anzahl nennt der Kopf des Bilds).

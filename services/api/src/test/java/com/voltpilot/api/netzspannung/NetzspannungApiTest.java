@@ -131,6 +131,27 @@ class NetzspannungApiTest {
     }
 
     @Test
+    void dieKodierungDieDasGeraetNichtHatWirdAbgewaehltSobaldDieAndereAngenommenIst() {
+        Welt w = welt();
+        komponente(w, "producer", "sunspec", "wr1");
+        abgleichen(w);
+        root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
+                + "apply_reason = 'driver_unavailable' WHERE device_id = ?", w.box());
+
+        abgleichen(w);
+        assertThat(auswahl(w)).as("ohne eine angenommene Kodierung bleibt alles stehen").hasSize(6);
+
+        root.update("UPDATE device_measurement_selection SET apply_status = CASE WHEN point_key LIKE '%phvpha' "
+                + "THEN 'first_sample' ELSE 'applied' END, apply_reason = NULL, applied_at = now() "
+                + "WHERE device_id = ? AND point_key LIKE 'sunspec.model_103.%'", w.box());
+        abgleichen(w);
+        abgleichen(w);
+
+        assertThat(auswahl(w)).extracting(z -> z.split(" ")[1]).containsExactly("sunspec.model_103.phvpha",
+                "sunspec.model_103.phvphb", "sunspec.model_103.phvphc");
+    }
+
+    @Test
     void eineBestehendeAnlageWirdOhneSchalterNichtAngefasst() {
         Welt w = welt();
         komponente(w, "battery-hybrid", "hybrid_3p", "wr1");
