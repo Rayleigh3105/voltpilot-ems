@@ -17,6 +17,8 @@ export interface MeldungsTextWert {
   einheit: string | null;
   zustand: string | null;
   satz: string | null;
+  /** Der Satz nennt den Grund: der allgemeine Rat entfällt. Fehlt bei einer älteren API. */
+  ursacheGenannt?: boolean;
 }
 
 /** Die Eingabe des Texts - genau das Feld `text` einer Meldung aus `GET /api/v1/meldungen`. */
@@ -58,8 +60,10 @@ export function ausgeloest(e: MeldungsTextEingabe, jetzt: Date): MeldungsNachric
   if (art) {
     titelKern = vorlage(art.titel, w);
     hinzu(saetze, vorlage(art.lage, w));
-    hinzu(saetze, vorlage(art.ursache, w));
-    hinzu(saetze, vorlage(art.was_tun, w));
+    if (!e.wert?.ursacheGenannt) {
+      hinzu(saetze, vorlage(art.ursache, w));
+      hinzu(saetze, vorlage(art.was_tun, w));
+    }
     push = vorlage(art.push, w);
   } else {
     const eigene = MELDUNG_ALLGEMEIN.eigene;

@@ -333,6 +333,39 @@ class ErinnerungUndZusammenfassungIT {
         }
     }
 
+    /**
+     * Wahl vom 01.01.2027 („alte Ausfälle nur noch im Portal zeigen“): eine dringende Meldung mit dem Vermerk bekommt
+     * weder Erinnerung noch Vertretung und steht in keiner Zusammenfassung.
+     */
+    @Test
+    void wasNurImPortalStehtGehtAuchSpaeterAnNiemanden() {
+        Welt w = welt("Nur im Portal");
+        TenantContext.set(w.tenant());
+        try {
+            UUID regel = regelAnlegen(w, "dringend");
+            app.update("UPDATE ueberwachung SET vertretung = '[{\"person\":\"sub-eva\"}]'::jsonb, "
+                    + "vertretung_nach_s = 900 WHERE id = ?", regel);
+            UUID alarm = alarmAnlegen(w, regel, "dringend", Instant.now().minusSeconds(7200));
+            assertThat(repo.dringendOhneGesehenFuerErinnerung()).extracting(a -> a.id()).contains(alarm);
+            assertThat(repo.dringendFuerVertretung(Instant.now())).extracting(a -> a.id()).contains(alarm);
+            assertThat(repo.fuerZusammenfassung(Instant.now())).extracting(a -> a.id()).contains(alarm);
+
+            app.update("UPDATE alarm SET wert_beim_ausloesen = '{\"nur_portal\":true}'::jsonb WHERE id = ?", alarm);
+
+            assertThat(repo.dringendOhneGesehenFuerErinnerung()).extracting(a -> a.id()).doesNotContain(alarm);
+            assertThat(repo.dringendFuerVertretung(Instant.now())).extracting(a -> a.id()).doesNotContain(alarm);
+            assertThat(repo.fuerZusammenfassung(Instant.now())).extracting(a -> a.id()).doesNotContain(alarm);
+
+            repo.alarmSchliessenSichtVerloren(alarm, Instant.now());
+            assertThat(repo.alarm(alarm)).get().satisfies(a -> {
+                assertThat(a.zustand()).isEqualTo("erledigt");
+                assertThat(a.wiederNormalAm()).isNull();
+            });
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
     private static DataSource ds(String user, String password) {
         PGSimpleDataSource ds = new PGSimpleDataSource();
         ds.setUrl(POSTGRES.getJdbcUrl());

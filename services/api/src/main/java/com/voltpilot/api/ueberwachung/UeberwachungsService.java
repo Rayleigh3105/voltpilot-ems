@@ -406,6 +406,11 @@ public class UeberwachungsService {
      * (Kunden-Alarmierung P4) liest ihn. */
     public static final String VERSAND_HEUTE_SCHON = "heute schon gemeldet - kein Versand";
 
+    /** Der Verlauf-Eintrag eines Ausfalls, der beim Erkennen schon alt war; der Zustellstand liest ihn. */
+    public static final String VERSAND_NUR_PORTAL = "nur im Portal: Ausfall beim Erkennen schon über einen Tag alt";
+
+    private static final java.time.Duration ALTER_AUSFALL = java.time.Duration.ofDays(1);
+
     private static final String WERTART_PREIS_JETZT = "anlage.preis.jetzt";
 
     /** KA-4 B: „Strom gerade günstig“ geht höchstens einmal am Tag je Anlage als Push hinaus. */
@@ -631,6 +636,16 @@ public class UeberwachungsService {
                 erfuellung = new BedingungsPruefung.Erfuellung(false, true);
             }
         }
+        boolean sichtVerloren = false;
+        if (leser == ladepunktLeser && instanz.offenerAlarm() != null && !erfuellung.nochAktiv()
+                && LadepunktWerteLeser.FELD_WALLBOX_MELDET_SICH_NICHT.equals(eintrag.leser().feld())) {
+            // Weder „unbekannt“ noch eine andere, erreichbare Wallbox sagt, dass die ausgefallene wieder da ist.
+            LadepunktWerteLeser.Rueckkehr rueckkehr = rueckkehr(instanz.offenerAlarm(), anlageId);
+            if (rueckkehr == LadepunktWerteLeser.Rueckkehr.OFFEN) {
+                erfuellung = new BedingungsPruefung.Erfuellung(false, true);
+            }
+            sichtVerloren = rueckkehr == LadepunktWerteLeser.Rueckkehr.ENTFERNT;
+        }
         long dauerS = bedingung.path("dauer_s").asLong(0);
         long erholenS = bedingung.path("erholen_s").asLong(300);
 
@@ -657,7 +672,7 @@ public class UeberwachungsService {
                     return Ergebnis.NICHTS;
                 }
                 if (jetzt.getEpochSecond() - instanz.seit().getEpochSecond() >= dauerS) {
-                    UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, jetzt, lesung);
+                    UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, instanz.seit(), jetzt, lesung);
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "aktiv", jetzt, letzterWertJson,
                             lesung.messzeit(), alarmId, jetzt);
                     return new Ergebnis(true, false);
@@ -680,7 +695,13 @@ public class UeberwachungsService {
                     return Ergebnis.NICHTS;
                 }
                 if (jetzt.getEpochSecond() - instanz.seit().getEpochSecond() >= erholenS) {
-                    wiederNormal(regel, instanz.offenerAlarm(), bezug, anlageId, auswahl, jetzt, lesung);
+                    if (sichtVerloren) {
+                        repo.alarmSchliessenSichtVerloren(instanz.offenerAlarm(), jetzt);
+                        repo.alarmVerlauf(instanz.offenerAlarm(), "erledigt", "system", "erledigt (Wallbox entfernt)",
+                                null);
+                    } else {
+                        wiederNormal(regel, instanz.offenerAlarm(), bezug, anlageId, auswahl, jetzt, lesung);
+                    }
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "normal", null, letzterWertJson,
                             lesung.messzeit(), null, jetzt);
                     return new Ergebnis(false, true);
@@ -691,6 +712,17 @@ public class UeberwachungsService {
                 return Ergebnis.NICHTS;
             }
         }
+    }
+
+    private LadepunktWerteLeser.Rueckkehr rueckkehr(UUID alarmId, UUID anlageId) {
+        UeberwachungRepository.TextAngaben angaben = repo.textAngaben(List.of(alarmId)).get(alarmId);
+        JsonNode wert = angaben == null ? null : angaben.wert();
+        List<String> kennungen = new java.util.ArrayList<>();
+        if (wert != null) {
+            wert.path("wallboxen").forEach(k -> kennungen.add(k.asText()));
+        }
+        return ladepunktLeser.rueckkehr(anlageId, kennungen,
+                repo.alarm(alarmId).map(AlarmZeile::ausgeloestAm).orElseThrow());
     }
 
     /** {@code {"zustand":"..."}} (Scheibe 1) oder {@code {"wert":<Zahl>,"einheit":"..."}} (Scheibe 2). */
@@ -708,7 +740,7 @@ public class UeberwachungsService {
     // --------------------------------------------------------------------- Ausgelöst / wieder normal (§6.8)
 
     private UUID ausloesen(UeberwachungZeile regel, WerteLeser.Bezug bezug, UUID anlageId, boolean auswahl,
-            Instant jetzt, WerteLeser.Lesung lesung) {
+            Instant erkanntAm, Instant jetzt, WerteLeser.Lesung lesung) {
         String wertJson = wertJson(lesung);
         boolean probelauf = regel.imProbelauf(jetzt);
         // Abhängige Meldungen schweigen (§6.4 Nr. 7): meldet sich die Box/Datenquelle dieser Anlage
@@ -717,13 +749,20 @@ public class UeberwachungsService {
         // Kennzahl, Energieziel) gibt es diese Abhängigkeit nicht.
         UUID unterdrueckDurch = anlageId == null || GATENDE_WERTARTEN.contains(regel.wertart()) ? null
                 : repo.aktiverAlarmAufAnlage(anlageId, GATENDE_WERTARTEN).orElse(null);
+        // Der jüngste Ausfall entscheidet: eine längst tote Wallbox darf den frischen Ausfall nicht stumm schalten.
+        boolean nurPortal = lesung.ausfall() != null
+                && lesung.ausfall().juengster().plus(ALTER_AUSFALL).isBefore(erkanntAm);
+        com.fasterxml.jackson.databind.node.ObjectNode beimAusloesen = alarmWert(lesung);
+        if (nurPortal) {
+            beimAusloesen.put("nur_portal", true);
+        }
         UUID alarmId = repo.alarmErzeugen(regel, bezug.kennung(), regel.standortId() != null
-                ? regel.standortId() : repo.standortHeute(anlageId), jetzt, alarmWertJson(lesung), probelauf,
-                unterdrueckDurch);
+                ? regel.standortId() : repo.standortHeute(anlageId), jetzt,
+                beimAusloesen == null ? null : beimAusloesen.toString(), probelauf, unterdrueckDurch);
         // Kunden-Alarmierung P1: EIN Text für Mail, Push und Portal (MeldungsText, Vorlagen im Katalog).
         MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(regel.wertart(), regel.herkunft(), regel.name(),
                 regel.schwere(), bezug.art(), ortName(bezug, anlageId), regel.bedingung(), textWert(lesung),
-                MeldungsText.beginn(jetzt, regel.bedingung()), null);
+                lesung.ausfall() != null ? lesung.ausfall().seit() : MeldungsText.beginn(jetzt, regel.bedingung()), null);
         MeldungsText.Nachricht nachricht = katalog.meldungsText().ausgeloest(eingabe, jetzt);
         repo.alarmVerlauf(alarmId, "ausgeloest", null, nachricht.titel()
                 + (probelauf ? " (Probelauf - hätte gemeldet)" : ""), wertJson);
@@ -737,6 +776,10 @@ public class UeberwachungsService {
         // Versand - "was sie gemeldet hätte", nicht was sie wirklich gemeldet hat.
         if (probelauf) {
             repo.alarmVerlauf(alarmId, "versand", null, "Probelauf - kein Versand", null);
+            return alarmId;
+        }
+        if (nurPortal) {
+            repo.alarmVerlauf(alarmId, "versand", null, VERSAND_NUR_PORTAL, null);
             return alarmId;
         }
         boolean hinweis = "hinweis".equals(regel.schwere());
@@ -771,12 +814,14 @@ public class UeberwachungsService {
         Optional<AlarmZeile> zeile = repo.alarm(alarmId);
         boolean probelauf = zeile.map(AlarmZeile::probelauf).orElse(false);
         boolean unterdrueckt = zeile.map(AlarmZeile::unterdrueckDurch).isPresent();
-        if (!probelauf && !unterdrueckt && !"hinweis".equals(regel.schwere()) && zeile.isPresent()) {
+        UeberwachungRepository.TextAngaben angaben = repo.textAngaben(List.of(alarmId)).get(alarmId);
+        boolean nurPortal = angaben != null && angaben.wert() != null && angaben.wert().path("nur_portal").asBoolean();
+        if (!probelauf && !unterdrueckt && !nurPortal && !"hinweis".equals(regel.schwere()) && zeile.isPresent()) {
             AlarmZeile alarm = zeile.get();
             MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(regel.wertart(), regel.herkunft(), regel.name(),
                     regel.schwere(), bezug.art(), ortName(bezug, anlageId), regel.bedingung(),
-                    textWert(repo.textAngaben(List.of(alarmId)).get(alarmId)),
-                    MeldungsText.beginn(alarm.ausgeloestAm(), regel.bedingung()),
+                    textWert(angaben),
+                    beginn(angaben, alarm.ausgeloestAm(), regel.bedingung()),
                     MeldungsText.ende(jetzt, regel.bedingung()));
             MeldungsText.Nachricht nachricht = katalog.meldungsText().entwarnung(eingabe, jetzt);
             versenden(regel, alarmId, "wieder_normal", nachricht, alarm.kennzeichen(), auswahl, jetzt);
@@ -822,7 +867,8 @@ public class UeberwachungsService {
             return MeldungsText.Wert.UNBEKANNT;
         }
         return new MeldungsText.Wert(lesung.zustandswort() == null ? lesung.zahlenwert() : null, lesung.einheit(),
-                lesung.zustandswort(), lesung.text());
+                lesung.zustandswort(), lesung.text(),
+                lesung.ausfall() != null && lesung.ausfall().ursacheGenannt());
     }
 
     /** Der Wert beim Auslösen aus {@code alarm.wert_beim_ausloesen} - dieselbe Form, die das Portal bekommt. */
@@ -834,7 +880,14 @@ public class UeberwachungsService {
         return new MeldungsText.Wert(w.hasNonNull("wert") ? w.path("wert").asDouble() : null,
                 w.hasNonNull("einheit") ? w.path("einheit").asText() : null,
                 w.hasNonNull("zustand") ? w.path("zustand").asText() : null,
-                w.hasNonNull("satz") ? w.path("satz").asText() : null);
+                w.hasNonNull("satz") ? w.path("satz").asText() : null, w.path("ursache_genannt").asBoolean());
+    }
+
+    /** Der beim Auslösen bekannte Beginn, sonst Auslösezeit minus Wartezeit. */
+    private static Instant beginn(UeberwachungRepository.TextAngaben angaben, Instant ausgeloestAm, JsonNode bedingung) {
+        JsonNode wert = angaben == null ? null : angaben.wert();
+        return wert != null && wert.hasNonNull("seit") ? Instant.parse(wert.path("seit").asText())
+                : MeldungsText.beginn(ausgeloestAm, bedingung);
     }
 
     /**
@@ -862,7 +915,7 @@ public class UeberwachungsService {
         return new MeldungsText.Eingabe(alarm.wertart(), angaben == null ? null : angaben.herkunft(),
                 angaben == null ? null : angaben.regelName(), alarm.schwere(), bezug == null ? null : bezug.art(),
                 bezug == null ? null : ort.apply(bezug), bedingung, textWert(angaben),
-                MeldungsText.beginn(alarm.ausgeloestAm(), bedingung), ende);
+                beginn(angaben, alarm.ausgeloestAm(), bedingung), ende);
     }
 
     /** Wie {@link #textEingabe(AlarmZeile, UeberwachungRepository.TextAngaben)}, die Angaben selbst gelesen. */
@@ -889,7 +942,7 @@ public class UeberwachungsService {
     }
 
     /** Kunden-Alarmierung P1: der Wert beim Auslösen MIT dem Satz des Lesers - Mail und Portal lesen denselben. */
-    private static String alarmWertJson(WerteLeser.Lesung lesung) {
+    private static com.fasterxml.jackson.databind.node.ObjectNode alarmWert(WerteLeser.Lesung lesung) {
         if (!lesung.bekannt()) {
             return null;
         }
@@ -903,7 +956,12 @@ public class UeberwachungsService {
         if (lesung.text() != null) {
             n.put("satz", lesung.text());
         }
-        return n.toString();
+        if (lesung.ausfall() != null) {
+            n.put("seit", lesung.ausfall().seit().toString());
+            n.put("ursache_genannt", lesung.ausfall().ursacheGenannt());
+            lesung.ausfall().kennungen().forEach(n.putArray("wallboxen")::add);
+        }
+        return n;
     }
 
     // --------------------------------------------------------------------- Empfänger auflösen (§6.6)

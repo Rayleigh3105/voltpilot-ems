@@ -10,7 +10,8 @@ import java.util.List;
  *
  * <p>{@code still} nennt einen Grund, aus dem die Meldung GAR NICHT hinausging (für niemanden): {@code probelauf},
  * {@code abhaengig} (sie steht unter der Meldung ihrer Box, {@code stillDurch} ist deren Kennzeichen) oder
- * {@code heute_schon} (ein Hinweis, der heute schon einmal gemeldet wurde, KA-4 B). Sonst {@code null}.
+ * {@code heute_schon} (ein Hinweis, der heute schon einmal gemeldet wurde, KA-4 B) oder {@code alter_ausfall} (der
+ * Ausfall war beim Erkennen schon über einen Tag alt: nur im Portal). Sonst {@code null}.
  *
  * <p>{@code wege} sind die Zeilen des Protokolls für diese Person: je Weg ({@code email}, {@code webpush},
  * {@code webhook}, {@code telegram}) und Anlass ({@code ausgeloest}, {@code wieder_normal}, {@code erinnerung}) der

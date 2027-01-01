@@ -646,6 +646,14 @@ public class UeberwachungRepository {
                 """, ts(jetzt), alarmId);
     }
 
+    /** Das Beobachtete ist weg: wie beim Löschen der Regel kein {@code wieder_normal_am}, nichts ist zurückgekehrt. */
+    public void alarmSchliessenSichtVerloren(UUID alarmId, Instant jetzt) {
+        jdbc.update("""
+                UPDATE alarm SET zustand = 'erledigt', erledigt_am = ?, erledigt_durch = 'sicht_verloren'
+                 WHERE id = ? AND zustand <> 'erledigt'
+                """, ts(jetzt), alarmId);
+    }
+
     public void alarmWiederNormal(UUID alarmId, Instant jetzt, boolean erledigen) {
         if (erledigen) {
             jdbc.update("""
@@ -715,13 +723,21 @@ public class UeberwachungRepository {
 
     /** Welche dieser Meldungen hielt KA-4 B „höchstens einmal am Tag“ still (Verlauf-Eintrag beim Auslösen)? */
     public java.util.Set<UUID> heuteSchonGemeldet(List<UUID> ids) {
+        return mitVersandVermerk(ids, UeberwachungsService.VERSAND_HEUTE_SCHON);
+    }
+
+    /** Welche dieser Meldungen ging wegen eines schon alten Ausfalls nicht hinaus? */
+    public java.util.Set<UUID> nurImPortal(List<UUID> ids) {
+        return mitVersandVermerk(ids, UeberwachungsService.VERSAND_NUR_PORTAL);
+    }
+
+    private java.util.Set<UUID> mitVersandVermerk(List<UUID> ids, String vermerk) {
         if (ids.isEmpty()) {
             return java.util.Set.of();
         }
         return new java.util.HashSet<>(jdbc.query("SELECT DISTINCT alarm_id FROM alarm_verlauf WHERE art = 'versand' "
                 + "AND text = ? AND alarm_id = ANY (?::uuid[])", (rs, n) -> rs.getObject(1, UUID.class),
-                UeberwachungsService.VERSAND_HEUTE_SCHON, (Object) ids.stream().map(UUID::toString)
-                        .toArray(String[]::new)));
+                vermerk, (Object) ids.stream().map(UUID::toString).toArray(String[]::new)));
     }
 
     /** Jetzt = nicht erledigt; Verlauf = erledigt - höchstens {@code limit}, jüngste zuerst. */
@@ -744,6 +760,9 @@ public class UeberwachungRepository {
         return Boolean.TRUE.equals(b);
     }
 
+    /** Was beim Auslösen nur ins Portal ging, geht auch später in keiner Nachricht hinaus. */
+    private static final String NICHT_NUR_PORTAL = "(wert_beim_ausloesen->>'nur_portal') IS DISTINCT FROM 'true'";
+
     /**
      * Dringende, nicht gesehene Alarme mit noch offenen Erinnerungen (Alerting Scheibe 3, §6.5):
      * nach 1 Stunde, danach alle 4 Stunden, höchstens dreimal; endet bei "Gesehen" ODER "Erledigt"
@@ -754,7 +773,7 @@ public class UeberwachungRepository {
         // die unter der Meldung ihrer Box steht, wurde nie gesendet und wird darum auch nicht erinnert.
         return jdbc.query("SELECT " + ALARM_SPALTEN + " FROM alarm WHERE zustand = 'aktiv' "
                 + "AND schwere = 'dringend' AND gesehen_von IS NULL AND erinnerungen_gesendet < 3 "
-                + "AND NOT probelauf AND unterdrueckt_durch IS NULL",
+                + "AND NOT probelauf AND unterdrueckt_durch IS NULL AND " + NICHT_NUR_PORTAL,
                 UeberwachungRepository::alarmZeile);
     }
 
@@ -810,7 +829,7 @@ public class UeberwachungRepository {
     public List<AlarmZeile> dringendFuerVertretung(Instant jetzt) {
         return jdbc.query("SELECT " + ALARM_SPALTEN + " FROM alarm WHERE zustand = 'aktiv' "
                 + "AND schwere = 'dringend' AND gesehen_von IS NULL AND vertretung_am IS NULL "
-                + "AND NOT probelauf AND unterdrueckt_durch IS NULL AND EXISTS ("
+                + "AND NOT probelauf AND unterdrueckt_durch IS NULL AND " + NICHT_NUR_PORTAL + " AND EXISTS ("
                 + "SELECT 1 FROM ueberwachung u WHERE u.id = alarm.ueberwachung_id AND u.geloescht_am IS NULL "
                 + "AND u.vertretung IS NOT NULL AND jsonb_array_length(u.vertretung) > 0 "
                 + "AND alarm.ausgeloest_am + u.vertretung_nach_s * interval '1 second' <= ?)",
@@ -839,7 +858,8 @@ public class UeberwachungRepository {
      */
     public List<AlarmZeile> fuerZusammenfassung(Instant tagBeginn) {
         return jdbc.query("SELECT " + ALARM_SPALTEN + " FROM alarm "
-                + "WHERE zustand <> 'erledigt' OR (schwere = 'hinweis' AND ausgeloest_am >= ?) "
+                + "WHERE (zustand <> 'erledigt' OR (schwere = 'hinweis' AND ausgeloest_am >= ?)) AND "
+                + NICHT_NUR_PORTAL + " "
                 + "ORDER BY ausgeloest_am DESC", UeberwachungRepository::alarmZeile, ts(tagBeginn));
     }
 

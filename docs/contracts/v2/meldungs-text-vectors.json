@@ -746,6 +746,60 @@
       }
     },
     {
+      "name": "Wallbox meldet sich nicht, Ursache genannt: Beginn ist der letzte Kontakt, kein allgemeiner Rat",
+      "jetzt": "2026-12-31T15:20:05Z",
+      "jetzt_entwarnung": "2027-01-01T08:00:00Z",
+      "kennzeichen": "AL-2026-000004",
+      "eingabe": {
+        "wertart": "ladepunkt.wallbox_meldet_sich_nicht",
+        "herkunft": "ab_werk",
+        "regelName": "Wallbox meldet sich nicht",
+        "schwere": "warnung",
+        "bezugArt": "anlage",
+        "ort": "Hof Lindenberg",
+        "bedingung": {
+          "art": "zustand",
+          "ziel": [
+            "nicht_erreichbar"
+          ],
+          "dauer_s": 900,
+          "erholen_s": 300
+        },
+        "wert": {
+          "zahl": null,
+          "einheit": null,
+          "zustand": "nicht_erreichbar",
+          "satz": "Die Wallbox kennt die neue Box noch nicht. Tragen Sie in der Wallbox die Adresse der neuen Box ein.",
+          "ursacheGenannt": true
+        },
+        "beginn": "2026-12-02T14:01:00Z",
+        "ende": "2027-01-01T07:55:00Z"
+      },
+      "erwartet": {
+        "ausgeloest": {
+          "titel": "Hof Lindenberg: Wallbox meldet sich nicht",
+          "saetze": [
+            "Seit 2.12., 15:01 Uhr: Die Wallbox kennt die neue Box noch nicht. Tragen Sie in der Wallbox die Adresse der neuen Box ein."
+          ],
+          "betreff": "Hof Lindenberg: Wallbox meldet sich nicht",
+          "pushTitel": "Hof Lindenberg · Wallbox meldet sich nicht",
+          "pushText": "Seit 2.12., 15:01 Uhr keine Verbindung zur Wallbox. Tippen für Einzelheiten."
+        },
+        "mail": "Seit 2.12., 15:01 Uhr: Die Wallbox kennt die neue Box noch nicht. Tragen Sie in der Wallbox die Adresse der neuen Box ein.\n\nAnsehen: https://portal.voltpilot.example/#/meldungen?meldung=AL-2026-000004\nLeiser stellen oder abmelden: https://portal.voltpilot.example/#/meldungen?reiter=einstellen\n\nMeldung AL-2026-000004\n",
+        "entwarnung": {
+          "titel": "Hof Lindenberg: Wallbox meldet sich wieder",
+          "saetze": [
+            "Seit 8:55 Uhr ist die Wallbox wieder erreichbar.",
+            "Die Unterbrechung dauerte 29 Tage und 17 Stunden."
+          ],
+          "betreff": "Hof Lindenberg: Wallbox meldet sich wieder",
+          "pushTitel": "Hof Lindenberg · Wallbox meldet sich wieder",
+          "pushText": "Seit 8:55 Uhr ist die Wallbox wieder erreichbar."
+        },
+        "entwarnung_mail": "Seit 8:55 Uhr ist die Wallbox wieder erreichbar.\nDie Unterbrechung dauerte 29 Tage und 17 Stunden.\n\nAnsehen: https://portal.voltpilot.example/#/meldungen?meldung=AL-2026-000004\nLeiser stellen oder abmelden: https://portal.voltpilot.example/#/meldungen?reiter=einstellen\n\nMeldung AL-2026-000004\n"
+      }
+    },
+    {
       "name": "Wallbox meldet sich nicht, seit gestern",
       "jetzt": "2026-11-13T07:00:00Z",
       "jetzt_entwarnung": "2026-11-13T07:30:00Z",

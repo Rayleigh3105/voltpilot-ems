@@ -111,6 +111,7 @@ public class MeldungenController {
         List<AlarmZeile> alarme = repo.alarme(kennungen);
         List<UUID> sichtbar = alarme.stream().map(AlarmZeile::id).toList();
         var heuteSchon = repo.heuteSchonGemeldet(sichtbar);
+        var nurImPortal = repo.nurImPortal(sichtbar);
         var zeilen = versand.zustellungen(sub, sichtbar).stream()
                 .collect(java.util.stream.Collectors.groupingBy(VersandRepository.Zustellung::alarmId));
         java.util.Map<UUID, String> elternKennzeichen = new java.util.HashMap<>();
@@ -123,6 +124,7 @@ public class MeldungenController {
         var belege = belegeJeMeldung(sub, sichtbar);
         List<ZustellstandDto> stand = alarme.stream().map(a -> {
             String still = a.probelauf() ? "probelauf" : a.unterdrueckDurch() != null ? "abhaengig"
+                    : nurImPortal.contains(a.id()) ? "alter_ausfall"
                     : heuteSchon.contains(a.id()) ? "heute_schon" : null;
             List<ZustellstandDto.Weg> wege = zeilen.getOrDefault(a.id(), List.of()).stream()
                     .map(z -> new ZustellstandDto.Weg(z.weg(), z.anlass(), z.zustand(), z.grund(), z.am(),

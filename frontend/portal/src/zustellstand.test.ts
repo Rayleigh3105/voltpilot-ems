@@ -73,6 +73,10 @@ describe('Zustellstand an der Meldung (Kunden-Alarmierung P4)', () => {
       'Nicht einzeln gesendet: gehört zu AL-2026-000002',
     );
     expect(zustellSatz(stand([], 'heute_schon'), JETZT, false)?.text).toBe('Nicht gesendet: heute schon gemeldet');
+    // Wahl vom 01.01.2027: ein beim Erkennen über einen Tag alter Ausfall steht nur im Portal.
+    expect(zustellSatz(stand([], 'alter_ausfall'), JETZT, false)?.text).toBe(
+      'Nicht gesendet: Ausfall war beim Erkennen schon über einen Tag alt',
+    );
   });
 
   it('ohne eigene Zeile: nicht an Sie; ohne Stand: nichts', () => {

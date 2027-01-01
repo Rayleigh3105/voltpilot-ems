@@ -46,7 +46,8 @@ class MeldungsTextVektorTest {
         JsonNode w = e.path("wert");
         MeldungsText.Wert wert = w.isNull() || w.isMissingNode() ? null
                 : new MeldungsText.Wert(w.hasNonNull("zahl") ? w.path("zahl").asDouble() : null, text(w, "einheit"),
-                        text(w, "zustand"), text(w, "satz"));
+                        text(w, "zustand"), text(w, "satz"),
+                        w.path("ursacheGenannt").asBoolean());
         return new MeldungsText.Eingabe(e.path("wertart").asText(), text(e, "herkunft"), text(e, "regelName"),
                 text(e, "schwere"), text(e, "bezugArt"), text(e, "ort"),
                 e.path("bedingung").isNull() ? null : e.path("bedingung"), wert, zeit(e, "beginn"), zeit(e, "ende"));

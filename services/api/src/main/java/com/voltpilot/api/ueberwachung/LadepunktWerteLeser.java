@@ -116,14 +116,18 @@ public class LadepunktWerteLeser implements WerteLeser {
     private Lesung wallboxMeldetSichNicht(UUID anlageId, Instant jetzt) {
         List<SiteChargingDto.ChargePointDto> punkte = chargers.forSite(anlageId).chargers();
         SiteChargingDto.ChargePointDto schlechtester = null;
-        int ausgefallen = 0;
+        Instant juengster = null;
+        List<String> ausgefallen = new java.util.ArrayList<>();
         for (SiteChargingDto.ChargePointDto p : punkte) {
             if (p.lastContactAt() == null) {
                 continue; // nirgends je gesehen: unbekannt, nicht „nicht erreichbar“
             }
             if (jetzt.getEpochSecond() - p.lastContactAt().getEpochSecond()
                     > com.voltpilot.api.uems.ZustandAbleitung.TOLERANZ_MINDESTENS_S) {
-                ausgefallen++;
+                ausgefallen.add(p.chargePointId());
+                if (juengster == null || p.lastContactAt().isAfter(juengster)) {
+                    juengster = p.lastContactAt();
+                }
             }
             if (schlechtester == null || p.lastContactAt().isBefore(schlechtester.lastContactAt())) {
                 schlechtester = p;
@@ -132,11 +136,38 @@ public class LadepunktWerteLeser implements WerteLeser {
         if (schlechtester == null) {
             return Lesung.unbekannt();
         }
-        if (ausgefallen == 0) {
+        if (ausgefallen.isEmpty()) {
             return Lesung.zustand(ERREICHBAR, schlechtester.lastContactAt());
         }
-        return Lesung.zustand(NICHT_ERREICHBAR, schlechtester.lastContactAt(),
-                satz(schlechtester, anklopfend(schlechtester), ausgefallen - 1, lanWechsel(schlechtester)));
+        String anklopfend = anklopfend(schlechtester);
+        DeviceChargerStatusRepository.LanWechsel lan = lanWechsel(schlechtester);
+        return Lesung.ausfall(NICHT_ERREICHBAR,
+                satz(schlechtester, punkte.size() == 1, anklopfend, ausgefallen.size() - 1, lan),
+                new Ausfall(schlechtester.lastContactAt(), juengster, List.copyOf(ausgefallen),
+                        anklopfend != null || schlechtester.boxSwapAt() != null || lan != null));
+    }
+
+    /** Was aus den Wallboxen einer offenen Meldung geworden ist. */
+    enum Rueckkehr { GEMELDET, ENTFERNT, OFFEN }
+
+    /**
+     * Nur eine Meldung der Wallbox nach dem Auslösen ist eine Rückkehr. Ohne Zeile an irgendeiner Box ist sie entfernt;
+     * steht sie nur noch an einer ausgebauten Box, ist nichts entschieden. Eine Meldung ohne gespeicherte Kennungen
+     * zählt jede Wallbox der Anlage.
+     */
+    Rueckkehr rueckkehr(UUID anlageId, List<String> kennungen, Instant ausgeloestAm) {
+        java.util.Set<String> vorhanden = new java.util.HashSet<>(chargers.chargePointIdsOfSite(anlageId));
+        for (SiteChargingDto.ChargePointDto p : chargers.forSite(anlageId).chargers()) {
+            boolean gemeint = kennungen.isEmpty() || kennungen.contains(p.chargePointId())
+                    || p.formerIds().stream().anyMatch(kennungen::contains);
+            if (gemeint && p.lastContactAt() != null && p.lastContactAt().isAfter(ausgeloestAm)) {
+                return Rueckkehr.GEMELDET;
+            }
+            vorhanden.addAll(p.formerIds());
+        }
+        boolean entfernt = kennungen.isEmpty() ? vorhanden.isEmpty()
+                : kennungen.stream().noneMatch(vorhanden::contains);
+        return entfernt ? Rueckkehr.ENTFERNT : Rueckkehr.OFFEN;
     }
 
     /** Die Kennung, die an der Box dieser Wallbox gerade anklopft (die zuletzt gesehene); sonst null. */
@@ -152,15 +183,6 @@ public class LadepunktWerteLeser implements WerteLeser {
     }
 
     /**
-     * Der Satz der Meldung: die Wallbox beim Namen und die Ursache in der Reihenfolge des Konzepts - eine andere
-     * Kennung klopft an („Ja, übernehmen“), sonst ein Boxtausch nach dem letzten Kontakt (neue Adresse eintragen),
-     * sonst Strom und Netzwerk.
-     */
-    static String satz(SiteChargingDto.ChargePointDto p, String anklopfend, int weitere) {
-        return satz(p, anklopfend, weitere, null);
-    }
-
-    /**
      * Der Wechsel der Box-Adresse nach dem letzten Kontakt der Wallbox, sonst null: dann zeigt die Wallbox noch auf
      * die alte Adresse.
      */
@@ -171,18 +193,22 @@ public class LadepunktWerteLeser implements WerteLeser {
         return chargers.lanWechsel(p.deviceId()).filter(w -> w.am().isAfter(p.lastContactAt())).orElse(null);
     }
 
-    static String satz(SiteChargingDto.ChargePointDto p, String anklopfend, int weitere,
+    /**
+     * Der Satz der Meldung: die Wallbox beim Namen und die Ursache in der Reihenfolge des Konzepts - eine andere
+     * Kennung klopft an („Ja, übernehmen“), sonst ein Boxtausch nach dem letzten Kontakt (neue Adresse eintragen),
+     * sonst Strom und Netzwerk.
+     */
+    static String satz(SiteChargingDto.ChargePointDto p, boolean einzige, String anklopfend, int weitere,
             DeviceChargerStatusRepository.LanWechsel lan) {
         ZoneId zone = HistoryRange.ZONE;
-        String name = p.label() != null && !p.label().isBlank() ? p.label() : "Wallbox " + p.chargePointId();
+        String name = p.label() != null && !p.label().isBlank() ? p.label()
+                : einzige ? "Die Wallbox" : "Wallbox " + p.chargePointId();
         String satz;
         if (anklopfend != null) {
             satz = name + " meldet sich nicht unter ihrer Kennung, aber eine Wallbox klopft mit der Kennung "
                     + anklopfend + " an. Ist das diese Wallbox, übernehmen Sie die Kennung bei der Wallbox.";
         } else if (p.boxSwapAt() != null) {
-            satz = name + " kennt die neue Box noch nicht: Sie hat sich zuletzt bei der alten Box gemeldet, die am "
-                    + TAG.format(p.boxSwapAt().atZone(zone)) + " getauscht wurde. Tragen Sie in der Wallbox "
-                    + "die Adresse der neuen Box ein.";
+            satz = name + " kennt die neue Box noch nicht. Tragen Sie in der Wallbox die Adresse der neuen Box ein.";
         } else if (lan != null) {
             satz = name + " kennt die neue Adresse Ihrer Box nicht: Die Box hat am "
                     + TAG.format(lan.am().atZone(zone)) + " die Adresse im Heimnetz von " + ohnePort(lan.vorher())

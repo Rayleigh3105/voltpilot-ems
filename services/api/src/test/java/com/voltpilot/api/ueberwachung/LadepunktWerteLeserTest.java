@@ -232,10 +232,10 @@ class LadepunktWerteLeserTest {
         var wechsel = new com.voltpilot.api.repo.DeviceChargerStatusRepository.LanWechsel(
                 "192.168.178.20:8484", "192.168.178.77:8484", Instant.parse("2026-07-15T09:00:00Z"));
 
-        assertThat(LadepunktWerteLeser.satz(wallbox, null, 0, wechsel)).isEqualTo(
+        assertThat(LadepunktWerteLeser.satz(wallbox, false, null, 0, wechsel)).isEqualTo(
                 "Garage links kennt die neue Adresse Ihrer Box nicht: Die Box hat am 15.07.2026 die Adresse im Heimnetz "
                         + "von 192.168.178.20 auf 192.168.178.77 gewechselt. Tragen Sie in der Wallbox die neue Adresse ein.");
-        assertThat(LadepunktWerteLeser.satz(wallbox, null, 0, null)).as("ohne Wechsel der alte Satz")
+        assertThat(LadepunktWerteLeser.satz(wallbox, false, null, 0, null)).as("ohne Wechsel der alte Satz")
                 .startsWith("Garage links hat sich zuletzt am 15.07.2026 um 10:00 Uhr gemeldet.");
     }
 }

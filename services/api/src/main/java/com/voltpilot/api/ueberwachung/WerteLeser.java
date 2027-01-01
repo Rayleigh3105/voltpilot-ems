@@ -1,6 +1,7 @@
 package com.voltpilot.api.ueberwachung;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -68,24 +69,35 @@ public interface WerteLeser {
      * und der Zustand-Leser für {@code datenquelle_status} (der Satz nennt das Gerät, GE-6).
      */
     record Lesung(boolean bekannt, String zustandswort, Double zahlenwert, String einheit, Instant messzeit,
-            String text) {
+            String text, Ausfall ausfall) {
         public static Lesung unbekannt() {
-            return new Lesung(false, null, null, null, null, null);
+            return new Lesung(false, null, null, null, null, null, null);
         }
 
         public static Lesung zustand(String wort, Instant messzeit) {
-            return new Lesung(true, wort, null, null, messzeit, null);
+            return new Lesung(true, wort, null, null, messzeit, null, null);
         }
 
         /** Ein Zustand mit seinem Satz in Kundensprache (UEMS EZ-11). */
         public static Lesung zustand(String wort, Instant messzeit, String text) {
-            return new Lesung(true, wort, null, null, messzeit, text);
+            return new Lesung(true, wort, null, null, messzeit, text, null);
+        }
+
+        /** Ein Ausfall, dessen Beginn feststeht: die Meldung nennt ihn statt Auslösezeit minus Wartezeit. */
+        public static Lesung ausfall(String wort, String text, Ausfall ausfall) {
+            return new Lesung(true, wort, null, null, ausfall.seit(), text, ausfall);
         }
 
         public static Lesung zahl(double wert, String einheit, Instant messzeit) {
-            return new Lesung(true, null, wert, einheit, messzeit, null);
+            return new Lesung(true, null, wert, einheit, messzeit, null, null);
         }
     }
+
+    /**
+     * {@code seit}/{@code juengster}: ältester und neuester letzter Kontakt der ausgefallenen Geräte ({@code kennungen});
+     * {@code ursacheGenannt}: der Satz nennt den Grund, dann entfällt der allgemeine Rat.
+     */
+    record Ausfall(Instant seit, Instant juengster, List<String> kennungen, boolean ursacheGenannt) {}
 
     /** Liest den aktuellen Zustand eines Bezugs für diesen Katalog-Eintrag. */
     Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt);

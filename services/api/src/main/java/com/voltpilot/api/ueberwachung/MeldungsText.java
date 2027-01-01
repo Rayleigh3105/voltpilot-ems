@@ -31,8 +31,12 @@ public final class MeldungsText {
     private static final String MINUS = "−";
 
     /** Der Wert beim Auslösen: Zahl mit Einheit ODER Zustand, dazu optional der Satz des Lesers. */
-    public record Wert(Double zahl, String einheit, String zustand, String satz) {
+    public record Wert(Double zahl, String einheit, String zustand, String satz, boolean ursacheGenannt) {
         public static final Wert UNBEKANNT = new Wert(null, null, null, null);
+
+        public Wert(Double zahl, String einheit, String zustand, String satz) {
+            this(zahl, einheit, zustand, satz, false);
+        }
     }
 
     /**
@@ -70,8 +74,10 @@ public final class MeldungsText {
         if (art != null) {
             titelKern = vorlage(art.path("titel"), w);
             hinzu(saetze, vorlage(art.path("lage"), w));
-            hinzu(saetze, vorlage(art.path("ursache"), w));
-            hinzu(saetze, vorlage(art.path("was_tun"), w));
+            if (e.wert() == null || !e.wert().ursacheGenannt()) {
+                hinzu(saetze, vorlage(art.path("ursache"), w));
+                hinzu(saetze, vorlage(art.path("was_tun"), w));
+            }
             push = vorlage(art.path("push"), w);
         } else {
             JsonNode eigene = allgemein.path("eigene");
@@ -172,7 +178,7 @@ public final class MeldungsText {
     }
 
     /**
-     * Seit wann die Bedingung gilt: Auslösezeit minus Wartezeit der Regel ({@code dauer_s}). Server und Portal rechnen
+     * Seit wann die Bedingung gilt, wenn der Wert keinen Beginn mitbringt: Auslösezeit minus Wartezeit der Regel ({@code dauer_s}). Server und Portal rechnen
      * so, damit Mail und Portal dieselbe Uhrzeit nennen (bis auf einen Takt des Läufers genau).
      */
     public static Instant beginn(Instant ausgeloestAm, JsonNode bedingung) {

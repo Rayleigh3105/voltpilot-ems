@@ -423,6 +423,12 @@ public class DeviceChargerStatusRepository {
                 siteId, chargePointId) > 0;
     }
 
+    /** Jede Wallbox-Kennung, die an irgendeiner Box der Anlage steht, auch an einer ausgebauten. */
+    public List<String> chargePointIdsOfSite(UUID siteId) {
+        return jdbc.queryForList("SELECT DISTINCT charge_point_id FROM device_charge_point WHERE site_id = ?",
+                String.class, siteId);
+    }
+
     /** Die LAN-Adresse einer Box, die sich geändert hat: vorher, jetzt, wann die Cloud es zuerst sah. */
     public record LanWechsel(String vorher, String jetzt, Instant am) {}
 

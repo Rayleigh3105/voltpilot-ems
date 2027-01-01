@@ -128,6 +128,9 @@ export function zustellSatz(stand: Zustellstand | undefined, jetzt: Date, vorbei
       text: `Nicht einzeln gesendet: gehört zu ${stand.stillDurch ?? 'der Meldung der Box'}`,
     };
   }
+  if (stand.still === 'alter_ausfall') {
+    return { ton: 'nicht', text: 'Nicht gesendet: Ausfall war beim Erkennen schon über einen Tag alt' };
+  }
   if (stand.still === 'heute_schon') return { ton: 'nicht', text: 'Nicht gesendet: heute schon gemeldet' };
   const ausloesung = anlassSatz(
     stand.wege.filter((w) => w.anlass === 'ausgeloest'),
