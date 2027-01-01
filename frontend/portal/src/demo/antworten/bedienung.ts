@@ -7,7 +7,7 @@ import type { ChargingBoostResult } from '../../ladepunkte';
 import type { CockpitLayoutResponse, CockpitLayoutDocument } from '../../cockpitLayout';
 import type { Meldung } from '../../meldungenApi';
 import { get, route } from '../netz';
-import { anschlussKw, jetztIndex, ladeQuelle, ladeWahl, lage, summe, tagesgang, type Anlage } from '../modell';
+import { anschlussKw, jetztIndex, ladeArt, ladeWahl, lage, summe, tagesgang, type Anlage } from '../modell';
 import { standorte, type Welt } from '../welten';
 import { heute, plusTage, vorMinuten } from '../zeit';
 import { boxId, meldung, standortVon, still } from './anlagen';
@@ -41,7 +41,7 @@ function ladepunkte(a: Anlage): SiteCharging {
   const grenze = anschlussKw(a);
   // Geladen seit dem Einstecken vor gut einer halben Stunde.
   const seitEinstecken = tagesgang(a, heute()).slice(Math.max(0, jetztIndex() - 2), jetztIndex()).reduce((n, x) => n + x.ladenKw / 4, 0);
-  const quelle = ladeQuelle.get(a.id) ?? (haus ? 'ueberschuss' : 'sofort');
+  const quelle = ladeArt.get(a.id)?.quelle ?? (haus ? 'ueberschuss' : 'sofort');
   return {
     budget: {
       deviceId: boxId(a), enabled: true, controlEnabled: true, connectorCount: namen.length, gridLimitKw: grenze, effLimitKw: grenze,
@@ -55,7 +55,7 @@ function ladepunkte(a: Anlage): SiteCharging {
       const wahl = i === 0 ? ladeWahl.get(a.id) : undefined;
       // Zuhause steckt immer ein Auto: ohne Überschuss wartet es auf die Sonne, und „Schnell“ hat zu jeder Uhrzeit
       // etwas zu übersteuern. Am Ladepark steckt nur dann eines, wenn geladen wird oder ein Besucher umgestellt hat.
-      const steckt = i === 0 && (haus || wahl != null || ladeQuelle.has(a.id) || kw > 0);
+      const steckt = i === 0 && (haus || wahl != null || ladeArt.has(a.id) || kw > 0);
       const laedt = steckt && wahl !== 'pause' && kw > 0;
       return {
         deviceId: boxId(a), chargePointId: id, label: name, priority: i === 0, connected: true, ready: true,

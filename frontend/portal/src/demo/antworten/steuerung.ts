@@ -6,13 +6,12 @@ import type { ChargingConfig } from '../../ladepunkte';
 import type { SteuerartErgebnis, SteuerartWunsch } from '../../steuerartDialog';
 import type { RanglisteEintrag, SiteVerbraucher, Steuerart } from '../../verbraucherZone';
 import { get, route } from '../netz';
-import { anschlussKw, bisJetzt, erzeugungKw, ladeQuelle, ladeWahl, lage, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
+import { anschlussKw, bisJetzt, erzeugungKw, ladeArt, ladeWahl, lage, PREISGRENZE_CT, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
 import type { Welt } from '../welten';
 import { heute, plusTage } from '../zeit';
 import { boxId, meldung, teile } from './anlagen';
 import { tageVon } from './werte';
 
-const arten = new Map<string, Steuerart>();
 const raenge = new Map<string, string[]>();
 const grenzen = new Map<string, Partial<ChargingConfig>>();
 
@@ -20,7 +19,7 @@ const wallboxId = (a: Anlage) => `${a.id}-wallbox`;
 const speicherId = (a: Anlage) => `${a.id}-speicher`;
 // Zuhause „Nur Sonne“, ein Betrieb lädt sofort - so, wie der Tagesgang (`modell.ts`) die Ladepunkte zieht.
 const steuerart = (a: Anlage): Steuerart =>
-  arten.get(wallboxId(a)) ?? { quelle: a.lastArt === 'haus' ? 'ueberschuss' : 'sofort', herkunft: 'policy', mindestleistungKw: 4.2 };
+  ladeArt.get(a.id) ?? { quelle: a.lastArt === 'haus' ? 'ueberschuss' : 'sofort', herkunft: 'policy', mindestleistungKw: 4.2 };
 
 /** Der gemessene Tag bis jetzt; die laufende Viertelstunde trägt, was ein Besucher eben umgestellt hat. */
 function bisher(a: Anlage) {
@@ -49,7 +48,7 @@ function verbraucher(a: Anlage): SiteVerbraucher {
       optionen: {
         schreibbar: true,
         quellen: ['sofort', 'ueberschuss', 'guenstig', 'feste_zeiten'].map((id) => ({ id, gesperrt: false })),
-        ziele: [], vorgaben: { preisgrenzeCtKwh: 24, mindestlaufzeitMinuten: 10, sperrzeitMinuten: 5 },
+        ziele: [], vorgaben: { preisgrenzeCtKwh: PREISGRENZE_CT, mindestlaufzeitMinuten: 10, sperrzeitMinuten: 5 },
       },
     }] : [],
     ladepunkte: {
@@ -124,10 +123,9 @@ export function registriereSteuerung(w: Welt): void {
   je('/verbraucher', verbraucher);
   route('PUT', '/sites/:site/verbraucher/:entity/steuerart', ({ teile: t, koerper }): SteuerartErgebnis => {
     const neu: Steuerart = { ...(koerper as SteuerartWunsch), herkunft: 'policy' };
-    arten.set(t.entity, neu);
     const a = eine(t.site);
     if (a && t.entity === wallboxId(a)) {
-      ladeQuelle.set(a.id, neu.quelle);
+      ladeArt.set(a.id, neu);
       ladeWahl.delete(a.id);
     }
     return { steuerart: neu, aktiv: true, verteilt: true };

@@ -114,8 +114,8 @@ function ladepark(a: Anlage, stunde: number): number {
 /** Was ein Besucher am Ladepunkt gewählt hat; neu laden setzt es zurück. */
 export const ladeWahl = new Map<string, 'voll' | 'pause'>();
 
-/** Die gewählte Quelle eines Ladeparks oder einer Wallbox, sobald ein Besucher sie umstellt. */
-export const ladeQuelle = new Map<string, Steuerart['quelle']>();
+/** Die gewählte Steuerart eines Ladeparks oder einer Wallbox je Anlage, sobald ein Besucher sie umstellt. */
+export const ladeArt = new Map<string, Steuerart>();
 
 /** Der Netzanschluss in kW; beim Betrieb über dem Ziel der Lastspitzenkappung. */
 export const anschlussKw = (a: Anlage) => (a.lastArt === 'haus' ? 22 : 250);
@@ -147,7 +147,15 @@ export function tagesgang(a: Anlage, tag: string): Wert[] {
   const schluessel = `${a.id}|${tag}|${a.akkuKwh}`;
   const da = TAGE.get(schluessel);
   if (da) return da;
-  let soc = 24 + 14 * los(`soc-${tag}-${a.id}`);
+  // Der Speicher beginnt, wo der Vortag endet. Jeder Tag läuft an eine der beiden Speichergrenzen, dort vergisst er
+  // seinen Anfang: den Vortag einmal von einem festen Stand aus zu rechnen genügt.
+  const { werte } = rechne(a, tag, rechne(a, plusTage(tag, -1), 50).ende);
+  TAGE.set(schluessel, werte);
+  return werte;
+}
+
+function rechne(a: Anlage, tag: string, anfang: number): { werte: Wert[]; ende: number } {
+  let soc = anfang;
   const werte = Array.from({ length: VIERTEL }, (_, i): Wert => {
     const stunde = H(i);
     const pv = pvKw(a, tag, stunde);
@@ -178,8 +186,7 @@ export function tagesgang(a: Anlage, tag: string): Wert[] {
       gridKw: runde(l + auto + batt - pv - g), preisEurMwh: preis(tag, stunde),
     };
   });
-  TAGE.set(schluessel, werte);
-  return werte;
+  return { werte, ende: soc };
 }
 
 /** Index der laufenden Viertelstunde des heutigen Tages. */
@@ -190,20 +197,36 @@ export const viertelStart = (tag: string, i: number) => new Date(mitternacht(tag
 export function lage(a: Anlage): Wert {
   const w = planLage(a);
   const wahl = ladeWahl.get(a.id);
-  const ladenKw = wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : quelleKw(a, w);
+  const ladenKw = wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : artKw(a, w);
   if (ladenKw == null) return w;
   const mehr = ladenKw - w.ladenKw;
   return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), gridKw: runde(w.gridKw + mehr) };
 }
-/** Was die gewählte Quelle jetzt zieht; `null` = wie im Tagesgang. */
-function quelleKw(a: Anlage, w: Wert): number | null {
-  const quelle = ladeQuelle.get(a.id);
-  if (quelle === 'ueberschuss') {
-    const uebrig = w.pvKw + w.genKw - (w.loadKw - w.ladenKw) - Math.max(0, w.battKw);
-    return uebrig >= MIN_LADEN_KW ? runde(Math.min(uebrig, a.wallboxKw)) : 0;
+/** Was die gewählte Steuerart jetzt zieht, nach dem Satz, mit dem das Portal sie beschreibt; `null` = wie im Tagesgang. */
+function artKw(a: Anlage, w: Wert): number | null {
+  const art = ladeArt.get(a.id);
+  switch (art?.quelle) {
+    case 'sofort':
+      return a.wallboxKw;
+    case 'ueberschuss': {
+      const uebrig = w.pvKw + w.genKw - (w.loadKw - w.ladenKw) - Math.max(0, w.battKw);
+      const boden = art.ueberschussModus === 'mindestleistung' ? art.mindestleistungKw ?? MIN_LADEN_KW : 0;
+      const sonne = uebrig >= Math.max(MIN_LADEN_KW, art.schwelleKw ?? 0) ? uebrig : 0;
+      return runde(Math.min(Math.max(sonne, boden), a.wallboxKw));
+    }
+    case 'guenstig':
+      return w.preisEurMwh / 10 + AUFSCHLAG_CT < (art.preisgrenzeCtKwh ?? PREISGRENZE_CT) ? a.wallboxKw : 0;
+    case 'feste_zeiten': {
+      if (!art.fenster) return null;
+      const { tage, von, bis } = art.fenster;
+      const wochenende = [0, 6].includes(new Date(`${heute()}T12:00:00Z`).getUTCDay());
+      const uhr = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(Date.now());
+      const drin = von <= bis ? uhr >= von && uhr < bis : uhr >= von || uhr < bis;
+      return drin && (tage === 'weekdays' ? !wochenende : tage === 'weekend' ? wochenende : true) ? a.wallboxKw : 0;
+    }
+    default:
+      return null;
   }
-  if (quelle === 'guenstig') return guenstig((Date.now() - mitternacht(heute())) / 3_600_000) ? a.wallboxKw * 0.6 : 0;
-  return quelle === 'sofort' && a.lastArt === 'haus' ? a.wallboxKw : null;
 }
 function planLage(a: Anlage): Wert {
   const ms = Date.now() - (a.stillSeitMin ?? 0) * 60_000;
@@ -235,6 +258,8 @@ export interface Summe {
 /** Der Aufschlag auf den Börsenpreis: eine Zahl für die Angabe zum Tarif und für jede Rechnung. */
 export const AUFSCHLAG_CT = 17;
 export const AUFSCHLAG_EUR = AUFSCHLAG_CT / 100;
+/** Die vorbelegte Preisgrenze für „Günstig“ in ct/kWh Bezugspreis. */
+export const PREISGRENZE_CT = 24;
 export const VERGUETUNG_EUR = 0.079;
 
 export const LEER: Summe = {
