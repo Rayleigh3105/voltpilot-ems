@@ -5,6 +5,7 @@ import {
   type NetzanschlussUebernehmen,
   type StandorteAmStichtag,
 } from '../src/api';
+import { hochlastzeitenApi, type AnlageWahl } from '../src/hochlastzeiten';
 import { ahrenbergNetzanschluesse } from '../src/test/netzanschlussFixtures';
 import { FIXTURE_IDS, werkAhrenberg, werkLindach } from '../src/test/standorteFixtures';
 import { anschlussDerAnlage, bindungPruefen, giltAm } from '../src/netzanschlussListe';
@@ -25,6 +26,25 @@ export function netzanschlussBuehne(standorte: StandorteAmStichtag) {
     binden: [] as NetzanschlussBinden[],
   };
   Object.assign(window, { naAufrufe: aufrufe });
+  const betreiber = { id: 'nb-1', name: 'Netzgesellschaft Ahrental (fiktiv)' };
+  const hochlastzeiten = {
+    netzebene: 'ms_ns', jahr: 2026, quelleUrl: 'https://netz.example/hochlast.pdf',
+    veroeffentlichtAm: '2025-10-28', geprueftAm: '2025-11-03',
+    zeiten: [{ jahreszeit: 'winter' as const, von: '17:30', bis: '20:00' }],
+  };
+  const wahlen = new Map<string, AnlageWahl>();
+  const wahl = (siteId: string): AnlageWahl =>
+    wahlen.get(siteId) ??
+    { netzbetreiberId: null, netzbetreiber: null, netzebene: null, jahr: 2026, hochlastzeiten: null };
+  Object.assign(hochlastzeitenApi, {
+    netzbetreiber: async () => [betreiber],
+    vorschau: async () => ({ jahr: 2026, hochlastzeiten }),
+    wahl: async (siteId: string) => wahl(siteId),
+    waehlen: async (siteId: string, w: { netzbetreiberId: string | null; netzebene: string | null }) => {
+      wahlen.set(siteId, { ...w, netzbetreiber: betreiber.name, jahr: 2026, hochlastzeiten });
+      return wahl(siteId);
+    },
+  });
   const standort = (id: string) => ({
     id,
     kurzzeichen: id === FIXTURE_IDS.st1 ? 'ST-1' : 'ST-2',

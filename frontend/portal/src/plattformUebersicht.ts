@@ -64,6 +64,8 @@ import type {
 import { zeitpunkt } from './adminFernwartung';
 import type { WerkstattDienst } from './werkstattBank';
 import type { Route } from './nav';
+import type { AdminUebersicht } from './hochlastzeiten';
+import { netzebeneName } from './netzebene';
 import { geraeteAkteHash, geraeteAkteRoute, mandantHash, type GeraeteAkteReiter } from './nav';
 
 export type UebersichtTon = Tone;
@@ -263,6 +265,7 @@ const RANG = {
   anmeldung: 6,
   luoxNichtErreicht: 7,
   zugangLaeuftAb: 8,
+  hochlastzeitenFehlen: 9,
 } as const;
 
 export type BrauchtDichArt = keyof typeof RANG;
@@ -279,6 +282,7 @@ export const BRAUCHT_DICH_ART_LABEL: Record<BrauchtDichArt, string> = {
   anmeldung: 'Ohne Kunde',
   luoxNichtErreicht: 'luox erreicht die Anlage nicht',
   zugangLaeuftAb: 'Zugang läuft ab',
+  hochlastzeitenFehlen: 'Hochlastzeiten fehlen',
 };
 
 /** Ab wie vielen Tagen vor Ablauf die Plattform mitzieht - dieselbe Frist wie die erste Kundenwarnung (§7.6). */
@@ -344,6 +348,8 @@ export interface BrauchtDichEingabe {
   pending: readonly PendingEnrollment[];
   /** Additiv (§7.7) - ohne Antwort einfach `[]`, wie {@link KachelnEingabe.direktvermarktung}. */
   direktvermarktung?: readonly AdminDirektvermarktungZeile[];
+  /** Genutzte Netzbetreiber ohne Uhrzeiten (der Server nennt das Folgejahr erst ab November). */
+  hochlastFehlt?: AdminUebersicht['fehlt'];
 }
 
 export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): BrauchtDichZeile[] {
@@ -456,6 +462,16 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         });
       }
     }
+  }
+
+  for (const f of input.hochlastFehlt ?? []) {
+    out.push({
+      key: `hochlast-${f.netzbetreiberId}-${f.netzebene}-${f.jahr}`, icon: 'history', ton: 'warn', box: f.netzbetreiber,
+      kunde: null, grund: `Hochlastzeiten ${f.jahr} fehlen · ${netzebeneName(f.netzebene)}`,
+      kurz: `${f.jahr} fehlt`, schrittLabel: 'Katalog',
+      route: { page: 'katalog', siteId: null, sub: null, katalogSektion: 'hochlast' },
+      rang: RANG.hochlastzeitenFehlen, art: 'hochlastzeitenFehlen',
+    });
   }
 
   return out.sort((a, b) => a.rang - b.rang || a.box.localeCompare(b.box, 'de'));

@@ -142,6 +142,27 @@ for (const breite of [375, 1440]) {
     await foto(page, `gebunden-${breite}`);
     expect(fehler).toEqual([]);
   });
+  // Quelle: Auftrag. Netzbetreiber und Netzebene wählt man beim Netzanschluss, neben der vorhandenen Messung.
+  test(`Netzbetreiber und Netzebene wählen ${breite}`, async ({ page }) => {
+    const fehler: string[] = [];
+    page.on('pageerror', (e) => fehler.push(e.message));
+    await oeffne(page, breite);
+    const karte = page.getByTestId('netzanschluss-NA-1');
+    await expect(karte).toContainText('Netzbetreiber und Netzebene noch nicht gewählt');
+    await karte.getByRole('button', { name: 'Netzbetreiber wählen', exact: true }).click();
+    const d = page.getByRole('dialog');
+    await d.getByRole('combobox', { name: 'Netzbetreiber', exact: true }).click();
+    await page.getByRole('option', { name: 'Netzgesellschaft Ahrental (fiktiv)' }).click();
+    await d.getByRole('combobox', { name: 'Netzebene laut Stromrechnung', exact: true }).click();
+    await page.getByRole('option', { name: 'Umspannung Mittel-/Niederspannung' }).click();
+    await expect(d).toContainText('17:30 bis 20:00');
+    await foto(page, `netzbetreiber-${breite}`);
+    await d.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(d).toHaveCount(0);
+    await expect(karte).toContainText('Netzgesellschaft Ahrental (fiktiv) · Umspannung Mittel-/Niederspannung');
+    await foto(page, `gewaehlt-${breite}`);
+    expect(fehler).toEqual([]);
+  });
   test(`Erstbindung, Rückwirkung, Picker-Escape und Fokus ${breite}`, async ({ page }) => {
     await oeffne(page, breite, 'netz=ungebunden');
     const trigger = page

@@ -24,3 +24,9 @@
   flex: none;
   margin-top: 3px;
 }
+.vp-anliegen.is-haupt {
+  width: 100%;
+}
+.vp-anliegen.is-haupt > button {
+  justify-content: center;
+}

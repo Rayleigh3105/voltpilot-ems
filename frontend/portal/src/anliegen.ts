@@ -11,7 +11,8 @@ export type AnliegenArt =
   | 'direktvermarkter'
   | 'geraet-uebernehmen'
   | 'anschrift-aendern'
-  | 'wechselrichter-steuern';
+  | 'wechselrichter-steuern'
+  | 'hochlastzeiten';
 
 export interface Anliegen {
   id: string;

@@ -396,6 +396,12 @@ tags:
       kein Kunden-Token, und die Rolle erreicht nichts außerhalb dieses Baums.
       Dazu die offene Route der Box, POST /api/v1/werkstatt/einloesen
       (Einmal-Code, D2; docs/contracts/werkstatt-einloesen-v1.md).
+  - name: hochlastzeiten
+    description: >
+      Prüfung für die atypische Netznutzung: Netzbetreiber und Netzebene je Anlage, die von VoltPilot gepflegten
+      Hochlastzeiten je Netzbetreiber, Netzebene und Jahr und der Abstand der Jahresspitze zur Spitze in den
+      Hochlastzeiten aus den gemessenen Viertelstunden des Vorjahres. Alle Leistungen in kW; die Euro-Rechnung
+      bekommt nur `platform-admin`. Fremde Anlage = 404.
   - name: admin
     description: >
       Platform-admin API (Portal-Admins only). Every operation requires the
@@ -21840,6 +21846,140 @@ paths:
         '404': { description: Nicht sichtbar oder nicht vorhanden }
         '409': { description: Bereits entschieden oder gleichzeitig geändert }
         '422': { description: Methode, Zeitraum, Begründung oder Beleg passen nicht }
+  /api/v1/netzbetreiber:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Netzbetreiber zur Auswahl"
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Netzbetreiber' } }
+  /api/v1/netzbetreiber/{id}/hochlastzeiten:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Veröffentlichung des laufenden Jahres für eine Netzebene"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: netzebene, in: query, required: true, schema: { $ref: '#/components/schemas/Netzebene' } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastVorschau' }
+  /api/v1/sites/{siteId}/netzbetreiber:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Netzbetreiber und Netzebene der Anlage"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnlageNetzbetreiber' }
+    put:
+      tags: [hochlastzeiten]
+      summary: "Netzbetreiber und Netzebene wählen; beide null entfernt die Wahl (Recht netzanschluss.verwalten)"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NetzbetreiberWahl' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnlageNetzbetreiber' }
+        '400':
+          description: "ungültige Wahl"
+        '404':
+          description: "Anlage oder Netzbetreiber nicht gefunden"
+  /api/v1/sites/{siteId}/hochlastzeiten:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Prüfung der Anlage gegen die Hochlastzeiten"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastPruefung' }
+        '404':
+          description: "Anlage nicht gefunden"
+  /api/v1/admin/hochlastzeiten:
+    get:
+      tags: [admin]
+      summary: "Liste der Hochlastzeiten, fehlende Jahre und unbekannte Netzbetreiber"
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastAdminUebersicht' }
+  /api/v1/admin/netzbetreiber:
+    post:
+      tags: [admin]
+      summary: "Netzbetreiber anlegen"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NeuerNetzbetreiber' }
+      responses:
+        '201':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastAdminUebersicht' }
+        '409':
+          description: "gibt es schon"
+  /api/v1/admin/netzbetreiber/{id}/hochlastzeiten:
+    put:
+      tags: [admin]
+      summary: "Veröffentlichung für Netzebene und Jahr anlegen oder ersetzen; Fenster ohne Dauer werden verworfen"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HochlastVeroeffentlichung' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastAdminUebersicht' }
+        '400':
+          description: "ungültige Veröffentlichung"
+        '404':
+          description: "Netzbetreiber nicht gefunden"
+  /api/v1/admin/netzbetreiber/{id}/hochlastzeiten/{netzebene}/{jahr}:
+    delete:
+      tags: [admin]
+      summary: "Veröffentlichung löschen"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: netzebene, in: path, required: true, schema: { $ref: '#/components/schemas/Netzebene' } }
+        - { name: jahr, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastAdminUebersicht' }
+        '404':
+          description: "Eintrag nicht gefunden"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -22176,6 +22316,111 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/EinstellungFehler" }
   schemas:
+    Netzebene:
+      type: string
+      enum: [hoes, hoes_hs, hs, hs_ms, ms, ms_ns, ns]
+    Netzbetreiber:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    HochlastFenster:
+      type: object
+      properties:
+        jahreszeit: { type: string, enum: [winter, fruehling, sommer, herbst] }
+        von: { type: string, description: "HH:mm im Viertelstundenraster" }
+        bis: { type: string, description: "HH:mm, auch 24:00" }
+    HochlastVeroeffentlichung:
+      type: object
+      properties:
+        netzebene: { $ref: '#/components/schemas/Netzebene' }
+        jahr: { type: integer }
+        zeiten: { type: array, items: { $ref: '#/components/schemas/HochlastFenster' } }
+        quelleUrl: { type: string }
+        veroeffentlichtAm: { type: [string, "null"], format: date }
+        geprueftAm: { type: string, format: date }
+    HochlastVorschau:
+      type: object
+      properties:
+        jahr: { type: integer }
+        hochlastzeiten: { oneOf: [ { $ref: '#/components/schemas/HochlastVeroeffentlichung' }, { type: 'null' } ] }
+    NetzbetreiberWahl:
+      type: object
+      properties:
+        netzbetreiberId: { type: [string, "null"], format: uuid }
+        netzebene: { type: [string, "null"] }
+    AnlageNetzbetreiber:
+      type: object
+      properties:
+        netzbetreiberId: { type: [string, "null"], format: uuid }
+        netzbetreiber: { type: [string, "null"] }
+        netzebene: { type: [string, "null"] }
+        jahr: { type: integer }
+        hochlastzeiten: { oneOf: [ { $ref: '#/components/schemas/HochlastVeroeffentlichung' }, { type: 'null' } ] }
+    HochlastPruefung:
+      type: object
+      properties:
+        zutreffend: { type: boolean, description: "Netzebene gewählt und Leistungsmessung" }
+        zustand: { type: [string, "null"], enum: [erreicht, knapp_verfehlt, passt_nicht, zu_wenig_messwerte, uhrzeiten_fehlen, null] }
+        fehlt: { type: [string, "null"], enum: [netzbetreiber, veroeffentlichung, null] }
+        netzbetreiber: { type: [string, "null"] }
+        netzebene: { type: [string, "null"] }
+        hochlastJahr: { type: integer }
+        messJahr: { type: integer }
+        jahresspitzeKw: { type: [number, "null"] }
+        hochlastspitzeKw: { type: [number, "null"] }
+        abstandKw: { type: [number, "null"] }
+        noetigKw: { type: [number, "null"] }
+        prozent: { type: [integer, "null"] }
+        hoechstensKw: { type: [number, "null"] }
+        fehlenKw: { type: [number, "null"] }
+        messwerte: { oneOf: [ { $ref: '#/components/schemas/HochlastMesswerte' }, { type: 'null' } ] }
+        hochlastzeiten: { oneOf: [ { $ref: '#/components/schemas/HochlastVeroeffentlichung' }, { type: 'null' } ] }
+        voltpilot: { oneOf: [ { $ref: '#/components/schemas/HochlastRechnung' }, { type: 'null' } ] }
+    HochlastMesswerte:
+      type: object
+      properties:
+        erwartet: { type: integer }
+        gemessen: { type: integer }
+        fehlendeTage: { type: integer }
+        hochlastErwartet: { type: integer }
+        hochlastGemessen: { type: integer }
+        fehlendeJahreszeiten: { type: array, items: { type: string, enum: [winter, fruehling, sommer, herbst] } }
+    HochlastRechnung:
+      type: object
+      properties:
+        abstandKw: { type: number }
+        leistungspreisEurKw: { type: number }
+        eurImJahr: { type: number }
+    HochlastAdminUebersicht:
+      type: object
+      properties:
+        netzbetreiber: { type: array, items: { $ref: '#/components/schemas/HochlastAdminBetreiber' } }
+        fehlt: { type: array, items: { $ref: '#/components/schemas/HochlastFehlt' } }
+        unbekannt: { type: array, items: { $ref: '#/components/schemas/HochlastUnbekannt' } }
+    HochlastAdminBetreiber:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        anlagen: { type: array, items: { type: object, properties: { netzebene: { type: [string, 'null'] }, anlagen: { type: integer } } } }
+        veroeffentlichungen: { type: array, items: { $ref: '#/components/schemas/HochlastVeroeffentlichung' } }
+    HochlastFehlt:
+      type: object
+      properties:
+        netzbetreiberId: { type: string, format: uuid }
+        netzbetreiber: { type: string }
+        netzebene: { $ref: '#/components/schemas/Netzebene' }
+        jahr: { type: integer }
+    HochlastUnbekannt:
+      type: object
+      properties:
+        name: { type: string }
+        netzanschluesse: { type: integer }
+    NeuerNetzbetreiber:
+      type: object
+      properties:
+        name: { type: string }
     GeraetMeldet:
       type: object
       required: [status, aktuell, verlauf]

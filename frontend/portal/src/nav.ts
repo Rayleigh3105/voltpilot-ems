@@ -177,6 +177,8 @@ export interface Route {
    * Übersicht — jede bestehende Standort-Route bleibt unverändert.
    */
   standortBereich?: StandortBereich;
+  /** Nur bei `page === 'katalog'`: der Unter-Reiter, den ein Absprung öffnet. */
+  katalogSektion?: KatalogSektion;
   /**
    * Nur bei `page === 'portfolio-kennzahlen'` oder am Standort mit
    * `standortBereich: 'kennzahlen'`: WELCHE Kennzahl die Seite zeigt (UEMS
@@ -474,19 +476,20 @@ export const GERAETE_BEREICH: { host: PageId; tabs: BereichTab[] } = {
  * `AdminForecastModelController`/`adminApi.forecastModels` hatten Server und
  * Funktion, aber keine Fläche).
  */
-export type KatalogSektion = 'vorlagen' | 'modelle' | 'prognose';
+export type KatalogSektion = 'vorlagen' | 'modelle' | 'prognose' | 'hochlast';
 
 /** `kurz`: das Wort am Telefon - drei lange Namen passen bei 390 px nicht nebeneinander. */
 export const KATALOG_TABS: { id: KatalogSektion; label: string; kurz: string }[] = [
   { id: 'vorlagen', label: 'Gerätevorlagen', kurz: 'Vorlagen' },
   { id: 'modelle', label: 'Steuerungs-Freigabe', kurz: 'Freigabe' },
   { id: 'prognose', label: 'Prognosemodelle', kurz: 'Prognose' },
+  { id: 'hochlast', label: 'Hochlastzeiten', kurz: 'Hochlast' },
 ];
 
 /** Die bestehende Seite hinter einem Katalog-Unter-Reiter (`prognose` lebt als Sektion IN `KatalogBereich`, keine eigene `PageId`). */
 export function katalogSektionPage(sektion: KatalogSektion): PageId {
   if (sektion === 'vorlagen') return 'vorlagen';
-  if (sektion === 'prognose') return 'katalog';
+  if (sektion === 'prognose' || sektion === 'hochlast') return 'katalog';
   return 'steuerungs-freigabe';
 }
 
@@ -1084,6 +1087,7 @@ export function canonicalAnlageHash(hash: string): string | null {
 
 /** The canonical hash of a route (what goes into window.location.hash). */
 export function hashForRoute(route: Route): string {
+  if (route.page === 'katalog' && route.katalogSektion) return sektionHash('katalog', route.katalogSektion);
   if (route.page === 'hilfe') return `#/hilfe${route.helpArticle ? `/${encodeURIComponent(route.helpArticle)}` : ''}`;
   if (route.page === 'anlagen' && route.siteId) {
     if (route.sub === 'geraet' && route.geraet) {

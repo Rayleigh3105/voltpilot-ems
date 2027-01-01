@@ -188,13 +188,18 @@ public class AnlagensteuerungRepository {
                         rs.getInt("revision")), siteId).stream().findFirst();
     }
 
-    /** Der Netzbetreiber des Netzanschlusses, an dem die Anlage an diesem Tag hängt; leer ohne Eintrag. */
+    /**
+     * Der Netzbetreiber der Anlage: die Wahl aus der gepflegten Liste, sonst der Text am Netzanschluss, an dem die
+     * Anlage an diesem Tag hängt; leer ohne beides.
+     */
     public Optional<String> netzbetreiber(UUID siteId, LocalDate tag) {
-        return jdbc.queryForList("SELECT n.netzbetreiber FROM anlage_netzanschluss b "
-                + "JOIN netzanschluss n ON n.id = b.netzanschluss_id AND n.tenant_id = b.tenant_id "
-                + "WHERE b.site_id = ? AND b.aufgehoben_am IS NULL AND b.gueltig_ab <= ? "
-                + "AND (b.gueltig_bis IS NULL OR b.gueltig_bis >= ?) AND n.netzbetreiber IS NOT NULL",
-                String.class, siteId, tag, tag).stream().findFirst();
+        return jdbc.queryForList("SELECT coalesce(g.name, n.netzbetreiber) FROM site s "
+                + "LEFT JOIN netz_betreiber g ON g.id = s.netzbetreiber_id "
+                + "LEFT JOIN anlage_netzanschluss b ON b.site_id = s.id AND b.aufgehoben_am IS NULL "
+                + "AND b.gueltig_ab <= ? AND (b.gueltig_bis IS NULL OR b.gueltig_bis >= ?) "
+                + "LEFT JOIN netzanschluss n ON n.id = b.netzanschluss_id AND n.tenant_id = b.tenant_id "
+                + "WHERE s.id = ? AND coalesce(g.name, n.netzbetreiber) IS NOT NULL",
+                String.class, tag, tag, siteId).stream().findFirst();
     }
 
     /**

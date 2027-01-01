@@ -35,6 +35,17 @@
   border-top: 1px solid var(--vp-c-border);
   margin-top: var(--vp-c-space-4);
 }
+.vp-na-netzbetreiber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-c-space-4);
+  margin-bottom: var(--vp-c-space-4);
+}
+.vp-na-netzbetreiber p {
+  margin: 0;
+}
 .vp-na-form {
   display: grid;
   gap: var(--vp-c-space-4);

@@ -23,6 +23,7 @@ import { ANLAGEN_CHECK_SOLARANLAGE } from '../../glossar';
 import { GRUNDLAST } from '../../glossarGrundlast';
 import { grundlastKachel } from '../../grundlast';
 import { grundlastApi } from '../../grundlastApi';
+import { ZUSTAND_MARKE, type Pruefung } from '../../hochlastzeiten';
 import { historieHash } from '../../historieWelten';
 import { kwh, prozent, zahl } from '../../leitungsplan';
 import { morgenSatz, prognoseModell, reichtSatz, verbrauchsSpitzeSatz } from '../../prognoseSeite';
@@ -673,6 +674,23 @@ export function LastspitzeKachel({
   );
 }
 
+/** **Lastspitze** ohne Lastspitzenkappung: die Jahresspitze und das Ergebnis der Hochlastzeiten. */
+export function HochlastKachel({ pruefung: p, ...b }: Basis & { pruefung: Pruefung }) {
+  return (
+    <Kachel {...b} id="lastspitze" name="Lastspitze" icon="activity" ton="grid" ziel="Hochlastzeiten">
+      <div>
+        <Gross wert={p.jahresspitzeKw == null ? '—' : zahl(p.jahresspitzeKw)} einheit={p.jahresspitzeKw == null ? undefined : 'kW'} />
+        <p className="vp-k-sub">Höchste Viertelstunde {p.messJahr}</p>
+      </div>
+      {p.zustand && (
+        <p><Marke art={ZUSTAND_MARKE[p.zustand].ton === 'off' ? 'neutral' : ZUSTAND_MARKE[p.zustand].ton as 'ok' | 'warn'}>
+          Hochlastzeiten: {ZUSTAND_MARKE[p.zustand].text}
+        </Marke></p>
+      )}
+    </Kachel>
+  );
+}
+
 /* ------------------------------------------------------------ Wärmepumpe */
 
 /** **Wärmepumpe**: Zustand und Leistung, wenn gemessen. */
@@ -827,6 +845,7 @@ export type KachelAuftrag =
   | ({ art: 'handel' } & ComponentProps<typeof HandelKachel>)
   | ({ art: 'sonne' } & ComponentProps<typeof PrognoseKachel>)
   | ({ art: 'lastspitze' } & ComponentProps<typeof LastspitzeKachel>)
+  | ({ art: 'hochlast' } & ComponentProps<typeof HochlastKachel>)
   | ({ art: 'waermepumpe' } & ComponentProps<typeof WaermepumpeKachel>)
   | ({ art: 'grundlast' } & ComponentProps<typeof GrundlastKachel>)
   | ({ art: 'wert' } & ComponentProps<typeof WertKachel>)
@@ -852,6 +871,7 @@ export default function KachelSchalter(a: KachelAuftrag) {
     case 'handel': return <HandelKachel {...a} />;
     case 'sonne': return <PrognoseKachel {...a} />;
     case 'lastspitze': return <LastspitzeKachel {...a} />;
+    case 'hochlast': return <HochlastKachel {...a} />;
     case 'waermepumpe': return <WaermepumpeKachel {...a} />;
     case 'grundlast': return <GrundlastKachel {...a} />;
     case 'wert': return <WertKachel {...a} />;

@@ -549,11 +549,15 @@ describe('PLATTFORM_ROOMS - die drei Räume (Scheibe S1, Konzept vp-adminview-ko
   });
 
   it('zeigt Katalog als drei Unter-Reiter (Scheibe S3: Prognosemodelle statt Komponenten)', () => {
-    expect(KATALOG_TABS.map((t) => t.id)).toEqual(['vorlagen', 'modelle', 'prognose']);
+    expect(KATALOG_TABS.map((t) => t.id)).toEqual(['vorlagen', 'modelle', 'prognose', 'hochlast']);
     expect(katalogSektionPage('vorlagen')).toBe('vorlagen');
     expect(katalogSektionPage('modelle')).toBe('steuerungs-freigabe');
     // „Prognose" lebt als Sektion IN der Katalog-Seite selbst, keine eigene `PageId`.
     expect(katalogSektionPage('prognose')).toBe('katalog');
+    expect(katalogSektionPage('hochlast')).toBe('katalog');
+    // Die Meldung „Folgejahr fehlt“ springt auf den Reiter, nicht auf den Anfang des Katalogs.
+    expect(hashForRoute({ page: 'katalog', siteId: null, sub: null, katalogSektion: 'hochlast' }))
+      .toBe('#/katalog?sektion=hochlast');
   });
 
   it('Scheibe S1 §4.2: jede alte Plattform-Adresse leitet auf ihren neuen Raum, mit Parametern', () => {

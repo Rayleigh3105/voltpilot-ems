@@ -3,6 +3,7 @@ import { KATALOG_TABS, parseSektion, sektionHash, type KatalogSektion } from '..
 import { VorlagenPage } from './VorlagenPage';
 import { SteuerungsFreigabePage } from './SteuerungsFreigabePage';
 import { PrognoseKatalogSektion } from './PrognoseKatalogSektion';
+import { HochlastKatalogSektion } from './HochlastKatalogSektion';
 
 /**
  * Plattform › Katalog (Konzept `vp-adminview-konzept-k1` §4.3, Umzugstabelle
@@ -19,8 +20,8 @@ import { PrognoseKatalogSektion } from './PrognoseKatalogSektion';
  */
 export function KatalogBereich({ tabs }: { tabs?: ReactNode } = {}) {
   const sektion = parseSektion(window.location.hash);
-  const aktiv: KatalogSektion = sektion === 'prognose'
-    ? 'prognose'
+  const aktiv: KatalogSektion = sektion === 'prognose' || sektion === 'hochlast'
+    ? sektion
     : sektion === 'modelle' || sektion === 'geraetetypen'
       ? 'modelle'
       : 'vorlagen';
@@ -33,6 +34,7 @@ export function KatalogBereich({ tabs }: { tabs?: ReactNode } = {}) {
       {aktiv === 'vorlagen' && <VorlagenPage />}
       {aktiv === 'modelle' && <SteuerungsFreigabePage />}
       {aktiv === 'prognose' && <PrognoseKatalogSektion />}
+      {aktiv === 'hochlast' && <HochlastKatalogSektion />}
     </>
   );
 }

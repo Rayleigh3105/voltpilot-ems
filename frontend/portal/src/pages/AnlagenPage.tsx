@@ -146,6 +146,7 @@ import {
 import { CockpitHero } from '../components/CockpitHero';
 import { MobileStickyHead } from '../components/CockpitBlocks';
 import { ZustandCard } from '../components/ZustandCard';
+import { hochlastzeitenApi, type Pruefung } from '../hochlastzeiten';
 import { KachelRaster } from '../components/kacheln/KachelRaster';
 import { gateStrompreis } from '../strompreisGate';
 import { SETUP_STATUS_LINE, setupPathActive } from '../setupPathWeiche';
@@ -295,6 +296,9 @@ function KachelSpaet(auftrag: KachelAuftrag) {
 }
 const LadevorgaengeSection = lazy(() =>
   SUB_CHUNK.ladevorgaenge().then((m) => ({ default: m.LadevorgaengeSection })),
+);
+const HochlastzeitenBlatt = lazy(() =>
+  import('../components/HochlastzeitenBlatt').then((m) => ({ default: m.HochlastzeitenBlatt })),
 );
 const LastspitzenSection = lazy(() =>
   SUB_CHUNK.lastspitzen().then((m) => ({ default: m.LastspitzenSection })),
@@ -1044,6 +1048,9 @@ export function AnlageSeite({
   // vom mandantenweiten `/earnings` (8 Queries, 1,8 s bei range=year) mit
   // Client-Filter - der Flotten-Endpunkt bleibt der Portfolio-Seite.
   const [siteEarnings, setSiteEarnings] = useState<SiteEarnings | null>(null);
+  // Die Prüfung der Hochlastzeiten; `null` (auch bei einem Ladefehler) lässt die Kachel „Lastspitze“ wie ohne sie.
+  const [hochlast, setHochlast] = useState<{ siteId: string; p: Pruefung } | null>(null);
+  const [hochlastOffen, setHochlastOffen] = useState<string | null>(null);
   // The period tabs govern the whole page (captain 2026-07-07). `at` is the
   // selected instance (a month tapped in the strip); null = the current period.
   // Die Voreinstellung ist „Heute" und steht an EINER Stelle (`anlage.ts`);
@@ -1270,6 +1277,19 @@ export function AnlageSeite({
       active = false;
     };
   }, [site.id, reloadKey, range, at]);
+
+  useEffect(() => {
+    let active = true;
+    hochlastzeitenApi.pruefung(site.id).then(
+      (p) => {
+        if (active) setHochlast({ siteId: site.id, p });
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [site.id, reloadKey]);
 
   // Inverter-control confirmation for the calm "Steuerung" strip, loaded
   // silently (null while none has arrived yet or on any failure).
@@ -2499,6 +2519,8 @@ export function AnlageSeite({
         kachel={{ lead: leitArt === 'strompreis', groesse: 'breit', fuss: seite ? null : groessenFuss('strompreis', 'Börsenpreis') }}
       />
     ) : null;
+  const hochlastPruefung = hochlast?.siteId === site.id && hochlast.p.zutreffend ? hochlast.p : null;
+  const oeffneHochlast = () => setHochlastOffen(site.id);
   const lastspitzeKachel = () =>
     peakView ? (
       <KachelSpaet
@@ -2508,8 +2530,10 @@ export function AnlageSeite({
         zielKw={plan?.peakTargetKw ?? null}
         lead={leitArt === 'lastspitze'}
         groesse={isPhone ? 'breit' : 'hoch'}
-        onOpen={() => onOpenSub('lastspitzen')}
+        onOpen={hochlastPruefung ? oeffneHochlast : () => onOpenSub('lastspitzen')}
       />
+    ) : hochlastPruefung ? (
+      <KachelSpaet art="hochlast" pruefung={hochlastPruefung} groesse={isPhone ? 'breit' : 'klein'} onOpen={oeffneHochlast} />
     ) : null;
   const wertWidget = (id: 'automatik' | 'wetter') => {
     const w = widgets.find((x) => x.id === id);
@@ -3000,6 +3024,23 @@ export function AnlageSeite({
       </div>
 
       {!showSetup && <LageStreifen bild={lage} now={now} isPhone={isPhone} onNeuVersuchen={lageZugang.neuVersuchen} />}
+
+      {hochlastPruefung && hochlastOffen === site.id && (
+        <Fehlergrenze>
+          <Suspense fallback={null}>
+            <HochlastzeitenBlatt
+              siteId={site.id}
+              anlage={site.name}
+              pruefung={hochlastPruefung}
+              onClose={() => setHochlastOffen(null)}
+              onLastspitzen={isPeakLead ? () => {
+                setHochlastOffen(null);
+                onOpenSub('lastspitzen');
+              } : null}
+            />
+          </Suspense>
+        </Fehlergrenze>
+      )}
 
       {ovSite?.batteryWithoutDevice && (
         <div className="vp-alert vp-alert-warn" style={{ marginBottom: 'var(--vp-space-4)' }}>

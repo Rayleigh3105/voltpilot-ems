@@ -1,0 +1,112 @@
+.vp-hlz-titel {
+  display: grid;
+  line-height: 1.25;
+}
+.vp-hlz-titel small {
+  font-size: var(--vp-c-fs-14);
+  font-weight: 400;
+  color: var(--vp-c-muted-fg);
+}
+.vp-hlz {
+  display: grid;
+  gap: var(--vp-c-space-4);
+  min-width: 0;
+}
+.vp-modal.is-blatt .dbody > .vp-hlz {
+  padding-top: var(--vp-c-space-4);
+}
+.vp-hlz p,
+.vp-hlz h3 {
+  margin: 0;
+}
+.vp-hlz h3 {
+  font-size: var(--vp-c-fs-14);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-muted-fg);
+}
+.vp-hlz-kopf,
+.vp-hlz-balken > p,
+.vp-hlz-zeilen li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--vp-c-space-4);
+}
+.vp-hlz-ergebnis {
+  background: var(--vp-c-muted, #f8fafc);
+  border-radius: var(--vp-radius-lg);
+  padding: var(--vp-c-space-4);
+}
+.vp-hlz p.vp-hlz-gross {
+  font-size: var(--vp-c-fs-24, 24px);
+  font-weight: var(--vp-c-fw-700);
+}
+.vp-hlz-balken {
+  position: relative;
+}
+.vp-hlz-balken b,
+.vp-hlz-zeilen b {
+  white-space: nowrap;
+}
+.vp-hlz-spur {
+  position: relative;
+  height: 14px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: var(--vp-c-muted, #f1f5f9);
+}
+.vp-hlz-spur i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: #94a3b8;
+}
+.vp-hlz-spur i.is-hoch {
+  background: #df8a2b;
+}
+.vp-hlz-spur i.is-erreicht {
+  background: var(--vp-c-success, #16a34a);
+}
+.vp-hlz-spur s {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--vp-c-fg, #0f172a);
+}
+.vp-hlz-balken small {
+  position: relative;
+  display: inline-block;
+  margin-top: 6px;
+  white-space: nowrap;
+  font-size: var(--vp-c-fs-14);
+  color: var(--vp-c-muted-fg);
+}
+.vp-hlz-zeilen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vp-hlz-zeilen li {
+  padding: 10px 0;
+  font-weight: var(--vp-c-fw-700);
+}
+.vp-hlz-zeilen li + li {
+  border-top: 1px solid var(--vp-c-border);
+}
+.vp-hlz-leise {
+  font-size: var(--vp-c-fs-14);
+  color: var(--vp-c-muted-fg);
+}
+.vp-hlz-leise a {
+  color: inherit;
+}
+.vp-hlz-rechnung {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed var(--vp-c-border);
+  border-radius: var(--vp-radius-lg);
+  padding: var(--vp-c-space-4);
+}

@@ -47,6 +47,7 @@ import { useIsPhone } from '../../useIsPhone';
 import { freshnessLabel } from '../../adminEdgeUpdates';
 import { geraeteAkteRoute, mandantHash, PLATFORM_TAB_PAGES, pageRoute, type PageId, type Route } from '../../nav';
 import { AdminPageHead } from './AdminPageHead';
+import { hochlastzeitenApi, type AdminUebersicht } from '../../hochlastzeiten';
 import './PlattformUebersicht.css';
 import { LIST_POLL_MS } from '../../pollCadence';
 
@@ -85,6 +86,7 @@ export function PlattformUebersichtPage({
   const [pending, setPending] = useState<PendingEnrollment[]>([]);
   const [plattformDienste, setPlattformDienste] = useState<AdminPlattformDienste | null>(null);
   const [direktvermarktung, setDirektvermarktung] = useState<AdminDirektvermarktungZeile[]>([]);
+  const [hochlastFehlt, setHochlastFehlt] = useState<AdminUebersicht['fehlt']>([]);
   const [erledigt, setErledigt] = useState<AdminBrauchtDichErledigt[]>([]);
   const [fetchedAt, setFetchedAt] = useState<number>(() => Date.now());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function PlattformUebersichtPage({
   const loadLauf = useRef(0);
   const load = useCallback(async () => {
     const lauf = ++loadLauf.current;
-    const [fleetR, edgeR, fwR, fwBoxenR, wsR, pendR, diensteR, erledigtR, dvR] = await Promise.allSettled([
+    const [fleetR, edgeR, fwR, fwBoxenR, wsR, pendR, diensteR, erledigtR, dvR, hlR] = await Promise.allSettled([
       fleetApi.fleet(),
       adminApi.edgeUpdates(),
       adminApi.fernwartung(),
@@ -111,6 +113,7 @@ export function PlattformUebersichtPage({
       adminApi.plattformDienste(),
       adminApi.brauchtDichErledigt(),
       adminApi.direktvermarktungListe(),
+      hochlastzeitenApi.uebersicht(),
     ]);
     if (loadLauf.current !== lauf) return;
     // Ein Fehlschlag ist keine Datenlage (§5.2/`liveness.ts`): ein Block, den
@@ -133,6 +136,7 @@ export function PlattformUebersichtPage({
     if (diensteR.status === 'fulfilled') setPlattformDienste(diensteR.value);
     if (erledigtR.status === 'fulfilled') setErledigt(erledigtR.value.erledigt);
     if (dvR.status === 'fulfilled') setDirektvermarktung(dvR.value);
+    if (hlR.status === 'fulfilled') setHochlastFehlt(hlR.value.fehlt ?? []);
     if (fleetR.status === 'fulfilled') {
       setLoadError(null);
       setFetchedAt(Date.now());
@@ -161,8 +165,8 @@ export function PlattformUebersichtPage({
   // Eigene Kennzahl (§7.7), KEINE fünfte Kachel - siehe direktvermarktungKennzahl.
   const direktvermarktungAnzeige = useMemo(() => direktvermarktungKennzahl(direktvermarktung), [direktvermarktung]);
   const brauchtDichAlle = useMemo(
-    () => uebersichtBrauchtDich({ edgeFleet, fernwartungBoxen, werkstatt, pending, direktvermarktung }, jetzt),
-    [edgeFleet, fernwartungBoxen, werkstatt, pending, direktvermarktung, jetzt],
+    () => uebersichtBrauchtDich({ edgeFleet, fernwartungBoxen, werkstatt, pending, direktvermarktung, hochlastFehlt }, jetzt),
+    [edgeFleet, fernwartungBoxen, werkstatt, pending, direktvermarktung, hochlastFehlt, jetzt],
   );
   const { aktiv: brauchtDich, erledigt: brauchtDichErledigt } = useMemo(
     () => brauchtDichMitErledigt(brauchtDichAlle, erledigt),

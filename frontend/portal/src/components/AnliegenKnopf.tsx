@@ -14,13 +14,15 @@ const FEHLER = 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.';
  * im Namen eines Kunden, also zeigt sie hier nichts. Ein Ladefehler beim Lesen heißt „noch nichts gemeldet“ - der Klick
  * bleibt möglich, und der Server legt ein schon offenes Anliegen nicht doppelt an.
  */
-export function AnliegenKnopf({ art, bezug = '', notiz = '', label = 'Interesse melden', gesperrt = false }: {
+export function AnliegenKnopf({ art, bezug = '', notiz = '', label = 'Interesse melden', gesperrt = false, haupt = false }: {
   art: AnliegenArt;
   bezug?: string;
   notiz?: string;
   label?: string;
   /** Der Wunsch ist noch unvollständig (etwa der Name des Direktvermarkters fehlt). */
   gesperrt?: boolean;
+  /** Die Haupthandlung einer Fläche: gefüllt und über die ganze Breite. */
+  haupt?: boolean;
 }) {
   const [liste, setListe] = useState<Anliegen[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,8 +61,8 @@ export function AnliegenKnopf({ art, bezug = '', notiz = '', label = 'Interesse 
     );
   }
   return (
-    <div className="vp-anliegen" data-anliegen={art}>
-      <Button variant="outline" size="sm" disabled={busy || gesperrt || liste == null} onClick={() => void melden()}>
+    <div className={haupt ? 'vp-anliegen is-haupt' : 'vp-anliegen'} data-anliegen={art}>
+      <Button variant={haupt ? 'primary' : 'outline'} size={haupt ? 'md' : 'sm'} fullWidth={haupt} disabled={busy || gesperrt || liste == null} onClick={() => void melden()}>
         {busy ? 'Wird gemeldet…' : label}
       </Button>
       {fehler && <span className="vp-anliegen-fehler" role="alert">{fehler}</span>}

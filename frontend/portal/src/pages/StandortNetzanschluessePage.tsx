@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
 import { type Netzanschluss, type Netzanschluesse, type StandortAmStichtag } from '../api';
 import { api } from '../apiVoll';
+import { AnlageNetzbetreiber } from '../components/AnlageNetzbetreiber';
 import { NetzanschlussVorschlaege } from '../components/NetzanschlussVorschlaege';
 import { NetzanschlussDialog } from '../components/NetzanschlussDialog';
 import { Recht } from '../components/Recht';
@@ -144,6 +145,19 @@ export function StandortNetzanschluessePage({
                   <p>Noch keine Anlage gebunden</p>
                 )}
               </div>
+              {standort.zustand !== 'archiviert' && n.anlagen.filter((b) => N.giltAm(b, heute)).map((b, _, gebunden) => (
+                <AnlageNetzbetreiber
+                  key={b.anlage.id}
+                  siteId={b.anlage.id}
+                  anlage={b.anlage.name ?? 'Anlage'}
+                  anschluss={n}
+                  standortId={standort.id}
+                  mehrere={gebunden.length > 1}
+                  onAnschluss={(neu) =>
+                    setListe((l) => l && { ...l, netzanschluesse: l.netzanschluesse.map((x) => (x.id === neu.id ? neu : x)) })
+                  }
+                />
+              ))}
               {standort.zustand !== 'archiviert' && (!n.gueltig_bis || n.gueltig_bis >= heute) && (
                 <Recht aktion={N.RECHT} standort={standort.id}>
                   <Button variant="outline" onClick={(e) => oeffne(e, n)}>

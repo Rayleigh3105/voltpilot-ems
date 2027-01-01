@@ -1,0 +1,52 @@
+.vp-hlk,
+.vp-hlk-form {
+  display: grid;
+  gap: var(--vp-space-4);
+  min-width: 0;
+}
+.vp-hlk p,
+.vp-hlk h3,
+.vp-hlk-form p {
+  margin: 0;
+}
+.vp-hlk-neu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vp-space-3);
+}
+.vp-hlk-neu > :first-child {
+  flex: 1 1 240px;
+}
+.vp-hlk-karte {
+  overflow-wrap: anywhere;
+}
+.vp-hlk-kopf,
+.vp-hlk li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--vp-space-3);
+}
+.vp-hlk ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vp-hlk li {
+  padding-top: var(--vp-space-3);
+  margin-top: var(--vp-space-3);
+  border-top: 1px solid var(--vp-c-border);
+}
+.vp-hlk-aktionen {
+  display: flex;
+  gap: var(--vp-space-2);
+}
+.vp-hlk-fehlt {
+  padding: var(--vp-space-3) var(--vp-space-4);
+  border-radius: 8px;
+}
+.vp-hlk-fehlt p {
+  margin: 0;
+}

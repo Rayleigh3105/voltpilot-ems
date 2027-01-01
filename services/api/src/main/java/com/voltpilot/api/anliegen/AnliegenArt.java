@@ -14,7 +14,8 @@ public enum AnliegenArt {
     DIREKTVERMARKTER("direktvermarkter", "Anderer Direktvermarkter"),
     GERAET_UEBERNEHMEN("geraet-uebernehmen", "Gerät übernehmen"),
     ANSCHRIFT_AENDERN("anschrift-aendern", "Anschrift ändern"),
-    WECHSELRICHTER_STEUERN("wechselrichter-steuern", "Wechselrichter steuern");
+    WECHSELRICHTER_STEUERN("wechselrichter-steuern", "Wechselrichter steuern"),
+    HOCHLASTZEITEN("hochlastzeiten", "Hochlastzeiten besprechen");
 
     private final String kennung;
     private final String mailThema;
