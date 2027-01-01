@@ -87,11 +87,12 @@ interface Aufbau {
 /** Überschriften, Datenzeilen und die Spalten mit Datum und Uhrzeit. */
 function aufbau(t: Tabelle): Aufbau {
   const istDatum = (z: Zelle) => leseZeit(z)?.datum === true;
-  // Kopfzeilen wie "Von;01.01.2025" tragen ein Datum, aber keinen Wert daneben
-  const istWert = (z: Zelle) => !istDatum(z) && zahlenleser([z])(z) !== null;
+  // Zwei Datumszeilen allein genügen nicht: "Von;01.01.2025" und "Bis;31.12.2025" sind Kopfzeilen.
+  // Am Wert daneben ist es nicht zu erkennen, Excel-Werte um 40.000 sehen wie ein Datum aus.
   const erste = t.findIndex((z, i) => {
     const s = z.findIndex(istDatum);
-    return s >= 0 && z.some((w, k) => k !== s && istWert(w)) && (i + 1 >= t.length || istDatum(t[i + 1][s] ?? ""));
+    const danach = s < 0 ? null : leseZeit(t[i + 1]?.[s] ?? "");
+    return danach?.datum === true && Math.abs(danach.minuten - leseZeit(z[s])!.minuten) <= TAG_MIN;
   });
   if (erste < 0)
     throw new LeseFehler("zeit", "Wir finden keine Spalte mit Datum und Uhrzeit. Erwartet wird zum Beispiel \"01.01.2025 00:15\".");
@@ -111,7 +112,7 @@ function aufbau(t: Tabelle): Aufbau {
 }
 
 /**
- * Die Einheit aus Überschriften, die nächste an den Daten zuerst. In Klammern ist sie sicher
+ * Die Einheit aus Zellen, die erste mit Treffer gewinnt. In Klammern ist sie sicher
  * gemeint; ein einzelnes W zählt sonst nur groß am Ende, damit "W. Meier" keine Watt sind.
  */
 function einheitAus(zellen: string[]): Einheit | null {
@@ -126,6 +127,27 @@ function einheitAus(zellen: string[]): Einheit | null {
       if (m) return namen[m[1].toLowerCase() as "kw"];
     }
   return null;
+}
+
+/**
+ * Die Überschrift direkt über den Werten gilt, sonst die Angabe neben "Einheit". Summen weiter oben
+ * stehen oft in einer anderen Einheit als die Werte; nennt der Kopf mehrere, wird gefragt.
+ */
+function einheitImKopf(kopf: Tabelle, spalte: number): Einheit {
+  const direkt = einheitAus([String(kopf[kopf.length - 1]?.[spalte] ?? "")]);
+  if (direkt) return direkt;
+  for (const z of kopf) {
+    const e = z.findIndex((w) => /\beinheit\b/i.test(String(w)));
+    const angabe = e < 0 ? null : einheitAus([z[spalte], z[e], z[e + 1]].map((w) => String(w ?? "")));
+    if (angabe) return angabe;
+  }
+  const alle = [...new Set(kopf.flat().flatMap((w) => einheitAus([String(w)]) ?? []))];
+  if (alle.length === 1) return alle[0];
+  throw new LeseFehler(
+    "einheit",
+    (alle.length ? `Die Datei nennt mehrere Einheiten (${alle.join(", ")}).` : "Die Datei nennt keine Einheit.") +
+      " Sind die Werte Leistung in kW oder Energie in kWh?",
+  );
 }
 
 /** Überschriften, deren Werte kein Verbrauch sind */
@@ -160,19 +182,23 @@ function wertspalte(a: Aufbau, wunsch?: number) {
       `Die Spalte "${gewaehlt.name}" sieht nicht nach Verbrauch aus. Wenn doch, wählen Sie sie bitte aus.`,
       spalten,
     );
-  return { gewaehlt, gewuenscht: !!gewuenscht, spalten, koepfe: koepfe(gewaehlt.nummer) };
+  return { gewaehlt, gewuenscht: !!gewuenscht, spalten };
 }
 
-/** Ein Zählerstand fällt nie und steigt fast immer; ein Verbrauch tut das nicht tagelang. */
+/**
+ * Ein Zählerstand fällt fast nie und steigt fast immer; ein Verbrauch tut das nicht tagelang.
+ * Wenige Rückgänge bleiben: die doppelte Stunde im Herbst steht nach Uhrzeit verschränkt, und
+ * ein getauschter Zähler fängt neu an.
+ */
 function istZaehlerstand(zeiten: number[], werte: number[]): boolean {
   const folge = zeiten.map((_, i) => i).sort((x, y) => zeiten[x] - zeiten[y]);
-  let gestiegen = 0;
+  let gestiegen = 0, gefallen = 0;
   for (let i = 1; i < folge.length; i++) {
     const d = werte[folge[i]] - werte[folge[i - 1]];
-    if (d < 0) return false;
+    if (d < 0) gefallen++;
     if (d > 0) gestiegen++;
   }
-  return folge.length >= 96 && gestiegen > folge.length / 2;
+  return folge.length >= 96 && gefallen <= folge.length / 100 && gestiegen > folge.length / 2;
 }
 
 const datumText = (tag: number) => new Date(tag * TAG_MIN * 60000).toISOString().slice(0, 10);
@@ -185,11 +211,8 @@ const fruehjahr = (tag: number) => {
 
 export async function liesLastgang(bytes: Uint8Array, optionen: Leseoptionen = {}): Promise<Lastgang> {
   const a = aufbau(await alsTabelle(bytes));
-  const { gewaehlt, gewuenscht, spalten, koepfe } = wertspalte(a, optionen.spalte);
-  const einheit = optionen.einheit ??
-    einheitAus([...koepfe].reverse()) ??
-    einheitAus(a.kopf.flatMap((z) => z.map(String)).reverse());
-  if (!einheit) throw new LeseFehler("einheit", "Die Datei nennt keine Einheit. Sind die Werte Leistung in kW oder Energie in kWh?");
+  const { gewaehlt, gewuenscht, spalten } = wertspalte(a, optionen.spalte);
+  const einheit = optionen.einheit ?? einheitImKopf(a.kopf, gewaehlt.nummer);
 
   const lies = zahlenleser(a.daten.map((z) => z[gewaehlt.nummer] ?? ""));
   const zeiten: number[] = [], werte: number[] = [];

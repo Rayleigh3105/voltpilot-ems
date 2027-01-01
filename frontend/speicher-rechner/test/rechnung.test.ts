@@ -75,7 +75,8 @@ describe("Reserve", () => {
   });
 
   it("spart nichts, wenn alles Reserve ist", () => {
-    const e = rechne({ ...fall, reserveAnteil: 1, groessen: [8] });
+    const e = rechne({ ...fall, reserveAnteil: 1, groessen: [16] });
+    expect(e.groessen[0].gewinnEur).toBeLessThan(rechne({ ...fall, groessen: [16] }).groessen[0].gewinnEur);
     expect(e.groessen[0].jahr.geladenKwh).toBe(0);
     // bleibt der Eigenverbrauch: 10 W das ganze Jahr zu 33 ct
     expect(e.groessen[0].vorteilEur).toBeCloseTo(-28.908, 6);

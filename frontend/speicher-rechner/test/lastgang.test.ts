@@ -127,6 +127,33 @@ describe("Lastgang-Dateien", () => {
     await expect(liesLastgang(bytes, { spalte: 1, einheit: "kWh" })).resolves.toMatchObject({ spalte: 1 });
   });
 
+  it("erkennt einen Zählerstand auch über die Zeitumstellung im Herbst", async () => {
+    // 5. Oktober bis 4. November 2025 in deutscher Uhrzeit: am 26. Oktober gibt es 02:00 bis 03:00 zweimal
+    const zeilen = ["Zeit;1.8.0 (kWh)"];
+    let stand = 5000;
+    for (let i = 0; i < 30 * 96; i++) {
+      const utc = Date.UTC(2025, 9, 4, 22) + i * 900000;
+      const d = new Date(utc + (utc < Date.UTC(2025, 9, 26, 1) ? 2 : 1) * 3600000).toISOString();
+      zeilen.push(`${d.slice(0, 10)} ${d.slice(11, 16)};${(stand += reihen.H2[i] / 4).toFixed(3)}`);
+    }
+    await expect(liesLastgang(text(zeilen))).rejects.toMatchObject({ grund: "werte" });
+  });
+
+  it("nimmt die Einheit neben \"Einheit\", nicht die einer Jahressumme darüber", async () => {
+    const kopf = (angabe: string[]) => [...angabe, "Jahresverbrauch (kWh);389.123", "Zeit;Wert"];
+    const lies = (k: string[]) => liesLastgang(monat(k, (von) => von));
+    expect((await lies(kopf(["Einheit;kW"]))).einheit).toBe("kW");
+    // ohne diese Angabe sagt der Kopf nicht, welche Einheit die Werte haben
+    await expect(lies(kopf(["Höchstleistung;12 kW"]))).rejects.toMatchObject({ grund: "einheit" });
+  });
+
+  it("liest Watt-Werte um 40.000 aus Excel nicht als Datum", async () => {
+    const l = await liesLastgang(datei("lastgang-excel-watt.xlsx"));
+    expect(l).toMatchObject({ einheit: "W", von: "2025-01-06", bis: "2025-02-02", tageGemessen: 28, luecken: 24 });
+    // die Datei beginnt um 06:00 mit 47.208 W
+    expect(l.last[tag(1, 6) * 96 + 24]).toBeCloseTo(47.208, 6);
+  });
+
   it("rechnet bei mehreren Jahren nur mit den jüngsten zwölf Monaten", async () => {
     const zeilen = ["Zeit;kW"];
     for (const [jahr, kw] of [[2025, 7], [2026, 2]])
