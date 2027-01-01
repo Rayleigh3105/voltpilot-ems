@@ -30,9 +30,6 @@ public final class Fertigmeldungen {
     /** Eine Datenquelle ohne Wechselrichter oder Speicher dahinter: sie behält ihre eigene Meldung an der Anlage. */
     public static final String QUELLE = "quelle";
 
-    /** Bei diesen Dingen gibt es mehrere gleiche je Anlage; jedes wird für sich ausgewertet und eingestellt. */
-    static final List<String> MEHRFACH = List.of(BOX, WECHSELRICHTER, SPEICHER, WALLBOX, MOTOR);
-
     public enum Bedingung {
         ZUSTAND, UNTER, UEBER, VORPERIODE
     }

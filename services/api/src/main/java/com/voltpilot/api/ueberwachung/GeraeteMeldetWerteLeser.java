@@ -114,6 +114,18 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
 
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
+        return lese(eintrag, bezug, jetzt, false);
+    }
+
+    /**
+     * Seit wann die anliegende Störung in den aufbewahrten Proben steht. Liest sieben Tage Wechsel und ist darum nicht
+     * Teil des Takts: die jüngsten Proben nennen nur ihre eigene Zeit.
+     */
+    Instant beginn(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
+        return lese(eintrag, bezug, jetzt, true).begonnen();
+    }
+
+    private Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt, boolean mitVerlauf) {
         if (!"anlage".equals(bezug.art())) {
             return Lesung.unbekannt();
         }
@@ -133,7 +145,8 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             if (k.motor() != motor || nurKomponente != null && !nurKomponente.equals(k.entityId().toString())) {
                 continue;
             }
-            GeraeteMeldungenService.Antwort a = meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
+            GeraeteMeldungenService.Antwort a = mitVerlauf ? meldungen.lesen(k.deviceId(), k.entityId(), jetzt)
+                    : meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
             if ("nicht_gelesen".equals(a.status())) {
                 continue;
             }
@@ -147,7 +160,13 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             }
             Map<Integer, Teil> einheiten = null;
             for (GeraeteMeldungenService.Zeile z : a.aktuell()) {
-                if ("stoerung".equals(z.lage()) && (nurMotor == null || nurMotor.equals(z.einheit()))) {
+                if (!"stoerung".equals(z.lage())) {
+                    continue;
+                }
+                if (nurMotor != null && z.einheit() == null) {
+                    // Die Störung kann jedem Motor gehören: sie wird keinem zugeschrieben und keiner gilt als gesund.
+                    alleGelesen = false;
+                } else if (nurMotor == null || nurMotor.equals(z.einheit())) {
                     if (motor && einheiten == null) {
                         einheiten = einheiten(bezug.id(), k.entityId());
                     }

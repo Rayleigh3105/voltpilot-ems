@@ -75,6 +75,8 @@ export interface UeberwachungsRegel {
   vertretung?: { person: string | null; rolle: string | null; name: string | null }[] | null;
   /** Nach wie vielen Sekunden ohne „Gesehen“ die Vertretung gefragt wird (300 bis 86400). */
   vertretungNachS?: number | null;
+  /** Nur in `regeln()`: warum diese Regel nie melden kann (ihre Prüfung läuft nicht), sonst `null`. */
+  nichtVerfuegbar?: string | null;
 }
 
 /**

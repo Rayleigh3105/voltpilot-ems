@@ -61,6 +61,9 @@ class GeraeteMeldetApiTest {
         r.add("spring.flyway.placeholders.adminDbPassword", () -> "meldet_admin_pw");
         r.add("voltpilot.admin-datasource.password", () -> "meldet_admin_pw");
         r.add("voltpilot.security.oidc.enabled", () -> "true");
+        // Der Takt läuft nur, wenn ein Test ihn ruft.
+        r.add("voltpilot.ueberwachung.enabled", () -> "false");
+        r.add("voltpilot.geraete-stoerung.enabled", () -> "true");
         r.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> "http://127.0.0.1:9/realms/voltpilot");
         r.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot/protocol/openid-connect/certs");
@@ -69,6 +72,7 @@ class GeraeteMeldetApiTest {
     @Autowired MockMvc mvc;
     @Autowired GeraeteStoerungAbgleich abgleich;
     @Autowired MeasurementSelectionService selections;
+    @Autowired com.voltpilot.api.ueberwachung.UeberwachungsService ueberwachung;
     private static JdbcTemplate root;
 
     private record Welt(UUID tenant, UUID site, UUID box, UUID wr) {}
@@ -136,4 +140,47 @@ class GeraeteMeldetApiTest {
         Welt fremd = welt("Meldet Fremd");
         ruf(fremd.tenant(), w.box(), w.wr(), 404);
     }
+    /**
+     * VOE-598 Kriterium 6: eine Störung, die beim Einschalten der Prüfung schon seit Tagen anliegt, steht mit ihrem
+     * Beginn aus den Proben in der Liste und geht nicht als neue Meldung hinaus.
+     */
+    @Test
+    void eineBestehendeStoerungBeimEinschaltenStehtMitEchtemBeginnOhneVersandInDerListe() throws Exception {
+        Welt w = welt("Meldet Bestand");
+        Instant jetzt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        root.update("INSERT INTO ueberwachung_pruefung (tenant_id, pruefung, eingeschaltet_seit) "
+                + "VALUES (?, 'geraet_meldet', NULL)", w.tenant());
+        root.update("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, empfaenger, "
+                + "herkunft, angelegt_von) VALUES (?, 'Störung', 'geraet.meldet_stoerung', "
+                + "jsonb_build_object('anlage', ?::text), '{\"art\":\"zustand\",\"ziel\":[\"stoerung\"],\"dauer_s\":0,"
+                + "\"erholen_s\":300}', 'warnung', '[]', 'ab_werk', 'system')", w.tenant(), w.site().toString());
+        TenantContext.set(w.tenant());
+        try {
+            selections.punktErgaenzen(w.box(), w.wr(), BASIS, "test");
+            abgleich.abgleichen(abgleich.kandidaten().stream().filter(c -> c.entityId().equals(w.wr())).findFirst()
+                    .orElseThrow());
+            ueberwachung.lauf(jetzt.minusSeconds(1200));
+            Instant beginn = jetzt.minus(java.time.Duration.ofDays(2));
+            for (Instant zeit : java.util.List.of(beginn, jetzt.minus(java.time.Duration.ofDays(1)),
+                    jetzt.minusSeconds(60))) {
+                root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, "
+                        + "entity_id, point_key, raw_text, quality, catalog_version, edge_sequence, aggregation_kind, "
+                        + "long_term_cadence_s) VALUES (?, now(), ?, ?, ?, ?, ?, '0000000000008000', 'good', "
+                        + "'2026.12.22.1', ?, 'bitfield', 900)", Timestamp.from(zeit), w.tenant(), w.site(), w.box(),
+                        w.wr(), FEHLER, SEQ.getAndIncrement());
+            }
+
+            ueberwachung.lauf(jetzt);
+            ueberwachung.lauf(jetzt.plusSeconds(15));
+
+            java.util.Map<String, Object> alarm = root.queryForMap("SELECT id, ausgeloest_am FROM alarm "
+                    + "WHERE tenant_id = ? AND wertart = 'geraet.meldet_stoerung'", w.tenant());
+            assertThat(((Timestamp) alarm.get("ausgeloest_am")).toInstant()).isEqualTo(beginn);
+            assertThat(root.queryForList("SELECT text FROM alarm_verlauf WHERE alarm_id = ? AND art = 'versand'",
+                    String.class, alarm.get("id"))).containsExactly("nur im Portal: der Zustand bestand schon vorher");
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
 }

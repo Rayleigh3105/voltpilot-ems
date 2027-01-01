@@ -134,10 +134,9 @@ public class UeberwachungRepository {
     }
 
     /**
-     * Die schon gesäten Paare (Wertart, Anlage) der Regeln ab Werk dieses Kundenbereichs - genau der Schlüssel von
-     * {@code uq_ueberwachung_ab_werk (tenant_id, wertart, bezug->>'anlage') WHERE herkunft = 'ab_werk'}, an dem jede
-     * Säe-Anweisung mit {@code ON CONFLICT DO NOTHING} abprallt. Wer hier steht, wird nicht noch einmal gesät; das
-     * Ergebnis ist dasselbe, nur ohne die Anweisungen je Anlage und Takt. Gelesen unter RLS (eigener Kundenbereich).
+     * Die schon gesäten Paare (Wertart, Bezug) der gemeinsamen Regeln ab Werk dieses Kundenbereichs; Regeln eines
+     * einzelnen Dings zählen nicht. Wer hier steht, wird nicht noch einmal gesät, so spart der Takt die Anweisungen je
+     * Anlage. Gelesen unter RLS (eigener Kundenbereich).
      */
     public Set<String> abWerkGesaet() {
         return new HashSet<>(jdbc.query("""
@@ -221,14 +220,13 @@ public class UeberwachungRepository {
     }
 
     /** Alle Anlagen mit einem hinterlegten Leistungspreis (Alerting Scheibe 4, §6.10 Punkt 3) -
-     * Grundlage der Aussaat "Lastspitze droht" (Entscheid 2A, nur Dringend-Vorschlag ab Werk). */
+     * Grundlage der Aussaat "Lastspitze droht" (Entscheid 2A). */
     public List<UUID> anlagenMitLeistungspreis() {
         return jdbc.queryForList("SELECT id FROM site WHERE leistungspreis_eur_kw IS NOT NULL", UUID.class);
     }
 
     /**
-     * Sät "Lastspitze droht" ab Werk EINGESCHALTET (Entscheid 2A, Dringend - der einzige
-     * Dringend-Vorschlag ab Werk, §6.10 Punkt 3): wie {@link #seedAbWerkPreis} ein eigener Säe-Weg,
+     * Sät "Lastspitze droht" ab Werk EINGESCHALTET (Entscheid 2A, §6.10 Punkt 3): wie {@link #seedAbWerkPreis} ein eigener Säe-Weg,
      * weil die Schwelle aus der laufenden Abrechnungsperiode der Anlage kommt, nicht aus dem
      * generischen {@code vorschlag}-Block des Katalogs.
      */
@@ -550,13 +548,13 @@ public class UeberwachungRepository {
     }
 
     /**
-     * Die Dinge mit eigener Zeile, auch ausgeschaltete: für sie gilt die Regel der Anlage nicht. Schlüssel
-     * {@link #dingSchluessel}.
+     * Die Dinge mit eigener Zeile ab Werk, auch ausgeschaltete: für sie gilt die gemeinsame Regel ab Werk nicht.
+     * Schlüssel {@link #dingSchluessel}.
      */
     public java.util.Map<String, Set<String>> eigeneDinge() {
         java.util.Map<String, Set<String>> out = new java.util.HashMap<>();
         jdbc.query("SELECT wertart, bezug ->> 'anlage', bedingung ->> 'art', bezug ->> 'ding' FROM ueberwachung "
-                + "WHERE geloescht_am IS NULL AND bezug ->> 'ding' IS NOT NULL",
+                + "WHERE herkunft = 'ab_werk' AND geloescht_am IS NULL AND bezug ->> 'ding' IS NOT NULL",
                 (org.springframework.jdbc.core.RowCallbackHandler) rs -> out
                         .computeIfAbsent(dingSchluessel(rs.getString(1), rs.getString(2), rs.getString(3)),
                                 k -> new HashSet<>())
@@ -626,6 +624,7 @@ public class UeberwachungRepository {
             jdbc.update("""
                     INSERT INTO ueberwachung_pruefung (tenant_id, pruefung, eingeschaltet_seit) VALUES (?, ?, NULL)
                     ON CONFLICT (tenant_id, pruefung) DO UPDATE SET eingeschaltet_seit = NULL
+                     WHERE ueberwachung_pruefung.eingeschaltet_seit IS NOT NULL
                     """, TenantContext.get(), pruefung);
         }
     }
@@ -727,19 +726,21 @@ public class UeberwachungRepository {
         return id;
     }
 
+    /** Ein offener Alarm samt seinem Bezug-Kennzeichen. */
+    public record OffenerAlarm(UUID id, String bezugKennung) {}
+
     /**
-     * Ein aktiver (nicht erledigter) Alarm einer der gegebenen Wertarten AUF DERSELBEN ANLAGE - für
-     * die Unterdrückung abhängiger Meldungen (§6.4 Nr. 7): "meldet sich eine Box nicht, gehen
-     * 'keine Daten' ihrer Geräte und Werte nicht einzeln hinaus". Nur Anlagen-Bezüge (die
-     * gatenden Wertarten {@code box.erreichbar}/{@code datenquelle.liefert_daten} haben immer
-     * {@code bezug = anlage}, §6.3).
+     * Die offenen Alarme der Wertarten an einer Anlage, ob für die ganze Anlage ({@code anlage:<id>}) oder für eines
+     * ihrer Dinge ({@code anlage:<id>;ding=<ding>}); der älteste zuerst.
      */
-    public Optional<UUID> aktiverAlarmAufAnlage(UUID anlageId, List<String> wertarten) {
-        List<UUID> rows = jdbc.query("""
-                SELECT id FROM alarm WHERE bezug_kennung = ? AND wertart = ANY (?) AND zustand <> 'erledigt'
-                 ORDER BY ausgeloest_am LIMIT 1
-                """, (rs, n) -> rs.getObject(1, UUID.class), "anlage:" + anlageId, wertarten.toArray(String[]::new));
-        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    public List<OffenerAlarm> offeneAlarmeAufAnlage(UUID anlageId, List<String> wertarten) {
+        String anlage = "anlage:" + anlageId;
+        return jdbc.query("""
+                SELECT id, bezug_kennung FROM alarm
+                 WHERE (bezug_kennung = ? OR bezug_kennung LIKE ?) AND wertart = ANY (?) AND zustand <> 'erledigt'
+                 ORDER BY ausgeloest_am
+                """, (rs, n) -> new OffenerAlarm(rs.getObject(1, UUID.class), rs.getString(2)), anlage, anlage + ";%",
+                wertarten.toArray(String[]::new));
     }
 
     public void alarmVerlauf(UUID alarmId, String art, String wer, String text, String wertJson) {
@@ -851,6 +852,34 @@ public class UeberwachungRepository {
     /** Welche dieser Meldungen ging wegen eines schon alten Ausfalls nicht hinaus? */
     public java.util.Set<UUID> nurImPortal(List<UUID> ids) {
         return mitVersandVermerk(ids, UeberwachungsService.VERSAND_NUR_PORTAL);
+    }
+
+    /** Welche dieser Meldungen ging nicht hinaus, weil ihr Zustand schon vorher bestand? */
+    public java.util.Set<UUID> schonVorher(List<UUID> ids) {
+        return mitVersandVermerk(ids, UeberwachungsService.VERSAND_BESTAND);
+    }
+
+    /** Merkt, dass eine Regel ihr Ding seit {@code ab} in gutem Zustand gesehen hat; schreibt nur das erste Mal. */
+    public void gesundGesehen(UUID ueberwachungId, String bezugKennung, Instant ab, Instant jetzt) {
+        jdbc.update("""
+                INSERT INTO ueberwachung_instanz (tenant_id, ueberwachung_id, bezug_kennung, zustand, ausgewertet_am,
+                       gesund_am)
+                VALUES (?, ?, ?, 'normal', ?, ?)
+                ON CONFLICT (tenant_id, ueberwachung_id, bezug_kennung) DO UPDATE SET gesund_am = EXCLUDED.gesund_am
+                 WHERE ueberwachung_instanz.gesund_am IS NULL OR ueberwachung_instanz.gesund_am < ?
+                """, TenantContext.get(), ueberwachungId, bezugKennung, ts(jetzt), ts(jetzt), ts(ab));
+    }
+
+    public boolean warGesund(UUID ueberwachungId, String bezugKennung, Instant ab) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM ueberwachung_instanz "
+                + "WHERE ueberwachung_id = ? AND bezug_kennung = ? AND gesund_am >= ?)", Boolean.class, ueberwachungId,
+                bezugKennung, ts(ab)));
+    }
+
+    /** Nimmt die Anlage an Steuern &amp; Optimieren teil? Ohne Teilnahme ist der Kunde ein reiner Messkunde. */
+    public boolean nurMessen() {
+        return !Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM funktion_teilnahme WHERE zustand <> 'archiviert')", Boolean.class));
     }
 
     private java.util.Set<UUID> mitVersandVermerk(List<UUID> ids, String vermerk) {

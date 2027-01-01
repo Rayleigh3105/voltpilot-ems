@@ -13,6 +13,8 @@ import com.voltpilot.api.uems.KennzahlService;
 import com.voltpilot.api.web.dto.DingMeldungDto;
 import com.voltpilot.api.web.dto.UeberwachungDto;
 import com.voltpilot.api.zugriff.Geltungsbereich;
+import com.voltpilot.api.zugriff.RechtPruefung;
+import com.voltpilot.api.zugriff.RechtZiel;
 import com.voltpilot.api.uems.RechteAbleitung.Benutzer;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,7 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Die Meldungen je Ding. Ein Ereignis ist eine Überwachung ab Werk: die der Anlage gilt für jedes gleiche Ding, bis
  * eines für sich geändert wird und damit seine eigene Zeile bekommt ({@code bezug.ding}). Selbst angelegte
- * Überwachungen bleiben, was sie sind, und stehen unter {@code weitere} an ihrem Ding.
+ * Überwachungen stehen unter {@code weitere} an jedem Ding, das sie betreffen, sonst an der Anlage.
  */
 @Service
 public class DingMeldungenService {
@@ -43,13 +45,16 @@ public class DingMeldungenService {
     private final UeberwachungAnlegenService anlegen;
     private final Geltungsbereich geltungsbereich;
 
+    private final RechtPruefung rechte;
     private final KennzahlRepository orte;
     private final KennzahlService kennzahlen;
     private final EnergiezielService energieziele;
 
     public DingMeldungenService(UeberwachungRepository repo, WerteKatalog katalog, Dinge dinge,
             UeberwachungsService dienst, UeberwachungAnlegenService anlegen, Geltungsbereich geltungsbereich,
-            KennzahlRepository orte, KennzahlService kennzahlen, EnergiezielService energieziele) {
+            KennzahlRepository orte, KennzahlService kennzahlen, EnergiezielService energieziele,
+            RechtPruefung rechte) {
+        this.rechte = rechte;
         this.orte = orte;
         this.kennzahlen = kennzahlen;
         this.energieziele = energieziele;
@@ -70,12 +75,18 @@ public class DingMeldungenService {
         var namen = repo.anzeigenamen(regeln.stream()
                 .flatMap(r -> UeberwachungAnlegenService.personen(r.regel().empfaenger()).stream()).toList());
         Map<String, List<UeberwachungDto>> weitere = weitere(regeln, anlageId, namen);
+        boolean nurMessen = repo.nurMessen();
         List<DingMeldungDto.Ding> out = new ArrayList<>();
         for (Dinge.Teil teil : alle(anlageId)) {
             String art = Dinge.art(teil.ding());
+            // Wer nur misst, sieht nichts über Steuern und Optimieren - außer, was er schon eingerichtet hat.
+            boolean steuern = Fertigmeldungen.PREIS.equals(art) || Fertigmeldungen.NETZ.equals(art);
             List<DingMeldungDto.Ereignis> ereignisse = new ArrayList<>();
             for (Fertigmeldungen.Ereignis e : Fertigmeldungen.fuer(art)) {
-                ereignisse.add(ereignis(e, teil, anlageId, regeln, namen));
+                DingMeldungDto.Ereignis zeile = ereignis(e, teil, anlageId, regeln, namen);
+                if (!nurMessen || !steuern || zeile.regel() != null) {
+                    ereignisse.add(zeile);
+                }
             }
             List<UeberwachungDto> eigene = new ArrayList<>();
             weitere.forEach((schluessel, liste) -> {
@@ -83,8 +94,10 @@ public class DingMeldungenService {
                     eigene.addAll(liste);
                 }
             });
-            out.add(new DingMeldungDto.Ding(teil.ding(), art, teil.name(),
-                    anlageId == null ? null : anlageId.toString(), ereignisse, eigene));
+            if (!steuern || !nurMessen || !ereignisse.isEmpty() || !eigene.isEmpty()) {
+                out.add(new DingMeldungDto.Ding(teil.ding(), art, teil.name(),
+                        anlageId == null ? null : anlageId.toString(), ereignisse, eigene));
+            }
         }
         return new DingMeldungDto.Liste(out);
     }
@@ -107,8 +120,10 @@ public class DingMeldungenService {
         }
         Dinge.Teil teil = alle(anlageId).stream().filter(t -> t.ding().equals(ding)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dieses Ding gibt es nicht."));
+        // Was die Abfrage dem Kunden nicht zeigt, lässt sich auch nicht ändern.
+        boolean gezeigt = eines(ding, anlageId).ereignisse().stream().anyMatch(x -> x.ereignis().equals(ereignis));
         Fertigmeldungen.Ereignis e = Fertigmeldungen.ereignis(art, ereignis);
-        if (e == null) {
+        if (e == null || !gezeigt) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Dieses Ereignis gibt es hier nicht.");
         }
         if (anfrage.wartezeitS() != null && anfrage.wartezeitS() < 0) {
@@ -116,15 +131,19 @@ public class DingMeldungenService {
         }
         WerteKatalog.Eintrag eintrag = katalog.eintrag(e.wertart());
         Ziel ziel = ziel(eintrag, teil, anlageId);
+        // Ohne Daten dieses Dings träfe jede Änderung die gemeinsame Regel der anderen.
+        if (ziel.grund() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ziel.grund());
+        }
         boolean einschalten = Boolean.TRUE.equals(anfrage.an());
-        String grund = ziel.grund() != null ? ziel.grund() : dienst.nichtVerfuegbar(eintrag);
+        String grund = dienst.nichtVerfuegbar(eintrag);
         if (einschalten && grund != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, grund);
         }
         boolean fassung = anfrage.wartezeitS() != null || anfrage.wichtigkeit() != null
                 || anfrage.empfaenger() != null || anfrage.grenze() != null;
         RegelMitSchalter eigene = regel(repo.alleRegeln(), e, teil, anlageId, ziel.schluessel());
-        if (eigene == null && !einschalten && !fassung) {
+        if (!fassung && (anfrage.an() == null || eigene == null && !einschalten)) {
             return eines(ding, anlageId);
         }
         UUID id;
@@ -142,13 +161,16 @@ public class DingMeldungenService {
                 bedingung.put("dauer_s", anfrage.wartezeitS());
             }
             if (anfrage.grenze() != null) {
-                if (!bedingung.has("schwelle")) {
+                String feld = grenzFeld(bedingung);
+                if (!bedingung.has(feld)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Dieses Ereignis hat keine Grenze.");
                 }
-                double abstand = bedingung.path("rueckkehr").asDouble() - bedingung.path("schwelle").asDouble();
-                bedingung.put("schwelle", anfrage.grenze());
-                bedingung.put("rueckkehr", anfrage.grenze() + abstand);
+                if (bedingung.has("rueckkehr")) {
+                    double abstand = bedingung.path("rueckkehr").asDouble() - bedingung.path(feld).asDouble();
+                    bedingung.put("rueckkehr", anfrage.grenze() + abstand);
+                }
+                bedingung.put(feld, anfrage.grenze());
             }
             anlegen.aendern(id, new UeberwachungDto.Aendern(bedingung,
                     anfrage.wichtigkeit() != null ? anfrage.wichtigkeit() : r.schwere(), r.name(),
@@ -191,10 +213,15 @@ public class DingMeldungenService {
                     e.wartezeitSekunden(), e.wichtigkeit(), rollenAbWerk(), grenze, null);
         }
         UeberwachungDto dto = UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen);
-        var schwelle = r.regel().bedingung().get("schwelle");
+        var schwelle = r.regel().bedingung().get(grenzFeld(r.regel().bedingung()));
         return new DingMeldungDto.Ereignis(e.ereignis(), e.name(), r.aktiv() && grund == null, grund == null, grund,
                 r.regel().bedingung().path("dauer_s").asInt(0), r.regel().schwere(), dto.empfaenger(),
                 schwelle == null ? null : schwelle.asDouble(), r.regel().id().toString());
+    }
+
+    /** Unter welchem Namen eine Bedingung ihre Grenze führt: der Vergleich mit der Vorperiode in Prozent. */
+    private static String grenzFeld(com.fasterxml.jackson.databind.JsonNode bedingung) {
+        return bedingung.has("schwelle_prozent") ? "schwelle_prozent" : "schwelle";
     }
 
     /** Die eigene Zeile des Dings, sonst die der Anlage; {@code null}, wenn es keine gibt. */
@@ -214,7 +241,7 @@ public class DingMeldungenService {
                 String ding = bezug.path("ding").asText(null);
                 if (ding == null) {
                     geteilt = r;
-                } else if (ding.equals(schluessel)) {
+                } else if (ding.equals(schluessel) || teil.ist(ding)) {
                     return r;
                 }
             }
@@ -297,7 +324,7 @@ public class DingMeldungenService {
 
     private List<Dinge.Teil> alle(UUID anlageId) {
         if (anlageId == null) {
-            return dinge.ohneAnlage();
+            return sichtbareOhneAnlage();
         }
         List<Dinge.Teil> out = new ArrayList<>(dinge.boxen(anlageId));
         out.addAll(dinge.wechselrichter(anlageId));
@@ -315,6 +342,23 @@ public class DingMeldungenService {
         }
         out.add(new Dinge.Teil(Fertigmeldungen.ANLAGE, "Anlage"));
         return out;
+    }
+
+    /** Zähler, Kennzahlen und Energieziele, die der Aufrufer auch auf ihren eigenen Wegen sähe. */
+    private List<Dinge.Teil> sichtbareOhneAnlage() {
+        var lesbareKennzahlen = kennzahlen.liste().kennzahlen().stream().map(k -> k.id())
+                .collect(java.util.stream.Collectors.toSet());
+        var lesbareZiele = energieziele.liste(List.of(), null, null).energieziele().stream()
+                .filter(z -> lesbareKennzahlen.contains(z.kennzahl().id())).map(z -> z.id())
+                .collect(java.util.stream.Collectors.toSet());
+        return dinge.ohneAnlage().stream().filter(t -> {
+            UUID id = UUID.fromString(Dinge.kennung(t.ding()));
+            return switch (Dinge.art(t.ding())) {
+                case Fertigmeldungen.MESSSTELLE -> rechte.lesbar(RechtZiel.MESSSTELLE, id);
+                case Fertigmeldungen.KENNZAHL -> lesbareKennzahlen.contains(id);
+                default -> lesbareZiele.contains(id);
+            };
+        }).toList();
     }
 
     /** Was kein Ereignis eines Dings ist, je Ding, zu dem sein Bezug gehört - sonst an der Anlage. */
@@ -340,6 +384,15 @@ public class DingMeldungenService {
                 }
             } else if (anlageId.toString().equals(bezug.path("anlage").asText(null))) {
                 schluessel = bezug.path("ding").asText(Fertigmeldungen.ANLAGE);
+            } else if (bezug.hasNonNull("alle") && dienst.betrifftAnlage(regel, anlageId)) {
+                WerteKatalog.Eintrag eintrag = katalog.eintrag(regel.wertart());
+                List<Dinge.Teil> teile = eintrag == null ? List.of() : dinge.teile(eintrag, anlageId);
+                if (teile.isEmpty()) {
+                    schluessel = Fertigmeldungen.ANLAGE;
+                } else {
+                    var dto = UeberwachungAnlegenService.listenDto(regel, r.aktiv(), namen);
+                    teile.forEach(t -> out.computeIfAbsent(t.ding(), k -> new ArrayList<>()).add(dto));
+                }
             } else if (bezug.hasNonNull("komponente")) {
                 String komponente = bezug.path("komponente").asText();
                 if (komponenten.contains(komponente)) {

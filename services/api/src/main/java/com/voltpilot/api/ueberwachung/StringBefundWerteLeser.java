@@ -63,8 +63,9 @@ public class StringBefundWerteLeser implements WerteLeser {
         }
         boolean ausfall = FELD.equals(eintrag.leser().feld());
         List<StringRepository.Befund> offene = repo.offene(bezug.id()).stream()
-                .filter(b -> StringRegel.ausfall(b.art()) == ausfall).toList();
-        List<StringRepository.Komponente> komponenten = repo.derAnlage(bezug.id());
+                .filter(b -> StringRegel.ausfall(b.art()) == ausfall).filter(b -> amDing(bezug, b.entityId())).toList();
+        List<StringRepository.Komponente> komponenten = repo.derAnlage(bezug.id()).stream()
+                .filter(k -> amDing(bezug, k.entityId())).toList();
         List<String> saetze = new ArrayList<>();
         Instant messzeit = null;
         for (StringRepository.Befund b : offene) {
@@ -81,6 +82,11 @@ public class StringBefundWerteLeser implements WerteLeser {
         boolean frisch = komponenten.stream().map(k -> ansicht.geraet(k, jetzt))
                 .anyMatch(g -> g != null && g.gemessenAm() != null && !g.lernt());
         return frisch ? Lesung.zustand(OK, jetzt) : Lesung.unbekannt();
+    }
+
+    private static boolean amDing(Bezug bezug, UUID komponente) {
+        return bezug.ding() == null
+                || bezug.ding().equals(Dinge.schluessel(Fertigmeldungen.WECHSELRICHTER, komponente));
     }
 
     private String satz(StringRepository.Komponente k, StringRepository.Befund b) {

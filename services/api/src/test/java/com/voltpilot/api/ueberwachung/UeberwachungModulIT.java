@@ -110,6 +110,13 @@ class UeberwachungModulIT {
         adminJdbc.update("INSERT INTO device (id, tenant_id, site_id, external_ref, kind, status, "
                 + "device_status_seen_at) VALUES (?, ?, ?, ?, 'inverter', 'claimed', ?)", UUID.randomUUID(), tenant,
                 anlage, "ref-" + anlage, Timestamp.from(Instant.now().minus(2, ChronoUnit.HOURS)));
+        TenantContext.set(tenant);
+        UUID funktion = UUID.randomUUID();
+        app.update("INSERT INTO funktion (id, tenant_id, standort_id, funktion, zustand, geaendert_von) "
+                + "VALUES (?, ?, ?, 'steuern', 'eingerichtet', 'Test')", funktion, tenant, standort);
+        app.update("INSERT INTO funktion_teilnahme (tenant_id, funktion_id, site_id, zustand) "
+                + "VALUES (?, ?, ?, 'eingerichtet')", tenant, funktion, anlage);
+        TenantContext.clear();
         return new Kunde(tenant, anlage);
     }
 

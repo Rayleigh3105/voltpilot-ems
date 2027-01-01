@@ -110,7 +110,7 @@ export interface Stummschaltung {
  */
 export interface Zustellstand {
   meldungId: string;
-  still: 'probelauf' | 'abhaengig' | 'heute_schon' | 'alter_ausfall' | null;
+  still: 'probelauf' | 'abhaengig' | 'heute_schon' | 'alter_ausfall' | 'bestand' | null;
   /** Bei `abhaengig`: das Kennzeichen der Meldung, unter der sie steht (Box oder Datenquelle). */
   stillDurch: string | null;
   wege: ZustellstandWeg[];

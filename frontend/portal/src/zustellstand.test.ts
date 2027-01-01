@@ -77,6 +77,8 @@ describe('Zustellstand an der Meldung (Kunden-Alarmierung P4)', () => {
     expect(zustellSatz(stand([], 'alter_ausfall'), JETZT, false)?.text).toBe(
       'Nicht gesendet: Ausfall war beim Erkennen schon über einen Tag alt',
     );
+    // VOE-598 Kriterium 6: was schon vor dem Einschalten der Prüfung bestand, steht nur im Portal und sagt warum.
+    expect(zustellSatz(stand([], 'bestand'), JETZT, false)?.text).toBe('Nicht gesendet: bestand schon vorher');
   });
 
   it('ohne eigene Zeile: nicht an Sie; ohne Stand: nichts', () => {

@@ -269,6 +269,11 @@ public class UeberwachungsService {
     }
 
     /** Warum dieses Ereignis heute nichts melden würde; {@code null}, wenn seine Prüfung läuft. */
+    public String nichtVerfuegbar(String wertart) {
+        WerteKatalog.Eintrag eintrag = katalog.eintrag(wertart);
+        return eintrag == null ? null : nichtVerfuegbar(eintrag);
+    }
+
     String nichtVerfuegbar(WerteKatalog.Eintrag eintrag) {
         if (eintrag.nichtAngeboten() != null) {
             return eintrag.nichtAngeboten();
@@ -360,25 +365,25 @@ public class UeberwachungsService {
             if (dinge != null && anlageBezug.isTextual() && alsUuid(anlageBezug.asText()) != null
                     && leser != erzeugerLeser) {
                 UUID anlage = alsUuid(anlageBezug.asText());
-                List<Dinge.Teil> teile = dinge.teile(eintrag, anlage);
                 String eigenesDing = regel.bezug().path("ding").asText(null);
                 if (eigenesDing != null) {
-                    String heute = teile.stream().filter(t -> t.ist(eigenesDing)).map(Dinge.Teil::ding).findFirst()
-                            .orElse(eigenesDing);
-                    bezuege = List.of(WerteLeser.Bezug.ding(anlage, heute));
+                    String heute = dinge.teile(eintrag, anlage).stream().filter(t -> t.ist(eigenesDing))
+                            .map(Dinge.Teil::ding).findFirst().orElse(eigenesDing);
+                    bezuege = mitVerwaisten(regel, eintrag, anlage, List.of(WerteLeser.Bezug.ding(anlage, heute)),
+                            jetzt);
                     auswahl = true;
-                } else if (!teile.isEmpty()) {
-                    Set<String> vergeben = eigene.getOrDefault(UeberwachungRepository.dingSchluessel(
-                            regel.wertart(), anlageBezug.asText(), regel.bedingung().path("art").asText(null)),
-                            Set.of());
-                    bezuege = teile.stream().filter(t -> vergeben.stream().noneMatch(t::ist))
-                            .map(t -> WerteLeser.Bezug.ding(anlage, t.ding())).toList();
-                    auswahl = true;
-                    if (!ruht(eintrag, anlage)) {
-                        uebernehmen(regel, eintrag, leser, anlage, bezuege, jetzt);
-                    }
+                } else {
+                    // Nur die gemeinsame Regel ab Werk tritt hinter die eigene Zeile eines Dings zurück.
+                    Set<String> vergeben = !"ab_werk".equals(regel.herkunft()) ? Set.of()
+                            : eigene.getOrDefault(UeberwachungRepository.dingSchluessel(regel.wertart(),
+                                    anlageBezug.asText(), regel.bedingung().path("art").asText(null)), Set.of());
+                    auswahl |= !dinge.teile(eintrag, anlage).isEmpty();
+                    bezuege = jeDing(regel, eintrag, leser, anlage, vergeben, regeln, jetzt);
                 }
-                bezuege = mitVerwaisten(regel, eintrag, anlage, bezuege, jetzt);
+            } else if (dinge != null && auswahl && leser != erzeugerLeser) {
+                bezuege = bezuege.stream()
+                        .flatMap(b -> jeDing(regel, eintrag, leser, b.id(), Set.of(), regeln, jetzt).stream())
+                        .toList();
             }
             for (WerteLeser.Bezug bezug : bezuege) {
                 UUID anlageId = anlageFuerBezug(bezug);
@@ -396,13 +401,28 @@ public class UeberwachungsService {
         return new Lauf(gesaet, ausgeloest, erledigt);
     }
 
+    /** Die Bezüge einer Regel an einer Anlage: je Ding, wo die Wertart in Dinge zerfällt. */
+    private List<WerteLeser.Bezug> jeDing(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, WerteLeser leser,
+            UUID anlageId, Set<String> vergeben, List<UeberwachungZeile> regeln, Instant jetzt) {
+        List<Dinge.Teil> teile = dinge.teile(eintrag, anlageId);
+        List<WerteLeser.Bezug> bezuege = List.of(WerteLeser.Bezug.anlage(anlageId));
+        if (!teile.isEmpty()) {
+            bezuege = teile.stream().filter(t -> vergeben.stream().noneMatch(t::ist))
+                    .map(t -> WerteLeser.Bezug.ding(anlageId, t.ding())).toList();
+            if (!ruht(eintrag, anlageId)) {
+                uebernehmen(regel, eintrag, leser, anlageId, bezuege, regeln, jetzt);
+            }
+        }
+        return mitVerwaisten(regel, eintrag, anlageId, bezuege, jetzt);
+    }
+
     /**
      * Aus dem Stand der ganzen Anlage wird der Stand je Ding. Eine offene Meldung geht an das erste betroffene Ding
      * über; weitere, die schon ausgefallen sind, stehen mit ihrem Beginn nur in der Liste - über sie hat die alte
      * Meldung schon gesprochen. Eine laufende Wartezeit läuft für jedes betroffene Ding weiter.
      */
     private void uebernehmen(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, WerteLeser leser, UUID anlageId,
-            List<WerteLeser.Bezug> teile, Instant jetzt) {
+            List<WerteLeser.Bezug> teile, List<UeberwachungZeile> regeln, Instant jetzt) {
         String alteKennung = WerteLeser.Bezug.anlage(anlageId).kennung();
         InstanzZeile alt = repo.instanz(regel.id(), alteKennung);
         if (alt.seit() == null && alt.offenerAlarm() == null) {
@@ -433,7 +453,36 @@ public class UeberwachungsService {
                 });
             }
         }
+        if (teile.isEmpty() && alt.offenerAlarm() != null) {
+            anEigeneZeileUebergeben(regel, eintrag, leser, anlageId, alt, regeln, jetzt);
+        }
         repo.instanzLoeschen(regel.id(), alteKennung);
+    }
+
+    /**
+     * Jedes Ding hat schon seine eigene Zeile: die offene Meldung der Anlage geht an die eines betroffenen Dings,
+     * sonst schließt sie sich, damit sie nicht für immer offen bleibt.
+     */
+    private void anEigeneZeileUebergeben(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, WerteLeser leser,
+            UUID anlageId, InstanzZeile alt, List<UeberwachungZeile> regeln, Instant jetzt) {
+        for (UeberwachungZeile r : regeln) {
+            String ding = r.bezug().path("ding").asText(null);
+            if (ding == null || !"ab_werk".equals(r.herkunft()) || !r.wertart().equals(regel.wertart())
+                    || !anlageId.toString().equals(r.bezug().path("anlage").asText(null))
+                    || !r.bedingung().path("art").equals(regel.bedingung().path("art"))) {
+                continue;
+            }
+            WerteLeser.Bezug bezug = WerteLeser.Bezug.ding(anlageId, ding);
+            if (repo.instanz(r.id(), bezug.kennung()).offenerAlarm() == null
+                    && BedingungsPruefung.pruefen(r.bedingung(), leser.lese(eintrag, bezug, jetzt)).ausgeloest()) {
+                repo.alarmUmhaengen(alt.offenerAlarm(), r.id(), bezug.kennung());
+                repo.instanzSpeichern(r.id(), bezug.kennung(), alt.zustand(), alt.seit(), null, null,
+                        alt.offenerAlarm(), jetzt);
+                return;
+            }
+        }
+        repo.alarmSchliessenSichtVerloren(alt.offenerAlarm(), jetzt);
+        repo.alarmVerlauf(alt.offenerAlarm(), "erledigt", "system", "erledigt (jetzt je Gerät gemeldet)", null);
     }
 
     /**
@@ -561,6 +610,9 @@ public class UeberwachungsService {
     /** Der Verlauf-Eintrag eines Zustands, der schon bestand, bevor seine Meldung ihn sehen konnte. */
     public static final String VERSAND_BESTAND = "nur im Portal: der Zustand bestand schon vorher";
 
+    /** So lange nach dem Einschalten kann eine Prüfung „in Ordnung“ lesen, weil sie noch gar nicht lief. */
+    static final java.time.Duration PRUEFUNG_ANLAUF = java.time.Duration.ofMinutes(5);
+
     private static final java.time.Duration ALTER_AUSFALL = java.time.Duration.ofDays(1);
 
     private static final String WERTART_PREIS_JETZT = "anlage.preis.jetzt";
@@ -572,15 +624,12 @@ public class UeberwachungsService {
     private static final double PREIS_RUECKKEHR_AUFSCHLAG = 1.05;
 
     /**
-     * Sät die Regeln ab Werk, die noch fehlen. Jede Säe-Anweisung ist {@code ON CONFLICT DO NOTHING} auf
-     * {@code uq_ueberwachung_ab_werk (tenant_id, wertart, bezug->>'anlage') WHERE herkunft = 'ab_werk'} - ein schon
-     * gesätes Paar (Wertart, Anlage) bliebe also ohnehin unverändert, auch wenn die Regel inzwischen geändert oder
-     * abgeschaltet ist. Darum liest der Takt diese Paare EINMAL je Kundenbereich ({@link
-     * UeberwachungRepository#abWerkGesaet()}, derselbe Schlüssel wie der Index) und sät nur die fehlenden: dasselbe
-     * Ergebnis wie vorher, aber ohne je Anlage, Wertart und Takt zwei Anweisungen, ohne die 30-Tage-Preisstatistik je
-     * Anlage und ohne die Periodenspitze je Anlage (Lasttest vp-lasttest, Befund B3: 25,9 s je Takt bei 128
-     * Kundenbereichen). Eine gelöschte Regel ab Werk fehlt im Bestand und wird - wie bisher - im nächsten Takt neu
-     * gesät. Gezählt wird nur noch, was wirklich gesät wurde.
+     * Sät die Regeln ab Werk, die noch fehlen. Der Takt liest die gesäten Paare EINMAL je Kundenbereich ({@link
+     * UeberwachungRepository#abWerkGesaet()}) und sät nur die fehlenden: ohne Anweisungen je Anlage, Wertart und Takt,
+     * ohne die 30-Tage-Preisstatistik je Anlage und ohne die Periodenspitze je Anlage (Lasttest vp-lasttest, Befund
+     * B3: 25,9 s je Takt bei 128 Kundenbereichen). Eine geänderte oder ausgeschaltete Regel ab Werk bleibt, wie sie
+     * ist; eine gelöschte fehlt im Bestand und wird im nächsten Takt neu gesät. Gezählt wird nur, was wirklich gesät
+     * wurde.
      */
     private int aussaat() {
         Set<String> gesaet = repo.abWerkGesaet();
@@ -714,8 +763,8 @@ public class UeberwachungsService {
     private static final double LASTSPITZE_RUECKKEHR_ANTEIL = 0.95;
 
     /**
-     * "Lastspitze droht" ab Werk EINGESCHALTET (Entscheid 2A, Dringend - der EINZIGE
-     * Dringend-Vorschlag ab Werk, §6.10 Punkt 3), nur wo ein Leistungspreis gilt
+     * "Lastspitze droht" ab Werk EINGESCHALTET (Entscheid 2A, §6.10 Punkt 3; Bestand dringend, neue
+     * Kunden nach ihrer Vorgabe), nur wo ein Leistungspreis gilt
      * ({@code site.leistungspreis_eur_kw IS NOT NULL}). "Die Grenze" ist die bisher höchste
      * gemessene Spitze der laufenden Abrechnungsperiode ({@link PeakShavingRepository}) - das
      * Datenmodell kennt keine separate "vereinbarte Leistung" (§6.10 Punkt 3 nennt beides als
@@ -724,7 +773,7 @@ public class UeberwachungsService {
      */
     private int aussaatLastspitzeDrohtGewerbe(Set<String> gesaet, boolean bestand) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_LASTSPITZE_LAUFEND);
-        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart())) {
+        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || !bestand && repo.nurMessen()) {
             return 0;
         }
         Instant jetzt = Instant.now();
@@ -749,14 +798,14 @@ public class UeberwachungsService {
     }
 
     /**
-     * Preis-Hinweis ab Werk EINGESCHALTET für Privatkunden (Entscheid 15C, Abweichung von
-     * Empfehlung A, §6.10 Punkt 4): die Schwelle ist der eigene Durchschnittspreis der letzten
+     * Preis-Hinweis ab Werk EINGESCHALTET (Entscheid 15C, §6.10 Punkt 4): im Bestand für Privatkunden, bei neuen
+     * Kunden für alle, die nicht nur messen; die Schwelle ist der eigene Durchschnittspreis der letzten
      * 30 Tage (§6.1 Nr. 9 "Vorgaben, die meistens passen") - kein Preis-Hinweis ohne eigene
      * Preisreihe (unbekannte/keine Gebotszone, zu junge Anlage).
      */
     private int aussaatPreisHinweis(Set<String> gesaet, boolean bestand) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_PREIS_JETZT);
-        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || bestand && !repo.istEndkunde()) {
+        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || (bestand ? !repo.istEndkunde() : repo.nurMessen())) {
             return 0;
         }
         int n = 0;
@@ -851,6 +900,8 @@ public class UeberwachungsService {
                 erfuellung = new BedingungsPruefung.Erfuellung(false, true);
             }
         }
+        String pruefung = pruefungen != null && pruefungen.abschaltbare().containsKey(leserArt) ? leserArt : null;
+        Instant eingeschaltet = pruefung == null ? null : repo.pruefungSeit(pruefung);
         boolean sichtVerloren = false;
         if (leser == ladepunktLeser && instanz.offenerAlarm() != null && !erfuellung.nochAktiv()
                 && LadepunktWerteLeser.FELD_WALLBOX_MELDET_SICH_NICHT.equals(eintrag.leser().feld())) {
@@ -868,6 +919,10 @@ public class UeberwachungsService {
 
         switch (instanz.zustand()) {
             case "normal" -> {
+                if (eingeschaltet != null && !erfuellung.ausgeloest() && lesung.bekannt()
+                        && !jetzt.isBefore(eingeschaltet.plus(PRUEFUNG_ANLAUF))) {
+                    repo.gesundGesehen(regel.id(), bezug.kennung(), eingeschaltet.plus(PRUEFUNG_ANLAUF), jetzt);
+                }
                 if (erfuellung.ausgeloest()) {
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "ausstehend", jetzt, letzterWertJson,
                             lesung.messzeit(), null, jetzt);
@@ -887,8 +942,11 @@ public class UeberwachungsService {
                     return Ergebnis.NICHTS;
                 }
                 if (jetzt.getEpochSecond() - instanz.seit().getEpochSecond() >= dauerS) {
+                    if (eingeschaltet != null && leser == geraeteMeldetLeser && geraeteMeldetLeser != null) {
+                        lesung = lesung.seit(geraeteMeldetLeser.beginn(eintrag, bezug, jetzt));
+                    }
                     UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, instanz.seit(), jetzt, lesung,
-                            bestandSchon(eintrag, lesung));
+                            bestandSchon(regel, bezug, eingeschaltet, lesung));
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "aktiv", jetzt, letzterWertJson,
                             lesung.messzeit(), alarmId, jetzt);
                     return new Ergebnis(true, false);
@@ -955,14 +1013,18 @@ public class UeberwachungsService {
 
     // --------------------------------------------------------------------- Ausgelöst / wieder normal (§6.8)
 
-    /** Bestand dieser Zustand schon, als seine Prüfung eingeschaltet wurde? */
-    private boolean bestandSchon(WerteKatalog.Eintrag eintrag, WerteLeser.Lesung lesung) {
-        Instant beginn = beginnDesZustands(lesung);
-        if (beginn == null || pruefungen == null || !pruefungen.abschaltbare().containsKey(eintrag.leser().art())) {
+    /**
+     * Bestand dieser Zustand schon, als seine Prüfung eingeschaltet wurde? Ja, wenn er vorher begann oder sein Ding
+     * seither nie in Ordnung war: ein Befund nennt oft nur, seit wann die Prüfung ihn belegen kann.
+     */
+    private boolean bestandSchon(UeberwachungZeile regel, WerteLeser.Bezug bezug, Instant eingeschaltet,
+            WerteLeser.Lesung lesung) {
+        if (eingeschaltet == null) {
             return false;
         }
-        Instant seit = repo.pruefungSeit(eintrag.leser().art());
-        return seit != null && beginn.isBefore(seit);
+        Instant beginn = beginnDesZustands(lesung);
+        return beginn != null && beginn.isBefore(eingeschaltet)
+                || !repo.warGesund(regel.id(), bezug.kennung(), eingeschaltet.plus(PRUEFUNG_ANLAUF));
     }
 
     private static Instant beginnDesZustands(WerteLeser.Lesung lesung) {
@@ -970,6 +1032,33 @@ public class UeberwachungsService {
             return lesung.begonnen();
         }
         return lesung.ausfall() != null ? lesung.ausfall().seit() : null;
+    }
+
+    /**
+     * Die offene Meldung, unter der eine neue an diesem Bezug steht: die einer ungeteilten Regel oder einer Box gilt
+     * der ganzen Anlage, die einer Datenquelle nur dem Ding, das über sie gelesen wird.
+     */
+    private UUID gatenderAlarm(UUID anlageId, WerteLeser.Bezug bezug) {
+        String anlage = WerteLeser.Bezug.anlage(anlageId).kennung();
+        String eigenes = "komponente".equals(bezug.art())
+                ? Dinge.schluessel(Fertigmeldungen.WECHSELRICHTER, bezug.id()) : bezug.ding();
+        List<Dinge.Teil> quellen = null;
+        for (UeberwachungRepository.OffenerAlarm a : repo.offeneAlarmeAufAnlage(anlageId, GATENDE_WERTARTEN)) {
+            if (a.bezugKennung().equals(anlage)) {
+                return a.id();
+            }
+            String ding = a.bezugKennung().substring(a.bezugKennung().indexOf(";ding=") + ";ding=".length());
+            if (Fertigmeldungen.BOX.equals(Dinge.art(ding))) {
+                return a.id();
+            }
+            if (eigenes != null && dinge != null) {
+                quellen = quellen == null ? dinge.quellen(anlageId) : quellen;
+                if (quellen.stream().anyMatch(q -> q.ist(ding) && q.ist(eigenes))) {
+                    return a.id();
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -984,7 +1073,7 @@ public class UeberwachungsService {
         // IST selbst die gatende Meldung (keine Selbst-Unterdrückung). Ohne Anlage (Scheibe 5: Messstelle,
         // Kennzahl, Energieziel) gibt es diese Abhängigkeit nicht.
         UUID unterdrueckDurch = anlageId == null || GATENDE_WERTARTEN.contains(regel.wertart()) ? null
-                : repo.aktiverAlarmAufAnlage(anlageId, GATENDE_WERTARTEN).orElse(null);
+                : gatenderAlarm(anlageId, bezug);
         // Der jüngste Ausfall entscheidet: eine längst tote Wallbox darf den frischen Ausfall nicht stumm schalten.
         boolean nurPortal = lesung.ausfall() != null
                 && lesung.ausfall().juengster().plus(ALTER_AUSFALL).isBefore(erkanntAm);

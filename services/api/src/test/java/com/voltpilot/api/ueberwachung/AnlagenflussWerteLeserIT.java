@@ -184,6 +184,24 @@ class AnlagenflussWerteLeserIT {
         return ds;
     }
 
+    /** Je Speicher gilt dieselbe Frische wie sonst: ein alter Ladestand ist unbekannt (VOE-598). */
+    @Test
+    void einAlterLadestandJeSpeicherIstUnbekannt() {
+        Welt w = welt("Speicher alt GmbH");
+        UUID frisch = batteryEntity(w, null, null, 40.0);
+        UUID alt = batteryEntity(w, null, null, 5.0);
+        seed.update("UPDATE telemetry_v2 SET time = now() - interval '1 hour', "
+                + "received_at = now() - interval '1 hour' WHERE entity_id = ?", alt.toString());
+        leser.setMessreihen(new TopologyRepository(app));
+        TenantContext.set(w.tenant());
+
+        WerteKatalog.Eintrag ladestand = katalog.eintrag("anlage.speicher.ladestand");
+        assertThat(leser.lese(ladestand, WerteLeser.Bezug.ding(w.site(), "speicher:" + frisch), Instant.now())
+                .zahlenwert()).isCloseTo(40.0, within(0.01));
+        assertThat(leser.lese(ladestand, WerteLeser.Bezug.ding(w.site(), "speicher:" + alt), Instant.now())
+                .bekannt()).isFalse();
+    }
+
     // =========================================================== Netz (§6.3, Vorzeichen)
 
     @Test

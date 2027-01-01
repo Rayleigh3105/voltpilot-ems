@@ -215,6 +215,18 @@ class GeraeteMeldetWerteLeserTest {
         assertThat(leseMotor().bekannt()).as("keine Motorsteuerung, keine Lesung").isFalse();
     }
 
+    /** Je Motor: ohne frische Einheit ist offen, welcher Motor gemeint ist; „in Ordnung“ wäre erfunden (VOE-598). */
+    @Test
+    void ohneFrischeEinheitIstDerEinzelneMotorUnbekanntStattInOrdnung() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(3325), null),
+                probe(JETZT.minusSeconds(7200), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+
+        Lesung l = leser.lese(katalog.eintrag("geraet.motorsteuerung_meldet_stoerung"),
+                Bezug.ding(SITE, "motor:2"), JETZT);
+
+        assertThat(l.bekannt()).isFalse();
+    }
+
     private Lesung leseMotor() {
         return leser.lese(katalog.eintrag("geraet.motorsteuerung_meldet_stoerung"), Bezug.anlage(SITE), JETZT);
     }

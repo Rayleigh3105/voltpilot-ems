@@ -117,6 +117,7 @@ public class MeldungenController {
         List<UUID> sichtbar = alarme.stream().map(AlarmZeile::id).toList();
         var heuteSchon = repo.heuteSchonGemeldet(sichtbar);
         var nurImPortal = repo.nurImPortal(sichtbar);
+        var schonVorher = repo.schonVorher(sichtbar);
         var zeilen = versand.zustellungen(sub, sichtbar).stream()
                 .collect(java.util.stream.Collectors.groupingBy(VersandRepository.Zustellung::alarmId));
         java.util.Map<UUID, String> elternKennzeichen = new java.util.HashMap<>();
@@ -130,6 +131,7 @@ public class MeldungenController {
         List<ZustellstandDto> stand = alarme.stream().map(a -> {
             String still = a.probelauf() ? "probelauf" : a.unterdrueckDurch() != null ? "abhaengig"
                     : nurImPortal.contains(a.id()) ? "alter_ausfall"
+                    : schonVorher.contains(a.id()) ? "bestand"
                     : heuteSchon.contains(a.id()) ? "heute_schon" : null;
             List<ZustellstandDto.Weg> wege = zeilen.getOrDefault(a.id(), List.of()).stream()
                     .map(z -> new ZustellstandDto.Weg(z.weg(), z.anlass(), z.zustand(), z.grund(), z.am(),
@@ -274,7 +276,8 @@ public class MeldungenController {
         List<UeberwachungDto> liste = regeln.stream()
                 .map(r -> UeberwachungAnlegenService.mitVertretung(
                         UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen),
-                        vertretungen.get(r.regel().id()), namen))
+                        vertretungen.get(r.regel().id()), namen)
+                        .mitNichtVerfuegbar(dienst.nichtVerfuegbar(r.regel().wertart())))
                 .toList();
         return new UeberwachungDto.Liste(liste);
     }
@@ -501,6 +504,6 @@ public class MeldungenController {
 
     private static String anlageId(AlarmZeile a) {
         String[] teile = a.bezugKennung().split(":", 2);
-        return teile.length == 2 && "anlage".equals(teile[0]) ? teile[1] : null;
+        return teile.length == 2 && "anlage".equals(teile[0]) ? teile[1].split(";", 2)[0] : null;
     }
 }

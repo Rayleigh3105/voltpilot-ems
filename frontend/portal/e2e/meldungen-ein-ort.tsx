@@ -35,7 +35,7 @@ else if (suche.get('paket') === 'basis') modulKunde(unternehmen ? 'basis-industr
 else ohnePaket();
 (window as unknown as { __anfragen: unknown[] }).__anfragen = anfragen;
 
-installMeldungenFixtures({ unternehmen, ausfall, anfragen, mitAnlagen: true });
+installMeldungenFixtures({ unternehmen, ausfall, anfragen, mitAnlagen: true, pruefungAus: suche.get('pruefung') === 'aus' });
 
 
 window.location.hash = `#/meldungen?reiter=${reiter}`;

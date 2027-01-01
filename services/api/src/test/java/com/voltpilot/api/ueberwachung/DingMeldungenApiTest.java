@@ -3,6 +3,7 @@ package com.voltpilot.api.ueberwachung;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -217,7 +218,7 @@ class DingMeldungenApiTest {
 
     // Kriterium 6
     @Test
-    void eineNeuEingeschaltetePruefungStelltBestehendesMitEchtemBeginnOhneVersandInDieListe() {
+    void eineNeuEingeschaltetePruefungStelltBestehendesMitEchtemBeginnOhneVersandInDieListe() throws Exception {
         Kunde k = kunde("Prüfung neu");
         UUID wr = wechselrichter(k);
         Instant jetzt = Instant.now();
@@ -239,6 +240,8 @@ class DingMeldungenApiTest {
         assertThat(alarm.get("bezug_kennung")).isEqualTo("anlage:" + k.anlage() + ";ding=wechselrichter:" + wr);
         assertThat(root.queryForList("SELECT text FROM alarm_verlauf WHERE alarm_id = ? AND art = 'versand'",
                 String.class, alarm.get("id"))).containsExactly(UeberwachungsService.VERSAND_BESTAND);
+        MvcResult zustellung = ruf(get("/api/v1/meldungen/zustellung").param("ids", alarm.get("id").toString()), k);
+        assertThat(JSON.readTree(koerper(zustellung)).findValuesAsText("still")).containsExactly("bestand");
     }
 
     // Kriterium 7
@@ -277,6 +280,346 @@ class DingMeldungenApiTest {
         assertEreignis(ding(k, "box:" + k.box()), "startet_neu", false, "warnung", 0);
         assertThat(root.queryForObject("SELECT count(*) FROM ueberwachung WHERE tenant_id = ? "
                 + "AND wertart LIKE 'messstelle.%'", Integer.class, k.tenant())).isZero();
+    }
+
+    // Kriterium 1: die Liste der Glocke trägt auch Meldungen je Gerät, filtert sie nach Anlage und hakt sie ab
+    @Test
+    void meldungenJeGeraetStehenInDerListeUndLassenSichAbhaken() throws Exception {
+        Kunde k = kunde("Liste je Gerät");
+        Instant jetzt = Instant.now();
+        wallbox(k, "WB-1", jetzt.minus(Duration.ofMinutes(30)));
+        takt(k, jetzt);
+        takt(k, jetzt.plus(Duration.ofMinutes(16)));
+
+        MvcResult r = ruf(get("/api/v1/meldungen").param("anlage", k.anlage().toString()), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        JsonNode meldungen = JSON.readTree(koerper(r)).path("meldungen");
+        assertThat(meldungen.findValuesAsText("anlageId")).containsExactly(k.anlage().toString());
+        MvcResult gesehen = ruf(post("/api/v1/meldungen/" + meldungen.get(0).path("id").asText() + "/gesehen"), k);
+        assertThat(gesehen.getResponse().getStatus()).as(koerper(gesehen)).isEqualTo(200);
+    }
+
+    // Kriterium 3: eine stumme Box hält alles an ihrer Anlage zurück, eine stumme Datenquelle nur ihr Gerät
+    @Test
+    void eineBoxMeldungHaeltDieGeraeteZurueckEineFremdeDatenquelleNicht() {
+        Kunde k = kunde("Sammelmeldung");
+        Instant jetzt = Instant.now();
+        takt(k, jetzt);
+        offeneMeldung(k, "AL-901", "datenquelle.liefert_daten", "wechselrichter:" + UUID.randomUUID());
+        wallbox(k, "WB-1", jetzt.minus(Duration.ofMinutes(30)));
+        takt(k, jetzt.plusSeconds(30));
+        takt(k, jetzt.plus(Duration.ofMinutes(16)));
+
+        assertThat(zurueckgehalten(k, "wallbox:WB-1")).isFalse();
+
+        offeneMeldung(k, "AL-902", "box.erreichbar", "box:" + k.box());
+        wallbox(k, "WB-2", jetzt.minus(Duration.ofMinutes(30)));
+        takt(k, jetzt.plus(Duration.ofMinutes(17)));
+        takt(k, jetzt.plus(Duration.ofMinutes(33)));
+
+        assertThat(zurueckgehalten(k, "wallbox:WB-2")).isTrue();
+    }
+
+    // Kriterium 2: ein Gerät ohne Daten zu diesem Ereignis darf die Regel der anderen nicht ändern
+    @Test
+    void einGeraetOhneDatenAendertNichtDieRegelDerAnderen() throws Exception {
+        Kunde k = kunde("Ohne Daten");
+        UUID wr = wechselrichter(k);
+        UUID quelle = root.queryForObject("INSERT INTO data_source (tenant_id, site_id, kennzeichen, protokoll, "
+                + "adresse, geraete_ids, kadenz_s) VALUES (?, ?, 'DQ-1', 'modbus_tcp', '192.0.2.10', '{1}', 60) "
+                + "RETURNING id", UUID.class, k.tenant(), k.anlage());
+        root.update("INSERT INTO device_data_source_status (device_id, data_source_id, tenant_id, site_id, health, "
+                + "reported_at) VALUES (?, ?, ?, ?, 'ok', now())", k.box(), quelle, k.tenant(), k.anlage());
+        takt(k, Instant.now());
+        String vorher = bedingungen(k, "datenquelle.liefert_daten");
+
+        MvcResult r = ruf(put("/api/v1/meldungen/dinge/wechselrichter:" + wr + "/keine_daten")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"anlage\":\"" + k.anlage() + "\",\"wartezeitS\":7200}"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(409);
+        assertThat(bedingungen(k, "datenquelle.liefert_daten")).isEqualTo(vorher);
+    }
+
+    // Kriterium 1: ohne Anlage nennt die Abfrage nur, was der Aufrufer an seinen Standorten lesen darf
+    @Test
+    void zaehlerFremderStandorteBleibenVerborgen() throws Exception {
+        Kunde k = kunde("Zwei Standorte");
+        UUID zweiter = root.queryForObject("INSERT INTO standort (tenant_id, unternehmen_id, name, kurzzeichen, "
+                + "zeitzone, zustand) SELECT tenant_id, unternehmen_id, 'Lager', 'ST-2', zeitzone, zustand "
+                + "FROM standort WHERE id = ? RETURNING id", UUID.class, k.standort());
+        UUID eigene = kennzahl(k, "KZ-0001", k.standort());
+        UUID fremde = kennzahl(k, "KZ-0002", zweiter);
+        root.update("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, zustand) "
+                + "VALUES (?, 'leo', 'benutzer', 'Leo', 'aktiv')", k.tenant());
+        root.update("INSERT INTO zugriff (tenant_id, benutzer_sub, rolle, standort_id, gueltig_ab, zeitzone) "
+                + "VALUES (?, 'leo', 'leser', ?, '2024-01-01T00:00:00Z', 'Europe/Berlin')", k.tenant(), k.standort());
+
+        MvcResult r = ruf(get("/api/v1/meldungen/dinge"), k, "leo");
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        assertThat(JSON.readTree(koerper(r)).path("dinge").findValuesAsText("ding"))
+                .contains("kennzahl:" + eigene).doesNotContain("kennzahl:" + fremde);
+    }
+
+    // Kriterium 4: auch die Liste „Das melden wir“ nennt, welche Regel gerade nichts melden kann
+    @Test
+    void dieRegelListeNenntDieNichtLaufendePruefung() throws Exception {
+        Kunde k = kunde("Liste Prüfung aus");
+        root.update("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, empfaenger, "
+                + "herkunft, angelegt_von) VALUES (?, 'Gerät meldet Störung', 'geraet.meldet_stoerung', "
+                + "jsonb_build_object('anlage', ?::text), '{\"art\":\"zustand\",\"ziel\":[\"stoerung\"]}', 'warnung', "
+                + "'[]', 'ab_werk', 'system')", k.tenant(), k.anlage().toString());
+
+        MvcResult r = ruf(get("/api/v1/meldungen/regeln"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        JsonNode regel = JSON.readTree(koerper(r)).path("ueberwachungen").get(0);
+        assertThat(regel.path("wertart").asText()).isEqualTo("geraet.meldet_stoerung");
+        assertThat(regel.path("nichtVerfuegbar").asText()).isNotBlank();
+    }
+
+    // Kriterium 3 und 7: eine selbst angelegte Regel der Anlage überwacht auch das Gerät mit eigener Zeile weiter
+    @Test
+    void eineEigeneRegelLaesstKeinGeraetAus() throws Exception {
+        Kunde k = kunde("Eigene Regel");
+        Instant jetzt = Instant.now();
+        wallbox(k, "WB-1", jetzt);
+        takt(k, jetzt);
+        UUID eigene = root.queryForObject("INSERT INTO ueberwachung (tenant_id, standort_id, name, wertart, bezug, "
+                + "bedingung, schwere, empfaenger, herkunft, angelegt_von) VALUES (?, ?, 'Meine Wallbox-Regel', "
+                + "'ladepunkt.wallbox_meldet_sich_nicht', jsonb_build_object('anlage', ?::text), "
+                + "'{\"art\":\"zustand\",\"ziel\":[\"nicht_erreichbar\"],\"dauer_s\":60,\"erholen_s\":300}', "
+                + "'warnung', '[{\"person\":\"chef\"}]', 'eigen', 'chef') RETURNING id", UUID.class, k.tenant(),
+                k.standort(), k.anlage().toString());
+        MvcResult a = ruf(put("/api/v1/meldungen/dinge/wallbox:WB-1/meldet_sich_nicht")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"anlage\":\"" + k.anlage() + "\",\"wartezeitS\":3600}"), k);
+        assertThat(a.getResponse().getStatus()).as(koerper(a)).isEqualTo(200);
+        root.update("UPDATE device_charge_point SET last_seen = ? WHERE tenant_id = ?",
+                Timestamp.from(jetzt.minus(Duration.ofMinutes(30))), k.tenant());
+        root.update("UPDATE ocpp_station SET last_seen = ? WHERE tenant_id = ?",
+                Timestamp.from(jetzt.minus(Duration.ofMinutes(30))), k.tenant());
+
+        takt(k, jetzt.plusSeconds(30));
+        takt(k, jetzt.plus(Duration.ofMinutes(3)));
+
+        assertThat(root.queryForList("SELECT bezug_kennung FROM alarm WHERE ueberwachung_id = ?", String.class, eigene))
+                .containsExactly("anlage:" + k.anlage() + ";ding=wallbox:WB-1");
+    }
+
+    // Kriterium 2: eine Anfrage ohne Änderung legt nichts an
+    @Test
+    void eineLeereAenderungLegtNichtsAn() throws Exception {
+        Kunde k = kunde("Leer");
+        wallbox(k, "WB-1", Instant.now());
+        takt(k, Instant.now());
+        int vorher = regeln(k);
+
+        MvcResult r = ruf(put("/api/v1/meldungen/dinge/wallbox:WB-1/meldet_sich_nicht")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"anlage\":\"" + k.anlage() + "\"}"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        assertThat(regeln(k)).isEqualTo(vorher);
+    }
+
+    // Kriterium 3: eine Auswahl „alle Boxen“ steht an jeder Box und meldet je Box
+    @Test
+    void eineAuswahlRegelStehtAnJederBoxUndMeldetJeBox() throws Exception {
+        Kunde k = kunde("Auswahl");
+        Instant jetzt = Instant.now();
+        UUID auswahl = root.queryForObject("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, "
+                + "schwere, empfaenger, herkunft, angelegt_von) VALUES (?, 'Alle Boxen', 'box.erreichbar', "
+                + "'{\"alle\":\"box\"}', '{\"art\":\"zustand\",\"ziel\":[\"nicht_erreichbar\"],\"dauer_s\":60,"
+                + "\"erholen_s\":300}', 'warnung', '[{\"person\":\"chef\"}]', 'eigen', 'chef') RETURNING id",
+                UUID.class, k.tenant());
+        root.update("UPDATE device SET device_status_seen_at = ? WHERE id = ?",
+                Timestamp.from(jetzt.minus(Duration.ofHours(2))), k.box());
+
+        takt(k, jetzt);
+        takt(k, jetzt.plus(Duration.ofMinutes(3)));
+
+        assertThat(ding(k, "box:" + k.box()).path("weitere").findValuesAsText("name")).contains("Alle Boxen");
+        assertThat(root.queryForList("SELECT bezug_kennung FROM ueberwachung_instanz WHERE ueberwachung_id = ?",
+                String.class, auswahl)).containsExactly("anlage:" + k.anlage() + ";ding=box:" + k.box());
+    }
+
+    // Kriterium 5: eine begründet nicht angebotene Art lässt sich auch nicht auf altem Weg anlegen
+    @Test
+    void eineNichtAngeboteneArtLaesstSichNichtAnlegen() throws Exception {
+        Kunde k = kunde("Nicht angeboten");
+
+        MvcResult r = ruf(post("/api/v1/meldungen/regeln").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"wertart\":\"box.luecke\",\"bezug\":{\"anlage\":\"" + k.anlage() + "\"},"
+                        + "\"bedingung\":{\"art\":\"ereignis\"},\"schwere\":\"warnung\"}"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(409);
+        assertThat(regeln(k)).isZero();
+    }
+
+    // Auftrag: wer nur misst, sieht nichts über Steuern und Optimieren; mit der Teilnahme erscheint es
+    @Test
+    void reineMesskundenSehenKeinenStrompreisUndKeineLastspitze() throws Exception {
+        Kunde k = kunde("Nur messen");
+        root.update("DELETE FROM funktion_teilnahme WHERE tenant_id = ?", k.tenant());
+        takt(k, Instant.now());
+
+        MvcResult messen = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
+
+        assertThat(JSON.readTree(koerper(messen)).path("dinge").findValuesAsText("art"))
+                .contains(Fertigmeldungen.BOX).doesNotContain(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+        assertThat(bedingungen(k, "anlage.preis.jetzt")).isEmpty();
+
+        steuern(k);
+        MvcResult danach = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
+        assertThat(JSON.readTree(koerper(danach)).path("dinge").findValuesAsText("art"))
+                .contains(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
+    }
+
+    // Kriterium 2: die Grenze des Vorperioden-Vergleichs ist lesbar und änderbar
+    @Test
+    void dieProzentGrenzeEinesZaehlersLaesstSichAendern() throws Exception {
+        Kunde k = kunde("Grenze");
+        UUID zaehler = root.queryForObject("INSERT INTO messstelle (tenant_id, kennzeichen, name, art, medium, "
+                + "groesse, richtung, einheit, wertart) VALUES (?, 'MS-1', 'Halle', 'berechnet', 'Strom', "
+                + "'Wirkenergie', 'Bezug', 'kWh', 'Zählerstand') RETURNING id", UUID.class, k.tenant());
+        takt(k, Instant.now());
+
+        MvcResult r = ruf(put("/api/v1/meldungen/dinge/messstelle:" + zaehler + "/ungewoehnlich")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"an\":true,\"grenze\":50}"), k);
+
+        assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(200);
+        assertThat(ereignis(JSON.readTree(koerper(r)), "ungewoehnlich").path("grenze").asDouble()).isEqualTo(50.0);
+        assertThat(bedingungen(k, "messstelle.menge")).contains("\"schwelle_prozent\": 50");
+    }
+
+    // Kriterium 7: hat jedes Gerät schon seine eigene Zeile, bleibt die alte offene Meldung nicht verwaist
+    @Test
+    void dieAlteMeldungGehtAnDieEigeneZeileOderSchliesst() {
+        for (boolean nochStumm : new boolean[] {true, false}) {
+            Kunde k = kunde("Eigene Zeilen " + nochStumm);
+            root.update("INSERT INTO meldungen_bestand (tenant_id) VALUES (?)", k.tenant());
+            Instant jetzt = Instant.now();
+            wallbox(k, "WB-1", nochStumm ? jetzt.minus(Duration.ofMinutes(30)) : jetzt);
+            UUID anlageRegel = wallboxRegel(k, "");
+            UUID eigeneZeile = wallboxRegel(k, ", 'ding', 'wallbox:WB-1'");
+            String alt = "anlage:" + k.anlage();
+            UUID alarm = root.queryForObject("INSERT INTO alarm (tenant_id, kennzeichen, ueberwachung_id, fassung, "
+                    + "standort_id, bezug_kennung, wertart, schwere, ausgeloest_am, zustand) VALUES (?, 'AL-1', ?, 1, "
+                    + "?, ?, 'ladepunkt.wallbox_meldet_sich_nicht', 'warnung', now(), 'aktiv') RETURNING id",
+                    UUID.class, k.tenant(), anlageRegel, k.standort(), alt);
+            root.update("INSERT INTO ueberwachung_instanz (tenant_id, ueberwachung_id, bezug_kennung, zustand, seit, "
+                    + "offener_alarm) VALUES (?, ?, ?, 'aktiv', now(), ?)", k.tenant(), anlageRegel, alt, alarm);
+
+            takt(k, jetzt);
+
+            Map<String, Object> stand = root.queryForMap("SELECT ueberwachung_id, zustand FROM alarm WHERE id = ?",
+                    alarm);
+            if (nochStumm) {
+                assertThat(stand.get("ueberwachung_id")).isEqualTo(eigeneZeile);
+                assertThat(stand.get("zustand")).isEqualTo("aktiv");
+            } else {
+                assertThat(stand.get("zustand")).isEqualTo("erledigt");
+            }
+        }
+    }
+
+    // Kriterium 4: der Stand einer Prüfung wird nur bei einer Änderung geschrieben, nicht in jedem Takt
+    @Test
+    void derPruefungsstandWirdNichtInJedemTaktNeuGeschrieben() {
+        Kunde k = kunde("Stand");
+        takt(k, Instant.now());
+        List<String> vorher = staende(k);
+
+        takt(k, Instant.now().plusSeconds(15));
+
+        assertThat(vorher).isNotEmpty();
+        assertThat(staende(k)).isEqualTo(vorher);
+    }
+
+    // Kriterium 3: nach „Ja, übernehmen“ gehört die eigene Zeile der alten Kennung der neuen
+    @Test
+    void eineUebernommeneWallboxKennungBehaeltIhreEigeneZeileUndMeldetNurEinmal() throws Exception {
+        Kunde k = kunde("Kennung gewechselt");
+        Instant jetzt = Instant.now();
+        wallbox(k, "WB-NEU", jetzt.minus(Duration.ofMinutes(30)));
+        root.update("INSERT INTO site_charge_point_allowlist (tenant_id, site_id, charge_point_id, "
+                + "frueher_kennungen) VALUES (?, ?, 'WB-NEU', '{WB-ALT}')", k.tenant(), k.anlage());
+        wallboxRegel(k, "");
+        UUID eigene = wallboxRegel(k, ", 'ding', 'wallbox:WB-ALT'");
+
+        takt(k, jetzt);
+        takt(k, jetzt.plus(Duration.ofMinutes(16)));
+
+        assertThat(root.queryForList("SELECT ueberwachung_id FROM alarm WHERE tenant_id = ? AND wertart = "
+                + "'ladepunkt.wallbox_meldet_sich_nicht'", UUID.class, k.tenant())).containsExactly(eigene);
+        assertThat(ereignis(ding(k, "wallbox:WB-NEU"), "meldet_sich_nicht").path("regel").asText())
+                .isEqualTo(eigene.toString());
+    }
+
+    // Kriterium 3: eine Anlagensteuerung, über die PV gelesen wird, hat ein Gerät für deren Befunde
+    @Test
+    void eineUeberDieAnlagensteuerungGelesenePvEinheitHatEinGeraet() throws Exception {
+        Kunde k = kunde("Anlagensteuerung");
+        UUID steuerung = root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, role, label) "
+                + "VALUES (?, ?, 'anlagensteuerung', 'Parkregler') RETURNING id", UUID.class, k.tenant(), k.anlage());
+        UUID einheit = root.queryForObject("INSERT INTO register_einheit (tenant_id, site_id, art, bestaetigt_am) "
+                + "VALUES (?, ?, 'pv', now()) RETURNING id", UUID.class, k.tenant(), k.anlage());
+        root.update("INSERT INTO einheit_geraet (tenant_id, einheit_id, measurement_point_id) VALUES (?, ?, ?)",
+                k.tenant(), einheit, steuerung);
+
+        JsonNode geraet = ding(k, "wechselrichter:" + steuerung);
+
+        assertThat(geraet.path("name").asText()).isEqualTo("Parkregler");
+    }
+
+    private List<String> staende(Kunde k) {
+        return root.queryForList("SELECT pruefung || ':' || xmin::text FROM ueberwachung_pruefung "
+                + "WHERE tenant_id = ? ORDER BY 1", String.class, k.tenant());
+    }
+
+    private UUID wallboxRegel(Kunde k, String dingImBezug) {
+        return root.queryForObject("INSERT INTO ueberwachung (tenant_id, standort_id, name, wertart, bezug, "
+                + "bedingung, schwere, empfaenger, herkunft, angelegt_von) VALUES (?, ?, 'Wallbox meldet sich nicht', "
+                + "'ladepunkt.wallbox_meldet_sich_nicht', jsonb_build_object('anlage', ?::text" + dingImBezug + "), "
+                + "'{\"art\":\"zustand\",\"ziel\":[\"nicht_erreichbar\"],\"dauer_s\":900,\"erholen_s\":300}', "
+                + "'warnung', '[{\"person\":\"chef\"}]', 'ab_werk', 'system') RETURNING id", UUID.class, k.tenant(),
+                k.standort(), k.anlage().toString());
+    }
+
+    private UUID kennzahl(Kunde k, String kennzeichen, UUID standort) {
+        return root.queryForObject("INSERT INTO kennzahl (tenant_id, kennzeichen, name, rechenform, geltung_art, "
+                + "standort_id, verantwortlich_sub, verantwortlich_name) VALUES (?, ?, ?, 'quotient', 'standort', ?, "
+                + "'chef', 'Chefin') RETURNING id", UUID.class, k.tenant(),
+                kennzeichen, kennzeichen, standort);
+    }
+
+    private void offeneMeldung(Kunde k, String kennzeichen, String wertart, String ding) {
+        UUID regel = root.queryForList("SELECT id FROM ueberwachung WHERE tenant_id = ? LIMIT 1", UUID.class,
+                k.tenant()).get(0);
+        root.update("INSERT INTO alarm (tenant_id, kennzeichen, ueberwachung_id, fassung, standort_id, "
+                + "bezug_kennung, wertart, schwere, ausgeloest_am, zustand) VALUES (?, ?, ?, 1, ?, ?, ?, 'warnung', "
+                + "now(), 'aktiv')", k.tenant(), kennzeichen, regel, k.standort(),
+                "anlage:" + k.anlage() + ";ding=" + ding, wertart);
+    }
+
+    private boolean zurueckgehalten(Kunde k, String ding) {
+        return root.queryForObject("SELECT unterdrueckt_durch IS NOT NULL FROM alarm WHERE tenant_id = ? "
+                + "AND bezug_kennung = ?", Boolean.class, k.tenant(), "anlage:" + k.anlage() + ";ding=" + ding);
+    }
+
+    private String bedingungen(Kunde k, String wertart) {
+        return String.join("|", root.queryForList("SELECT bedingung::text FROM ueberwachung WHERE tenant_id = ? "
+                + "AND wertart = ? ORDER BY id", String.class, k.tenant(), wertart));
+    }
+
+    private void steuern(Kunde k) {
+        UUID funktion = root.queryForObject("INSERT INTO funktion (tenant_id, standort_id, funktion, zustand, "
+                + "geaendert_von) VALUES (?, ?, 'steuern', 'eingerichtet', 'Test') RETURNING id", UUID.class,
+                k.tenant(), k.standort());
+        root.update("INSERT INTO funktion_teilnahme (tenant_id, funktion_id, site_id, zustand) "
+                + "VALUES (?, ?, ?, 'eingerichtet')", k.tenant(), funktion, k.anlage());
     }
 
     private int regeln(Kunde k) {

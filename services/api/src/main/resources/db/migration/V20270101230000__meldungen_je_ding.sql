@@ -32,6 +32,10 @@ CREATE TABLE ueberwachung_pruefung (
     PRIMARY KEY (tenant_id, pruefung)
 );
 
+-- Wann eine Regel ihr Ding zuletzt nach dem Einschalten einer Prüfung in gutem Zustand sah: nur ein danach
+-- entstandener Zustand ist neu.
+ALTER TABLE ueberwachung_instanz ADD COLUMN gesund_am TIMESTAMPTZ;
+
 ALTER TABLE meldungen_bestand ENABLE ROW LEVEL SECURITY;
 ALTER TABLE meldungen_bestand FORCE ROW LEVEL SECURITY;
 CREATE POLICY meldungen_bestand_tenant_isolation ON meldungen_bestand

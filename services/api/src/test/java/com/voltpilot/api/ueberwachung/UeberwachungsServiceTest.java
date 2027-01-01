@@ -332,7 +332,8 @@ class UeberwachungsServiceTest {
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
         UUID boxAlarm = UUID.randomUUID();
-        when(repo.aktiverAlarmAufAnlage(eq(ANLAGE), any())).thenReturn(java.util.Optional.of(boxAlarm));
+        when(repo.offeneAlarmeAufAnlage(eq(ANLAGE), any()))
+                .thenReturn(List.of(new UeberwachungRepository.OffenerAlarm(boxAlarm, "anlage:" + ANLAGE)));
         when(anlagenflussLeser.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.zahl(5.0, "kW", jetzt));
         UUID eigenerAlarm = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), eq(BEZUG), any(), any(), any(), anyBoolean(), eq(boxAlarm)))
@@ -350,7 +351,7 @@ class UeberwachungsServiceTest {
         when(repo.aktive()).thenReturn(List.of(deviceRegel()));
         Instant jetzt = Instant.now();
         when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("ausstehend", jetzt, null, null, null, null));
-        when(repo.aktiverAlarmAufAnlage(eq(ANLAGE), any())).thenReturn(java.util.Optional.empty());
+        when(repo.offeneAlarmeAufAnlage(eq(ANLAGE), any())).thenReturn(List.of());
         when(anlagenflussLeser.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.zahl(5.0, "kW", jetzt));
         UUID alarmId = UUID.randomUUID();
         when(repo.alarmErzeugen(any(), eq(BEZUG), any(), any(), any(), anyBoolean(), isNull()))

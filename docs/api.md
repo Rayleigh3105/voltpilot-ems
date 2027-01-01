@@ -148,12 +148,12 @@ Gezielte Belege: `PortalApiTest`, `RegistrationApiTest`, `AdminApiTest`, `Enroll
 
 ## Meldungen je Ding
 
-- **Abfrage:** `GET /api/v1/meldungen/dinge?anlage=` liefert je Ding der Anlage (jede Box, jeder Wechselrichter, Speicher, jede Wallbox, jeder Motor, Gasspeicher, Strompreis, Netzanschluss, Direktvermarktung, Anlage) die fertigen Ereignisse mit an/aus, Wartezeit, Wichtigkeit, Empfängern und unter `weitere` die selbst angelegten Überwachungen. Ohne `anlage` kommen Messstellen, Kennzahlen und Energieziele. `GET .../dinge/{ding}` liefert eines.
-- **Ändern:** `PUT .../dinge/{ding}/{ereignis}` mit `anlage`, `an`, `wartezeitS`, `wichtigkeit`, `empfaenger`, `grenze`; was fehlt, bleibt. Rechte wie bei jeder Regel.
+- **Abfrage:** `GET /api/v1/meldungen/dinge?anlage=` liefert je Ding der Anlage (jede Box, jeder Wechselrichter, Speicher, jede Wallbox, jeder Motor, Gasspeicher, Strompreis, Netzanschluss, Direktvermarktung, Anlage) die fertigen Ereignisse mit an/aus, Wartezeit, Wichtigkeit und Empfängern. Unter `weitere` steht an jedem Ding, was kein fertiges Ereignis ist (selbst angelegte und ältere Überwachungen), soweit es dieses Ding betrifft, sonst an der Anlage. Ohne `anlage` kommen die Messstellen, Kennzahlen und Energieziele, die der Aufrufer lesen darf. `GET .../dinge/{ding}` liefert eines. Reine Messkunden (keine Teilnahme an Steuern & Optimieren) sehen keine Strompreis- und Lastspitzen-Ereignisse, die sie nicht schon eingerichtet haben.
+- **Ändern:** `PUT .../dinge/{ding}/{ereignis}` mit `anlage`, `an`, `wartezeitS`, `wichtigkeit`, `empfaenger`, `grenze`; was fehlt, bleibt. Rechte wie bei jeder Regel. 409 mit Grund, wenn von diesem Ding dafür keine Daten kommen oder die Prüfung beim Einschalten nicht läuft.
 - **Vererbung:** Die Regel ab Werk der Anlage gilt für jedes gleiche Ding und wird je Ding ausgewertet (`bezug_kennung = anlage:<id>;ding=<art>:<kennung>`). Erst eine Änderung gibt einem Ding seine eigene Zeile (`bezug.ding`), samt Vertretung, Ruhezeit, bestätigten externen Empfängern, Stummschaltung und offener Meldung.
-- **Verfügbar** ist ein Ereignis nur, wenn seine Prüfung läuft (`voltpilot.pv-befund.enabled`, `strings`, `biogas-befund`, `geraete-stoerung`). Beim Einschalten einer Prüfung stehen schon bestehende Zustände mit ihrem echten Beginn nur im Portal, ohne E-Mail und Push (`ueberwachung_pruefung`).
+- **Verfügbar** ist ein Ereignis nur, wenn seine Prüfung läuft (`voltpilot.pv-befund.enabled`, `strings`, `biogas-befund`, `geraete-stoerung`). Beim Einschalten einer Prüfung stehen schon bestehende Zustände mit ihrem echten Beginn nur im Portal, ohne E-Mail und Push (`ueberwachung_pruefung`); der Zustellstand nennt dafür `still = bestand`. `GET /api/v1/meldungen/regeln` nennt je Regel `nichtVerfuegbar`.
 - **Vorgaben** (`Fertigmeldungen`) gelten für neue Kundenbereiche. Für Kundenbereiche in `meldungen_bestand` (beim Einspielen vorhanden) schaltet sich keine neue Meldungsart von selbst ein.
-- Nicht mehr angebotene Wertarten tragen im Wertekatalog `nicht_angeboten` mit Begründung.
+- Nicht mehr angebotene Wertarten tragen im Wertekatalog `nicht_angeboten` mit Begründung; Anlegen ergibt 409 mit dieser Begründung.
 
 ## Meldungskette (Überwachung)
 

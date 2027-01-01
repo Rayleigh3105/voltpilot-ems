@@ -80,7 +80,7 @@ public class AnlagenflussWerteLeser implements WerteLeser {
             case FELD_PV -> betragKnoten(anlageId, TopologyDeriver.ROLE_PV, jetzt);
             case FELD_SPEICHER_LEISTUNG -> vorzeichenKnoten(anlageId, TopologyDeriver.ROLE_STORAGE, "in", jetzt);
             case FELD_SPEICHER_LADESTAND -> bezug.ding() == null ? ladestand(anlageId, jetzt)
-                    : ladestandJeSpeicher(anlageId, Dinge.kennung(bezug.ding()));
+                    : ladestandJeSpeicher(anlageId, Dinge.kennung(bezug.ding()), jetzt);
             case FELD_VERBRAUCH -> betragKnoten(anlageId, TopologyDeriver.ROLE_CONSUMER, jetzt);
             case FELD_LADEPUNKTE -> ladepunkteSumme(anlageId, jetzt);
             case FELD_PREIS -> preisJetzt(anlageId, jetzt);
@@ -172,13 +172,15 @@ public class AnlagenflussWerteLeser implements WerteLeser {
     }
 
     /** Der Ladestand eines einzelnen Speichers: an einer Anlage mit mehreren sagt der gemeinsame Knoten ihn nicht. */
-    private Lesung ladestandJeSpeicher(UUID anlageId, String komponente) {
+    private Lesung ladestandJeSpeicher(UUID anlageId, String komponente, Instant jetzt) {
         if (messreihen == null) {
             return Lesung.unbekannt();
         }
         var werte = messreihen.liveValues(anlageId,
                 java.util.List.of(new com.voltpilot.api.topology.TopologyRepository.ChannelKey(komponente, "soc_pct")));
-        return werte.isEmpty() ? Lesung.unbekannt()
+        // Die Live-Werte reichen Tage zurück; ein alter Ladestand ist nicht der von jetzt.
+        return werte.isEmpty() || werte.get(0).receivedAt().isBefore(
+                jetzt.minusSeconds(ZustandAbleitung.TOLERANZ_MINDESTENS_S)) ? Lesung.unbekannt()
                 : Lesung.zahl(werte.get(0).mean(), "%", werte.get(0).receivedAt());
     }
 

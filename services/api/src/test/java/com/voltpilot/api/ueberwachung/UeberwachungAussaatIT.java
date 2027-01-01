@@ -136,6 +136,14 @@ class UeberwachungAussaatIT {
                     box, tenant, anlage, "ref-" + box, Timestamp.from(Instant.now()));
             anlagen.add(anlage);
         }
+        // Den Preis-Hinweis bekommt nur, wer steuern lässt.
+        TenantContext.set(tenant);
+        UUID funktion = UUID.randomUUID();
+        app.update("INSERT INTO funktion (id, tenant_id, standort_id, funktion, zustand, geaendert_von) "
+                + "VALUES (?, ?, ?, 'steuern', 'eingerichtet', 'Test')", funktion, tenant, standort);
+        app.update("INSERT INTO funktion_teilnahme (tenant_id, funktion_id, site_id, zustand) "
+                + "VALUES (?, ?, ?, 'eingerichtet')", tenant, funktion, anlagen.get(0));
+        TenantContext.clear();
         return new Kunde(tenant, anlagen);
     }
 

@@ -83,7 +83,7 @@ class ErzeugerUeberwachungTest {
         dienst.setAusgang(ausgang);
         dienst.setErzeugerLeser(new ErzeugerWerteLeser(steuerungen, koppel));
         when(repo.anlageName(ANLAGE)).thenReturn("Gore");
-        when(repo.aktiverAlarmAufAnlage(any(), any())).thenReturn(Optional.empty());
+        when(repo.offeneAlarmeAufAnlage(any(), any())).thenReturn(java.util.List.of());
         when(repo.instanz(eq(REGEL), anyString()))
                 .thenAnswer(a -> instanzen.getOrDefault(a.<String>getArgument(1), InstanzZeile.NEU));
         doAnswer(a -> {

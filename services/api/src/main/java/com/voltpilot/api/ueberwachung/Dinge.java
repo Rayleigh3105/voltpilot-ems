@@ -64,8 +64,8 @@ public class Dinge {
             case "zustand/datenquelle_status" -> quellen(anlageId);
             case "ladepunkt/wallbox_meldet_sich_nicht", "ladepunkt/ziel_wird_knapp", "ladepunkt/auto_angesteckt",
                     "ladepunkt/ladung_fertig" -> wallboxen(anlageId);
-            case "pv_befund/liefert_nichts", "pv_befund/unter_erwartung", "geraet_meldet/stoerung" ->
-                    wechselrichter(anlageId);
+            case "pv_befund/liefert_nichts", "pv_befund/unter_erwartung", "geraet_meldet/stoerung",
+                    "string_befund/string_auffaellig", "string_befund/string_hinweis" -> wechselrichter(anlageId);
             case "geraet_meldet/motor_stoerung", "biogas_befund/motor_steht", "biogas_befund/motor_steht_ohne_grund" ->
                     motoren(anlageId);
             case "anlagenfluss/speicher_ladestand" -> {
@@ -93,18 +93,25 @@ public class Dinge {
                 .toList();
     }
 
+    /**
+     * Die Wechselrichter und jede Komponente, über die eine PV-Einheit gelesen wird (etwa eine Anlagensteuerung):
+     * deren PV-Befunde hätten sonst kein Gerät.
+     */
     List<Teil> wechselrichter(UUID anlageId) {
-        return komponenten(anlageId, Fertigmeldungen.WECHSELRICHTER, "'pv-generation', 'battery-hybrid'");
+        return komponenten(anlageId, Fertigmeldungen.WECHSELRICHTER, "m.role IN ('pv-generation', 'battery-hybrid') "
+                + "OR m.id IN (SELECT coalesce(eg.measurement_point_id, k.entity_id) FROM einheit_geraet eg "
+                + "JOIN register_einheit re ON re.id = eg.einheit_id AND re.art = 'pv' AND re.site_id = s.id "
+                + "LEFT JOIN geraet_komponente k ON k.teil_id = eg.geraet_teil_id AND k.gueltig_bis IS NULL)");
     }
 
     List<Teil> speicher(UUID anlageId) {
-        return komponenten(anlageId, Fertigmeldungen.SPEICHER, "'battery-hybrid'");
+        return komponenten(anlageId, Fertigmeldungen.SPEICHER, "m.role = 'battery-hybrid'");
     }
 
-    private List<Teil> komponenten(UUID anlageId, String art, String rollen) {
-        return jdbc.query("SELECT m.id, coalesce(nullif(m.label, ''), nullif(concat_ws(' ', m.brand, m.model), '')) "
-                + "AS name FROM measurement_point m JOIN site s ON s.id = m.site_id WHERE m.site_id = ? "
-                + "AND m.role IN (" + rollen + ") ORDER BY m.created_at, m.id",
+    private List<Teil> komponenten(UUID anlageId, String art, String welche) {
+        return jdbc.query("SELECT m.id, coalesce(nullif(m.label, ''), nullif(concat_ws(' ', m.brand, m.model), ''), "
+                + "'Anlagensteuerung') AS name FROM measurement_point m JOIN site s ON s.id = m.site_id "
+                + "WHERE m.site_id = ? AND (" + welche + ") ORDER BY m.created_at, m.id",
                 (rs, n) -> new Teil(schluessel(art, rs.getString("id")), rs.getString("name")), anlageId);
     }
 

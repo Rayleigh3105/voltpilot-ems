@@ -75,6 +75,9 @@ class BiogasBefundDienstIT {
         registry.add("spring.flyway.placeholders.appDbUser", () -> APP_USER);
         registry.add("spring.flyway.placeholders.appDbPassword", () -> APP_PW);
         registry.add("voltpilot.security.oidc.enabled", () -> "true");
+        // Der Takt läuft nur, wenn ein Test ihn ruft.
+        registry.add("voltpilot.ueberwachung.enabled", () -> "false");
+        registry.add("voltpilot.biogas-befund.enabled", () -> "true");
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot");
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
@@ -87,6 +90,8 @@ class BiogasBefundDienstIT {
     BiogasBefundWerteLeser leser;
     @Autowired
     WerteKatalog katalog;
+    @Autowired
+    com.voltpilot.api.ueberwachung.UeberwachungsService ueberwachung;
     @MockitoBean
     LageDienst lage;
     @MockitoBean
@@ -922,4 +927,37 @@ class BiogasBefundDienstIT {
         assertThat(katalog.eintrag("biogas.antrieb_steht_lang").vorschlag().schwere()).isEqualTo("hinweis");
         assertThat(katalog.eintrag("biogas.behaelter_fast_voll").vorschlag().schwere()).isEqualTo("hinweis");
     }
+    /**
+     * VOE-598 Kriterium 6: nach dem Einschalten der Prüfung liegt der erste Befund NACH dem Einschalten, obwohl der
+     * Motor schon vorher stand. Solange er nie als laufend gelesen wurde, ist das ein bestehender Zustand.
+     */
+    @Test
+    void einMotorDerBeimEinschaltenSchonStandGehtNichtAlsNeueMeldungHinaus() {
+        Welt w = welt(new Stand[] {new Stand().motor(1, 3, 400_000).anlage(0, 62.0)});
+        root.update("INSERT INTO ueberwachung_pruefung (tenant_id, pruefung, eingeschaltet_seit) "
+                + "VALUES (?, 'biogas_befund', NULL)", w.mandant());
+        root.update("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, empfaenger, "
+                + "herkunft, angelegt_von) VALUES (?, 'Motor steht', 'biogas.motor_steht', "
+                + "jsonb_build_object('anlage', ?::text), '{\"art\":\"zustand\",\"ziel\":[\"steht\"],\"dauer_s\":0,"
+                + "\"erholen_s\":300}', 'dringend', '[]', 'ab_werk', 'system')", w.mandant(), w.site().toString());
+
+        ueberwache(w, JETZT.minusSeconds(1200));
+        lauf(w, JETZT);
+        ueberwache(w, JETZT);
+        ueberwache(w, JETZT.plusSeconds(15));
+
+        assertThat(root.queryForList("SELECT v.text FROM alarm_verlauf v JOIN alarm a ON a.id = v.alarm_id "
+                + "WHERE a.tenant_id = ? AND a.wertart = 'biogas.motor_steht' AND v.art = 'versand'", String.class,
+                w.mandant())).containsExactly("nur im Portal: der Zustand bestand schon vorher");
+    }
+
+    private void ueberwache(Welt w, Instant jetzt) {
+        TenantContext.set(w.mandant());
+        try {
+            ueberwachung.lauf(jetzt);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
 }

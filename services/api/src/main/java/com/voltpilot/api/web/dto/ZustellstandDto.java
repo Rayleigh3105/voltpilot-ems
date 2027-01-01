@@ -8,7 +8,7 @@ import java.util.List;
  * die fragt - aus dem Versand-Protokoll {@code benachrichtigung} gelesen, nie geschätzt. Das Portal macht daraus
  * „Gemeldet: E-Mail 12:34 · Push 12:34“ oder ehrlich „Nicht gesendet: Ruhezeit / kein Weg / beruhigt“.
  *
- * <p>{@code still} nennt einen Grund, aus dem die Meldung GAR NICHT hinausging (für niemanden): {@code probelauf},
+ * <p>{@code still} nennt einen Grund, aus dem die Meldung GAR NICHT hinausging (für niemanden): {@code probelauf}, {@code bestand} (der Zustand bestand schon vorher),
  * {@code abhaengig} (sie steht unter der Meldung ihrer Box, {@code stillDurch} ist deren Kennzeichen) oder
  * {@code heute_schon} (ein Hinweis, der heute schon einmal gemeldet wurde, KA-4 B) oder {@code alter_ausfall} (der
  * Ausfall war beim Erkennen schon über einen Tag alt: nur im Portal). Sonst {@code null}.

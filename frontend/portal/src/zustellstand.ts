@@ -131,6 +131,7 @@ export function zustellSatz(stand: Zustellstand | undefined, jetzt: Date, vorbei
   if (stand.still === 'alter_ausfall') {
     return { ton: 'nicht', text: 'Nicht gesendet: Ausfall war beim Erkennen schon über einen Tag alt' };
   }
+  if (stand.still === 'bestand') return { ton: 'nicht', text: 'Nicht gesendet: bestand schon vorher' };
   if (stand.still === 'heute_schon') return { ton: 'nicht', text: 'Nicht gesendet: heute schon gemeldet' };
   const ausloesung = anlassSatz(
     stand.wege.filter((w) => w.anlass === 'ausgeloest'),

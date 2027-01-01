@@ -2,10 +2,10 @@
 // für die Einzelbühne `meldungen-ein-ort.tsx` und den Klicktest, damit beide dieselben Antworten sprechen.
 import type { Meldung, UeberwachungsRegel } from '../src/meldungenApi';
 
-export interface MeldungenFixture { unternehmen: boolean; ausfall: boolean; anfragen: unknown[]; mitAnlagen: boolean }
+export interface MeldungenFixture { unternehmen: boolean; ausfall: boolean; anfragen: unknown[]; mitAnlagen: boolean; pruefungAus?: boolean }
 
 /** Stellt `window.fetch` auf die Meldungen-Routen um; alles andere geht an das bisherige `fetch`. */
-export function installMeldungenFixtures({ unternehmen, ausfall, anfragen, mitAnlagen }: MeldungenFixture): void {
+export function installMeldungenFixtures({ unternehmen, ausfall, anfragen, mitAnlagen, pruefungAus }: MeldungenFixture): void {
   const vor = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
   const ANLAGEN = unternehmen
@@ -77,7 +77,11 @@ export function installMeldungenFixtures({ unternehmen, ausfall, anfragen, mitAn
   // steht laufen in der Basis, die Einheit unter der Erwartung und die Sammelstörung erst mit Alarme bzw. Erzeuger und Vermarktung.
   const PV_REGELN = [
     regel('r-wr', 'pv.wechselrichter_liefert_nichts', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 600 } }),
-    regel('r-stoerung', 'geraet.meldet_stoerung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 900, erholen_s: 600 } }),
+    regel('r-stoerung', 'geraet.meldet_stoerung', 'an-1', {
+      bedingung: { art: 'zustand', dauer_s: 900, erholen_s: 600 },
+      // `?pruefung=aus`: die Prüfung läuft am Server nicht, der Grund kommt in seinem Wortlaut.
+      ...(pruefungAus ? { nichtVerfuegbar: 'Die Prüfung dafür läuft noch nicht.' } : {}),
+    }),
     regel('r-erwartung', 'pv.unter_erwartung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 3600 } }),
     // VOE-293: von den Biogas-Meldungen läuft in der Basis nur „Motor steht“, die Sammelstörung gehört zu Erzeuger und Vermarktung.
     regel('r-motor', 'biogas.motor_steht', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 300 } }),

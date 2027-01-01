@@ -88,6 +88,9 @@ public class UeberwachungAnlegenService {
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
                     "unbekannte Wertart '" + anfrage.wertart() + "'");
         }
+        if (eintrag.nichtAngeboten() != null) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, eintrag.nichtAngeboten());
+        }
         String bedingungsart = anfrage.bedingung() == null ? null : anfrage.bedingung().path("art").asText(null);
         if (bedingungsart == null || !eintrag.bedingungen().contains(bedingungsart)) {
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,

@@ -788,7 +788,9 @@ function DasMeldenWir({
             const an = empfaengerText(r, ichName);
             const anlageName = regelAnlage(r) ? anlagenNamen[regelAnlage(r) as string] : null;
             const ruht = !laeuft(r);
-            const unter = [
+            // Läuft die Prüfung nicht, gibt es nichts zu schalten: der Grund steht an Stelle von Schalter und Zeiten.
+            const grund = ruht ? null : (r.nichtVerfuegbar ?? null);
+            const unter = grund ? [grund] : [
               ruht ? 'Pausiert' : null,
               wallboxInDatenquelle && r.herkunft === 'ab_werk' && r.wertart === 'datenquelle.liefert_daten' ? 'auch Wallboxen' : null,
               r.wertart === 'anlage.preis.jetzt' && r.herkunft === 'ab_werk' ? 'leise, höchstens einmal am Tag' : null,
@@ -799,7 +801,7 @@ function DasMeldenWir({
             ].filter(Boolean);
             const name = regelName(r);
             return (
-              <li key={r.id} className={`vp-melden-wir-zeile${r.aktiv ? '' : ' is-aus'}`} data-testid="melden-wir-zeile">
+              <li key={r.id} className={`vp-melden-wir-zeile${r.aktiv && !grund ? '' : ' is-aus'}`} data-testid="melden-wir-zeile">
                 <div className="vp-melden-wir-haupt">
                   <button
                     type="button"
@@ -810,7 +812,7 @@ function DasMeldenWir({
                     <b>{name}</b>
                     {unter.length > 0 && <span>{unter.join(' · ')}</span>}
                   </button>
-                  {alarmeDa && !ruht && (
+                  {alarmeDa && !ruht && !grund && (
                   <Switch
                     id={`melden-wir-${r.id}`}
                     checked={r.aktiv}
@@ -825,7 +827,7 @@ function DasMeldenWir({
                     <dl>
                       <div>
                         <dt>Meldet</dt>
-                        <dd>{wartezeit ?? 'sobald es eintritt'}</dd>
+                        <dd>{grund ?? wartezeit ?? 'sobald es eintritt'}</dd>
                       </div>
                       <div>
                         <dt>Wie wichtig</dt>
@@ -842,7 +844,7 @@ function DasMeldenWir({
                         </div>
                       )}
                     </dl>
-                    {alarmeDa && !ruht && r.schwere === 'dringend' && (
+                    {alarmeDa && !ruht && !grund && r.schwere === 'dringend' && (
                       <MeldekettePlan regel={r} darfAendern={darfAnlegen} onRegel={onRegel} />
                     )}
                     <div className="vp-melden-wir-aktionen">
