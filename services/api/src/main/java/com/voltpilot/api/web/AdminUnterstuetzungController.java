@@ -92,7 +92,7 @@ public class AdminUnterstuetzungController {
         UUID id = imKundenbereich(tenantId, () -> dienst.notfall(antrag(body), akteur(auth)));
         return ResponseEntity.created(URI.create("/api/v1/unterstuetzung/" + id))
                 .body(imKundenbereich(tenantId, () -> dienst.liste().stream().filter(s -> s.id().equals(id))
-                        .findFirst().map(s -> UnterstuetzungController.dto(s, null))
+                        .findFirst().map(s -> UnterstuetzungController.dto(s))
                         .orElseThrow(() -> UnterstuetzungAbgelehnt.von(Ablehnung.NICHT_GEFUNDEN))));
     }
 

@@ -3,6 +3,7 @@
   "enabled": true,
   "displayName": "Voltpilot-EMS (dev)",
   "loginTheme": "voltpilot",
+  "emailTheme": "voltpilot",
   "internationalizationEnabled": true,
   "supportedLocales": ["de", "en"],
   "defaultLocale": "de",
@@ -451,6 +452,11 @@
       "email": "partner-brunner@voltpilot.local",
       "firstName": "Thomas",
       "lastName": "Brunner",
+      "attributes": {
+        "einladung_adresse": [
+          "partner-brunner@voltpilot.local"
+        ]
+      },
       "credentials": [
         {
           "type": "password",

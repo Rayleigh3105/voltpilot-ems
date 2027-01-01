@@ -1,8 +1,5 @@
 package com.voltpilot.api.unterstuetzung;
 
-import com.voltpilot.api.admin.KeycloakAdminClient;
-import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakAdminException;
-import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakUser;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.uems.RechteAbleitung;
 import com.voltpilot.api.uems.RechteAbleitung.Antrag;
@@ -25,7 +22,6 @@ import com.voltpilot.api.zugriff.ZugriffRepository.MitName;
 import com.voltpilot.api.zugriff.ZugriffRepository.NeueZuweisung;
 import com.voltpilot.api.zugriff.ZugriffRepository.StandortEintrag;
 import com.voltpilot.api.zugriff.ZugriffRepository.Zeile;
-import com.voltpilot.api.benutzer.StartpasswortKonten;
 import com.voltpilot.api.versand.BenachrichtigungAusgang;
 import java.time.Clock;
 import java.time.Duration;
@@ -83,10 +79,11 @@ public class UnterstuetzungService {
      */
     static final String ANFRAGE_SATZ = "VoltPilot-Support bittet um Zugriff auf {standorte} bis {ende} — {umfang}.";
     static final String ERINNERUNG_SATZ = "{banner} — sie endet in {tage} Tagen.";
+    static final String WARTET_SATZ = "Der Zugriff gilt erst, wenn die Einladung angenommen ist.";
 
     private final ZugriffRepository zugriffe;
     private final UnterstuetzungRepository unterstuetzungen;
-    private final KeycloakAdminClient keycloak;
+    private final InstallateurEinladung einladung;
     private volatile Clock uhr = Clock.systemUTC();
 
     /**
@@ -104,10 +101,10 @@ public class UnterstuetzungService {
     }
 
     public UnterstuetzungService(ZugriffRepository zugriffe, UnterstuetzungRepository unterstuetzungen,
-            KeycloakAdminClient keycloak) {
+            InstallateurEinladung einladung) {
         this.zugriffe = zugriffe;
         this.unterstuetzungen = unterstuetzungen;
-        this.keycloak = keycloak;
+        this.einladung = einladung;
     }
 
     /** Nur für Tests: die Uhr, nach der „wirksam", „läuft ab" und „erinnern" gelten. */
@@ -125,25 +122,21 @@ public class UnterstuetzungService {
     public record Gewaehrung(Art art, String email, List<UUID> standorte, Umfang umfang, Instant gueltigAb,
             LocalDate gueltigBis, String grund, UUID anfrageId) {}
 
-    /**
-     * Eine gewährte Unterstützung, wie die Route sie antwortet. {@code startpasswort} steht GENAU EINMAL hier
-     * und nie in einem Protokoll, einem Hinweis oder einer E-Mail (E14) — es entsteht nur, wenn für die
-     * E-Mail-Adresse ein neues Partner-Konto angelegt wurde.
-     */
-    public record Gewaehrt(UUID id, String startpasswort) {
-        @Override public String toString() { return "[Startpasswort geschützt]"; }
-    }
+    /** Eine offene Einladung; beide Zeitpunkte sind {@code null}, wenn niemand sie kennt. */
+    public record Einladung(Instant gesendetAm, Instant gueltigBis) {}
 
     /**
-     * Gewähren (§4.6, E5/E6/E9) — eine Zeile je Standort, EINE Transaktion. Bei unbekannter E-Mail entsteht
-     * ein Partner-Konto mit Startpasswort (E7, E14); ist die Adresse bekannt, bekommt dieses Konto die
-     * Unterstützung, und es wird keine zweite Identität für dieselbe Person erfunden.
+     * Gewähren (§4.6, E5/E6/E9) — eine Zeile je Standort, EINE Transaktion; die Antwort ist der Griff. Ein
+     * Installateur ohne bestätigtes Konto bekommt eine Einladung an seine Adresse (E7): die Zeilen stehen
+     * sofort, wirken aber erst, wenn er angenommen hat - vorher kann er sich nicht anmelden, und der
+     * {@code ZugriffKontextLader} nimmt kein Partner-Token ohne bestätigte Adresse an. Geht die Mail nicht
+     * hinaus, ist nichts gewährt.
      *
      * <p>Eine Unterstützung für VoltPilot gewährt der Kundenadministrator NUR auf eine Anfrage hin (E8):
      * ohne {@code anfrageId} gibt es keinen VoltPilot-Zugang, den nicht jemand angefragt hat.
      */
     @Transactional
-    public Gewaehrt gewaehren(Gewaehrung g, ProtokollAkteur akteur) {
+    public UUID gewaehren(Gewaehrung g, ProtokollAkteur akteur) {
         Instant jetzt = jetzt();
         Welt welt = welt(jetzt);
         Anfrage anfrage = g.anfrageId() == null ? null : offeneAnfrage(g.anfrageId());
@@ -175,18 +168,48 @@ public class UnterstuetzungService {
         }
 
         Konto konto = art == Art.INSTALLATEUR ? Konto.PARTNER : Konto.PLATTFORM;
-        Empfaenger e = art == Art.INSTALLATEUR ? partnerKonto(g.email()) : voltpilotKonto(anfrage);
+        Empfaenger e = art == Art.INSTALLATEUR ? installateur(g.email()) : voltpilotKonto(anfrage);
         zugriffe.benutzerSpiegeln(new BenutzerSpiegel(e.sub(), konto, e.name(), e.email(),
-                konto == Konto.PARTNER ? KontoZustand.ANGELEGT : KontoZustand.AKTIV));
+                e.einladen() ? KontoZustand.ANGELEGT : KontoZustand.AKTIV));
+        // Ein Spiegel aus einer früheren, offenen Einladung: das Konto ist inzwischen bestätigt.
+        if (konto == Konto.PARTNER && !e.einladen()
+                && zugriffe.spiegel(e.sub()).map(BenutzerSpiegel::zustand).orElse(null) == KontoZustand.ANGELEGT) {
+            zugriffe.kontoZustandSetzen(e.sub(), KontoZustand.AKTIV);
+        }
 
         UUID griff = eintragen(standorte, e, art, urteil.umfang(), ab, bis, endeAm(bis, welt.zone()), welt.zone(),
                 akteur, grund);
         if (anfrage != null && !unterstuetzungen.entscheiden(anfrage.id(), jetzt, akteur.sub(), griff)) {
             throw UnterstuetzungAbgelehnt.von(Ablehnung.ANFRAGE_ENTSCHIEDEN);
         }
-        hinweisen(Anlass.GEWAEHRT, welt, griff, null,
-                banner(welt, e.name(), art, urteil.umfang(), standorte, ab, bis, grund, jetzt));
-        return new Gewaehrt(griff, e.startpasswort());
+        String satz = banner(welt, e.name(), art, urteil.umfang(), standorte, ab, bis, grund, jetzt);
+        hinweisen(Anlass.GEWAEHRT, welt, griff, null, e.einladen() ? satz + " " + WARTET_SATZ : satz);
+        if (e.einladen()) {
+            // Zuletzt: scheitert die Mail, rollt alles zurück, und keine Mail geht für etwas hinaus, das
+            // eine spätere Prüfung noch abgelehnt hätte.
+            einladung.senden(e.sub(), e.email(), jetzt,
+                    "Die Einladung konnte nicht verschickt werden, darum wurde nichts gewährt. "
+                            + "Versuchen Sie es später noch einmal.");
+        }
+        return griff;
+    }
+
+    /**
+     * Die Einladung einer wartenden Unterstützung noch einmal - mit einem neuen Link. Hat der Installateur
+     * inzwischen angenommen, geht nichts hinaus.
+     */
+    @Transactional
+    public void erneutEinladen(UUID griff) {
+        Instant jetzt = jetzt();
+        Zeile erste = wirksameGewaehrung(griff, jetzt).get(0);
+        if (erste.art() != Art.INSTALLATEUR) {
+            throw UnterstuetzungAbgelehnt.von(Ablehnung.EINLADUNG_ANGENOMMEN);
+        }
+        BenutzerSpiegel spiegel = zugriffe.spiegel(erste.benutzerSub())
+                .filter(b -> b.zustand() == KontoZustand.ANGELEGT && b.email() != null)
+                .filter(b -> einladung.offen(erste.benutzerSub()).isPresent())
+                .orElseThrow(() -> UnterstuetzungAbgelehnt.von(Ablehnung.EINLADUNG_ANGENOMMEN));
+        einladung.senden(spiegel.sub(), spiegel.email(), jetzt, null);
     }
 
     /**
@@ -221,7 +244,7 @@ public class UnterstuetzungService {
         for (Zeile z : alt) {
             zugriffe.beenden(z.id(), jetzt, akteur, grund, RechteAbleitung.AenderungsArt.VERLAENGERN.code());
         }
-        Empfaenger e = new Empfaenger(erste.benutzerSub(), zugriffe.anzeigename(erste.benutzerSub()), null, null);
+        Empfaenger e = new Empfaenger(erste.benutzerSub(), zugriffe.anzeigename(erste.benutzerSub()), null, false);
         UUID griffNeu = eintragen(standorte, e, erste.art(), erste.umfang(), jetzt, neuesEnde, neuEndetAm,
                 welt.zone(), akteur, grund);
         hinweisen(Anlass.GEWAEHRT, welt, griffNeu, null, banner(welt, e.name(), erste.art(), erste.umfang(),
@@ -304,7 +327,7 @@ public class UnterstuetzungService {
         zugriffe.benutzerSpiegeln(new BenutzerSpiegel(akteur.sub(), Konto.PLATTFORM, akteur.name(), null,
                 KontoZustand.AKTIV));
         // Der Notfall trägt KEIN Enddatum, nur den Zeitpunkt: 24 h ab jetzt (zugriff_ende_chk).
-        UUID griff = eintragen(standorte, new Empfaenger(akteur.sub(), akteur.name(), null, null), Art.NOTFALL,
+        UUID griff = eintragen(standorte, new Empfaenger(akteur.sub(), akteur.name(), null, false), Art.NOTFALL,
                 urteil.umfang(), jetzt, null, urteil.endet(), welt.zone(), akteur, a.grund());
         hinweisen(Anlass.NOTFALL, welt, griff, null,
                 banner(welt, akteur.name(), Art.NOTFALL, urteil.umfang(), standorte, jetzt, null, a.grund(), jetzt));
@@ -374,7 +397,7 @@ public class UnterstuetzungService {
     /** Eine Gewährung, wie die Route sie antwortet — die Zeilen einer Gewährung zusammengefasst. */
     public record Sicht(UUID id, Art art, Umfang umfang, List<UUID> standorte, List<String> kennzeichen,
             Person unterstuetzer, Instant gueltigAb, LocalDate gueltigBis, Instant endet, String zustand,
-            boolean erinnerung, String grund, String banner, String text) {}
+            boolean erinnerung, String grund, String banner, String text, Einladung einladung) {}
 
     @Transactional(readOnly = true)
     public List<Sicht> liste() {
@@ -396,9 +419,19 @@ public class UnterstuetzungService {
                     z.gueltigBis(), z.beendetAm(), z.beendetVon(), grund, jetzt);
             aus.add(new Sicht(z.id(), z.art(), z.umfang(), standorte, welt.kennzeichen(standorte),
                     new Person(z.benutzerSub(), name), z.gueltigAb(), z.gueltigBis(), e.endet(),
-                    e.zustand().code(), e.erinnerung(), grund, e.bannerKunde(), e.text()));
+                    e.zustand().code(), e.erinnerung(), grund, e.bannerKunde(), e.text(), wartend(z, jetzt)));
         }
         return aus;
+    }
+
+    /** Die offene Einladung einer noch laufenden Installateur-Unterstützung, sonst {@code null}. */
+    private Einladung wartend(Zeile z, Instant jetzt) {
+        boolean vorbei = z.beendetAm() != null || (z.endetAm() != null && !jetzt.isBefore(z.endetAm()));
+        if (vorbei || z.art() != Art.INSTALLATEUR || zugriffe.spiegel(z.benutzerSub())
+                .map(BenutzerSpiegel::zustand).orElse(null) != KontoZustand.ANGELEGT) {
+            return null;
+        }
+        return einladung.offen(z.benutzerSub()).orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -433,10 +466,8 @@ public class UnterstuetzungService {
     private static final ProtokollAkteur ZEITABLAUF =
             new ProtokollAkteur(null, "Zeitablauf", Rolle.VOLTPILOT_BETRIEB.code(), "voltpilot");
 
-    /** Das Konto, das die Unterstützung bekommt — mit Startpasswort, wenn es soeben entstanden ist. */
-    private record Empfaenger(String sub, String name, String email, String startpasswort) {
-        @Override public String toString() { return "[Startpasswort geschützt]"; }
-    }
+    /** Das Konto, das die Unterstützung bekommt; {@code einladen}: es muss sie erst annehmen. */
+    private record Empfaenger(String sub, String name, String email, boolean einladen) {}
 
     /** Der Kundenbereich als Eingang des Vertrags, dazu die Kennzeichen-Übersetzung. */
     private record Welt(Kundenbereich k, ZoneId zone, Map<UUID, StandortEintrag> standorte) {
@@ -583,53 +614,17 @@ public class UnterstuetzungService {
         return neu;
     }
 
-    /**
-     * Das Partner-Konto zur E-Mail-Adresse (E7): bekannt → dasselbe Konto, unbekannt → ein neues mit
-     * Startpasswort und Pflichtwechsel bei der ersten Anmeldung (E14 = B).
-     *
-     * <p>Neue Konten tragen angelegt; /me vermerkt erst die abgeschlossene Keycloak-Anmeldung.
-     */
-    private Empfaenger partnerKonto(String email) {
+    private Empfaenger installateur(String email) {
         if (email == null || email.isBlank()) {
             throw UnterstuetzungAbgelehnt.anfrage("email");
         }
-        String adresse = email.trim();
-        Optional<KeycloakUser> bekannt;
-        try {
-            bekannt = keycloak.findByEmail(adresse);
-        } catch (KeycloakAdminException e) {
-            throw UnterstuetzungAbgelehnt.von(Ablehnung.KONTO_NICHT_ERREICHBAR);
-        } catch (RuntimeException e) {
-            log.warn("UEMS-Unterstützung: Keycloak nicht erreichbar: {}", e.toString());
-            throw UnterstuetzungAbgelehnt.von(Ablehnung.KONTO_NICHT_ERREICHBAR);
-        }
-        if (bekannt.isPresent()) {
-            KeycloakUser u = bekannt.get();
-            return new Empfaenger(u.id(), anzeige(u, adresse), u.email(), null);
-        }
-        StartpasswortKonten.Angelegt angelegt;
-        KeycloakUser neu;
-        try {
-            angelegt = new StartpasswortKonten(keycloak).partner(adresse);
-            neu = angelegt.konto();
-        } catch (KeycloakAdminException e) {
-            throw UnterstuetzungAbgelehnt.von(Ablehnung.KONTO_NICHT_ERREICHBAR);
-        }
-        return new Empfaenger(neu.id(), anzeige(neu, adresse), adresse, angelegt.startpasswort().wert());
+        InstallateurEinladung.Installateur i = einladung.konto(email.trim());
+        return new Empfaenger(i.sub(), i.name(), i.email(), !i.bestaetigt());
     }
 
     /** Das VoltPilot-Konto, das angefragt hat — nie ein anderes: VoltPilot gewährt sich nichts selbst (E8). */
     private Empfaenger voltpilotKonto(Anfrage a) {
-        return new Empfaenger(a.angefragtVon(), a.angefragtName(), a.angefragtEmail(), null);
-    }
-
-    private static String anzeige(KeycloakUser u, String fallback) {
-        String voll = ((u.firstName() == null ? "" : u.firstName()) + " "
-                + (u.lastName() == null ? "" : u.lastName())).trim();
-        if (!voll.isEmpty()) {
-            return voll;
-        }
-        return u.username() != null && !u.username().isBlank() ? u.username() : fallback;
+        return new Empfaenger(a.angefragtVon(), a.angefragtName(), a.angefragtEmail(), false);
     }
 
     /** Ein Wort des Vertrags aus einem Anfragekörper; unbekannt ist {@code anfrage_ungueltig}. */

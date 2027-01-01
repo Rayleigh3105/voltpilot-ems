@@ -292,7 +292,7 @@
     "erinnerung_tage": 7,
     "notfall_stunden": 24,
     "vorgabe_umfang": {
-      "installateur": "einrichten_und_bedienen",
+      "installateur": "ansehen",
       "voltpilot": "ansehen",
       "notfall": "ansehen"
     }
@@ -8970,11 +8970,11 @@
       }
     },
     {
-      "name": "e9-installateur-vorgabe-einrichten-und-bedienen",
+      "name": "e9-installateur-vorgabe-ansehen",
       "familie": "unterstuetzung",
       "ableitung": "gewaehren",
       "abnahme": null,
-      "why": "E9: Vorgabe je Art — Installateur „Einrichten und Bedienen“.",
+      "why": "E9: Vorgabe je Art — auch beim Installateur „Ansehen“.",
       "annahme": null,
       "input": {
         "antrag": {
@@ -8993,7 +8993,7 @@
         "http": 201,
         "grund": "erlaubt",
         "text": null,
-        "umfang": "einrichten_und_bedienen",
+        "umfang": "ansehen",
         "endet": "2026-12-16T00:00:00+01:00"
       }
     },

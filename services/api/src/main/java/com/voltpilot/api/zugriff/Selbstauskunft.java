@@ -1,5 +1,6 @@
 package com.voltpilot.api.zugriff;
 
+import com.voltpilot.api.unterstuetzung.InstallateurEinladung;
 import com.voltpilot.api.kundenbereich.KundenbereichEndeFilter;
 import com.voltpilot.api.kundenbereich.KundenbereichEndeRepository;
 import com.voltpilot.api.uems.ProtokollAkteur;
@@ -73,13 +74,15 @@ public class Selbstauskunft {
     private final ZugriffKontextLader lader;
     private final Geltungsbereich geltungsbereich;
     private final ObjectProvider<KundenbereichEndeRepository> ende;
+    private final InstallateurEinladung einladung;
 
     public Selbstauskunft(ZugriffRepository zugriffe, ZugriffKontextLader lader, Geltungsbereich geltungsbereich,
-            ObjectProvider<KundenbereichEndeRepository> ende) {
+            ObjectProvider<KundenbereichEndeRepository> ende, InstallateurEinladung einladung) {
         this.zugriffe = zugriffe;
         this.lader = lader;
         this.geltungsbereich = geltungsbereich;
         this.ende = ende;
+        this.einladung = einladung;
     }
 
     /**
@@ -97,6 +100,15 @@ public class Selbstauskunft {
             return new SelbstauskunftDto.Beendet(e.beendetAmTag().toString(), liest,
                     liest ? e.textKundenadministrator() : e.textNurKundenadministrator());
         }).orElse(null);
+    }
+
+    /**
+     * Der Spiegel steht bis zur ersten Anmeldung in diesem Kundenbereich auf „angelegt“ - ob jemand schon
+     * angenommen und damit Zugriff hat, weiß darum nur der Anmeldedienst.
+     */
+    private boolean wartet(String sub) {
+        return zugriffe.spiegel(sub).map(BenutzerSpiegel::zustand).orElse(null) == KontoZustand.ANGELEGT
+                && einladung.offen(sub).isPresent();
     }
 
     @Transactional
@@ -150,8 +162,10 @@ public class Selbstauskunft {
                         jetzt, zone, true)
                 : List.of();
         List<SelbstauskunftDto.Unterstuetzung> gewaehrte = z.zugang() == Zugang.KONTO
-                ? unterstuetzungen(zugriffe.wirksamImKundenbereich(Rolle.UNTERSTUETZER, jetzt), k, sichtbar, jetzt, zone,
-                        false)
+                // Wer seine Einladung noch nicht angenommen hat, hat keinen Zugriff: kein Banner.
+                ? unterstuetzungen(zugriffe.wirksamImKundenbereich(Rolle.UNTERSTUETZER, jetzt).stream()
+                        .filter(m -> !wartet(m.zeile().benutzerSub()))
+                        .toList(), k, sichtbar, jetzt, zone, false)
                 : List.of();
 
         return new SelbstauskunftDto(

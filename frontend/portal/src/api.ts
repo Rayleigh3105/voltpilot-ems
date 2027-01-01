@@ -3365,8 +3365,14 @@ export interface Unterstuetzung {
   banner: string | null;
   /** Der Satz danach („Endete am … durch Zeitablauf“, „Beendet am … durch …“, „Wirkt ab …“). */
   text: string | null;
-  /** GENAU EINMAL in der Antwort des Gewährens, wenn dafür ein Partner-Konto entstand (E14). */
-  startpasswort: string | null;
+  /** Die offene Einladung; solange sie steht, hat der Installateur noch keinen Zugriff. */
+  einladung: UnterstuetzungEinladung | null;
+}
+
+export interface UnterstuetzungEinladung {
+  /** Beide `null`, wenn der Anmeldedienst gerade nicht lesbar ist. */
+  gesendet_am: string | null;
+  gueltig_bis: string | null;
 }
 
 /** Der Körper von `POST /api/v1/unterstuetzung` (streng gelesen, snake_case). */
@@ -3424,7 +3430,10 @@ export type UnterstuetzungFehlerCode =
   | 'grund_fehlt'
   | 'ende_nicht_spaeter'
   | 'notfall_nicht_verlaengerbar'
-  | 'konto_nicht_erreichbar';
+  | 'konto_nicht_erreichbar'
+  | 'adresse_nicht_einladbar'
+  | 'einladung_nicht_gesendet'
+  | 'einladung_angenommen';
 
 /** UEMS AP-11: die Wörter des Kennzahl-Vertrags (`docs/contracts/v2/kennzahl-vectors.json`). */
 export type KennzahlRechenform = 'quotient' | 'anteil' | 'zusammenfassung';

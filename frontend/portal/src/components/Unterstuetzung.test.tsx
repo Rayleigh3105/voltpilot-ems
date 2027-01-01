@@ -8,7 +8,7 @@ import { setSelbstauskunft, RechteStandort } from '../rollen';
 import { rechteSeed, STANDORT_IDS } from '../test/rollenFixtures';
 import { anfrageFixture, notfallFixture, unterstuetzungFixture } from '../test/unterstuetzungFixtures';
 vi.mock('../unterstuetzung', async original => ({ ...await original<typeof import('../unterstuetzung')>(), unterstuetzungApi: {
-  standorte: vi.fn(), liste: vi.fn(), anfragen: vi.fn(), hinweise: vi.fn(), gewaehren: vi.fn(), verlaengern: vi.fn(), beenden: vi.fn(), ablehnen: vi.fn(), gelesen: vi.fn(), aktualisieren: vi.fn().mockResolvedValue(undefined),
+  standorte: vi.fn(), liste: vi.fn(), anfragen: vi.fn(), hinweise: vi.fn(), gewaehren: vi.fn(), verlaengern: vi.fn(), beenden: vi.fn(), ablehnen: vi.fn(), gelesen: vi.fn(), erneutEinladen: vi.fn(), aktualisieren: vi.fn().mockResolvedValue(undefined),
 } }));
 beforeEach(() => {
   vi.clearAllMocks(); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-20T08:15:00Z'));
@@ -38,7 +38,7 @@ it('N4: Standort ist Pflicht, 12 Kalendermonate einschließlich Schaltjahrgrenze
   expect(hoechstesEnde('2028-02-29')).toBe('2029-02-28');
   expect(pruefeUnterstuetzung(['ST-1'], '')).toContain('Enddatum');
   render(<UnterstuetzungDialog onClose={() => {}} onSaved={() => {}} />);
-  fireEvent.change(screen.getByLabelText('E-Mail-Adresse des Partners'), { target: { value: 'thomas@elektro-brunner.example' } });
+  fireEvent.change(screen.getByLabelText('E-Mail-Adresse des Installateurs'), { target: { value: 'thomas@elektro-brunner.example' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true }));
   expect(screen.getByRole('alert')).toHaveTextContent('Wählen Sie mindestens einen Standort.');
@@ -50,7 +50,7 @@ it('Anfrage: Bestätigung übergibt die gewählte Anfrage und zeigt kein Partner
   await waitFor(() => expect(screen.getByRole('button', { name: 'Unterstützung bestätigen' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Unterstützung bestätigen' })); await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(unterstuetzungApi.gewaehren).toHaveBeenCalledWith(expect.objectContaining({ anfrage_id: anfrageFixture().id, umfang: 'ansehen', standorte: [STANDORT_IDS['ST-1']] }));
-  expect(screen.queryByLabelText('Startpasswort')).toBeNull();
+  expect(screen.queryByText(/Einladung/)).toBeNull();
 });
 it('N6: Folgen bleiben sichtbar und Beenden nutzt den Griff mit Grund', async () => {
   render(<UnterstuetzungBeenden zugriff={unterstuetzungFixture()} onClose={() => {}} onSaved={() => {}} />);
@@ -64,4 +64,30 @@ it('Notfallkarte: keine Verlängerung, keine behauptete E-Mail ohne Versandbeleg
   render(<UnterstuetzungKarte />); await screen.findByText('Dieser Hinweis wurde im Portal zugestellt.');
   expect(screen.queryByRole('button', { name: 'Verlängern' })).toBeNull();
   expect(within(screen.getByRole('region', { name: 'Unterstützung' })).getByRole('button', { name: 'Beenden' })).toBeVisible();
+});
+// VOE-490 (Audit AUTH-1, PORTAL-3): der Kunde sieht nie ein Startpasswort; bis zur Bestätigung wartet die Gewährung.
+it('Einladung: Vorgabe Ansehen, nach dem Gewähren nur „gesendet“', async () => {
+  vi.mocked(unterstuetzungApi.gewaehren).mockResolvedValue({ ...unterstuetzungFixture(), umfang: 'ansehen', einladung: { gesendet_am: '2026-10-20T08:15:00Z', gueltig_bis: '2026-10-27T08:15:00Z' } });
+  const me = rechteSeed().me; vi.mocked(unterstuetzungApi.standorte).mockResolvedValue([me.standorte[0]]);
+  render(<UnterstuetzungDialog onClose={() => {}} onSaved={() => {}} />);
+  fireEvent.change(screen.getByLabelText('E-Mail-Adresse des Installateurs'), { target: { value: 'thomas@elektro-brunner.example' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true }));
+  expect(await screen.findByRole('dialog', { name: 'Einladung gesendet' })).toHaveTextContent('Einladung an thomas@elektro-brunner.example gesendet.');
+  expect(unterstuetzungApi.gewaehren).toHaveBeenCalledWith(expect.objectContaining({ umfang: 'ansehen' }));
+});
+it('Wartende Einladung: kein Zugriff, erneut senden oder zurückziehen, nicht verlängern', async () => {
+  vi.mocked(unterstuetzungApi.liste).mockResolvedValue([{ ...unterstuetzungFixture(), unterstuetzer: { kennung: 'TB', name: 'thomas@elektro-brunner.example' }, umfang: 'ansehen', einladung: { gesendet_am: '2026-10-20T08:15:00Z', gueltig_bis: '2026-10-27T08:15:00Z' } }]);
+  vi.mocked(unterstuetzungApi.erneutEinladen).mockResolvedValue(unterstuetzungFixture());
+  render(<UnterstuetzungKarte />);
+  const zeile = (await screen.findByRole('heading', { name: 'thomas@elektro-brunner.example' })).closest('article')!;
+  expect(zeile).toHaveTextContent('Wartet auf Bestätigung · noch kein Zugriff');
+  expect(zeile).toHaveTextContent('Werk Ahrenberg · Ansehen · bis 15.12.2026');
+  expect(zeile).toHaveTextContent('Einladung gesendet am 20.10.2026, Link gültig bis 27.10.2026');
+  expect(within(zeile).queryByRole('button', { name: 'Verlängern' })).toBeNull();
+  fireEvent.click(within(zeile).getByRole('button', { name: 'Einladung erneut senden' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Einladung erneut an thomas@elektro-brunner.example gesendet.');
+  expect(unterstuetzungApi.erneutEinladen).toHaveBeenCalledWith(unterstuetzungFixture().id);
+  fireEvent.click(within(screen.getByRole('heading', { name: 'thomas@elektro-brunner.example' }).closest('article')!).getByRole('button', { name: 'Zurückziehen' }));
+  expect(screen.getByRole('dialog', { name: 'Einladung zurückziehen?' })).toHaveTextContent('bekommt keinen Zugriff');
 });

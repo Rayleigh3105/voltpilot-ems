@@ -205,6 +205,7 @@ class EnergieeinsatzApiTest {
     private JsonNode ruf(String method, String path, String sub, Object body, int status) throws Exception {
         Jwt token = Jwt.withTokenValue("test").header("alg","none").subject(sub).issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(3600)).claim("tenant_id",tenant.toString())
+                .claim("email_verified", true)
                 .claim("realm_access",Map.of("roles",sub.equals("TB") ? List.of("partner") : List.of())).claim("name", sub.equals("IK") ? "Ines Kaltenbach" : "Peter Hollerbach").build();
         var b = request(HttpMethod.valueOf(method), path).with(authentication(new KeycloakRealmRoleConverter().convert(token)));
         if (sub.equals("TB")) b.header("X-Kundenbereich", tenant.toString());

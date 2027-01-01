@@ -103,7 +103,7 @@ class KeycloakAdminClientLogTest {
 
     @Test
     void einPartnerkontoWirdMitKontoProtokolliertNichtMitNamen() {
-        client.createPartnerUser(BENUTZERNAME, EMAIL, "Ines", "Ahrenberg", null, false);
+        client.createInvitedPartner(EMAIL);
 
         nurInterneKennungen();
     }

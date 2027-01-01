@@ -96,6 +96,25 @@ ID=$(/opt/keycloak/bin/kcadm.sh get clients -r voltpilot -q clientId=voltpilot-f
 
 Zurück geht es mit `-s 'baseUrl=""'`.
 
+## Einladung der Installateure: Mailweg nachziehen (manueller Betriebsschritt)
+
+Gewährt ein Kunde einem Installateur Unterstützung, verschickt **Keycloak** die Einladung (Adresse bestätigen, Passwort setzen, Link 7 Tage).
+Ein bestehender Realm braucht dafür zwei Dinge, die `--import-realm` nicht nachzieht:
+
+1. E-Mail-Versand des Realms: Administration › Realm `voltpilot` › Realm settings › Email (Absender, SMTP-Server, Zugang), danach „Test connection“.
+   Das Passwort kommt aus der sops-Geheimnisdatei im gitops-Repo, nie aus einem Commit hier.
+2. E-Mail-Theme, nachdem das Keycloak-Image mit `themes/voltpilot/email` läuft.
+   Hat der Handgriff, der den Mailversand einrichtet, `emailTheme` schon mitgesetzt, entfällt dieser Punkt (prüfen: `kcadm.sh get realms/voltpilot --fields emailTheme`):
+
+```sh
+kcadm.sh update realms/voltpilot -s emailTheme=voltpilot
+```
+
+Ohne Punkt 1 wird nichts gewährt, und der Dialog sagt, dass die Einladung nicht verschickt werden konnte.
+Die API führt die Einladung auf das Portal zurück: `VOLTPILOT_PORTAL_URL`, sonst der erste Eintrag von `VOLTPILOT_CORS_ALLOWED_ORIGINS`.
+Diese Adresse plus `/` muss eine erlaubte Redirect-URI des Clients `voltpilot-frontend` sein.
+`resetPasswordAllowed` bleibt davon unberührt.
+
 ## Rolle `partner` nachziehen (manueller Betriebsschritt, UEMS AP-03 IP-3)
 
 Die Vorlage enthält die Realm-Rolle `partner`: ein Partner-Konto (Installateur) **ohne** `tenant_id`, das einen Kundenbereich nur über eine gewährte Unterstützung erreicht. Der Live-Realm bekommt sie **nicht** von selbst (`--import-realm` überschreibt keinen bestehenden Realm). Dieses Repo rollt nichts aus; der Schritt ist einmal von Hand zu tun:

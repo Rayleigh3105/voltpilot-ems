@@ -13,7 +13,6 @@ import com.voltpilot.api.unterstuetzung.UnterstuetzungAbgelehnt;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungAbgelehnt.Ablehnung;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungRepository;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungService;
-import com.voltpilot.api.unterstuetzung.UnterstuetzungService.Gewaehrt;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungService.Gewaehrung;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungService.Sicht;
 import com.voltpilot.api.web.dto.UnterstuetzungDto;
@@ -93,34 +92,45 @@ public class UnterstuetzungController {
     @GetMapping
     public List<UnterstuetzungDto.Unterstuetzung> liste() {
         leseRechtPruefen();
-        return dienst.liste().stream().map(s -> dto(s, null)).toList();
+        return dienst.liste().stream().map(UnterstuetzungController::dto).toList();
     }
 
     /**
      * Recht: {@code unterstuetzung.verwalten} (AP-03 §4.3, E2 — nur der Kundenadministrator).
      *
-     * <p>Gewähren (§4.6): bei unbekannter E-Mail entsteht ein Partner-Konto mit Startpasswort, das GENAU
-     * EINMAL in dieser Antwort steht (E14). Eine Unterstützung für VoltPilot gibt es nur auf eine Anfrage hin.
+     * <p>Gewähren (§4.6): ein Installateur ohne bestätigtes Konto bekommt eine Einladung an seine Adresse,
+     * die Antwort trägt dann {@code einladung} und der Zugriff wirkt erst nach der Annahme. Eine
+     * Unterstützung für VoltPilot gibt es nur auf eine Anfrage hin.
      */
     @PostMapping
     @Recht(value = RECHT, ziel = RechtZiel.UNTERNEHMEN)
     public ResponseEntity<UnterstuetzungDto.Unterstuetzung> gewaehren(@RequestBody(required = false) JsonNode body,
             Authentication auth) {
         UnterstuetzungDto.Gewaehren g = lies(body, UnterstuetzungDto.Gewaehren.class);
-        Gewaehrt gewaehrt = dienst.gewaehren(new Gewaehrung(
+        UUID griff = dienst.gewaehren(new Gewaehrung(
                 UnterstuetzungService.wort(Art.class, "art", g.art()), g.email(), g.standorte(),
                 UnterstuetzungService.wort(Umfang.class, "umfang", g.umfang()),
                 g.gueltigAb() == null ? null : g.gueltigAb().toInstant(), g.gueltigBis(), g.grund(), g.anfrageId()),
                 akteur(auth));
-        return ResponseEntity.created(URI.create("/api/v1/unterstuetzung/" + gewaehrt.id()))
-                .body(dto(eine(gewaehrt.id()), gewaehrt.startpasswort()));
+        return ResponseEntity.created(URI.create("/api/v1/unterstuetzung/" + griff)).body(dto(eine(griff)));
+    }
+
+    /**
+     * Recht: {@code unterstuetzung.verwalten}. Die offene Einladung einer wartenden Unterstützung noch einmal
+     * verschicken; ist sie angenommen, 409 {@code einladung_angenommen}.
+     */
+    @PostMapping("/{id}/einladung")
+    @Recht(value = RECHT, ziel = RechtZiel.UNTERNEHMEN)
+    public UnterstuetzungDto.Unterstuetzung erneutEinladen(@PathVariable UUID id) {
+        dienst.erneutEinladen(id);
+        return dto(eine(id));
     }
 
     /** Recht: {@code unterstuetzung.verwalten} — lesend gilt dieselbe Zeile. */
     @GetMapping("/{id}")
     public UnterstuetzungDto.Unterstuetzung eineUnterstuetzung(@PathVariable UUID id) {
         leseRechtPruefen();
-        return dto(eine(id), null);
+        return dto(eine(id));
     }
 
     /**
@@ -132,7 +142,7 @@ public class UnterstuetzungController {
     public UnterstuetzungDto.Unterstuetzung verlaengern(@PathVariable UUID id,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         UnterstuetzungDto.Verlaengern v = lies(body, UnterstuetzungDto.Verlaengern.class);
-        return dto(eine(dienst.verlaengern(id, v.gueltigBis(), akteur(auth))), null);
+        return dto(eine(dienst.verlaengern(id, v.gueltigBis(), akteur(auth))));
     }
 
     /** Recht: {@code unterstuetzung.verwalten}. Beenden wirkt SOFORT — mit der nächsten Anfrage (§4.7). */
@@ -193,12 +203,13 @@ public class UnterstuetzungController {
 
     // ------------------------------------------------------------------ Abbildung
 
-    static UnterstuetzungDto.Unterstuetzung dto(Sicht s, String startpasswort) {
+    static UnterstuetzungDto.Unterstuetzung dto(Sicht s) {
         return new UnterstuetzungDto.Unterstuetzung(s.id(), s.art().code(),
                 s.umfang() == null ? null : s.umfang().code(), s.standorte(), s.kennzeichen(),
                 new UnterstuetzungDto.Person(s.unterstuetzer().kennung(), s.unterstuetzer().name()),
                 zeit(s.gueltigAb()), s.gueltigBis(), zeit(s.endet()), s.zustand(), s.erinnerung(), s.grund(),
-                s.banner(), s.text(), startpasswort);
+                s.banner(), s.text(), s.einladung() == null ? null : new UnterstuetzungDto.Einladung(
+                        zeit(s.einladung().gesendetAm()), zeit(s.einladung().gueltigBis())));
     }
 
     static UnterstuetzungDto.Anfrage dto(UnterstuetzungRepository.Anfrage a) {

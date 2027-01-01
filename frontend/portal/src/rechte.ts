@@ -872,9 +872,9 @@ export interface GewaehrenErgebnis {
   endet: string | null;
 }
 
-/** Die Vorgabe je Art (E9): VoltPilot „Ansehen", Installateur „Einrichten und Bedienen". */
-export function vorgabeUmfang(art: Art): Umfang {
-  return art === 'installateur' ? 'einrichten_und_bedienen' : 'ansehen';
+/** Die Vorgabe je Art (E9): immer „Ansehen" - mehr gibt nur, wer es ausdrücklich wählt. */
+export function vorgabeUmfang(_art: Art): Umfang {
+  return 'ansehen';
 }
 
 function abgelehnt(g: 'standort_fehlt' | 'hoechstens_12_monate' | 'grund_fehlt'): GewaehrenErgebnis {

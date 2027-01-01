@@ -180,6 +180,7 @@ class KundenbereichWiderspruchApiTest {
         claims.put("sub", sub);
         claims.put("preferred_username", sub);
         claims.put("realm_access", Map.of("roles", rollen));
+        claims.put("email_verified", true);
         if (tenant != null) claims.put("tenant_id", tenant.toString());
         return new KeycloakRealmRoleConverter().convert(new Jwt("token", Instant.now(),
                 Instant.now().plusSeconds(3600), Map.of("alg", "none"), claims));

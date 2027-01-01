@@ -4,7 +4,7 @@ export function unterstuetzungFixture(): Unterstuetzung {
   return { id: '11111111-1111-4111-8111-111111111111', art: 'installateur', umfang: 'einrichten_und_bedienen',
     standorte: [STANDORT_IDS['ST-1']], standort_kennzeichen: ['ST-1'], unterstuetzer: { kennung: 'TB', name: 'Elektro Brunner' },
     gueltig_ab: '2026-10-20T08:00:00Z', gueltig_bis: '2026-12-15', endet: '2026-12-15T23:00:00Z', zustand: 'aktiv', erinnerung: false,
-    grund: 'Ladepunkt Halle 2 einrichten', banner: 'Elektro Brunner (Installateur) hat Zugriff auf Werk Ahrenberg bis 15.12.2026 — Einrichten und Bedienen', text: null, startpasswort: null };
+    grund: 'Ladepunkt Halle 2 einrichten', banner: 'Elektro Brunner (Installateur) hat Zugriff auf Werk Ahrenberg bis 15.12.2026 — Einrichten und Bedienen', text: null, einladung: null };
 }
 export function anfrageFixture(): UnterstuetzungAnfrage {
   return { id: '22222222-2222-4222-8222-222222222222', art: 'voltpilot', umfang: 'ansehen', standorte: [STANDORT_IDS['ST-1']],

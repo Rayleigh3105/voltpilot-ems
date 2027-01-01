@@ -323,6 +323,10 @@ voltpilot:
       enabled: ${VOLTPILOT_SECURITY_OIDC_ENABLED:true}
     cors:
       allowed-origins: ${VOLTPILOT_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  # Öffentliche Adresse des Portals: der Rückweg aus der Einladung eines Installateurs. Muss beim Client
+  # voltpilot-frontend als Redirect-URI stehen. Ohne eigenen Wert gilt die erste CORS-Herkunft.
+  portal:
+    url: ${VOLTPILOT_PORTAL_URL:${VOLTPILOT_CORS_ALLOWED_ORIGINS:http://localhost:5173}}
   # Alerting Scheibe 0 (Konzept vp-alerting-konzept-m1 §7, Entscheid 1A): der
   # zentrale Versand - EIN Ausgang (benachrichtigung), EIN Zusteller, EIN
   # Kanal-Adapter (E-Mail). `enabled` ist der Not-Aus des Takts - Vorgabe AN,

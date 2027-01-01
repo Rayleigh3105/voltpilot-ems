@@ -1171,9 +1171,9 @@ public final class RechteAbleitung {
     public record GewaehrenErgebnis(
             boolean gueltig, int http, Grund grund, String text, Umfang umfang, Instant endet) {}
 
-    /** Die Vorgabe je Art (E9): VoltPilot „Ansehen“, Installateur „Einrichten und Bedienen“. */
+    /** Die Vorgabe je Art (E9): immer „Ansehen“ - mehr gibt nur, wer es ausdrücklich wählt. */
     public static Umfang vorgabeUmfang(Art art) {
-        return art == Art.INSTALLATEUR ? Umfang.EINRICHTEN_UND_BEDIENEN : Umfang.ANSEHEN;
+        return Umfang.ANSEHEN;
     }
 
     /**

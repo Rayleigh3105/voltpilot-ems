@@ -17,15 +17,15 @@ bleibt ihr eigener Weg mit selbst gewähltem Passwort.
 ## Einmalige Ausgabe und Passwortregeln
 
 - `Startpasswort.erzeugen()` verwendet `SecureRandom`, 24 Zeichen und alle vier Zeichengruppen.
-  `StartpasswortKonten` verwendet denselben Weg für neue Kunden, den ersten Administrator und neue Partner
-  bei Unterstützungen. Keycloak bekommt stets `temporary=true`; neue Konten tragen `UPDATE_PASSWORD`.
+  `StartpasswortKonten` verwendet denselben Weg für neue Kunden und den ersten Administrator; Installateure
+  bekommen stattdessen eine [Einladung](uems-unterstuetzung.md). Keycloak bekommt stets `temporary=true`; neue Konten tragen `UPDATE_PASSWORD`.
 - **Die Passwortregeln kommen aus dem Keycloak-Realm, nicht aus dem Portal.** Keycloak prüft seine tatsächliche
   Policy auch bei Anlage und Neuvergabe. Verbietet die Betriebskonfiguration ein erzeugtes Passwort,
   scheitert die Anlage mit festem Kundentext; die Policy wird nicht umgangen oder automatisch geändert.
   `UPDATE_PASSWORD` muss im Realm aktiviert bleiben. SMTP/Passwort-Selbstbedienung ist separat.
 - Die Antwort `BenutzerAngelegt` enthält das Passwort einmal und trägt `Cache-Control: no-store`.
   Kein Datenbankfeld, Protokoll, Folgeabruf oder E-Mail enthält es. `Startpasswort.toString()` ist maskiert;
-  Keycloak-Fehlerkörper und rohe Exceptions werden nicht geloggt. Das gilt auch für die Unterstützungsantwort.
+  Keycloak-Fehlerkörper und rohe Exceptions werden nicht geloggt.
 - Schlägt die lokale Transaktion nach einer Kontoneuanlage fehl, entfernt eine Transaktionskompensation
   das neu angelegte Keycloak-Konto. Ein fehlgeschlagener Rückbau wird nur mit der Konto-ID gemeldet.
 

@@ -487,6 +487,7 @@ class SteuerlogikBausteineApiTest {
         c.put("sub", PARTNER);
         c.put("preferred_username", PARTNER);
         c.put("realm_access", Map.of("roles", new ArrayList<>(List.of("partner"))));
+        c.put("email_verified", true);
         Jwt jwt = new Jwt("token", Instant.now(), Instant.now().plusSeconds(3600), Map.of("alg", "none"), c);
         return ruf(r.header("X-Kundenbereich", w.mandant().toString())
                 .with(authentication(new KeycloakRealmRoleConverter().convert(jwt))));

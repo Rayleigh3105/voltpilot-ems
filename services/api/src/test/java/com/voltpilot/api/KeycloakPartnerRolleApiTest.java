@@ -240,13 +240,15 @@ class KeycloakPartnerRolleApiTest {
 
     @Test
     void partnerKontoOhneTenantIdBekommtKeinenKundenkontext() throws Exception {
-        KeycloakUser partner = keycloak.createPartnerUser("ip3-partner-brunner",
-                "brunner@partner-ip3.example", "Frank", "Brunner", "ip3-partner-pw", false);
+        KeycloakUser partner = keycloak.createInvitedPartner("brunner@partner-ip3.example");
+        // Wie nach der Annahme (EinladungKeycloakTest): Passwort gesetzt, Adresse bestätigt.
+        keycloak.resetPassword(partner.id(), "ip3-partner-pw", false);
+        adresseBestaetigen(partner.id());
         assertThat(partner.tenantId()).isNull();
-        assertThat(realmRollen(masterAdminToken(), "ip3-partner-brunner"))
+        assertThat(realmRollen(masterAdminToken(), "brunner@partner-ip3.example"))
                 .contains("partner").doesNotContain("operator", "platform-admin");
 
-        String t = token("ip3-partner-brunner", "ip3-partner-pw");
+        String t = token("brunner@partner-ip3.example", "ip3-partner-pw");
         Map<String, Object> c = claims(t);
         assertThat(c).doesNotContainKey("tenant_id");
         assertThat(realmRollen(c)).contains("partner")
@@ -282,14 +284,20 @@ class KeycloakPartnerRolleApiTest {
         String tenantId = createTenant(admin, "IP-3 E7 Probe GmbH");
         createUser(admin, tenantId, "ip3-e7-kunde", "doppelt@ip3.example", "ip3-e7-pw");
 
-        assertThatThrownBy(() -> keycloak.createPartnerUser("ip3-e7-partner", "doppelt@ip3.example",
-                null, null, "ip3-e7-pw-2", false))
+        assertThatThrownBy(() -> keycloak.createInvitedPartner("doppelt@ip3.example"))
                 .isInstanceOf(KeycloakAdminException.class)
                 .satisfies(ex -> assertThat(((KeycloakAdminException) ex).status()).isEqualTo(409));
-        assertThat(nutzerIds(masterAdminToken(), "ip3-e7-partner")).isEmpty();
+        assertThat(nutzerIds(masterAdminToken(), "doppelt@ip3.example")).isEmpty();
     }
 
     // ---- helpers ---------------------------------------------------------------------------
+
+    private static void adresseBestaetigen(String id) {
+        assertThat(keycloakRest().exchange(KEYCLOAK.getAuthServerUrl() + "/admin/realms/voltpilot/users/" + id,
+                HttpMethod.PUT, new HttpEntity<>(Map.of("emailVerified", true, "email", "brunner@partner-ip3.example",
+                        "firstName", "Frank", "lastName", "Brunner"), bearer(masterAdminToken())), Void.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
 
     private Set<String> freigaben(HttpHeaders headers, String siteId) {
         ResponseEntity<Map<String, Map<String, Boolean>>> res = rest.exchange(

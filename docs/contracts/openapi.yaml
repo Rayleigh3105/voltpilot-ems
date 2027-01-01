@@ -21402,9 +21402,11 @@ paths:
       description: >
         UEMS AP-03 IP-8 (§4.6, E5/E6/E7/E9), Recht `unterstuetzung.verwalten`. Enddatum Pflicht, Vorgabe 30 Tage,
         höchstens 12 Monate; mindestens ein Standort; ohne `umfang` gilt die Vorgabe je Art (Installateur
-        „Einrichten und Bedienen“, VoltPilot „Ansehen“). Ist die `email` im Realm unbekannt, entsteht ein
-        Partner-Konto, und `startpasswort` steht GENAU EINMAL in dieser Antwort - nie in einer Liste, einem
-        Protokoll, einem Hinweis oder einer E-Mail (E14). Eine Unterstützung für VoltPilot gewährt der
+        und VoltPilot „Ansehen“). Ein Installateur ohne bestätigtes Konto bekommt eine Einladung an seine
+        `email` (E7): die Antwort trägt `einladung`, und die Unterstützung gibt erst nach der Annahme ein Recht.
+        Ein bekanntes Konto gilt nur als bestätigt, wenn es ein Partner-Konto ist, per Einladung an diese Adresse
+        kam und sie bestätigt hat; ein Kunden- oder VoltPilot-Konto ist 422 `adresse_nicht_einladbar`. Geht die
+        Mail nicht hinaus, ist nichts gewährt (502 `einladung_nicht_gesendet`). Eine Unterstützung für VoltPilot gewährt der
         Kundenadministrator nur mit `anfrage_id` (E8): VoltPilot fragt an, gewährt sich aber nichts selbst.
       requestBody:
         required: true
@@ -21501,6 +21503,30 @@ paths:
         "204": { description: Gelesen. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/UnterstuetzungAbgelehnt" }
+  /api/v1/unterstuetzung/{id}/einladung:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+        description: Der Griff der Gewährung.
+    post:
+      tags: [zugriff]
+      summary: Die offene Einladung eines Installateurs erneut senden.
+      description: >
+        Recht `unterstuetzung.verwalten`. Verschickt eine neue Einladung mit neuem Link (7 Tage). Steht keine
+        Einladung aus, 409 `einladung_angenommen`; eine beendete Unterstützung ist 409 `bereits_beendet`.
+      responses:
+        "200":
+          description: Die weiterhin wartende Unterstützung.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Unterstuetzung" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UnterstuetzungAbgelehnt" }
+        "409": { $ref: "#/components/responses/UnterstuetzungAbgelehnt" }
+        "502": { $ref: "#/components/responses/UnterstuetzungAbgelehnt" }
   /api/v1/unterstuetzung/{id}:
     parameters:
       - name: id
@@ -26026,7 +26052,7 @@ components:
         Eine gewährte Unterstützung (UEMS AP-03 IP-8) - die Zeilen einer Gewährung zusammengefasst. Die Wörter
         `art`, `umfang` und `zustand` sind die des Rechte-Vertrags (docs/contracts/v2/rechte-vectors.json).
       required: [id, art, umfang, standorte, standort_kennzeichen, unterstuetzer, gueltig_ab, gueltig_bis, endet,
-        zustand, erinnerung, grund, banner, text, startpasswort]
+        zustand, erinnerung, grund, banner, text, einladung]
       properties:
         id:
           type: string
@@ -26058,12 +26084,16 @@ components:
           type: string
           nullable: true
           description: Der Satz danach („Endete am … durch Zeitablauf“, „Beendet am … durch …“, „Wirkt ab …“).
-        startpasswort:
-          type: string
+        einladung:
+          type: object
           nullable: true
           description: >
-            GENAU EINMAL in der Antwort des Gewährens, wenn dafür ein Partner-Konto entstand (E14) - nie in
-            einer Liste, einem Protokoll, einem Hinweis oder einer E-Mail.
+            Gesetzt, solange der Installateur seine Einladung nicht angenommen hat - bis dahin gibt die
+            Unterstützung kein Recht.
+          required: [gesendet_am, gueltig_bis]
+          properties:
+            gesendet_am: { type: string, format: date-time, nullable: true, description: null, wenn nicht lesbar. }
+            gueltig_bis: { type: string, format: date-time, nullable: true, description: So lange gilt der Link. }
     UnterstuetzungGewaehren:
       type: object
       description: Streng gelesen - ein unbekanntes Feld (auch camelCase) ist 400 `anfrage_ungueltig` mit `feld`.
@@ -26076,8 +26106,8 @@ components:
           type: string
           nullable: true
           description: >
-            Die Adresse des Partner-Kontos (Installateur, E7). Unbekannt im Realm → ein neues Konto mit
-            Startpasswort; bekannt → dasselbe Konto, nie eine zweite Identität für dieselbe Person.
+            Die eigene Adresse des Installateurs (E7). Ein bekanntes Partner-Konto wird wiederverwendet, nie eine
+            zweite Identität für dieselbe Person; ohne Bestätigung geht eine Einladung dorthin.
         standorte:
           type: array
           items: { type: string, format: uuid }
@@ -26185,7 +26215,8 @@ components:
           type: string
           enum: [anfrage_ungueltig, nicht_gefunden, bereits_beendet, anfrage_entschieden, standort_fehlt,
             standort_unbekannt, hoechstens_12_monate, grund_fehlt, ende_nicht_spaeter,
-            notfall_nicht_verlaengerbar, konto_nicht_erreichbar]
+            notfall_nicht_verlaengerbar, adresse_nicht_einladbar, einladung_nicht_gesendet, einladung_angenommen,
+            konto_nicht_erreichbar]
         message: { type: string }
         feld: { type: string, description: Nur bei `anfrage_ungueltig`. }
         standort_id: { type: string, format: uuid, description: Nur bei `standort_unbekannt`. }

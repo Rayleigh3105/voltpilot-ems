@@ -28,17 +28,18 @@ let anfragen = modus === 'anfrage' ? [anfrageFixture()] : [];
 if (modus === 'partner') { me = { ...rechteSeed('TB').me, kundenbereiche: [{ id: me.kundenbereich!.id, name: me.kundenbereich!.name, umfang: 'einrichten_und_bedienen', endet: '2026-12-15T23:00:00Z' }] }; }
 if (modus === 'leser') me = rechteSeed('IK').me;
 keycloak.tokenParsed = { sub: me.kennung!, name: me.name!, tenant_id: me.kundenbereich!.id, realm_access: { roles: modus === 'admin' ? ['platform-admin'] : modus === 'partner' ? ['partner'] : [] } };
-function aktuell() { me = { ...me, unterstuetzungen: modus === 'partner' ? { eigene: liste, gewaehrte: [] } : { eigene: [], gewaehrte: liste.filter(u => u.zustand === 'aktiv') } }; setSelbstauskunft(me); }
+function aktuell() { me = { ...me, unterstuetzungen: modus === 'partner' ? { eigene: liste, gewaehrte: [] } : { eigene: [], gewaehrte: liste.filter(u => u.zustand === 'aktiv' && !u.einladung) } }; setSelbstauskunft(me); }
 aktuell();
 benutzerApi.liste = async () => benutzerFixture(); benutzerApi.protokoll = async () => [];
 unterstuetzungApi.standorte = async () => me.standorte;
 unterstuetzungApi.liste = async () => [...liste]; unterstuetzungApi.anfragen = async () => [...anfragen]; unterstuetzungApi.hinweise = async () => [];
 unterstuetzungApi.aktualisieren = async () => aktuell();
+unterstuetzungApi.erneutEinladen = async id => liste.find(u => u.id === id)!;
 unterstuetzungApi.ablehnen = async () => { anfragen = []; };
 unterstuetzungApi.beenden = async id => { liste = liste.map(u => u.id === id ? { ...u, zustand: 'archiviert', banner: null, text: 'Beendet durch Jonas Wendlinger' } : u); aktuell(); };
 unterstuetzungApi.verlaengern = async (id, bis) => { const neu = { ...liste.find(u => u.id === id)!, gueltig_bis: bis, id: 'verlaengert' }; liste = liste.map(u => u.id === id ? neu : u); aktuell(); return neu; };
 declare global { interface Window { letzteGewaehrung?: UnterstuetzungGewaehren } }
-unterstuetzungApi.gewaehren = async body => { window.letzteGewaehrung = body; const neu = { ...unterstuetzungFixture(), id: 'neu', startpasswort: body.anfrage_id ? null : 'Beispiel-Startpasswort-24!' }; liste = [...liste, { ...neu, startpasswort: null }]; anfragen = []; aktuell(); return neu; };
+unterstuetzungApi.gewaehren = async body => { window.letzteGewaehrung = body; const neu = { ...unterstuetzungFixture(), id: 'neu', einladung: body.anfrage_id ? null : { gesendet_am: '2026-10-20T08:15:00Z', gueltig_bis: '2026-10-27T08:15:00Z' }, ...(body.anfrage_id ? {} : { unterstuetzer: { kennung: 'TB', name: body.email! }, umfang: body.umfang!, gueltig_bis: body.gueltig_bis!, banner: null }) }; liste = [...liste, neu]; anfragen = []; aktuell(); return neu; };
 adminApi.listUsers = async () => []; adminApi.listSites = async () => [];
 // vp-kunde-sofort-loeschen-mit-daten: Kunde mit Daten - nicht Gegenstand dieser Bühne.
 adminApi.kundeLoeschbarkeit = async () => ({ tenantId: me.kundenbereich!.id,

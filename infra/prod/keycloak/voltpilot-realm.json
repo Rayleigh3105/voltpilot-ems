@@ -3,6 +3,7 @@
   "enabled": true,
   "displayName": "Voltpilot-EMS",
   "loginTheme": "voltpilot",
+  "emailTheme": "voltpilot",
   "internationalizationEnabled": true,
   "supportedLocales": ["de", "en"],
   "defaultLocale": "de",

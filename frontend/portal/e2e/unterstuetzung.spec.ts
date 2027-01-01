@@ -10,7 +10,7 @@ for (const breite of [375, 1440]) {
     const karte = page.getByRole('region', { name: 'Unterstützung', exact: true });
     const ausloeser = karte.getByRole('button', { name: 'Unterstützung gewähren', exact: true }); await ausloeser.click();
     let dialog = page.getByRole('dialog');
-    await dialog.getByLabel('E-Mail-Adresse des Partners').fill('thomas.brunner@elektro-brunner.example');
+    await dialog.getByLabel('E-Mail-Adresse des Installateurs').fill('thomas.brunner@elektro-brunner.example');
     await dialog.getByRole('button', { name: 'Unterstützung gewähren', exact: true }).click();
     await expect(dialog.getByRole('combobox', { name: 'Standorte' })).toBeFocused();
     await dialog.getByRole('combobox', { name: 'Standorte' }).click();
@@ -19,8 +19,18 @@ for (const breite of [375, 1440]) {
     await dialog.getByRole('region', { name: 'Folgen der Unterstützung' }).scrollIntoViewIfNeeded(); await foto('N4-Folgen');
     for (let n = 0; n < 12; n++) { await page.keyboard.press('Tab'); expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true); }
     await dialog.getByRole('button', { name: 'Unterstützung gewähren', exact: true }).click();
-    await expect(page.getByLabel('Startpasswort', { exact: true })).toBeVisible(); await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Einladung gesendet' })).toContainText('Einladung an thomas.brunner@elektro-brunner.example gesendet.'); await foto('Gesendet'); await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible(); await expect(ausloeser).toBeFocused();
+    const wartend = karte.getByRole('article').filter({ hasText: 'Wartet auf Bestätigung' });
+    await expect(wartend).toContainText('noch kein Zugriff');
+    await expect(wartend).toContainText('Einladung gesendet am 20.10.2026, Link gültig bis 27.10.2026');
+    await expect(wartend.getByRole('button', { name: 'Verlängern' })).toHaveCount(0);
+    await wartend.scrollIntoViewIfNeeded(); await foto('Wartend');
+    await wartend.getByRole('button', { name: 'Einladung erneut senden' }).click();
+    await expect(karte.getByRole('status')).toHaveText('Einladung erneut an thomas.brunner@elektro-brunner.example gesendet.');
+    await wartend.getByRole('button', { name: 'Zurückziehen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Einladung zurückziehen?' })).toContainText('bekommt keinen Zugriff'); await foto('Zurueckziehen');
+    await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).not.toBeVisible();
     await page.goto('/e2e/unterstuetzung.html');
     await karte.getByRole('button', { name: 'Beenden', exact: true }).first().click(); dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Gesetzte Handeingriffe bleiben'); await foto('N6');

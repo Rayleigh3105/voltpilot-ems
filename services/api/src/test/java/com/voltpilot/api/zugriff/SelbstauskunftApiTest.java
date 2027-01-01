@@ -561,6 +561,7 @@ class SelbstauskunftApiTest {
     private static Map<String, Object> claims(String sub, String name, String konto, UUID tenant) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("sub", sub);
+        claims.put("email_verified", true);
         claims.put("name", name);
         claims.put("realm_access", Map.of("roles", switch (konto) {
             case "partner" -> List.of("partner");

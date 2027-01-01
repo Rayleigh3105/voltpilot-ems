@@ -132,7 +132,8 @@ class AhrenbergDemoLoginTest {
         JsonNode partner = benutzer(realm, "partner-brunner");
         assertThat(partner.path("realmRoles")).singleElement()
                 .satisfies(r -> assertThat(r.asText()).isEqualTo("partner"));
-        assertThat(partner.has("attributes")).as("ein Partner-Konto hat nie einen Kundenbereich").isFalse();
+        assertThat(partner.path("attributes").has("tenant_id")).as("ein Partner-Konto hat nie einen Kundenbereich")
+                .isFalse();
 
         JsonNode support = benutzer(realm, "support-voss");
         assertThat(support.path("realmRoles")).singleElement()

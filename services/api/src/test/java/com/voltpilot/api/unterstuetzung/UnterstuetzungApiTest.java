@@ -2,9 +2,11 @@ package com.voltpilot.api.unterstuetzung;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 
@@ -14,6 +16,7 @@ import com.voltpilot.api.TestDatenbank;
 import com.voltpilot.api.admin.KeycloakAdminClient;
 import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakAdminException;
 import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakUser;
+import com.voltpilot.api.admin.KeycloakAdminClient.PartnerStand;
 import com.voltpilot.api.config.KeycloakRealmRoleConverter;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.zugriff.ZugriffContext;
@@ -21,6 +24,7 @@ import com.voltpilot.api.zugriff.ZugriffKontextLader;
 import com.voltpilot.api.zugriff.ZugriffRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -167,8 +171,8 @@ class UnterstuetzungApiTest {
      * <b>A4 — Unterstützung Installateur: befristet, sichtbar, protokolliert; ein Entzug wirkt sofort.</b>
      *
      * <p>Jonas gewährt Elektro Brunner „Einrichten und Bedienen" für Werk Ahrenberg. Die Adresse kennt der
-     * Realm nicht: es entsteht ein Partner-Konto, und das Startpasswort steht GENAU EINMAL in der Antwort —
-     * in keiner Liste und in keinem Hinweis. Thomas erreicht damit den Kundenbereich über
+     * Realm nicht: es entsteht ein Partner-Konto ohne Passwort, und Thomas bekommt die Einladung an seine
+     * Adresse (VOE-490) — die Antwort trägt kein Passwort. Nach der Annahme erreicht er den Kundenbereich über
      * {@code X-Kundenbereich}; was seine Zelle in der Matrix nicht hergibt, bleibt 403. Jonas beendet die
      * Unterstützung, und die NÄCHSTE Anfrage desselben Tokens ist 404.
      */
@@ -177,8 +181,9 @@ class UnterstuetzungApiTest {
         String email = "thomas.brunner@elektro-brunner.example";
         String thomas = "sub-u8-thomas";
         when(keycloak.findByEmail(email)).thenReturn(Optional.empty());
-        when(keycloak.createPartnerUser(eq(email), eq(email), any(), any(), any(), anyBoolean()))
+        when(keycloak.createInvitedPartner(email))
                 .thenReturn(new KeycloakUser(thomas, email, email, "Thomas", "Brunner", true, null));
+        stand(thomas, false);
 
         LocalDate bis = heute().plusDays(21);
         JsonNode gewaehrt = json(ruf(post("/api/v1/unterstuetzung", Map.of(
@@ -186,13 +191,11 @@ class UnterstuetzungApiTest {
                 "umfang", "einrichten_und_bedienen", "gueltig_bis", bis.toString(),
                 "grund", "Ladepunkt Halle 2 einrichten")), konto(JONAS, DEMO), 201));
 
-        // Das Startpasswort: genau einmal, hier - und nirgends sonst.
-        String startpasswort = gewaehrt.get("startpasswort").asText();
-        assertThat(startpasswort.length()).isEqualTo(24);
-        // Auch ein fehlgeschlagener Nachweis darf keine Mockito-Argumentliste mit Passwort ausgeben.
-        assertThat(mockingDetails(keycloak).getInvocations().stream().anyMatch(i ->
-                i.getMethod().getName().equals("createPartnerUser") && email.equals(i.getArgument(0))
-                        && startpasswort.equals(i.getArgument(4)) && Boolean.TRUE.equals(i.getArgument(5)))).isTrue();
+        assertThat(gewaehrt.has("startpasswort")).as("der Kunde sieht nie ein Passwort").isFalse();
+        assertThat(gewaehrt.get("einladung").get("gueltig_bis").asText()).isNotBlank();
+        verify(keycloak).einladungSenden(eq(thomas), eq("voltpilot-frontend"), any(), eq(Duration.ofDays(7)));
+        // Er nimmt an: ab hier ist das Konto bestätigt.
+        stand(thomas, true);
         UUID griff = UUID.fromString(gewaehrt.get("id").asText());
         assertThat(gewaehrt.get("art").asText()).isEqualTo("installateur");
         assertThat(gewaehrt.get("zustand").asText()).isEqualTo("aktiv");
@@ -202,10 +205,7 @@ class UnterstuetzungApiTest {
 
         JsonNode liste = json(ruf(get("/api/v1/unterstuetzung"), konto(JONAS, DEMO), 200));
         JsonNode inDerListe = eintrag(liste, griff);
-        assertThat(inDerListe.get("startpasswort").isNull()).as("nie ein zweites Mal").isTrue();
-        assertThat(liste.toString().contains(startpasswort)).isFalse();
-        assertThat(json(ruf(get("/api/v1/unterstuetzung/hinweise"), konto(JONAS, DEMO), 200)).toString()
-                .contains(startpasswort)).isFalse();
+        assertThat(inDerListe.get("einladung").isNull()).as("angenommen: kein Wartezustand mehr").isTrue();
         assertThat(protokoll(griff)).containsExactly("zuweisen");
 
         // Thomas kommt herein - und zwar NUR mit dem Kopf; ohne ihn ist der Kundenbereich für ihn nicht da.
@@ -250,22 +250,23 @@ class UnterstuetzungApiTest {
                 .get("zustand").asText()).isEqualTo("archiviert");
     }
 
-    /** Eine bekannte Adresse bekommt KEIN zweites Konto — und kein Startpasswort. */
+    /** Ein bestätigtes Partner-Konto bekommt KEIN zweites Konto, keine Mail — und die Vorgabe ist „Ansehen". */
     @Test
     void eineBekannteAdresseBekommtKeinZweitesKonto() throws Exception {
         String email = "bekannt@elektro-brunner.example";
         String sub = "sub-u8-bekannt";
         when(keycloak.findByEmail(email))
                 .thenReturn(Optional.of(new KeycloakUser(sub, email, email, "Bea", "Kannt", true, null)));
+        stand(sub, true);
 
         JsonNode g = json(ruf(post("/api/v1/unterstuetzung", Map.of("art", "installateur", "email", email,
                 "standorte", List.of(standort.toString()), "gueltig_bis", heute().plusDays(10).toString())),
                 konto(JONAS, DEMO), 201));
-        assertThat(g.get("startpasswort").isNull()).isTrue();
+        assertThat(g.get("einladung").isNull()).isTrue();
         assertThat(g.get("unterstuetzer").get("kennung").asText()).isEqualTo(sub);
-        assertThat(g.get("umfang").asText()).as("Vorgabe je Art (E9)").isEqualTo("einrichten_und_bedienen");
-        assertThat(mockingDetails(keycloak).getInvocations().stream().anyMatch(i ->
-                i.getMethod().getName().equals("createPartnerUser") && email.equals(i.getArgument(0)))).isFalse();
+        assertThat(g.get("umfang").asText()).as("Vorgabe je Art (E9)").isEqualTo("ansehen");
+        verify(keycloak, never()).createInvitedPartner(email);
+        verify(keycloak, never()).einladungSenden(eq(sub), any(), any(), any());
         ruf(delete("/api/v1/unterstuetzung/" + g.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
     }
 
@@ -279,6 +280,97 @@ class UnterstuetzungApiTest {
                 "standorte", List.of(standort.toString()))), konto(JONAS, DEMO), 502)).get("code").asText())
                 .isEqualTo("konto_nicht_erreichbar");
         assertThat(zugriffZeilen()).isEqualTo(vorher);
+    }
+
+    // ================================================================= Einladung (VOE-490, Audit AUTH-1/PORTAL-3)
+
+    /** Vor der Annahme gibt eine Gewährung kein Recht - auch nicht die zweite an dasselbe Konto. */
+    @Test
+    void eineZweiteGewaehrungAnEinUnbestaetigtesKontoGibtKeinRecht() throws Exception {
+        String sub = "sub-voe490-wartet";
+        String email = sub + "@elektro-brunner.example";
+        when(keycloak.findByEmail(email))
+                .thenReturn(Optional.of(new KeycloakUser(sub, email, email, null, null, true, null)));
+        stand(sub, false);
+        Map<String, Object> antrag = Map.of("art", "installateur", "email", email,
+                "standorte", List.of(standort.toString()), "gueltig_bis", heute().plusDays(10).toString());
+
+        JsonNode erste = json(ruf(post("/api/v1/unterstuetzung", antrag), konto(JONAS, DEMO), 201));
+        // Derselbe Standort überschnitte sich; die zweite Gewährung gilt darum einem zweiten Standort.
+        UUID halle = root.queryForObject("INSERT INTO standort (tenant_id, unternehmen_id, name, kurzzeichen, zeitzone, "
+                + "zustand) SELECT tenant_id, unternehmen_id, 'Werk Nord', 'ST-9', zeitzone, zustand FROM standort "
+                + "WHERE id = ? RETURNING id", UUID.class, standort);
+        Map<String, Object> zweiterAntrag = new java.util.HashMap<>(antrag);
+        zweiterAntrag.put("standorte", List.of(halle.toString()));
+        JsonNode zweite = json(ruf(post("/api/v1/unterstuetzung", zweiterAntrag), konto(JONAS, DEMO), 201));
+
+        assertThat(zweite.get("einladung").isNull()).as("die zweite wartet ebenso").isFalse();
+        verify(keycloak, times(2)).einladungSenden(eq(sub), any(), any(), any());
+        Authentication unbestaetigt = partner(sub, false);
+        ruf(get("/api/v1/sites"), unbestaetigt, 404, KUNDENBEREICH, DEMO.toString());
+        assertThat(json(ruf(get("/api/v1/me"), unbestaetigt, 200)).get("kundenbereiche").isEmpty()).isTrue();
+        // Und niemand im Kundenbereich liest im Banner, sie habe Zugriff.
+        assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString()).doesNotContain(email);
+        assertThat(hinweisText(json(ruf(get("/api/v1/unterstuetzung/hinweise"), konto(JONAS, DEMO), 200)),
+                "gewaehrt", UUID.fromString(erste.get("id").asText())))
+                .endsWith("Der Zugriff gilt erst, wenn die Einladung angenommen ist.");
+
+        // Erneut senden, solange sie wartet; nach der Annahme nicht mehr.
+        String einladung = "/api/v1/unterstuetzung/" + erste.get("id").asText() + "/einladung";
+        ruf(post(einladung, null), konto(JONAS, DEMO), 200);
+        verify(keycloak, times(3)).einladungSenden(eq(sub), any(), any(), any());
+        stand(sub, true);
+        assertThat(json(ruf(post(einladung, null), konto(JONAS, DEMO), 409)).get("code").asText())
+                .isEqualTo("einladung_angenommen");
+        verify(keycloak, times(3)).einladungSenden(eq(sub), any(), any(), any());
+
+        // Angenommen: dieselben Gewährungen tragen jetzt.
+        assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString())
+                .as("der Hinweis steht schon vor der ersten Anmeldung des Installateurs").contains(email);
+        assertThat(ruf(get("/api/v1/sites"), partner(sub), 200, KUNDENBEREICH, DEMO.toString())).isNotNull();
+        ruf(delete("/api/v1/unterstuetzung/" + erste.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
+        ruf(delete("/api/v1/unterstuetzung/" + zweite.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
+    }
+
+    /** Ein Kunden- oder VoltPilot-Konto (auch eines Dritten) wird nie zum Partner. */
+    @Test
+    void eineKundenadresseWirdAbgelehntUndNichtsGeaendert() throws Exception {
+        String email = "chefin@fremder-kunde.example";
+        when(keycloak.findByEmail(email)).thenReturn(Optional.of(
+                new KeycloakUser("sub-voe490-kundin", email, email, "Chefin", "Fremd", true, UUID.randomUUID().toString())));
+        when(keycloak.partnerStand("sub-voe490-kundin")).thenReturn(new PartnerStand(false, true, false, null));
+        long vorher = zugriffZeilen();
+
+        JsonNode nein = json(ruf(post("/api/v1/unterstuetzung", Map.of("art", "installateur", "email", email,
+                "standorte", List.of(standort.toString()))), konto(JONAS, DEMO), 422));
+
+        assertThat(nein.get("code").asText()).isEqualTo("adresse_nicht_einladbar");
+        assertThat(zugriffZeilen()).isEqualTo(vorher);
+        verify(keycloak, never()).einladungSenden(eq("sub-voe490-kundin"), any(), any(), any());
+        verify(keycloak, never()).einladungVermerken(eq("sub-voe490-kundin"), any(), any());
+    }
+
+    /** Geht die Mail nicht hinaus, ist nichts gewährt und kein halbes Konto übrig. */
+    @Test
+    void ohneMailversandWirdNichtsGewaehrt() throws Exception {
+        String sub = "sub-voe490-ohne-mail";
+        String email = sub + "@elektro-brunner.example";
+        when(keycloak.findByEmail(email)).thenReturn(Optional.empty());
+        when(keycloak.createInvitedPartner(email))
+                .thenReturn(new KeycloakUser(sub, email, email, null, null, true, null));
+        doThrow(new KeycloakAdminException(500, "kein SMTP")).when(keycloak)
+                .einladungSenden(eq(sub), any(), any(), any());
+        long zeilen = zugriffZeilen();
+        long hinweise = hinweisZeilen();
+
+        JsonNode nein = json(ruf(post("/api/v1/unterstuetzung", Map.of("art", "installateur", "email", email,
+                "standorte", List.of(standort.toString()))), konto(JONAS, DEMO), 502));
+
+        assertThat(nein.get("code").asText()).isEqualTo("einladung_nicht_gesendet");
+        assertThat(nein.get("message").asText()).contains("nichts gewährt");
+        assertThat(zugriffZeilen()).isEqualTo(zeilen);
+        assertThat(hinweisZeilen()).isEqualTo(hinweise);
+        verify(keycloak).deleteUser(sub);
     }
 
     // ================================================================= A5
@@ -430,6 +522,7 @@ class UnterstuetzungApiTest {
         String email = "abgelaufen@elektro-brunner.example";
         when(keycloak.findByEmail(email))
                 .thenReturn(Optional.of(new KeycloakUser(sub, email, email, "Alt", "Brunner", true, null)));
+        stand(sub, true);
         JsonNode g = json(ruf(post("/api/v1/unterstuetzung", Map.of("art", "installateur", "email", email,
                 "standorte", List.of(standort.toString()), "gueltig_ab", vorTagen(60),
                 "gueltig_bis", heute().minusDays(1).toString())), konto(JONAS, DEMO), 201));
@@ -615,10 +708,16 @@ class UnterstuetzungApiTest {
         String email = sub + "@elektro-brunner.example";
         when(keycloak.findByEmail(email))
                 .thenReturn(Optional.of(new KeycloakUser(sub, email, email, name, "", true, null)));
+        stand(sub, true);
         JsonNode g = json(ruf(post("/api/v1/unterstuetzung", Map.of("art", "installateur", "email", email,
                 "standorte", List.of(standort.toString()), "gueltig_ab", ab, "gueltig_bis", bis.toString(),
                 "grund", name)), konto(JONAS, DEMO), 201));
         return UUID.fromString(g.get("id").asText());
+    }
+
+    /** Das Partner-Konto, wie Keycloak es meldet: eingeladen, und angenommen oder noch nicht. */
+    private void stand(String sub, boolean angenommen) {
+        when(keycloak.partnerStand(sub)).thenReturn(new PartnerStand(true, angenommen, true, Instant.now()));
     }
 
     private static void kundenadministrator(String sub, String name) {
@@ -740,7 +839,11 @@ class UnterstuetzungApiTest {
     }
 
     private static Authentication partner(String sub) {
-        return auth(sub, null, "partner");
+        return partner(sub, true);
+    }
+
+    private static Authentication partner(String sub, boolean emailBestaetigt) {
+        return auth(sub, null, emailBestaetigt, "partner");
     }
 
     private static Authentication plattform(String sub) {
@@ -748,9 +851,14 @@ class UnterstuetzungApiTest {
     }
 
     private static Authentication auth(String sub, UUID tenant, String... realmRollen) {
+        return auth(sub, tenant, true, realmRollen);
+    }
+
+    private static Authentication auth(String sub, UUID tenant, boolean emailBestaetigt, String... realmRollen) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("sub", sub);
         claims.put("preferred_username", sub);
+        claims.put("email_verified", emailBestaetigt);
         claims.put("realm_access", Map.of("roles", List.of(realmRollen)));
         if (tenant != null) {
             claims.put("tenant_id", tenant.toString());

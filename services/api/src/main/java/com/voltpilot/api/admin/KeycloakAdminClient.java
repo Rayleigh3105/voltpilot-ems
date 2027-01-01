@@ -31,7 +31,7 @@ import org.springframework.web.client.RestClientResponseException;
  *
  * <p><b>UEMS AP-03 IP-3.</b> A customer account gets NO realm role any more - what it
  * may do is its Zuweisung in the API (E11); {@code operator} stays only on existing
- * accounts. A partner account ({@link #createPartnerUser}) carries the realm role
+ * accounts. A partner account ({@link #createInvitedPartner}) carries the realm role
  * {@code partner} and never a {@code tenant_id}. The access token itself is unchanged.
  */
 @Component
@@ -146,28 +146,157 @@ public class KeycloakAdminClient {
         return new KeycloakAdminException(409, "A user with that username or email already exists");
     }
 
+    // ---- Installateur-Einladung ----------------------------------------------
+
+    /** Nutzer-Attribute der Einladung: nur die Verwaltung schreibt sie ({@code unmanagedAttributePolicy}). */
+    static final String EINLADUNG_ADRESSE = "einladung_adresse";
+    static final String EINLADUNG_GESENDET = "einladung_gesendet_am";
+
     /**
-     * Create a partner account (installer, AP-03 E7): realm role {@code partner}, NO
-     * {@code tenant_id} attribute - it reaches a customer area only through a granted
-     * Unterstützung (AP-03 IP-4/IP-8), never through its token. Throws with status 409
-     * if the username/email already exists; if the realm lacks the role (a live realm
-     * not yet updated, see {@code infra/prod/keycloak/README.md}) the account is rolled
-     * back and the 404 "Realm role 'partner' not found" propagates.
+     * Was eine Gewährung über ein bekanntes Konto wissen muss.
+     *
+     * @param installateur aktives Partner-Konto - weder Kunden- noch Plattform-Konto
+     * @param angenommen   E-Mail bestätigt und keine offene Pflichtaktion
+     * @param eingeladen   das Konto kam per Einladung an GENAU diese Adresse (ändert der Installateur sie,
+     *                     verfällt das)
+     * @param gesendetAm   letzte Einladung, sonst {@code null}
      */
-    public KeycloakUser createPartnerUser(String username, String email, String firstName,
-            String lastName, String password, boolean temporaryPassword) {
-        String userId = create(userBody(username, email, firstName, lastName, password,
-                temporaryPassword));
+    public record PartnerStand(boolean installateur, boolean angenommen, boolean eingeladen, Instant gesendetAm) {
+
+        public boolean bestaetigt() {
+            return installateur && angenommen && eingeladen;
+        }
+    }
+
+    public PartnerStand partnerStand(String userId) {
+        Map<String, Object> u = darstellung(userId);
+        List<Map<String, Object>> rollen;
+        try {
+            rollen = admin().get()
+                    .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm/composite", props.getRealm(), userId)
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<List<Map<String, Object>>>() {});
+        } catch (RestClientResponseException ex) {
+            throw upstreamError("role lookup", ex);
+        }
+        List<String> namen = rollen == null ? List.of()
+                : rollen.stream().map(r -> String.valueOf(r.get("name"))).toList();
+        boolean installateur = namen.contains(KeycloakRealmRoleConverter.PARTNER_ROLE)
+                && !namen.contains(KeycloakRealmRoleConverter.PLATFORM_ADMIN_ROLE)
+                && tenantOf(u) == null
+                && !Boolean.FALSE.equals(u.get("enabled"));
+        boolean angenommen = Boolean.TRUE.equals(u.get("emailVerified"))
+                && !(u.get("requiredActions") instanceof List<?> offen && !offen.isEmpty());
+        String adresse = attribut(u, EINLADUNG_ADRESSE);
+        String gesendet = attribut(u, EINLADUNG_GESENDET);
+        return new PartnerStand(installateur, angenommen,
+                adresse != null && adresse.equalsIgnoreCase((String) u.get("email")),
+                gesendet == null ? null : Instant.parse(gesendet));
+    }
+
+    /**
+     * Ein Partner-Konto (AP-03 E7: Realm-Rolle {@code partner}, nie ein {@code tenant_id}) OHNE Passwort und
+     * mit unbestätigter Adresse: anmelden kann sich erst, wer die
+     * Einladung im eigenen Postfach annimmt ({@link #einladungSenden}). Fehlt dem Realm die Rolle, wird das
+     * Konto wieder entfernt.
+     */
+    public KeycloakUser createInvitedPartner(String email) {
+        String userId = create(Map.of("username", email, "email", email, "enabled", true,
+                "emailVerified", false));
         try {
             assignRealmRole(userId, KeycloakRealmRoleConverter.PARTNER_ROLE);
             KeycloakUser user = getUser(userId);
-            log.info("Provisioned partner user {}", userId);
+            log.info("Provisioned invited partner user {}", userId);
             return user;
         } catch (RuntimeException ex) {
-            // All-or-nothing: without its role the login would be an account of no kind.
             bestEffortDeleteUser(userId);
             throw ex;
         }
+    }
+
+    /**
+     * Keycloak verschickt die Mail selbst (Realm-SMTP) und scheitert hier, wenn es das nicht kann.
+     *
+     * @param redirectUri Rückweg ins Portal oder {@code null}; muss beim Client als Redirect-URI stehen
+     */
+    public void einladungSenden(String userId, String clientId, String redirectUri, java.time.Duration gueltig) {
+        try {
+            admin().put()
+                    .uri(uriBuilder -> {
+                        uriBuilder.path("/admin/realms/{realm}/users/{id}/execute-actions-email")
+                                .queryParam("lifespan", gueltig.toSeconds());
+                        if (redirectUri != null) {
+                            uriBuilder.queryParam("client_id", "{client}").queryParam("redirect_uri", "{ziel}");
+                            return uriBuilder.build(props.getRealm(), userId, clientId, redirectUri);
+                        }
+                        return uriBuilder.build(props.getRealm(), userId);
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException ex) {
+            throw upstreamError("invitation mail", ex);
+        }
+    }
+
+    /**
+     * Nach dem Versand: das Konto gilt als unbestätigt. Ein früheres Passwort (das ein Kunde als
+     * Startpasswort gesehen haben kann) und jede laufende Sitzung verfallen; nur der Link in der Mail
+     * führt wieder hinein.
+     */
+    public void einladungVermerken(String userId, String email, Instant gesendetAm) {
+        Map<String, Object> u = new java.util.HashMap<>(darstellung(userId));
+        Map<String, Object> attribute = new java.util.HashMap<>();
+        if (u.get("attributes") instanceof Map<?, ?> alt) {
+            alt.forEach((k, v) -> attribute.put(String.valueOf(k), v));
+        }
+        attribute.put(EINLADUNG_ADRESSE, List.of(email));
+        attribute.put(EINLADUNG_GESENDET, List.of(gesendetAm.toString()));
+        u.put("attributes", attribute);
+        u.put("emailVerified", false);
+        try {
+            admin().put().uri("/admin/realms/{realm}/users/{id}", props.getRealm(), userId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(u)
+                    .retrieve()
+                    .toBodilessEntity();
+            List<Map<String, Object>> zugangsdaten = admin().get()
+                    .uri("/admin/realms/{realm}/users/{id}/credentials", props.getRealm(), userId)
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<List<Map<String, Object>>>() {});
+            if (zugangsdaten != null) {
+                for (Map<String, Object> c : zugangsdaten) {
+                    if ("password".equals(c.get("type"))) {
+                        admin().delete().uri("/admin/realms/{realm}/users/{id}/credentials/{credential}",
+                                        props.getRealm(), userId, c.get("id"))
+                                .retrieve()
+                                .toBodilessEntity();
+                    }
+                }
+            }
+            admin().post().uri("/admin/realms/{realm}/users/{id}/logout", props.getRealm(), userId)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException ex) {
+            throw upstreamError("invitation bookkeeping", ex);
+        }
+    }
+
+    private Map<String, Object> darstellung(String userId) {
+        try {
+            return admin().get()
+                    .uri("/admin/realms/{realm}/users/{id}", props.getRealm(), userId)
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() {});
+        } catch (RestClientResponseException ex) {
+            throw upstreamError("user lookup", ex);
+        }
+    }
+
+    private static String attribut(Map<String, Object> user, String name) {
+        return user.get("attributes") instanceof Map<?, ?> m && m.get(name) instanceof List<?> werte
+                && !werte.isEmpty() ? String.valueOf(werte.get(0)) : null;
     }
 
     private static Map<String, Object> userBody(String username, String email, String firstName,

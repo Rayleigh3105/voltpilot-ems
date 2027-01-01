@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** Gemeinsamer Pflichtwechsel für Kunden, den ersten Administrator und neue Partner. */
+/** Gemeinsamer Pflichtwechsel für Kunden und den ersten Administrator. */
 @Service
 public class StartpasswortKonten {
     private final KeycloakAdminClient keycloak;
@@ -21,13 +21,6 @@ public class StartpasswortKonten {
         Startpasswort passwort = Startpasswort.erzeugen();
         KeycloakUser konto = keycloak.createCustomerUser(tenant, username, email, vorname, nachname,
                 passwort.wert(), true);
-        kompensation(konto.id());
-        return new Angelegt(konto, passwort);
-    }
-
-    public Angelegt partner(String email) {
-        Startpasswort passwort = Startpasswort.erzeugen();
-        KeycloakUser konto = keycloak.createPartnerUser(email, email, null, null, passwort.wert(), true);
         kompensation(konto.id());
         return new Angelegt(konto, passwort);
     }

@@ -1,7 +1,7 @@
 # Unterstützung im Portal (AP-03 IP-15)
 
 `UnterstuetzungKarte` hängt an `BenutzerPage`, die Dialoge verwenden das gemeinsame Modal,
-Picker und die einmalige `StartpasswortAnzeige`. Verwaltung allein über
+Picker; nach einer Einladung zeigt der Dialog nur, wohin sie ging, und die Karte führt die wartende Zeile (erneut senden, zurückziehen). Verwaltung allein über
 `rollen.darf('unterstuetzung.verwalten', null)`. Die Kundenstandorte liest der Dialog über den bestehenden `/api/v1/standorte`-Weg mit
 RLS-Verbindung und Standortgrenze.
 VoltPilot wird ausschließlich durch eine Anfrage bestätigt; es gibt keine freie VoltPilot-Gewährung.
@@ -9,7 +9,7 @@ VoltPilot wird ausschließlich durch eine Anfrage bestätigt; es gibt keine frei
 `UnterstuetzungBanner` steht additiv in `AppShell`: Kunden sehen den Serversatz ihrer betroffenen
 Standorte, Unterstützer ihren Kundenbereich, Umfang und Ende. Notfall nennt den Grund; er ist nicht
 verlängerbar. Beenden behält Handeingriffe, Regeln, Konto und Protokoll und entzieht nur die Gewährung.
-Ein Hinweis behauptet eine E-Mail nur mit `email_versandt_am`. Passwortantworten werden nicht gespeichert.
+Ein Hinweis behauptet eine E-Mail nur mit `email_versandt_am`. Das Portal bekommt nie ein Passwort eines Installateurs.
 
 ## Die ergänzten Lesewege
 

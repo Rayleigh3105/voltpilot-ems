@@ -340,6 +340,7 @@ class MessmittelAngabenApiTest {
         UUID bereich = sub.equals("FR") ? fremd : tenant;
         Jwt token = Jwt.withTokenValue("test").header("alg", "none").subject(sub).issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(3600)).claim("tenant_id", bereich.toString())
+                .claim("email_verified", true)
                 .claim("realm_access", Map.of("roles", sub.equals("TB") ? List.of("partner") : List.of()))
                 .claim("name", NAMEN.get(sub)).build();
         var b = request(HttpMethod.valueOf(method), path)

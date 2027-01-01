@@ -1360,6 +1360,7 @@ class ZugriffZaunApiTest {
         claims.put("sub", sub);
         claims.put("preferred_username", sub);
         claims.put("realm_access", Map.of("roles", List.of(realmRollen)));
+        claims.put("email_verified", true);
         if (tenant != null) {
             claims.put("tenant_id", tenant.toString());
         }

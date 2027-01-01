@@ -27,16 +27,18 @@ public final class UnterstuetzungDto {
      * @param erinnerung endet sie innerhalb von 7 Tagen (E6)?
      * @param banner der Satz für die Benutzer des Kundenbereichs, solange sie wirkt, sonst {@code null}
      * @param text der Satz danach („Endete am … durch Zeitablauf"), sonst {@code null}
-     * @param startpasswort GENAU EINMAL in der Antwort des Gewährens, wenn dafür ein Partner-Konto entstand
-     *     (E14) — nie in einer Liste, einem Protokoll, einem Hinweis oder einer E-Mail
+     * @param einladung gesetzt, solange der Installateur seine Einladung nicht angenommen hat - bis dahin
+     *     gibt die Unterstützung kein Recht
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Unterstuetzung(UUID id, String art, String umfang, List<UUID> standorte,
             List<String> standortKennzeichen, Person unterstuetzer, OffsetDateTime gueltigAb, LocalDate gueltigBis,
             OffsetDateTime endet, String zustand, boolean erinnerung, String grund, String banner, String text,
-            String startpasswort) {
-        @Override public String toString() { return "Unterstuetzung[id=" + id + ", startpasswort=geschützt]"; }
-    }
+            Einladung einladung) {}
+
+    /** Die offene Einladung; die Zeitpunkte fehlen, wenn niemand sie kennt. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Einladung(OffsetDateTime gesendetAm, OffsetDateTime gueltigBis) {}
 
     /** Der Körper von {@code POST /api/v1/unterstuetzung} (streng gelesen: ein unbekanntes Feld ist 400). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

@@ -27,6 +27,7 @@ public class EigeneKundenbereiche {
         if (auth == null || !(auth.getPrincipal() instanceof Jwt jwt) || jwt.getSubject() == null) return List.of();
         Konto konto = ZugriffKontextLader.konto(auth);
         if (konto != Konto.PARTNER && konto != Konto.PLATTFORM) return List.of();
+        if (konto == Konto.PARTNER && !ZugriffKontextLader.adresseBestaetigt(jwt)) return List.of();
         return jdbc.query("""
                 SELECT z.tenant_id, coalesce(u.name, t.name) AS name, z.umfang, max(z.endet_am) AS endet
                 FROM zugriff z JOIN tenant t ON t.id = z.tenant_id

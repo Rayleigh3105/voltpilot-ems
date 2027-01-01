@@ -140,6 +140,11 @@ public class ZugriffKontextLader {
         }
         String sub = jwt.getSubject();
         Instant jetzt = uhr.instant();
+        if (konto == Konto.PARTNER && !adresseBestaetigt(jwt)) {
+            // Eine Gewährung wirkt erst für das angenommene Konto, auch wenn ein Token anders entstanden ist.
+            zaehle("abgewiesen");
+            return Ergebnis.abgewiesenOhneZugriff();
+        }
         if (konto == Konto.BENUTZER) {
             UUID tenant = TenantContext.get();
             if (tenant == null) {
@@ -202,6 +207,11 @@ public class ZugriffKontextLader {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** Nur ein ausdrückliches {@code email_verified} zählt. */
+    static boolean adresseBestaetigt(Jwt jwt) {
+        return Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
     }
 
     /** Die Kontoart aus {@code KONTO_<code>}; {@code null}, wenn der Konverter keine abgelegt hat. */

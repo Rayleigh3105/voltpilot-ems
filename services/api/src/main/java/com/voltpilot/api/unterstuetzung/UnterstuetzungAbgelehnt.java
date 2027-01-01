@@ -39,6 +39,13 @@ public final class UnterstuetzungAbgelehnt extends RuntimeException {
                 "Verlängern heißt ein SPÄTERES Enddatum. Zum Verkürzen beenden Sie die Unterstützung."),
         NOTFALL_NICHT_VERLAENGERBAR("notfall_nicht_verlaengerbar", 409,
                 "Ein Notfall-Zugriff gilt 24 Stunden und wird nicht verlängert. Bitten Sie um eine Unterstützung."),
+        ADRESSE_NICHT_EINLADBAR("adresse_nicht_einladbar", 422,
+                "Diese Adresse kann nicht als Installateur eingeladen werden. Bitte nennen Sie eine andere "
+                        + "Adresse des Installateurs."),
+        EINLADUNG_NICHT_GESENDET("einladung_nicht_gesendet", 502,
+                "Die Einladung konnte nicht verschickt werden. Versuchen Sie es später noch einmal."),
+        EINLADUNG_ANGENOMMEN("einladung_angenommen", 409,
+                "Für diese Unterstützung steht keine Einladung mehr aus. Laden Sie neu."),
         KONTO_NICHT_ERREICHBAR("konto_nicht_erreichbar", 502,
                 "Die Benutzerverwaltung antwortet gerade nicht. Versuchen Sie es in einigen Minuten noch einmal.");
 

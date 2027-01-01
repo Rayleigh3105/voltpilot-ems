@@ -48,15 +48,24 @@ Migration `V20260916070000`. Beweis: `UnterstuetzungApiTest` (A4, A5, A14, Sprun
 
 ## Fallen
 
-- **IP-14:** Ein neuer Partner-Spiegel trägt `angelegt`, auch bei einem schon bekannten Realm-Konto.
-  Die erste verifizierte `/me`-Anfrage im angenommenen Kundenbereich aktiviert ihn und protokolliert die
-  erste Anmeldung. Bestehende Spiegel bleiben erhalten; gemeinsamer Passwortweg: `uems-startpasswort.md`.
-
-- ⚠ **Das Startpasswort steht GENAU EINMAL in der Antwort des Gewährens** (E14) und entsteht nur, wenn für die
-  E-Mail-Adresse ein neues Partner-Konto angelegt wurde. Es darf in keine Liste, kein Protokoll, keinen Hinweis
-  und keine E-Mail geraten; `UnterstuetzungApiTest` prüft das an Liste UND Postfach.
+- **Ein Installateur kommt nur über eine Einladung an die eigene Adresse an sein Konto** (`InstallateurEinladung`).
+  Die API legt es ohne Passwort und mit unbestätigter Adresse an, Keycloak verschickt über das Realm-SMTP einen
+  7 Tage gültigen Link (Adresse bestätigen, Passwort setzen). Der Kunde sieht nie ein Passwort.
+- **Wiederverwendet wird nur ein Partner-Konto** (Rolle `partner`, kein `tenant_id`, kein `platform-admin`);
+  jedes andere Konto zur Adresse: 422 `adresse_nicht_einladbar`, nichts wird geändert. Ohne Einladung gilt es nur
+  mit Einladungs-Merkmal (`einladung_adresse`), bestätigter Adresse und ohne offene Pflichtaktion. Ein Konto alten
+  Wegs (ohne Merkmal) verliert beim nächsten Gewähren Passwort und Sitzungen und wird eingeladen.
+- **Vorher gibt eine Gewährung kein Recht:** ohne Passwort keine Anmeldung, und `ZugriffKontextLader` wie
+  `EigeneKundenbereiche` weisen ein Partner-Token ohne `email_verified` ab. Der Spiegel steht bis dahin auf
+  `angelegt`; die Liste nennt dann `einladung`, und `POST …/{id}/einladung` verschickt erneut.
+- **Erst senden, dann vermerken, beides zuletzt:** scheitert der Versand, ist nichts gewährt (502
+  `einladung_nicht_gesendet`), ein neu angelegtes Konto wird gelöscht und ein bestehendes behält sein Passwort.
 - ⚠ **Ist Keycloak nicht erreichbar, wird NICHTS gewährt** (502 `konto_nicht_erreichbar`) — sonst entstünde für
   dieselbe Person ein zweites Konto, sobald die Suche nach der Adresse still leer zurückkäme.
+- Die erste verifizierte `/me`-Anfrage im angenommenen Kundenbereich aktiviert den Spiegel und protokolliert die
+  erste Anmeldung.
+- Lokal (Dev-Compose) hat der Realm kein SMTP: neue Einladungen scheitern dort, der Demo-Partner gilt als bestätigt.
+
 - **Der Mandanten-Umschalter ist seit dem 26.10.2026 wieder offen** (`voltpilot.uems.unterstuetzung.umschalter-enabled`,
   Vorgabe AN; von IP-15 bis dahin AUS). Entscheidung des Betreibers vom 26.10.2026: die Plattform-Administration
   springt wieder in jeden Kundenbereich, alle Kunden haben dafür eingewilligt. Offen nimmt `ZugriffKontextLader`
@@ -86,7 +95,7 @@ Migration `V20260916070000`. Beweis: `UnterstuetzungApiTest` (A4, A5, A14, Sprun
 
 ```bash
 (cd services/api && ./mvnw test -Dtest='UnterstuetzungSchnittstelleVertragTest,UnterstuetzungWiringTest')
-(cd services/api && ./mvnw test -Dtest='UnterstuetzungApiTest')
+(cd services/api && ./mvnw test -Dtest='UnterstuetzungApiTest,EinladungKeycloakTest')
 (cd services/api && ./mvnw test -Dtest='UemsZugriffMigrationTest,RechteAbleitungVectorsTest')
 (cd frontend/portal && npx vitest run src/rechte.test.ts)
 ```

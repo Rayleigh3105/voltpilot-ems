@@ -441,6 +441,7 @@ public class GesamtabzugApiTest {
         claims.put("sub", wer);
         claims.put("preferred_username", wer);
         claims.put("realm_access", Map.of("roles", realmRolle == null ? List.of() : List.of(realmRolle)));
+        claims.put("email_verified", true);
         if (kunde != null) {
             claims.put("tenant_id", kunde.toString());
         }

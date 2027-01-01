@@ -26,6 +26,7 @@ export const unterstuetzungApi = {
   gewaehren: (body: UnterstuetzungGewaehren) => request<Unterstuetzung>(pfad, schreiben('POST', body)),
   verlaengern: (id: string, bis: string) => request<Unterstuetzung>(`${pfad}/${id}`, schreiben('PUT', { gueltig_bis: bis })),
   beenden: (id: string, grund: string) => request<void>(`${pfad}/${id}`, schreiben('DELETE', { grund: grund.trim() || null })),
+  erneutEinladen: (id: string) => request<Unterstuetzung>(`${pfad}/${id}/einladung`, schreiben('POST')),
   ablehnen: (id: string) => request<void>(`${pfad}/anfragen/${id}/ablehnen`, schreiben('POST')),
   gelesen: (id: string) => request<void>(`${pfad}/hinweise/${id}/gelesen`, schreiben('POST')),
   aktualisieren: async () => {
@@ -38,6 +39,10 @@ export const unterstuetzungApi = {
 export function unterstuetzungFehler(e: unknown): string {
   if (e instanceof ApiError) {
     const code = (e.body as { code?: string })?.code;
+    // Nur der Server weiß, ob etwas gewährt wurde - sein Satz gilt.
+    if (code === 'adresse_nicht_einladbar' || code === 'einladung_nicht_gesendet' || code === 'einladung_angenommen') {
+      return (e.body as { message?: string }).message ?? 'Die Einladung konnte nicht verschickt werden.';
+    }
     if (code === 'standort_fehlt') return 'Wählen Sie mindestens einen Standort.';
     if (code === 'hoechstens_12_monate') return 'Wählen Sie ein Enddatum innerhalb von höchstens 12 Monaten.';
     if (code === 'grund_fehlt') return 'Bitte geben Sie einen Grund für den Notfall-Zugriff an.';

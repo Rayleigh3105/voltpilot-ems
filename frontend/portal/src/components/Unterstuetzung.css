@@ -11,3 +11,5 @@
 .vp-kundenbereich-wechsel { max-width: 360px; margin-bottom: var(--vp-space-4); }
 
 .vp-unterstuetzung-banner[data-notfall="true"] { border-color: var(--vp-warn-ink); border-left-width: 4px; }
+.vp-unterstuetzung-wartet { color: var(--vp-warn-ink, #b45309); }
+.vp-unterstuetzung-gesendet p { margin: 0; }
