@@ -2,6 +2,7 @@ package com.voltpilot.api.ueberwachung;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -302,6 +303,8 @@ class UeberwachungsServiceTest {
     void eineAuswahlAufEinenStandortBeschraenktFragtNurDessenAnlagen() {
         UUID standort = UUID.randomUUID();
         nichtsGesaet();
+        // Bestandskunde: die Vorgaben für neue Kunden säen auch den Preis-Hinweis und lesen dafür alle Anlagen.
+        when(repo.istBestand()).thenReturn(true);
         when(repo.aktive()).thenReturn(List.of(auswahlRegel("{\"standort\":\"" + standort + "\",\"alle\":\"anlage\"}")));
         when(repo.anlagenDesStandorts(standort)).thenReturn(List.of(ANLAGE));
         when(repo.instanz(any(), any())).thenReturn(InstanzZeile.NEU);
@@ -417,10 +420,14 @@ class UeberwachungsServiceTest {
 
         dienst.lauf(Instant.now());
 
-        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.motor_steht")), eq(probewoche));
-        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.sammelstoerung")), eq(probewoche));
-        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("geraet.motorsteuerung_meldet_stoerung")), eq(null));
-        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("box.erreichbar")), eq(null));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), wertart("biogas.motor_steht"), eq(probewoche));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), wertart("biogas.sammelstoerung"), eq(probewoche));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), wertart("geraet.motorsteuerung_meldet_stoerung"), eq(null));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), wertart("box.erreichbar"), eq(null));
+    }
+
+    private static WerteKatalog.Eintrag wertart(String wertart) {
+        return argThat(e -> e != null && e.wertart().equals(wertart));
     }
 
     /** „Unbekannt hält" (Konzept §5.7) gilt auch für die Biogas-Befunde: eine Lücke entwarnt nicht und löst nichts aus. */

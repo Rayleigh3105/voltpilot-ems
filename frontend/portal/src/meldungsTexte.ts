@@ -229,7 +229,8 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
   },
   "box.neustarts": {
     zustandsworte: {
-      box_restart: 'Neustart der Box',
+      keine_haeufung: 'keine gehäuften Neustarts',
+      box_restart: 'Box startet immer wieder neu',
     },
   },
   "anlage.preis.jetzt": {

@@ -61,6 +61,13 @@ public class AnlagenflussWerteLeser implements WerteLeser {
         this.jdbc = jdbc;
     }
 
+    private com.voltpilot.api.topology.TopologyRepository messreihen;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setMessreihen(com.voltpilot.api.topology.TopologyRepository messreihen) {
+        this.messreihen = messreihen;
+    }
+
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
         if (!"anlage".equals(bezug.art())) {
@@ -72,7 +79,8 @@ public class AnlagenflussWerteLeser implements WerteLeser {
             case FELD_NETZ -> vorzeichenKnoten(anlageId, TopologyDeriver.ROLE_GRID, "out", jetzt);
             case FELD_PV -> betragKnoten(anlageId, TopologyDeriver.ROLE_PV, jetzt);
             case FELD_SPEICHER_LEISTUNG -> vorzeichenKnoten(anlageId, TopologyDeriver.ROLE_STORAGE, "in", jetzt);
-            case FELD_SPEICHER_LADESTAND -> ladestand(anlageId, jetzt);
+            case FELD_SPEICHER_LADESTAND -> bezug.ding() == null ? ladestand(anlageId, jetzt)
+                    : ladestandJeSpeicher(anlageId, Dinge.kennung(bezug.ding()));
             case FELD_VERBRAUCH -> betragKnoten(anlageId, TopologyDeriver.ROLE_CONSUMER, jetzt);
             case FELD_LADEPUNKTE -> ladepunkteSumme(anlageId, jetzt);
             case FELD_PREIS -> preisJetzt(anlageId, jetzt);
@@ -161,6 +169,17 @@ public class AnlagenflussWerteLeser implements WerteLeser {
             return Lesung.unbekannt();
         }
         return Lesung.zahl(n.socPct(), "%", jetzt);
+    }
+
+    /** Der Ladestand eines einzelnen Speichers: an einer Anlage mit mehreren sagt der gemeinsame Knoten ihn nicht. */
+    private Lesung ladestandJeSpeicher(UUID anlageId, String komponente) {
+        if (messreihen == null) {
+            return Lesung.unbekannt();
+        }
+        var werte = messreihen.liveValues(anlageId,
+                java.util.List.of(new com.voltpilot.api.topology.TopologyRepository.ChannelKey(komponente, "soc_pct")));
+        return werte.isEmpty() ? Lesung.unbekannt()
+                : Lesung.zahl(werte.get(0).mean(), "%", werte.get(0).receivedAt());
     }
 
     /**

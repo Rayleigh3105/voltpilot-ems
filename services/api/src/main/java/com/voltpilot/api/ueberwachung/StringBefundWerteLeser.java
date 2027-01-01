@@ -75,7 +75,8 @@ public class StringBefundWerteLeser implements WerteLeser {
             }
         }
         if (!saetze.isEmpty()) {
-            return Lesung.zustand(AUFFAELLIG, messzeit, String.join(" ", saetze));
+            return Lesung.zustand(AUFFAELLIG, messzeit, String.join(" ", saetze))
+                    .seit(offene.stream().map(StringRepository.Befund::seit).min(Instant::compareTo).orElse(null));
         }
         boolean frisch = komponenten.stream().map(k -> ansicht.geraet(k, jetzt))
                 .anyMatch(g -> g != null && g.gemessenAm() != null && !g.lernt());

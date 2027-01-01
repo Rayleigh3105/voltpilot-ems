@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.ueberwachung.DingMeldungenService;
 import com.voltpilot.api.ueberwachung.ExterneEmpfaengerRepository;
 import com.voltpilot.api.ueberwachung.ExterneEmpfaengerService;
 import com.voltpilot.api.ueberwachung.ProbelaufService;
@@ -7,6 +8,7 @@ import com.voltpilot.api.ueberwachung.UeberwachungAnlegenService;
 import com.voltpilot.api.ueberwachung.UeberwachungRepository;
 import com.voltpilot.api.ueberwachung.UeberwachungRepository.AlarmZeile;
 import com.voltpilot.api.ueberwachung.UeberwachungsService;
+import com.voltpilot.api.web.dto.DingMeldungDto;
 import com.voltpilot.api.web.dto.MeldungDto;
 import com.voltpilot.api.versand.VersandRepository;
 import com.voltpilot.api.web.dto.UeberwachungDto;
@@ -55,10 +57,13 @@ public class MeldungenController {
     private final ExterneEmpfaengerService externeEmpfaenger;
     private final VersandRepository versand;
 
-    public MeldungenController(UeberwachungRepository repo, UeberwachungsService dienst,
+    private final DingMeldungenService jeDing;
+
+    public MeldungenController(UeberwachungRepository repo, UeberwachungsService dienst, DingMeldungenService jeDing,
             UeberwachungAnlegenService anlegen, ProbelaufService probelauf,
             ExterneEmpfaengerService externeEmpfaenger, VersandRepository versand) {
         this.versand = versand;
+        this.jeDing = jeDing;
         this.repo = repo;
         this.dienst = dienst;
         this.anlegen = anlegen;
@@ -222,6 +227,32 @@ public class MeldungenController {
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=meldungen-verlauf.csv")
                 .contentType(org.springframework.http.MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .body(datei);
+    }
+
+    /**
+     * Die Meldungen je Ding: mit {@code anlage} deren Geräte, Preis, Netz und Anlage, ohne sie Zähler, Kennzahlen und
+     * Energieziele.
+     */
+    @GetMapping("/dinge")
+    public DingMeldungDto.Liste dinge(@RequestParam(required = false) UUID anlage) {
+        return jeDing.liste(anlage);
+    }
+
+    @GetMapping("/dinge/{ding}")
+    public DingMeldungDto.Ding ding(@PathVariable String ding, @RequestParam(required = false) UUID anlage) {
+        return jeDing.eines(ding, anlage);
+    }
+
+    /**
+     * Ein Ereignis eines Dings an- oder ausschalten und Wartezeit, Wichtigkeit, Empfänger oder Grenze ändern. Recht
+     * wie bei jeder Regel - die genaue Prüfung steht in {@link UeberwachungAnlegenService#aendern} und
+     * {@link UeberwachungAnlegenService#schalten} ({@code RechtRoutenArchitekturTest.DIENST}).
+     */
+    @PutMapping("/dinge/{ding}/{ereignis}")
+    @Recht(value = {"ueberwachung.eigene", "ueberwachung.verwalten"}, ziel = RechtZiel.DIENST)
+    public DingMeldungDto.Ding dingAendern(@PathVariable String ding, @PathVariable String ereignis,
+            @RequestBody DingMeldungDto.Aendern anfrage) {
+        return jeDing.aendern(ding, ereignis, anfrage, aufruferOderVerboten(), Instant.now());
     }
 
     /**

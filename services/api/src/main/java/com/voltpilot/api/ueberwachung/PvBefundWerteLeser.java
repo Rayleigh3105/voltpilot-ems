@@ -85,10 +85,14 @@ public class PvBefundWerteLeser implements WerteLeser {
             default -> throw new IllegalArgumentException(
                     "PvBefundWerteLeser: unbekanntes Feld '" + eintrag.leser().feld() + "'");
         };
-        List<Befund> offene = repo.offene(bezug.id()).stream().filter(b -> art.equals(b.art())).toList();
+        List<Befund> offene = repo.offene(bezug.id()).stream().filter(b -> art.equals(b.art()))
+                .filter(b -> bezug.ding() == null
+                        || bezug.ding().equals(Dinge.schluessel(Fertigmeldungen.WECHSELRICHTER, b.entityId())))
+                .toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
-            return Lesung.zustand(art, messzeit, satz(art, offene, jetzt));
+            return Lesung.zustand(art, messzeit, satz(art, offene, jetzt))
+                    .seit(offene.stream().map(Befund::seit).min(Instant::compareTo).orElse(null));
         }
         LageDto l = lage == null ? null : lage.fuer(bezug.id());
         if (l == null || !PvBefundDienst.LAGE_AKTUELL.equals(l.zustand())) {

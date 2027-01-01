@@ -28,6 +28,9 @@ public class EreignisWerteLeser implements WerteLeser {
     /** Wie weit zurück "das jüngste Ereignis" sucht, solange keine Bedingung ein eigenes Fenster nennt. */
     static final Duration RUECKSCHAU = Duration.ofDays(1);
 
+    /** Das Gegenstück eines Eintrags mit Mindestzahl: die Häufung ist vorbei, die Meldung erledigt sich. */
+    static final String KEINE_HAEUFUNG = "keine_haeufung";
+
     private final JdbcTemplate jdbc;
     private final DeviceRepository geraete;
 
@@ -42,7 +45,10 @@ public class EreignisWerteLeser implements WerteLeser {
             return Lesung.unbekannt();
         }
         List<DeviceDto> devices = geraete.findAll().stream()
-                .filter(d -> bezug.id().equals(d.siteId()) && "claimed".equals(d.status())).toList();
+                .filter(d -> bezug.id().equals(d.siteId()) && "claimed".equals(d.status()))
+                .filter(d -> bezug.ding() == null
+                        || bezug.ding().equals(Dinge.schluessel(Fertigmeldungen.BOX, d.id())))
+                .toList();
         if (devices.isEmpty()) {
             return Lesung.unbekannt();
         }
@@ -55,10 +61,21 @@ public class EreignisWerteLeser implements WerteLeser {
         // (Boxen einer Anlage, Arten eines Katalog-Eintrags).
         String deviceIn = platzhalter(deviceIds.size());
         String artIn = platzhalter(arten.size());
+        Integer mindestens = eintrag.leser().mindestens();
         List<Object> args = new java.util.ArrayList<>(deviceIds);
         args.addAll(arten);
         args.add(Timestamp.from(jetzt.minus(RUECKSCHAU)));
         args.add(Timestamp.from(jetzt));
+        if (mindestens != null) {
+            // „Immer wieder“: erst die Häufung im Rückschau-Fenster ist die Meldung, ein einzelnes Ereignis nicht.
+            List<Instant> zeiten = jdbc.query(
+                    "SELECT zeit FROM messreihe_ereignis WHERE device_id IN (" + deviceIn + ") AND art IN (" + artIn
+                            + ") AND zeit >= ? AND zeit <= ? ORDER BY zeit",
+                    (rs, n) -> rs.getTimestamp("zeit").toInstant(), args.toArray());
+            return zeiten.size() >= mindestens
+                    ? Lesung.zustand(arten.get(0), zeiten.get(zeiten.size() - 1))
+                    : Lesung.zustand(KEINE_HAEUFUNG, jetzt);
+        }
         List<Object[]> treffer = jdbc.query(
                 "SELECT art, zeit FROM messreihe_ereignis "
                         + "WHERE device_id IN (" + deviceIn + ") AND art IN (" + artIn + ") "

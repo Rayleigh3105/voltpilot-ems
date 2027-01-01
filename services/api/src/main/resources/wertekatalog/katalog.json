@@ -155,6 +155,7 @@
       "bezug": "anlage",
       "form": "ereignis",
       "leser": { "art": "ereignis", "arten": ["data_gap"], "bezugsfeld": "box" },
+      "nicht_angeboten": "Die Box puffert und liefert nach; einen Ausfall meldet schon „Meldet sich nicht“.",
       "recht": "messwerte.ansehen",
       "bedingungen": ["ereignis"],
       "zustandsworte": {
@@ -167,11 +168,13 @@
       "satzname": "die Box",
       "bezug": "anlage",
       "form": "ereignis",
-      "leser": { "art": "ereignis", "arten": ["box_restart"], "bezugsfeld": "box" },
+      "leser": { "art": "ereignis", "arten": ["box_restart"], "bezugsfeld": "box", "mindestens": 3 },
       "recht": "messwerte.ansehen",
-      "bedingungen": ["ereignis"],
+      "zustaende": ["keine_haeufung", "box_restart"],
+      "bedingungen": ["zustand"],
       "zustandsworte": {
-        "box_restart": "Neustart der Box"
+        "keine_haeufung": "keine gehäuften Neustarts",
+        "box_restart": "Box startet immer wieder neu"
       }
     },
     {
@@ -297,6 +300,7 @@
       "bezug": "anlage",
       "form": "zahl",
       "leser": { "art": "menge", "feld": "lastspitze_periode" },
+      "nicht_angeboten": "„Neue Lastspitze droht“ meldet, solange sie sich noch vermeiden lässt; danach ist nichts mehr zu tun.",
       "recht": "messwerte.ansehen",
       "bedingungen": ["periode"]
     },
@@ -307,6 +311,7 @@
       "bezug": "anlage",
       "form": "zahl",
       "leser": { "art": "menge", "feld": "verbrauch_kwh" },
+      "nicht_angeboten": "Ungewöhnlichen Verbrauch meldet der Zähler („Verbrauch ungewöhnlich hoch“).",
       "recht": "messwerte.ansehen",
       "bedingungen": ["periode", "aenderung"]
     },
@@ -317,6 +322,7 @@
       "bezug": "anlage",
       "form": "zahl",
       "leser": { "art": "geld", "feld": "erloes" },
+      "nicht_angeboten": "Eine Auswertung, kein Zustand, auf den jemand handeln kann.",
       "recht": "messwerte.ansehen",
       "bedingungen": ["periode", "aenderung"]
     },
@@ -327,6 +333,7 @@
       "bezug": "anlage",
       "form": "zahl",
       "leser": { "art": "geld", "feld": "kosten" },
+      "nicht_angeboten": "Eine Auswertung, kein Zustand, auf den jemand handeln kann.",
       "recht": "messwerte.ansehen",
       "bedingungen": ["periode", "aenderung"]
     },

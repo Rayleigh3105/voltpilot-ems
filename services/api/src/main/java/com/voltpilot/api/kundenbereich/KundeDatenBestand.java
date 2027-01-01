@@ -191,7 +191,7 @@ public final class KundeDatenBestand {
                 + "unter 'alarme'";
         for (String t : List.of("ueberwachung", "ueberwachung_instanz", "ueberwachung_externer_empfaenger",
                 "zustellweg", "telegram_ziel", "webhook_ziel", "push_abo", "stummschaltung", "ruhezeit_person",
-                "vergleich_toleranz")) {
+                "meldungen_bestand", "ueberwachung_pruefung", "vergleich_toleranz")) {
             m.put(t, ueberwachungConfig);
         }
         String verwaltung = "Verwaltungs-Buchführung des Betriebs - Konten, Zugriff, Vertragsübergänge, gebuchte Module, Interesse an Modulen, Anliegen aus dem Portal";

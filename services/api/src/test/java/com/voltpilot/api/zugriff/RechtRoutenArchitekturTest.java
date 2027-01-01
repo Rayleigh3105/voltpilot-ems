@@ -192,6 +192,9 @@ class RechtRoutenArchitekturTest {
         m.put("KorrekturFreigabeController#freigeben", korrektur);
         m.put("KorrekturFreigabeController#zuruecknehmen", korrektur);
         m.put("DeviceController#claim", "DeviceController.claim — RechtPruefung.pruefen an der Anlage aus siteId");
+        m.put("MeldungenController#dingAendern", "UeberwachungAnlegenService.aendern/schalten - "
+                + "ueberwachung.eigene (nur die eigene Person als Empfänger), sonst ueberwachung.verwalten am "
+                + "Standort der Regel");
         m.put("MeldungenController#anlegen", "UeberwachungAnlegenService.anlegen — ueberwachung.eigene (nur der "
                 + "anlegende Aufrufer selbst als Empfänger) bzw. ueberwachung.verwalten (andere Personen oder "
                 + "Rollen), RechteAbleitung.darf am Standort der Anlage aus dem Bezug im Körper (Alerting Scheibe 2)");

@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -243,6 +244,55 @@ public class UeberwachungsService {
                 || modulSperre.ueberwachungLaeuft(com.voltpilot.api.tenant.TenantContext.get(), herkunft, wertart);
     }
 
+    /** Die Dinge je Anlage; ohne Spring (reine Tests) {@code null} - dann wertet jede Regel die Anlage als Ganzes aus. */
+    private Dinge dinge;
+    private Pruefungen pruefungen;
+    private com.voltpilot.api.uems.KennzahlRepository orte;
+
+    @Autowired(required = false)
+    void setDinge(Dinge dinge) {
+        this.dinge = dinge;
+    }
+
+    @Autowired(required = false)
+    void setPruefungen(Pruefungen pruefungen) {
+        this.pruefungen = pruefungen;
+    }
+
+    @Autowired(required = false)
+    void setOrte(com.voltpilot.api.uems.KennzahlRepository orte) {
+        this.orte = orte;
+    }
+
+    private boolean verfuegbar(WerteKatalog.Eintrag eintrag) {
+        return pruefungen == null || pruefungen.verfuegbar(eintrag);
+    }
+
+    /** Warum dieses Ereignis heute nichts melden würde; {@code null}, wenn seine Prüfung läuft. */
+    String nichtVerfuegbar(WerteKatalog.Eintrag eintrag) {
+        if (eintrag.nichtAngeboten() != null) {
+            return eintrag.nichtAngeboten();
+        }
+        if (!verfuegbar(eintrag)) {
+            return "Die Prüfung dafür läuft noch nicht.";
+        }
+        return laeuft("ab_werk", eintrag.wertart()) ? null : "Diese Überwachung ist nicht gebucht.";
+    }
+
+    /** Die Grenze, mit der ein Ereignis dieser Anlage beginnt; {@code null}, wenn ihre Daten keine hergeben. */
+    Double schwelleVorgabe(UUID anlageId, Fertigmeldungen.Ereignis ereignis) {
+        if (Fertigmeldungen.PREIS.equals(ereignis.ding())) {
+            String zone = repo.biddingZone(anlageId);
+            return zone == null ? null : preisMittelCtKwh(zone, Instant.now());
+        }
+        if (Fertigmeldungen.NETZ.equals(ereignis.ding())) {
+            BigDecimal spitze = peakShaving.laufendePeriodenSpitzeKw(anlageId,
+                    LocalDate.now(HistoryRange.ZONE));
+            return spitze == null || spitze.signum() <= 0 ? null : spitze.doubleValue() * LASTSPITZE_SCHWELLE_ANTEIL;
+        }
+        return ereignis.schwelle();
+    }
+
     /** Die Lage der Anlagen; ohne Spring (reine Tests) {@code null} - dann urteilt jede Regel wie bisher. */
     private LageDienst lage;
 
@@ -277,18 +327,23 @@ public class UeberwachungsService {
     }
 
     public Lauf lauf(Instant jetzt) {
+        if (pruefungen != null) {
+            pruefungen.abschaltbare().forEach((pruefung, an) -> repo.pruefungStand(pruefung, an, jetzt));
+        }
         int gesaet = aussaat();
         int ausgeloest = 0;
         int erledigt = 0;
-        for (UeberwachungZeile regel : repo.aktive()) {
-            if (!laeuft(regel.herkunft(), regel.wertart())) {
+        List<UeberwachungZeile> regeln = repo.aktive();
+        Map<String, Set<String>> eigene = dinge == null ? Map.of() : repo.eigeneDinge();
+        for (UeberwachungZeile regel : regeln) {
+            WerteKatalog.Eintrag eintrag = katalog.eintrag(regel.wertart());
+            if (!laeuft(regel.herkunft(), regel.wertart()) || eintrag != null && !verfuegbar(eintrag)) {
                 // Ruht: gespeichert und eingeschaltet, aber ohne das gebuchte Modul weder ausgewertet noch gemeldet.
                 // Eine offene Meldung schließt sich, sonst bliebe sie in der Glocke stehen, ohne dass jemand sie
                 // je wieder aufhebt; nach der Buchung entsteht sie neu, wenn der Wert noch trifft.
                 repo.ruhenLassen(regel.id(), jetzt);
                 continue;
             }
-            WerteKatalog.Eintrag eintrag = katalog.eintrag(regel.wertart());
             WerteLeser leser = eintrag == null ? null : leserFuer(eintrag.leser().art());
             if (leser == null) {
                 continue; // unbekannte/entfernte Wertart oder Leserart
@@ -300,6 +355,30 @@ public class UeberwachungsService {
                 // die zugleich ausfallen, in EINER Nachricht ankommen.
                 bezuege = bezuege.stream().flatMap(b -> erzeugerLeser.einheiten(b.id()).stream()).toList();
                 auswahl = true;
+            }
+            JsonNode anlageBezug = regel.bezug().path("anlage");
+            if (dinge != null && anlageBezug.isTextual() && alsUuid(anlageBezug.asText()) != null
+                    && leser != erzeugerLeser) {
+                UUID anlage = alsUuid(anlageBezug.asText());
+                List<Dinge.Teil> teile = dinge.teile(eintrag, anlage);
+                String eigenesDing = regel.bezug().path("ding").asText(null);
+                if (eigenesDing != null) {
+                    String heute = teile.stream().filter(t -> t.ist(eigenesDing)).map(Dinge.Teil::ding).findFirst()
+                            .orElse(eigenesDing);
+                    bezuege = List.of(WerteLeser.Bezug.ding(anlage, heute));
+                    auswahl = true;
+                } else if (!teile.isEmpty()) {
+                    Set<String> vergeben = eigene.getOrDefault(UeberwachungRepository.dingSchluessel(
+                            regel.wertart(), anlageBezug.asText(), regel.bedingung().path("art").asText(null)),
+                            Set.of());
+                    bezuege = teile.stream().filter(t -> vergeben.stream().noneMatch(t::ist))
+                            .map(t -> WerteLeser.Bezug.ding(anlage, t.ding())).toList();
+                    auswahl = true;
+                    if (!ruht(eintrag, anlage)) {
+                        uebernehmen(regel, eintrag, leser, anlage, bezuege, jetzt);
+                    }
+                }
+                bezuege = mitVerwaisten(regel, eintrag, anlage, bezuege, jetzt);
             }
             for (WerteLeser.Bezug bezug : bezuege) {
                 UUID anlageId = anlageFuerBezug(bezug);
@@ -315,6 +394,76 @@ public class UeberwachungsService {
             log.info("Überwachung: {} gesät, {} ausgelöst, {} erledigt", gesaet, ausgeloest, erledigt);
         }
         return new Lauf(gesaet, ausgeloest, erledigt);
+    }
+
+    /**
+     * Aus dem Stand der ganzen Anlage wird der Stand je Ding. Eine offene Meldung geht an das erste betroffene Ding
+     * über; weitere, die schon ausgefallen sind, stehen mit ihrem Beginn nur in der Liste - über sie hat die alte
+     * Meldung schon gesprochen. Eine laufende Wartezeit läuft für jedes betroffene Ding weiter.
+     */
+    private void uebernehmen(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, WerteLeser leser, UUID anlageId,
+            List<WerteLeser.Bezug> teile, Instant jetzt) {
+        String alteKennung = WerteLeser.Bezug.anlage(anlageId).kennung();
+        InstanzZeile alt = repo.instanz(regel.id(), alteKennung);
+        if (alt.seit() == null && alt.offenerAlarm() == null) {
+            return;
+        }
+        if (!teile.isEmpty() && (alt.offenerAlarm() != null || "ausstehend".equals(alt.zustand()))) {
+            Map<WerteLeser.Bezug, WerteLeser.Lesung> betroffen = new java.util.LinkedHashMap<>();
+            for (WerteLeser.Bezug teil : teile) {
+                WerteLeser.Lesung lesung = leser.lese(eintrag, teil, jetzt);
+                if (BedingungsPruefung.pruefen(regel.bedingung(), lesung).ausgeloest()) {
+                    betroffen.put(teil, lesung);
+                }
+            }
+            if (alt.offenerAlarm() == null) {
+                betroffen.keySet().forEach(teil -> repo.instanzSpeichern(regel.id(), teil.kennung(), "ausstehend",
+                        alt.seit(), null, null, null, jetzt));
+            } else {
+                WerteLeser.Bezug erbe = betroffen.isEmpty() ? teile.get(0) : betroffen.keySet().iterator().next();
+                repo.alarmUmhaengen(alt.offenerAlarm(), regel.id(), erbe.kennung());
+                repo.instanzSpeichern(regel.id(), erbe.kennung(), alt.zustand(), alt.seit(), null, null,
+                        alt.offenerAlarm(), jetzt);
+                betroffen.forEach((teil, lesung) -> {
+                    if (!teil.equals(erbe)) {
+                        UUID alarmId = ausloesen(regel, teil, anlageId, true, jetzt, jetzt, lesung, true);
+                        repo.instanzSpeichern(regel.id(), teil.kennung(), "aktiv", jetzt, wertJson(lesung),
+                                lesung.messzeit(), alarmId, jetzt);
+                    }
+                });
+            }
+        }
+        repo.instanzLoeschen(regel.id(), alteKennung);
+    }
+
+    /**
+     * Stände von Dingen, die nicht mehr da sind. Eine Wallbox bleibt in der Auswertung: ob sie entfernt ist oder nur an
+     * einer ausgebauten Box hängt, entscheidet ihr Leser. Alles andere schließt sich.
+     */
+    private List<WerteLeser.Bezug> mitVerwaisten(UeberwachungZeile regel, WerteKatalog.Eintrag eintrag, UUID anlageId,
+            List<WerteLeser.Bezug> bezuege, Instant jetzt) {
+        String vorsatz = WerteLeser.Bezug.anlage(anlageId).kennung() + ";ding=";
+        Set<String> aktuell = bezuege.stream().map(WerteLeser.Bezug::kennung)
+                .collect(java.util.stream.Collectors.toSet());
+        List<WerteLeser.Bezug> out = new java.util.ArrayList<>(bezuege);
+        for (String kennung : repo.instanzKennungen(regel.id())) {
+            if (!kennung.startsWith(vorsatz) || aktuell.contains(kennung)) {
+                continue;
+            }
+            String ding = kennung.substring(vorsatz.length());
+            InstanzZeile instanz = repo.instanz(regel.id(), kennung);
+            if (LadepunktWerteLeser.FELD_WALLBOX_MELDET_SICH_NICHT.equals(eintrag.leser().feld())
+                    && instanz.offenerAlarm() != null) {
+                out.add(WerteLeser.Bezug.ding(anlageId, ding));
+                continue;
+            }
+            if (instanz.offenerAlarm() != null) {
+                repo.alarmSchliessenSichtVerloren(instanz.offenerAlarm(), jetzt);
+                repo.alarmVerlauf(instanz.offenerAlarm(), "erledigt", "system", "erledigt (Gerät entfernt)", null);
+            }
+            repo.instanzLoeschen(regel.id(), kennung);
+        }
+        return out;
     }
 
     /**
@@ -409,6 +558,9 @@ public class UeberwachungsService {
     /** Der Verlauf-Eintrag eines Ausfalls, der beim Erkennen schon alt war; der Zustellstand liest ihn. */
     public static final String VERSAND_NUR_PORTAL = "nur im Portal: Ausfall beim Erkennen schon über einen Tag alt";
 
+    /** Der Verlauf-Eintrag eines Zustands, der schon bestand, bevor seine Meldung ihn sehen konnte. */
+    public static final String VERSAND_BESTAND = "nur im Portal: der Zustand bestand schon vorher";
+
     private static final java.time.Duration ALTER_AUSFALL = java.time.Duration.ofDays(1);
 
     private static final String WERTART_PREIS_JETZT = "anlage.preis.jetzt";
@@ -432,9 +584,15 @@ public class UeberwachungsService {
      */
     private int aussaat() {
         Set<String> gesaet = repo.abWerkGesaet();
+        boolean bestand = repo.istBestand();
         int n = 0;
-        for (WerteKatalog.Eintrag eintrag : katalog.mitVorschlagAbWerk()) {
-            if (!laeuft("ab_werk", eintrag.wertart())) {
+        for (WerteKatalog.Eintrag katalogEintrag : katalog.mitVorschlagAbWerk()) {
+            Fertigmeldungen.Ereignis ereignis = bestand ? null : Fertigmeldungen.jeWertart(katalogEintrag.wertart());
+            if (ereignis != null && !ereignis.an()) {
+                continue;
+            }
+            WerteKatalog.Eintrag eintrag = ereignis == null ? katalogEintrag : mitVorgabe(katalogEintrag, ereignis);
+            if (!laeuft("ab_werk", eintrag.wertart()) || !verfuegbar(eintrag)) {
                 continue; // ohne das Modul wird die Meldung nicht gesät; nach der Buchung holt der nächste Takt es nach
             }
             List<UUID> anlagen = switch (eintrag.leser().feld()) {
@@ -469,9 +627,57 @@ public class UeberwachungsService {
                 n++;
             }
         }
-        n += aussaatPreisHinweisPrivatkunde(gesaet);
-        n += aussaatLastspitzeDrohtGewerbe(gesaet);
+        n += aussaatPreisHinweis(gesaet, bestand);
+        n += aussaatLastspitzeDrohtGewerbe(gesaet, bestand);
+        if (!bestand) {
+            n += aussaatMessstellenUndZiele(gesaet);
+        }
         return n;
+    }
+
+    private static WerteKatalog.Eintrag mitVorgabe(WerteKatalog.Eintrag e, Fertigmeldungen.Ereignis vorgabe) {
+        WerteKatalog.Vorschlag v = e.vorschlag();
+        return new WerteKatalog.Eintrag(e.wertart(), e.name(), e.satzname(), e.bezug(), e.form(), e.leser(), e.recht(),
+                e.zustaende(), e.bedingungen(), new WerteKatalog.Vorschlag(vorgabe.wartezeitSekunden(), v.erholenS(),
+                        vorgabe.wichtigkeit(), v.ziel()),
+                e.vorlage(), e.nichtAngeboten());
+    }
+
+    /** Die Vorgaben für Zähler und Energieziele; Bestandskunden legen diese Meldungen selbst an. */
+    private int aussaatMessstellenUndZiele(Set<String> gesaet) {
+        int n = 0;
+        for (Fertigmeldungen.Ereignis e : Fertigmeldungen.ALLE) {
+            boolean messstelle = Fertigmeldungen.MESSSTELLE.equals(e.ding());
+            if (!e.an() || !messstelle && !Fertigmeldungen.ENERGIEZIEL.equals(e.ding())
+                    || !laeuft("ab_werk", e.wertart())) {
+                continue;
+            }
+            WerteKatalog.Eintrag eintrag = katalog.eintrag(e.wertart());
+            for (UUID id : messstelle ? repo.alleMessstellen() : repo.alleEnergieziele()) {
+                if (gesaet.contains(UeberwachungRepository.abWerkSchluessel(e.wertart(), id))) {
+                    continue;
+                }
+                UUID standort = messstelle
+                        ? orte == null ? null : orte.standortVonMessstelle(id, LocalDate.now(HistoryRange.ZONE))
+                                .orElse(null)
+                        : standortDesEnergieziels(id);
+                if (repo.seedEreignis(standort, eintrag.name(), e.wertart(),
+                        "{\"" + (messstelle ? "messstelle" : "energieziel") + "\":\"" + id + "\"}",
+                        Fertigmeldungen.bedingung(e, eintrag, null), e.wichtigkeit(),
+                        UeberwachungRepository.EMPFAENGER_AB_WERK, true) != null) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private UUID standortDesEnergieziels(UUID id) {
+        try {
+            return energieziele.eines(id).standortId();
+        } catch (VerbesserungAbgelehnt e) {
+            return null;
+        }
     }
 
     /**
@@ -516,7 +722,7 @@ public class UeberwachungsService {
      * Alternativen); ohne eine einzige gemessene Spitze gibt es noch keine Schwelle (§6.1 Nr. 9
      * "Vorgaben, die meistens passen" - keine erfundene Zahl ohne eigene Daten).
      */
-    private int aussaatLastspitzeDrohtGewerbe(Set<String> gesaet) {
+    private int aussaatLastspitzeDrohtGewerbe(Set<String> gesaet, boolean bestand) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_LASTSPITZE_LAUFEND);
         if (eintrag == null || !laeuft("ab_werk", eintrag.wertart())) {
             return 0;
@@ -534,7 +740,9 @@ public class UeberwachungsService {
             }
             double schwelle = grenze.doubleValue() * LASTSPITZE_SCHWELLE_ANTEIL;
             double rueckkehr = schwelle * LASTSPITZE_RUECKKEHR_ANTEIL;
-            repo.seedAbWerkLastspitze(anlageId, repo.standortHeute(anlageId), eintrag, schwelle, rueckkehr);
+            Fertigmeldungen.Ereignis vorgabe = Fertigmeldungen.jeWertart(WERTART_LASTSPITZE_LAUFEND);
+            repo.seedAbWerkLastspitze(anlageId, repo.standortHeute(anlageId), eintrag, schwelle, rueckkehr,
+                    bestand ? "dringend" : vorgabe.wichtigkeit(), bestand ? 60 : vorgabe.wartezeitSekunden());
             n++;
         }
         return n;
@@ -546,9 +754,9 @@ public class UeberwachungsService {
      * 30 Tage (§6.1 Nr. 9 "Vorgaben, die meistens passen") - kein Preis-Hinweis ohne eigene
      * Preisreihe (unbekannte/keine Gebotszone, zu junge Anlage).
      */
-    private int aussaatPreisHinweisPrivatkunde(Set<String> gesaet) {
+    private int aussaatPreisHinweis(Set<String> gesaet, boolean bestand) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_PREIS_JETZT);
-        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || !repo.istEndkunde()) {
+        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || bestand && !repo.istEndkunde()) {
             return 0;
         }
         int n = 0;
@@ -565,8 +773,15 @@ public class UeberwachungsService {
                 continue;
             }
             double schwelle = schwelleOderNull;
-            repo.seedAbWerkPreis(anlageId, repo.standortHeute(anlageId), eintrag, schwelle,
-                    schwelle * PREIS_RUECKKEHR_AUFSCHLAG);
+            if (bestand) {
+                repo.seedAbWerkPreis(anlageId, repo.standortHeute(anlageId), eintrag, schwelle,
+                        schwelle * PREIS_RUECKKEHR_AUFSCHLAG);
+            } else {
+                Fertigmeldungen.Ereignis vorgabe = Fertigmeldungen.jeWertart(WERTART_PREIS_JETZT);
+                repo.seedEreignis(repo.standortHeute(anlageId), eintrag.name(), eintrag.wertart(),
+                        "{\"anlage\":\"" + anlageId + "\"}", Fertigmeldungen.bedingung(vorgabe, eintrag, schwelle),
+                        vorgabe.wichtigkeit(), UeberwachungRepository.EMPFAENGER_AB_WERK, true);
+            }
             n++;
         }
         return n;
@@ -672,7 +887,8 @@ public class UeberwachungsService {
                     return Ergebnis.NICHTS;
                 }
                 if (jetzt.getEpochSecond() - instanz.seit().getEpochSecond() >= dauerS) {
-                    UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, instanz.seit(), jetzt, lesung);
+                    UUID alarmId = ausloesen(regel, bezug, anlageId, auswahl, instanz.seit(), jetzt, lesung,
+                            bestandSchon(eintrag, lesung));
                     repo.instanzSpeichern(regel.id(), bezug.kennung(), "aktiv", jetzt, letzterWertJson,
                             lesung.messzeit(), alarmId, jetzt);
                     return new Ergebnis(true, false);
@@ -739,8 +955,28 @@ public class UeberwachungsService {
 
     // --------------------------------------------------------------------- Ausgelöst / wieder normal (§6.8)
 
+    /** Bestand dieser Zustand schon, als seine Prüfung eingeschaltet wurde? */
+    private boolean bestandSchon(WerteKatalog.Eintrag eintrag, WerteLeser.Lesung lesung) {
+        Instant beginn = beginnDesZustands(lesung);
+        if (beginn == null || pruefungen == null || !pruefungen.abschaltbare().containsKey(eintrag.leser().art())) {
+            return false;
+        }
+        Instant seit = repo.pruefungSeit(eintrag.leser().art());
+        return seit != null && beginn.isBefore(seit);
+    }
+
+    private static Instant beginnDesZustands(WerteLeser.Lesung lesung) {
+        if (lesung.begonnen() != null) {
+            return lesung.begonnen();
+        }
+        return lesung.ausfall() != null ? lesung.ausfall().seit() : null;
+    }
+
+    /**
+     * @param bekannt der Zustand ist nicht neu: er steht mit seinem Beginn in der Liste und geht nicht hinaus
+     */
     private UUID ausloesen(UeberwachungZeile regel, WerteLeser.Bezug bezug, UUID anlageId, boolean auswahl,
-            Instant erkanntAm, Instant jetzt, WerteLeser.Lesung lesung) {
+            Instant erkanntAm, Instant jetzt, WerteLeser.Lesung lesung, boolean bekannt) {
         String wertJson = wertJson(lesung);
         boolean probelauf = regel.imProbelauf(jetzt);
         // Abhängige Meldungen schweigen (§6.4 Nr. 7): meldet sich die Box/Datenquelle dieser Anlage
@@ -753,11 +989,18 @@ public class UeberwachungsService {
         boolean nurPortal = lesung.ausfall() != null
                 && lesung.ausfall().juengster().plus(ALTER_AUSFALL).isBefore(erkanntAm);
         com.fasterxml.jackson.databind.node.ObjectNode beimAusloesen = alarmWert(lesung);
-        if (nurPortal) {
+        Instant beginnBekannt = bekannt ? beginnDesZustands(lesung) : null;
+        if (bekannt && beimAusloesen == null) {
+            beimAusloesen = JSON.createObjectNode();
+        }
+        if (nurPortal || bekannt) {
             beimAusloesen.put("nur_portal", true);
         }
+        if (beginnBekannt != null) {
+            beimAusloesen.put("seit", beginnBekannt.toString());
+        }
         UUID alarmId = repo.alarmErzeugen(regel, bezug.kennung(), regel.standortId() != null
-                ? regel.standortId() : repo.standortHeute(anlageId), jetzt,
+                ? regel.standortId() : repo.standortHeute(anlageId), beginnBekannt != null ? beginnBekannt : jetzt,
                 beimAusloesen == null ? null : beimAusloesen.toString(), probelauf, unterdrueckDurch);
         // Kunden-Alarmierung P1: EIN Text für Mail, Push und Portal (MeldungsText, Vorlagen im Katalog).
         MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(regel.wertart(), regel.herkunft(), regel.name(),
@@ -777,6 +1020,10 @@ public class UeberwachungsService {
         // Versand - "was sie gemeldet hätte", nicht was sie wirklich gemeldet hat.
         if (probelauf) {
             repo.alarmVerlauf(alarmId, "versand", null, "Probelauf - kein Versand", null);
+            return alarmId;
+        }
+        if (bekannt) {
+            repo.alarmVerlauf(alarmId, "versand", null, VERSAND_BESTAND, null);
             return alarmId;
         }
         if (nurPortal) {

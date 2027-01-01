@@ -85,6 +85,9 @@ class StringDienstIT {
                 () -> "http://127.0.0.1:9/realms/voltpilot");
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot/protocol/openid-connect/certs");
+        // VOE-598 Kriterium 4: Meldungen laufen nur bei eingeschalteter Prüfung. Ihr eigener Takt bleibt aus dem Test.
+        registry.add("voltpilot.strings.enabled", () -> "true");
+        registry.add("voltpilot.strings.initial-delay-ms", () -> "86400000");
     }
 
     @Autowired

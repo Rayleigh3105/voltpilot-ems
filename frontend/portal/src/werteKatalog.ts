@@ -66,6 +66,8 @@ export interface WerteKatalogLeser {
   art: LeserArt;
   feld?: string;
   arten?: string[];
+  /** Erst so viele Ereignisse im Rückschau-Fenster sind die Meldung. */
+  mindestens?: number;
   bezugsfeld?: string;
 }
 
@@ -94,6 +96,8 @@ export interface WerteKatalogEintrag {
   form: string;
   leser: WerteKatalogLeser;
   recht: string;
+  /** Warum diese Wertart nicht als Meldung angeboten wird; bestehende Regeln laufen weiter. */
+  nicht_angeboten?: string;
   bedingungen: Bedingungsart[];
   zustaende?: string[];
   vorschlag?: WerteKatalogVorschlag;
@@ -161,6 +165,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     bezug: 'anlage',
     form: 'ereignis',
     leser: { art: 'ereignis', arten: ['data_gap'], bezugsfeld: 'box' },
+    nicht_angeboten: 'Die Box puffert und liefert nach; einen Ausfall meldet schon „Meldet sich nicht“.',
     recht: 'messwerte.ansehen',
     bedingungen: ['ereignis'],
   },
@@ -170,9 +175,10 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     satzname: 'die Box',
     bezug: 'anlage',
     form: 'ereignis',
-    leser: { art: 'ereignis', arten: ['box_restart'], bezugsfeld: 'box' },
+    leser: { art: 'ereignis', arten: ['box_restart'], bezugsfeld: 'box', mindestens: 3 },
     recht: 'messwerte.ansehen',
-    bedingungen: ['ereignis'],
+    zustaende: ['keine_haeufung', 'box_restart'],
+    bedingungen: ['zustand'],
   },
   {
     wertart: 'anlage.netz.leistung',
@@ -271,6 +277,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     bezug: 'anlage',
     form: 'zahl',
     leser: { art: 'menge', feld: 'lastspitze_periode' },
+    nicht_angeboten: '„Neue Lastspitze droht“ meldet, solange sie sich noch vermeiden lässt; danach ist nichts mehr zu tun.',
     recht: 'messwerte.ansehen',
     bedingungen: ['periode'],
   },
@@ -281,6 +288,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     bezug: 'anlage',
     form: 'zahl',
     leser: { art: 'menge', feld: 'verbrauch_kwh' },
+    nicht_angeboten: 'Ungewöhnlichen Verbrauch meldet der Zähler („Verbrauch ungewöhnlich hoch“).',
     recht: 'messwerte.ansehen',
     bedingungen: ['periode', 'aenderung'],
   },
@@ -291,6 +299,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     bezug: 'anlage',
     form: 'zahl',
     leser: { art: 'geld', feld: 'erloes' },
+    nicht_angeboten: 'Eine Auswertung, kein Zustand, auf den jemand handeln kann.',
     recht: 'messwerte.ansehen',
     bedingungen: ['periode', 'aenderung'],
   },
@@ -301,6 +310,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     bezug: 'anlage',
     form: 'zahl',
     leser: { art: 'geld', feld: 'kosten' },
+    nicht_angeboten: 'Eine Auswertung, kein Zustand, auf den jemand handeln kann.',
     recht: 'messwerte.ansehen',
     bedingungen: ['periode', 'aenderung'],
   },

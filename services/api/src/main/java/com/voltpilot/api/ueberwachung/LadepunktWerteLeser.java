@@ -92,9 +92,11 @@ public class LadepunktWerteLeser implements WerteLeser {
         }
         String feld = eintrag.leser().feld();
         if (FELD_WALLBOX_MELDET_SICH_NICHT.equals(feld)) {
-            return wallboxMeldetSichNicht(bezug.id(), jetzt);
+            return wallboxMeldetSichNicht(bezug.id(), bezug.ding(), jetzt);
         }
-        List<OcppDto.Station> stationen = ocpp.stations(bezug.id());
+        String nur = bezug.ding() == null ? null : Dinge.kennung(bezug.ding());
+        List<OcppDto.Station> stationen = ocpp.stations(bezug.id()).stream()
+                .filter(s -> nur == null || nur.equals(s.chargePointId())).toList();
         if (stationen.isEmpty()) {
             return Lesung.unbekannt();
         }
@@ -113,8 +115,10 @@ public class LadepunktWerteLeser implements WerteLeser {
      * gewinnt, dieselbe Toleranz wie {@code box.erreichbar}. Die Wallboxen kommen aus den Zeilen, die die
      * installierten Boxen melden: eine zurückgenommene oder übernommene Kennung steht dort nicht mehr.
      */
-    private Lesung wallboxMeldetSichNicht(UUID anlageId, Instant jetzt) {
-        List<SiteChargingDto.ChargePointDto> punkte = chargers.forSite(anlageId).chargers();
+    private Lesung wallboxMeldetSichNicht(UUID anlageId, String ding, Instant jetzt) {
+        List<SiteChargingDto.ChargePointDto> alle = chargers.forSite(anlageId).chargers();
+        List<SiteChargingDto.ChargePointDto> punkte = ding == null ? alle : alle.stream()
+                .filter(p -> Dinge.kennung(ding).equals(p.chargePointId())).toList();
         SiteChargingDto.ChargePointDto schlechtester = null;
         Instant juengster = null;
         List<String> ausgefallen = new java.util.ArrayList<>();
@@ -142,7 +146,7 @@ public class LadepunktWerteLeser implements WerteLeser {
         String anklopfend = anklopfend(schlechtester);
         DeviceChargerStatusRepository.LanWechsel lan = lanWechsel(schlechtester);
         return Lesung.ausfall(NICHT_ERREICHBAR,
-                satz(schlechtester, punkte.size() == 1, anklopfend, ausgefallen.size() - 1, lan),
+                satz(schlechtester, alle.size() == 1, anklopfend, ausgefallen.size() - 1, lan),
                 new Ausfall(schlechtester.lastContactAt(), juengster, List.copyOf(ausgefallen),
                         anklopfend != null || schlechtester.boxSwapAt() != null || lan != null));
     }

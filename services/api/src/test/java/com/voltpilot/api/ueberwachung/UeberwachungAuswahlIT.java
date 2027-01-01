@@ -84,6 +84,9 @@ class UeberwachungAuswahlIT {
         UUID anlage2 = UUID.randomUUID();
         UUID anlage3 = UUID.randomUUID();
         adminJdbc.update("INSERT INTO tenant (id, name) VALUES (?, ?)", tenant, name);
+        // Bestandskunde: die Vorgaben für neue Kunden prüft DingMeldungenApiTest.
+        new JdbcTemplate(ds(POSTGRES.getUsername(), POSTGRES.getPassword()))
+                .update("INSERT INTO meldungen_bestand (tenant_id) VALUES (?)", tenant);
         adminJdbc.update("INSERT INTO unternehmen (id, tenant_id, name) VALUES (?, ?, ?)", unternehmen, tenant, name);
         adminJdbc.update("INSERT INTO standort (id, tenant_id, unternehmen_id, name, kurzzeichen, zeitzone, zustand) "
                 + "VALUES (?, ?, ?, 'Werk Ahrenberg', 'ST-1', 'Europe/Berlin', 'aktiv')", st1, tenant, unternehmen);

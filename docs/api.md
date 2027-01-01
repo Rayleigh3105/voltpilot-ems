@@ -146,6 +146,15 @@ Abweichung davon), `SelfHealingFlywayMigrationStrategyTest`,
 
 Gezielte Belege: `PortalApiTest`, `RegistrationApiTest`, `AdminApiTest`, `EnrollmentApiTest`, `DevSeedGuardTest`, `FlywayOutOfOrderBootTest` und `SelfHealingFlywayMigrationStrategyTest`.
 
+## Meldungen je Ding
+
+- **Abfrage:** `GET /api/v1/meldungen/dinge?anlage=` liefert je Ding der Anlage (jede Box, jeder Wechselrichter, Speicher, jede Wallbox, jeder Motor, Gasspeicher, Strompreis, Netzanschluss, Direktvermarktung, Anlage) die fertigen Ereignisse mit an/aus, Wartezeit, Wichtigkeit, Empfängern und unter `weitere` die selbst angelegten Überwachungen. Ohne `anlage` kommen Messstellen, Kennzahlen und Energieziele. `GET .../dinge/{ding}` liefert eines.
+- **Ändern:** `PUT .../dinge/{ding}/{ereignis}` mit `anlage`, `an`, `wartezeitS`, `wichtigkeit`, `empfaenger`, `grenze`; was fehlt, bleibt. Rechte wie bei jeder Regel.
+- **Vererbung:** Die Regel ab Werk der Anlage gilt für jedes gleiche Ding und wird je Ding ausgewertet (`bezug_kennung = anlage:<id>;ding=<art>:<kennung>`). Erst eine Änderung gibt einem Ding seine eigene Zeile (`bezug.ding`), samt Vertretung, Ruhezeit, bestätigten externen Empfängern, Stummschaltung und offener Meldung.
+- **Verfügbar** ist ein Ereignis nur, wenn seine Prüfung läuft (`voltpilot.pv-befund.enabled`, `strings`, `biogas-befund`, `geraete-stoerung`). Beim Einschalten einer Prüfung stehen schon bestehende Zustände mit ihrem echten Beginn nur im Portal, ohne E-Mail und Push (`ueberwachung_pruefung`).
+- **Vorgaben** (`Fertigmeldungen`) gelten für neue Kundenbereiche. Für Kundenbereiche in `meldungen_bestand` (beim Einspielen vorhanden) schaltet sich keine neue Meldungsart von selbst ein.
+- Nicht mehr angebotene Wertarten tragen im Wertekatalog `nicht_angeboten` mit Begründung.
+
 ## Meldungskette (Überwachung)
 
 - **Vertretung:** `PUT /api/v1/meldungen/regeln/{id}/vertretung` setzt je Überwachung Vertretung und Frist (300 bis 86400 s, Vorgabe 1800 s). Eine dringende Meldung, die nach der Frist niemand als gesehen markiert hat, geht einmal an die Vertretung (Anlass `vertretung`, Wege wie sonst, Ruhezeit und Stumm gelten, dringend durchbricht). Das Setzen schließt keine offene Meldung und beginnt keine neue Fassung der Regel.

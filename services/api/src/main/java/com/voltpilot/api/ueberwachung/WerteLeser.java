@@ -51,12 +51,27 @@ public interface WerteLeser {
             return new Bezug("einheit", steuerung, Integer.toString(teNr));
         }
 
+        /** Ein einzelnes Ding einer Anlage ({@link Dinge}): die Wertart wird nur an ihm gelesen. */
+        public static Bezug ding(UUID anlage, String ding) {
+            return new Bezug("anlage", anlage, ding);
+        }
+
+        /** Das Ding dieses Bezugs, sonst {@code null}: dann gilt die Anlage als Ganzes. */
+        public String ding() {
+            return "anlage".equals(art) ? parameter : null;
+        }
+
         /** Die Einheiten-Kennung für {@code ueberwachung_instanz.bezug_kennung} (§6.7 Skizze, §6.3 Wertverweis-Syntax). */
         public String kennung() {
             if (parameter == null) {
                 return art + ":" + id;
             }
-            return art + ":" + id + ("einheit".equals(art) ? ";te=" : ";kanal=") + parameter;
+            String trenner = switch (art) {
+                case "einheit" -> ";te=";
+                case "anlage" -> ";ding=";
+                default -> ";kanal=";
+            };
+            return art + ":" + id + trenner + parameter;
         }
     }
 
@@ -69,7 +84,17 @@ public interface WerteLeser {
      * und der Zustand-Leser für {@code datenquelle_status} (der Satz nennt das Gerät, GE-6).
      */
     record Lesung(boolean bekannt, String zustandswort, Double zahlenwert, String einheit, Instant messzeit,
-            String text, Ausfall ausfall) {
+            String text, Ausfall ausfall, Instant begonnen) {
+        Lesung(boolean bekannt, String zustandswort, Double zahlenwert, String einheit, Instant messzeit, String text,
+                Ausfall ausfall) {
+            this(bekannt, zustandswort, zahlenwert, einheit, messzeit, text, ausfall, null);
+        }
+
+        /** Derselbe Wert mit dem Zeitpunkt, seit dem der Zustand besteht. */
+        public Lesung seit(Instant beginn) {
+            return new Lesung(bekannt, zustandswort, zahlenwert, einheit, messzeit, text, ausfall, beginn);
+        }
+
         public static Lesung unbekannt() {
             return new Lesung(false, null, null, null, null, null, null);
         }

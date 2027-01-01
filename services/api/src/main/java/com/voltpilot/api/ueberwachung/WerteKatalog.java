@@ -48,7 +48,8 @@ public class WerteKatalog {
             "geraet_meldet", "pv_befund", "string_befund", "biogas_befund");
 
     /** Wie ein Eintrag seinen Wert liest (§6.3): Scheibe 1 nutzt {@code feld} ODER {@code arten}+{@code bezugsfeld}. */
-    public record LeserVerweis(String art, String feld, List<String> arten, String bezugsfeld) {}
+    public record LeserVerweis(String art, String feld, List<String> arten, String bezugsfeld,
+            Integer mindestens) {}
 
     /** Die Vorgabe eines Vorschlags ab Werk (§6.4 Nr. 2/3, §9) - nur bei einem seedbaren Eintrag gesetzt. */
     public record Vorschlag(int dauerS, int erholenS, String schwere, List<String> ziel) {}
@@ -65,7 +66,7 @@ public class WerteKatalog {
     /** Ein Eintrag des Katalogs: Wertart + Bezug + wie er gelesen wird (§6.3). */
     public record Eintrag(String wertart, String name, String satzname, String bezug, String form,
             LeserVerweis leser, String recht, List<String> zustaende, List<String> bedingungen,
-            Vorschlag vorschlag, Vorlage vorlage) {}
+            Vorschlag vorschlag, Vorlage vorlage, String nichtAngeboten) {}
 
     private final Map<String, Eintrag> eintraege;
     private final MeldungsText meldungsText;
@@ -111,14 +112,15 @@ public class WerteKatalog {
     private static Eintrag eintrag(JsonNode n) {
         JsonNode l = n.path("leser");
         LeserVerweis leser = new LeserVerweis(
-                text(l, "art"), text(l, "feld"), textListe(l, "arten"), text(l, "bezugsfeld"));
+                text(l, "art"), text(l, "feld"), textListe(l, "arten"), text(l, "bezugsfeld"),
+                l.hasNonNull("mindestens") ? l.path("mindestens").asInt() : null);
         JsonNode v = n.path("vorschlag");
         Vorschlag vorschlag = v.isMissingNode() ? null
                 : new Vorschlag(v.path("dauer_s").asInt(), v.path("erholen_s").asInt(300),
                         text(v, "schwere"), textListe(v, "ziel"));
         return new Eintrag(text(n, "wertart"), text(n, "name"), text(n, "satzname"), text(n, "bezug"),
                 text(n, "form"), leser, text(n, "recht"), textListe(n, "zustaende"),
-                textListe(n, "bedingungen"), vorschlag, vorlage(n.path("vorlage")));
+                textListe(n, "bedingungen"), vorschlag, vorlage(n.path("vorlage")), text(n, "nicht_angeboten"));
     }
 
     private static Vorlage vorlage(JsonNode v) {

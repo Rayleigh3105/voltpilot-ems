@@ -124,8 +124,13 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         boolean etwasGelesen = false;
         Instant juengste = null;
         List<String> saetze = new java.util.ArrayList<>();
+        Instant beginn = null;
+        String ding = bezug.ding();
+        // Ein Wechselrichter ist seine Komponente, ein Motor die Nummer seiner Erzeugungseinheit an der Steuerung.
+        String nurKomponente = ding == null || motor ? null : Dinge.kennung(ding);
+        Integer nurMotor = ding == null || !motor ? null : Integer.valueOf(Dinge.kennung(ding));
         for (GeraeteMeldungenRepository.Komponente k : komponenten.komponenten(bezug.id(), familien)) {
-            if (k.motor() != motor) {
+            if (k.motor() != motor || nurKomponente != null && !nurKomponente.equals(k.entityId().toString())) {
                 continue;
             }
             GeraeteMeldungenService.Antwort a = meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
@@ -142,9 +147,12 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             }
             Map<Integer, Teil> einheiten = null;
             for (GeraeteMeldungenService.Zeile z : a.aktuell()) {
-                if ("stoerung".equals(z.lage())) {
+                if ("stoerung".equals(z.lage()) && (nurMotor == null || nurMotor.equals(z.einheit()))) {
                     if (motor && einheiten == null) {
                         einheiten = einheiten(bezug.id(), k.entityId());
+                    }
+                    if (z.von() != null && (beginn == null || z.von().isBefore(beginn))) {
+                        beginn = z.von();
                     }
                     saetze.add(motor ? meldungsText(z, einheiten)
                             : z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code());
@@ -153,7 +161,7 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         }
         if (!saetze.isEmpty()) {
             return Lesung.zustand("stoerung", juengste == null ? jetzt : juengste,
-                    String.join(motor ? " " : "; ", saetze));
+                    String.join(motor ? " " : "; ", saetze)).seit(beginn);
         }
         if (etwasGelesen && alleGelesen) {
             return Lesung.zustand("in_ordnung", juengste);

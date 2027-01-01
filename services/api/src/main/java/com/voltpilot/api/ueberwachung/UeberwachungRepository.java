@@ -141,8 +141,10 @@ public class UeberwachungRepository {
      */
     public Set<String> abWerkGesaet() {
         return new HashSet<>(jdbc.query("""
-                SELECT wertart, bezug ->> 'anlage' FROM ueberwachung
-                 WHERE tenant_id = ? AND herkunft = 'ab_werk' AND bezug ->> 'anlage' IS NOT NULL
+                SELECT wertart, coalesce(bezug ->> 'anlage', bezug ->> 'messstelle', bezug ->> 'energieziel')
+                  FROM ueberwachung
+                 WHERE tenant_id = ? AND herkunft = 'ab_werk' AND bezug ->> 'ding' IS NULL
+                   AND coalesce(bezug ->> 'anlage', bezug ->> 'messstelle', bezug ->> 'energieziel') IS NOT NULL
                 """, (rs, n) -> rs.getString(1) + "|" + rs.getString(2), TenantContext.get()));
     }
 
@@ -231,19 +233,20 @@ public class UeberwachungRepository {
      * generischen {@code vorschlag}-Block des Katalogs.
      */
     public void seedAbWerkLastspitze(UUID anlageId, UUID standortId, WerteKatalog.Eintrag eintrag, double schwelle,
-            double rueckkehr) {
+            double rueckkehr, String schwere, int dauerS) {
         String bedingung = """
-                {"art":"ueber","schwelle":%s,"rueckkehr":%s,"dauer_s":60,"erholen_s":300}
-                """.formatted(schwelle, rueckkehr);
+                {"art":"ueber","schwelle":%s,"rueckkehr":%s,"dauer_s":%d,"erholen_s":300}
+                """.formatted(schwelle, rueckkehr, dauerS);
         String bezug = "{\"anlage\":\"" + anlageId + "\"}";
         String empfaenger = EMPFAENGER_AB_WERK;
         jdbc.update("""
                 INSERT INTO ueberwachung (tenant_id, standort_id, name, wertart, bezug, bedingung, schwere,
                        empfaenger, herkunft, aktiv, angelegt_von)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, 'dringend', ?::jsonb, 'ab_werk', true, 'system')
+                VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?::jsonb, 'ab_werk', true, 'system')
                 ON CONFLICT DO NOTHING
                 """,
-                TenantContext.get(), standortId, eintrag.name(), eintrag.wertart(), bezug, bedingung, empfaenger);
+                TenantContext.get(), standortId, eintrag.name(), eintrag.wertart(), bezug, bedingung, schwere,
+                empfaenger);
     }
 
     /**
@@ -535,6 +538,125 @@ public class UeberwachungRepository {
                  ORDER BY a.gueltig_ab DESC LIMIT 1
                 """, (rs, n) -> rs.getObject(1, UUID.class), TenantContext.get(), anlageId);
         return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    // --------------------------------------------------------------------- Je Ding
+
+    /** Ein Kundenbereich, den es schon vor den Vorgaben je Ding gab: ihm schaltet sich nichts Neues ein. */
+    public boolean istBestand() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM meldungen_bestand WHERE tenant_id = ?)", Boolean.class,
+                TenantContext.get()));
+    }
+
+    /**
+     * Die Dinge mit eigener Zeile, auch ausgeschaltete: für sie gilt die Regel der Anlage nicht. Schlüssel
+     * {@link #dingSchluessel}.
+     */
+    public java.util.Map<String, Set<String>> eigeneDinge() {
+        java.util.Map<String, Set<String>> out = new java.util.HashMap<>();
+        jdbc.query("SELECT wertart, bezug ->> 'anlage', bedingung ->> 'art', bezug ->> 'ding' FROM ueberwachung "
+                + "WHERE geloescht_am IS NULL AND bezug ->> 'ding' IS NOT NULL",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> out
+                        .computeIfAbsent(dingSchluessel(rs.getString(1), rs.getString(2), rs.getString(3)),
+                                k -> new HashSet<>())
+                        .add(rs.getString(4)));
+        return out;
+    }
+
+    static String dingSchluessel(String wertart, String anlageId, String bedingungsart) {
+        return wertart + "|" + anlageId + "|" + bedingungsart;
+    }
+
+    /** Die Bezug-Kennzeichen, zu denen eine Regel einen Stand hält. */
+    public List<String> instanzKennungen(UUID ueberwachungId) {
+        return jdbc.queryForList("SELECT bezug_kennung FROM ueberwachung_instanz WHERE ueberwachung_id = ?",
+                String.class, ueberwachungId);
+    }
+
+    public void instanzLoeschen(UUID ueberwachungId, String bezugKennung) {
+        jdbc.update("DELETE FROM ueberwachung_instanz WHERE ueberwachung_id = ? AND bezug_kennung = ?",
+                ueberwachungId, bezugKennung);
+    }
+
+    /** Hängt eine offene Meldung samt ihrem Verlauf an das Ding, das sie weiterführt. */
+    public void alarmUmhaengen(UUID alarmId, UUID ueberwachungId, String bezugKennung) {
+        jdbc.update("UPDATE alarm SET ueberwachung_id = ?, bezug_kennung = ? WHERE id = ?", ueberwachungId,
+                bezugKennung, alarmId);
+    }
+
+    /**
+     * Die eigene Zeile eines Dings: eine Kopie der Regel der Anlage samt Vertretung, Ruhezeit, externen Empfängern und
+     * laufender Stummschaltung - was für die Anlage gilt, gilt für das Ding, bis jemand es ändert.
+     */
+    public UUID kopiereFuerDing(UUID vorlage, String ding) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO ueberwachung (id, tenant_id, standort_id, name, wertart, bezug, bedingung, schwere,
+                       empfaenger, herkunft, aktiv, angelegt_von, ruhezeit, probelauf_bis, probelauf_gewaehlt,
+                       vertretung, vertretung_nach_s)
+                SELECT ?, tenant_id, standort_id, name, wertart, bezug || jsonb_build_object('ding', ?::text),
+                       bedingung, schwere, empfaenger, herkunft, aktiv, angelegt_von, ruhezeit, probelauf_bis,
+                       probelauf_gewaehlt, vertretung, vertretung_nach_s
+                  FROM ueberwachung WHERE id = ?
+                """, id, ding, vorlage);
+        // Nur bestätigte Adressen: eine offene Bestätigung gehört zur Regel der Anlage.
+        jdbc.update("""
+                INSERT INTO ueberwachung_externer_empfaenger (tenant_id, ueberwachung_id, email, bestaetigt_am,
+                       abbestellen_token, aktiv, hinzugefuegt_von, erstellt_am, bezeichnung, installateur_sub)
+                SELECT tenant_id, ?, email, bestaetigt_am, gen_random_uuid()::text, aktiv, hinzugefuegt_von,
+                       erstellt_am, bezeichnung, installateur_sub
+                  FROM ueberwachung_externer_empfaenger
+                 WHERE ueberwachung_id = ? AND aktiv AND bestaetigt_am IS NOT NULL
+                """, id, vorlage);
+        jdbc.update("""
+                INSERT INTO stummschaltung (tenant_id, standort_id, auswahl, von, bis, grund, von_wem)
+                SELECT tenant_id, standort_id, jsonb_build_object('regel', ?::text), von, bis, grund, von_wem
+                  FROM stummschaltung WHERE auswahl ->> 'regel' = ?::text AND bis > now()
+                """, id.toString(), vorlage.toString());
+        return id;
+    }
+
+    /** Merkt je abschaltbarer Prüfung, ob und seit wann sie läuft ({@code ueberwachung_pruefung}). */
+    public void pruefungStand(String pruefung, boolean laeuft, Instant jetzt) {
+        if (laeuft) {
+            jdbc.update("UPDATE ueberwachung_pruefung SET eingeschaltet_seit = ? WHERE pruefung = ? "
+                    + "AND eingeschaltet_seit IS NULL", ts(jetzt), pruefung);
+        } else {
+            jdbc.update("""
+                    INSERT INTO ueberwachung_pruefung (tenant_id, pruefung, eingeschaltet_seit) VALUES (?, ?, NULL)
+                    ON CONFLICT (tenant_id, pruefung) DO UPDATE SET eingeschaltet_seit = NULL
+                    """, TenantContext.get(), pruefung);
+        }
+    }
+
+    /** Seit wann die Prüfung läuft; {@code null}, wenn sie nie aus war oder gerade aus ist. */
+    public Instant pruefungSeit(String pruefung) {
+        return jdbc.query("SELECT eingeschaltet_seit FROM ueberwachung_pruefung WHERE pruefung = ?",
+                (rs, n) -> instant(rs.getTimestamp(1)), pruefung).stream().filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
+    }
+
+    /** Legt eine fertige Regel an ({@code herkunft = 'ab_werk'}); {@code null}, wenn es sie schon gibt. */
+    public UUID seedEreignis(UUID standortId, String name, String wertart, String bezugJson, String bedingungJson,
+            String schwere, String empfaengerJson, boolean aktiv) {
+        UUID id = UUID.randomUUID();
+        int n = jdbc.update("""
+                INSERT INTO ueberwachung (id, tenant_id, standort_id, name, wertart, bezug, bedingung, schwere,
+                       empfaenger, herkunft, aktiv, angelegt_von)
+                VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?::jsonb, 'ab_werk', ?, 'system')
+                ON CONFLICT DO NOTHING
+                """, id, TenantContext.get(), standortId, name, wertart, bezugJson, bedingungJson, schwere,
+                empfaengerJson, aktiv);
+        return n == 0 ? null : id;
+    }
+
+    public List<UUID> alleMessstellen() {
+        return jdbc.queryForList("SELECT id FROM messstelle", UUID.class);
+    }
+
+    public List<UUID> alleEnergieziele() {
+        return jdbc.queryForList("SELECT id FROM energieziel", UUID.class);
     }
 
     // --------------------------------------------------------------------- Instanz (§6.5)

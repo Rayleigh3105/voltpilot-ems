@@ -187,13 +187,17 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             default -> throw new IllegalArgumentException("BiogasBefundWerteLeser: unbekanntes Feld '" + feld + "'");
         };
         boolean nurMitMotor = FELD_GASSPEICHER_VOLL_MOTOR_STEHT.equals(feld);
-        List<Befund> alle = repo.offene(bezug.id(), Instant.EPOCH).stream().filter(b -> art.equals(b.art())).toList();
+        List<Befund> alle = repo.offene(bezug.id(), Instant.EPOCH).stream().filter(b -> art.equals(b.art()))
+                .filter(b -> bezug.ding() == null
+                        || bezug.ding().equals(Dinge.schluessel(Fertigmeldungen.MOTOR, b.einheitNr())))
+                .toList();
         Instant frisch = jetzt.minus(BiogasBefundDienst.VERALTET_NACH);
         List<Befund> offene = alle.stream().filter(b -> !b.bewertetAm().isBefore(frisch)
                 && (!nurMitMotor || b.motorSteht())).toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
-            return Lesung.zustand(zustand(feld), messzeit, satz(feld, offene, jetzt));
+            return Lesung.zustand(zustand(feld), messzeit, satz(feld, offene, jetzt))
+                    .seit(offene.stream().map(Befund::seit).min(Instant::compareTo).orElse(null));
         }
         if (!alle.isEmpty() && (!nurMitMotor || alle.stream().anyMatch(Befund::motorSteht))) {
             // Seit Stunden nicht bewertet: das ist keine Entwarnung. Ein Befund endet nur, wenn der Dienst den Motor

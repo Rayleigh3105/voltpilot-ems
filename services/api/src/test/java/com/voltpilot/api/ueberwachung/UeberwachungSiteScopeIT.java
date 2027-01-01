@@ -84,6 +84,9 @@ class UeberwachungSiteScopeIT {
         UUID box1 = UUID.randomUUID();
         UUID box2 = UUID.randomUUID();
         adminJdbc.update("INSERT INTO tenant (id, name) VALUES (?, ?)", tenant, name);
+        // Bestandskunde: die Vorgaben für neue Kunden prüft DingMeldungenApiTest.
+        new JdbcTemplate(ds(POSTGRES.getUsername(), POSTGRES.getPassword()))
+                .update("INSERT INTO meldungen_bestand (tenant_id) VALUES (?)", tenant);
         adminJdbc.update("INSERT INTO unternehmen (id, tenant_id, name) VALUES (?, ?, ?)", unternehmen, tenant, name);
         adminJdbc.update("INSERT INTO standort (id, tenant_id, unternehmen_id, name, kurzzeichen, zeitzone, zustand) "
                 + "VALUES (?, ?, ?, 'Werk Ahrenberg', 'ST-1', 'Europe/Berlin', 'aktiv')", st1, tenant, unternehmen);
@@ -213,6 +216,7 @@ class UeberwachungSiteScopeIT {
         Instant jetzt = Instant.now();
         TenantContext.set(w.tenant());
         try {
+            ereignis(w.tenant(), w.anlage1(), w.box1(), "box_restart", jetzt.minusSeconds(1800));
             ereignis(w.tenant(), w.anlage1(), w.box1(), "box_restart", jetzt.minusSeconds(600));
             ereignis(w.tenant(), w.anlage1(), w.box1(), "box_restart", jetzt.minus(3, ChronoUnit.DAYS));
 
@@ -221,11 +225,13 @@ class UeberwachungSiteScopeIT {
             WerteLeser.Lesung l = leser.lese(katalog.eintrag("box.neustarts"), WerteLeser.Bezug.anlage(w.anlage1()),
                     jetzt);
             assertThat(l.bekannt()).isTrue();
-            assertThat(l.zustandswort()).isEqualTo("box_restart");
-            // Der Drei-Tage-alte Neustart liegt außerhalb der Rückschau - keine zweite Box: unbekannt.
-            WerteLeser.Lesung keins = leser.lese(katalog.eintrag("box.neustarts"),
-                    WerteLeser.Bezug.anlage(w.anlage2()), jetzt);
-            assertThat(keins.bekannt()).isFalse();
+            // VOE-598 Kriterium 5: erst die Häufung meldet. Der drei Tage alte Neustart zählt nicht mit.
+            assertThat(l.zustandswort()).isEqualTo("keine_haeufung");
+            ereignis(w.tenant(), w.anlage1(), w.box1(), "box_restart", jetzt.minusSeconds(60));
+            assertThat(leser.lese(katalog.eintrag("box.neustarts"), WerteLeser.Bezug.anlage(w.anlage1()), jetzt)
+                    .zustandswort()).isEqualTo("box_restart");
+            assertThat(leser.lese(katalog.eintrag("box.neustarts"), WerteLeser.Bezug.anlage(w.anlage2()), jetzt)
+                    .zustandswort()).isEqualTo("keine_haeufung");
         } finally {
             TenantContext.clear();
         }

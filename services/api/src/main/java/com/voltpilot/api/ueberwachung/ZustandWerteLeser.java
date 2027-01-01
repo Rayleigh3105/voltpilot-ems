@@ -38,9 +38,22 @@ public class ZustandWerteLeser implements WerteLeser {
     private final DeviceRepository geraete;
     private final DeviceDataSourceStatusRepository datenquellen;
 
+    private Dinge dinge;
+
     public ZustandWerteLeser(DeviceRepository geraete, DeviceDataSourceStatusRepository datenquellen) {
         this.geraete = geraete;
         this.datenquellen = datenquellen;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDinge(Dinge dinge) {
+        this.dinge = dinge;
+    }
+
+    private static java.util.UUID quelleVon(Dinge.Teil teil) {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(teil.ding()), teil.aliase().stream())
+                .filter(k -> Fertigmeldungen.QUELLE.equals(Dinge.art(k)))
+                .map(k -> java.util.UUID.fromString(Dinge.kennung(k))).findFirst().orElse(null);
     }
 
     @Override
@@ -50,10 +63,10 @@ public class ZustandWerteLeser implements WerteLeser {
         }
         String feld = eintrag.leser().feld();
         if (FELD_BOX_ERREICHBAR.equals(feld)) {
-            return boxErreichbar(bezug.id(), jetzt);
+            return boxErreichbar(bezug.id(), bezug.ding(), jetzt);
         }
         if (FELD_DATENQUELLE_STATUS.equals(feld)) {
-            return datenquelleStatus(bezug.id());
+            return datenquelleStatus(bezug.id(), bezug.ding());
         }
         throw new IllegalArgumentException("ZustandWerteLeser: unbekanntes Feld '" + feld + "'");
     }
@@ -72,8 +85,9 @@ public class ZustandWerteLeser implements WerteLeser {
         return geraete.findClaimedForSite(anlageId);
     }
 
-    private Lesung boxErreichbar(java.util.UUID anlageId, Instant jetzt) {
-        List<DeviceDto> devices = claimedDevices(anlageId);
+    private Lesung boxErreichbar(java.util.UUID anlageId, String ding, Instant jetzt) {
+        List<DeviceDto> devices = claimedDevices(anlageId).stream()
+                .filter(d -> ding == null || ding.equals(Dinge.schluessel(Fertigmeldungen.BOX, d.id()))).toList();
         if (devices.isEmpty()) {
             return Lesung.unbekannt();
         }
@@ -93,12 +107,18 @@ public class ZustandWerteLeser implements WerteLeser {
         return Lesung.zustand(erreichbar ? ERREICHBAR : NICHT_ERREICHBAR, schlechtester);
     }
 
-    private Lesung datenquelleStatus(java.util.UUID anlageId) {
-        List<Status> status = datenquellen.findForSite(anlageId);
+    private Lesung datenquelleStatus(java.util.UUID anlageId, String ding) {
+        java.util.UUID quelle = ding == null ? null : dinge.quellen(anlageId).stream().filter(t -> t.ist(ding))
+                .findFirst().map(t -> quelleVon(t)).orElse(null);
+        if (ding != null && quelle == null) {
+            return Lesung.unbekannt();
+        }
+        List<Status> status = quelle == null ? datenquellen.findForSite(anlageId)
+                : datenquellen.findForSource(anlageId, quelle);
         if (status.isEmpty()) {
             return Lesung.unbekannt();
         }
-        String satz = satz(datenquellen.benanntFuerSite(anlageId));
+        String satz = satz(datenquellen.benanntFuerSite(anlageId, quelle));
         if (status.stream().anyMatch(s -> "never".equals(s.health()))) {
             return Lesung.zustand("never", fruehestesSeit(status, "never"), satz);
         }

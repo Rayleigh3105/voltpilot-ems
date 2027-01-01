@@ -70,6 +70,8 @@ class PvBefundDienstIT {
     private static final Instant TAG_BEGINN = Instant.parse("2026-06-20T22:00:00Z");
     private static final Instant AUSFALL_AB = Instant.parse("2026-06-21T08:30:00Z");
     private static final double KWP = 10.0;
+    /** VOE-598 Kriterium 8, Vorgabe der freigegebenen Vorschau: Neukunden melden „liefert nichts“ nach 15 Minuten. */
+    private static final int WARTEZEIT_S = 15 * 60;
     private static final AtomicInteger NR = new AtomicInteger();
 
     @Container
@@ -90,6 +92,9 @@ class PvBefundDienstIT {
                 () -> "http://127.0.0.1:9/realms/voltpilot");
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot/protocol/openid-connect/certs");
+        // VOE-598 Kriterium 4: Meldungen laufen nur bei eingeschalteter Prüfung. Ihr eigener Takt bleibt aus dem Test.
+        registry.add("voltpilot.pv-befund.enabled", () -> "true");
+        registry.add("voltpilot.pv-befund.initial-delay-ms", () -> "86400000");
     }
 
     @Autowired
@@ -212,7 +217,7 @@ class PvBefundDienstIT {
         reihen(w, JETZT, AUSFALL_AB);
         lauf(w, JETZT);
         ueberwache(w, JETZT);
-        ueberwache(w, JETZT.plusSeconds(60));
+        ueberwache(w, JETZT.plusSeconds(WARTEZEIT_S));
         assertThat(meldung(w)).as("der Ausfall löst die Meldung aus").isEqualTo("aktiv");
 
         Instant mitternacht = Instant.parse("2026-06-21T22:00:00Z");
@@ -263,12 +268,12 @@ class PvBefundDienstIT {
         reihen(w, JETZT, AUSFALL_AB);
         lauf(w, JETZT);
         ueberwache(w, JETZT);
-        ueberwache(w, JETZT.plusSeconds(60));
+        ueberwache(w, JETZT.plusSeconds(WARTEZEIT_S));
         assertThat(meldung(w)).as("der Ausfall löst die Meldung aus").isEqualTo("aktiv");
 
         Instant morgen = Instant.parse("2026-06-22T06:00:00Z");
         weiterNull(w, JETZT, morgen);
-        for (Instant t = JETZT.plusSeconds(300); !t.isAfter(morgen); t = t.plusSeconds(300)) {
+        for (Instant t = JETZT.plusSeconds(WARTEZEIT_S + 300); !t.isAfter(morgen); t = t.plusSeconds(300)) {
             lauf(w, t);
             ueberwache(w, t);
             assertThat(befundZustaende(w)).as("Befund um %s", t).isEqualTo("offen");

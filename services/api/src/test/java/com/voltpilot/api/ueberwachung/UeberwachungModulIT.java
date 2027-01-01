@@ -342,7 +342,8 @@ class UeberwachungModulIT {
         dienst.lauf(t0);
         dienst.lauf(t0.plusSeconds(20));
         assertThat(alarme(eigene)).isEqualTo(1);
-        assertThat(List.of(abWerk("anlage.preis.jetzt"), abWerk("box.erreichbar"))).containsExactly(0, 1);
+        // VOE-598 Kriterium 8: der Preis-Hinweis gehört zu den Vorgaben jedes neuen Kunden.
+        assertThat(List.of(abWerk("anlage.preis.jetzt"), abWerk("box.erreichbar"))).containsExactly(1, 1);
     }
 
     private static DataSource ds(String user, String password) {
