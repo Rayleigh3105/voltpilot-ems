@@ -77,7 +77,7 @@ Geräteschlüssel fest, hinterlegt den Tunnel-Schlüssel über dieselbe Regel wi
 öffnet 30 Minuten Probe-Fenster für den Techniker-Zugang des Dienstes (`VP_WERKSTATT_TECHNIKER_ZUGANG`). Danach
 nimmt die Zertifikatsanfrage nur noch diesen Schlüssel an (409 `schluessel_festgehalten`), und ausgestellt wird nur
 dafür. Ein anderer Schlüssel braucht einen Code für einen Tausch, solange die Box ungekoppelt ist. Für eine
-gekoppelte Box gibt es keinen Code. Boxen, die nie eingelöst haben, verhalten sich wie bisher. Auf dem Weg der
+gekoppelte Box gibt es keinen Code. Bei Boxen, die nie eingelöst haben, bleibt die erste wartende Anfrage ([Regeln](connect-a-device.md#die-erste-anfrage-bleibt)). Auf dem Weg der
 Zertifikatsanfrage prüft die API jetzt auch das Prüfzeichen einer erzeugten Kennung.
 
 ## WAGO PFC200 (Edge Industrie) an der Werkbank

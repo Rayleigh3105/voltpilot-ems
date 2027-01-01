@@ -466,9 +466,11 @@ class EnrollmentApiTest {
         claimDevice(token("demo", "demo"), "VP-ENROLL-0002");
         assertThat(certifiedKey("VP-ENROLL-0002")).isEqualTo(boxKey.getPublic());
 
-        // Once issued, another key is refused as before.
-        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(TestPki.ecKeyPair("secp256r1"), "CN=dev"), null)
-                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        // Once issued, the refusal is about the certificate, not about the waiting request.
+        ResponseEntity<Map<String, Object>> late = postCsr("VP-ENROLL-0002",
+                TestPki.csrPem(TestPki.ecKeyPair("secp256r1"), "CN=dev"), null);
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(late.getBody()).doesNotContainEntry("code", "anfrage_liegt_vor");
     }
 
     /** Audit finding BOX-1/AUTH-6: a change signed with the previous key comes from its holder. */

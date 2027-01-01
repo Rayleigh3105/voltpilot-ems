@@ -204,8 +204,10 @@ func (e *Enroller) Run(ctx context.Context) (Identity, error) {
 		pollMax = 60 * time.Second
 	}
 
-	// 1) Upload the CSR. 202 = stored; 409 = a certificate exists already
-	// (retrievable - poll straight away); 422 = unknown sticker ref (retry
+	// 1) Upload the CSR. 202 = stored; 409 = refused for this key: either a
+	// certificate exists already, or the platform holds a request or a pinned
+	// key that is not this one. Both go on to polling; the certificate's key is
+	// checked there. 422 = unknown sticker ref (retry
 	// slowly, the registry entry may land later); anything else retries.
 	e.setState(StateWaitingForClaim)
 	delay := pollMin

@@ -34,7 +34,7 @@ public class EnrollmentRepository {
     public enum Annahme { GESPEICHERT, ZERTIFIKAT_AUSGESTELLT, SCHON_ANGEFRAGT }
 
     /**
-     * Nimmt eine Zertifikatsanfrage ohne Konto an: Die erste zur Kennung bleibt. Eine wartende Zeile wird nur
+     * Nimmt eine Zertifikatsanfrage ohne Konto an, der einzige Schreibweg für eine wartende: Die erste zur Kennung bleibt. Eine wartende Zeile wird nur
      * überschrieben, wenn {@code darfErsetzen} die neue Anfrage gegen die gespeicherte (PEM) gelten lässt.
      * Geschrieben wird nur über genau die geprüfte Zeile; hat sie sich inzwischen geändert, wird neu geprüft,
      * damit von zwei gleichzeitigen ersten Anfragen nicht die spätere gewinnt.
@@ -63,22 +63,6 @@ public class EnrollmentRepository {
                 return Annahme.GESPEICHERT;
             }
         }
-    }
-
-    /**
-     * Die Anfrage der Box, deren Schlüssel die Werkstatt festgehalten hat (D2): Sie ersetzt jede wartende.
-     * Returns {@code false} when a certificate was already issued for the ref - the CSR (and so the key) is
-     * then fixed.
-     */
-    public boolean festgehalteneAnfrageSpeichern(String externalRef, String csrPem, String deviceInfo) {
-        return jdbc.update(
-                "INSERT INTO device_enrollment (external_ref, csr_pem, device_info) "
-                        + "VALUES (?, ?, ?) "
-                        + "ON CONFLICT (external_ref) DO UPDATE "
-                        + "SET csr_pem = EXCLUDED.csr_pem, device_info = EXCLUDED.device_info, "
-                        + "    csr_updated_at = now() "
-                        + "WHERE device_enrollment.cert_pem IS NULL",
-                externalRef, csrPem, deviceInfo) > 0;
     }
 
     /**

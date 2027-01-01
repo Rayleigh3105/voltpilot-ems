@@ -3,6 +3,7 @@ package com.voltpilot.api.werkstatt;
 import com.voltpilot.api.enrollment.Csrs;
 import com.voltpilot.api.enrollment.EnrollmentDeviceLookup;
 import com.voltpilot.api.enrollment.EnrollmentRepository;
+import com.voltpilot.api.enrollment.EnrollmentRepository.Annahme;
 import com.voltpilot.api.fernwartung.Akteur;
 import com.voltpilot.api.fernwartung.FernwartungProperties;
 import com.voltpilot.api.fernwartung.FernwartungRepository.Fenster;
@@ -232,8 +233,8 @@ public class EinloesungService {
             return repo.einloesungen(a.edgeRef()).get(0);
         });
         // Die Zertifikatsanfrage der Box gilt ab jetzt (eine fremde davor ist damit ersetzt).
-        if (!enrollments.festgehalteneAnfrageSpeichern(a.edgeRef(), a.csrPem(),
-                "werkstatt-einloesung " + f.kennung())) {
+        if (enrollments.anfrageAnnehmen(a.edgeRef(), a.csrPem(), "werkstatt-einloesung " + f.kennung(),
+                bisher -> true) != Annahme.GESPEICHERT) {
             log.warn("Werkstatt: Für {} lag schon ein Zertifikat vor; die Zertifikatsanfrage blieb, wie sie war",
                     a.edgeRef());
         }

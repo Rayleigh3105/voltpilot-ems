@@ -51,7 +51,7 @@ public class AdminEnrollmentRepository {
 
     /**
      * Remove a waiting enrollment from the registry: a dead one (mistyped reference), or to release
-     * the reference of a box that was set up anew and so asks with another key than the first request
+     * the reference of a box that lost its key and so asks with another one than the first request
      * (a box that was once issued a certificate is neither, see below). Re-checks the
      * claim at delete time - {@link #findPending} can be stale by the time the operator
      * clicks - so a race that claims it first makes this a no-op (0 rows) rather than an

@@ -342,11 +342,11 @@ public class AdminController {
     }
 
     /**
-     * Remove a dead enrollment from the Geräte-Liste: a mistyped reference
-     * that never got claimed, or a box that was once issued a certificate and
-     * is now disconnected without a re-claim. 404 if the ref is unknown or a
-     * customer claimed it in the meantime - the operator's list can be a few
-     * seconds stale.
+     * Remove a waiting enrollment from the Geräte-Liste: a mistyped reference
+     * that never got claimed, or to release the reference of a box that kept
+     * it but lost its key (the first request stays otherwise). 409 once a
+     * certificate was issued; 404 if the ref is unknown or a customer claimed
+     * it in the meantime - the operator's list can be a few seconds stale.
      */
     @DeleteMapping("/enrollments/pending/{externalRef}")
     public ResponseEntity<Void> deletePendingEnrollment(@PathVariable String externalRef) {

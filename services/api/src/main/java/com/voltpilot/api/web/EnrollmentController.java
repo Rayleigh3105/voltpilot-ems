@@ -114,18 +114,13 @@ public class EnrollmentController {
                     "Diese Geräte-Referenz ist uns nicht bekannt. Bitte prüfen Sie die "
                             + "Referenz auf dem Geräte-Aufkleber.");
         }
-        Annahme annahme;
-        if (fest.isPresent()) {
-            // Die Anfrage trägt den festgehaltenen Schlüssel (oben geprüft): sie geht jeder wartenden vor.
-            annahme = enrollments.festgehalteneAnfrageSpeichern(canonicalRef, request.csrPem(), request.deviceInfo())
-                    ? Annahme.GESPEICHERT : Annahme.ZERTIFIKAT_AUSGESTELLT;
-        } else {
-            String schluessel = Csrs.schluesselSpki(csr);
-            annahme = enrollments.anfrageAnnehmen(canonicalRef, request.csrPem(), request.deviceInfo(),
-                    bisher -> schluessel.equals(Csrs.schluesselSpki(Csrs.parseAndValidate(bisher)))
-                            || Csrs.wechselUnterschrieben(bisher, canonicalRef, request.csrPem(),
-                                    request.previousKeySignature()));
-        }
+        String schluessel = Csrs.schluesselSpki(csr);
+        // Trägt die Anfrage den festgehaltenen Schlüssel (oben geprüft), geht sie jeder wartenden vor.
+        Annahme annahme = enrollments.anfrageAnnehmen(canonicalRef, request.csrPem(), request.deviceInfo(),
+                bisher -> fest.isPresent()
+                        || schluessel.equals(Csrs.schluesselSpki(Csrs.parseAndValidate(bisher)))
+                        || Csrs.wechselUnterschrieben(bisher, canonicalRef, request.csrPem(),
+                                request.previousKeySignature()));
         if (annahme == Annahme.ZERTIFIKAT_AUSGESTELLT) {
             // A certificate exists for this ref - the enrolled key is fixed.
             // Re-keying (device re-flashed, key lost) goes through the operator:

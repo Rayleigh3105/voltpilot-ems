@@ -53,8 +53,14 @@ Die Box-Programme senden das Feld nicht.
 
 ### Box vor dem Anschluss neu aufgesetzt
 
-Eine Box, die ihr Datenverzeichnis verloren hat (neu installiert, Werksreset), fragt mit einem neuen Schlüssel an und wird abgewiesen.
-**Die Kennung freigeben, bevor die Box beim Kunden verbunden wird:**
+Ob eine Freigabe nötig ist, hängt davon ab, was die neu aufgesetzte Box behalten hat.
+Kennung (`ref`) und Schlüssel (`identity/`) liegen im Datenverzeichnis der Box:
+
+- **Datenverzeichnis ganz verloren, Kennung nicht vorgegeben:** Die Box erzeugt eine neue Kennung und wird angenommen. Sie wird unter der neuen Kennung verbunden, die sie anzeigt; eine Freigabe braucht es nicht.
+- **Datenverzeichnis erhalten** (beim PFC200 auch nach einem Werksreset): Kennung und Schlüssel bleiben, es ist nichts zu tun.
+- **Kennung behalten, Schlüssel verloren** (Kennung vorgegeben durch `VP_REF` bzw. Aufkleber, oder nur `identity/` verloren): Die Box fragt mit einem neuen Schlüssel an und wird abgewiesen.
+
+Im letzten Fall **die Kennung freigeben, bevor die Box beim Kunden verbunden wird:**
 
 1. Portal als Plattform-Administration → Geräte → „Nicht bei Kunden“ → im Menü der Kennung „Box löschen“ (`DELETE /api/v1/admin/enrollments/pending/{ref}`). Gelöscht wird nur die wartende Anfrage; ein Werkstatt-Eintrag und ein festgehaltener Schlüssel bleiben.
 2. Die Box neu starten. Nach einem `409` fragt sie nur noch nach dem Zertifikat und schickt ihre Anfrage erst beim nächsten Start wieder.
@@ -62,7 +68,8 @@ Eine Box, die ihr Datenverzeichnis verloren hat (neu installiert, Werksreset), f
 
 Ist die Kennung schon bei einem Kunden verbunden, aber noch ohne Zertifikat, die Box dort zuerst lösen.
 Ist das Zertifikat schon ausgestellt, gibt es keine Freigabe; verbindet man eine neu aufgesetzte Box ohne Freigabe, stellt die Plattform das Zertifikat für den alten Schlüssel aus und die Box meldet `schluessel_konflikt`.
-Eine in der Werkstatt neu eingelöste Box (Code für einen Tausch) braucht keine Freigabe: die Einlösung ersetzt die wartende Anfrage selbst.
+Hat die Werkstatt den Schlüssel der Box festgehalten (D2), helfen die Schritte 1 bis 3 nicht: Die Box braucht den Code für einen Tausch ([Vertrag](contracts/werkstatt-einloesen-v1.md)).
+Die Einlösung ersetzt die wartende Anfrage selbst, eine Freigabe braucht es dann nicht.
 Wer die Kennung nicht selbst aufgesetzt hat und trotzdem ein `409` im Log sieht, gibt sie ebenso frei: dann kam eine fremde Anfrage zuerst.
 
 Die Box benötigt ausgehendes HTTPS und MQTT-mTLS `8883`. Ihre lokalen Web-/OCPP-Ports gehören ins Kundennetz; für Enrollment ist keine öffentliche Weiterleitung zur Box nötig.
