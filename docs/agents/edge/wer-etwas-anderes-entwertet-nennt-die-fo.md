@@ -32,14 +32,14 @@ aus `sources.js`). Regeln, die halten müssen:
   `agent.deviceCertified`), nie auf `certified`. Live nachgemessen: mit gesetzter
   Allowlist blieb `certified` nach der Korrektur wahr - die erste Fassung des
   Dialogs hätte dort eine Rücknahme versprochen, die ausbleibt.
-- **Zwei Wege an dieselben Werte.** Das Wechselrichter-Formular
-  (`inverter.js`) bearbeitet Vorzeichen/Leistungsskalierung/Schreib-Funktionscode/
-  Fernsteuerung ebenfalls - dort setzt der Server aber NICHTS zurück. Deshalb
-  unterscheidet `inverterChange` ehrlich: Modellwechsel = die Freigabe gilt für
-  das bisherige Modell (Fahrplan steuert nicht mehr), gleiche Familie mit
-  geänderten Steuerwerten = die Freigabe BLEIBT, ihr Nachweis ist nur veraltet.
-  Dass ein Familienwechsel die Freigabe nicht mitnimmt, ist eine Beobachtung
-  über den Bestand, keine Änderung daran - Backend unangetastet.
+- **Zwei Wege an dieselben Werte, eine Regel.**
+  Das Wechselrichter-Formular (`inverter.js`) ändert Vorzeichen und Leistungsskalierung ebenfalls, und die Box nimmt Freigabe, Bestätigungen und Steuerweg dort genauso zurück (`agent/calibration.go withdrawUnprovenFirstLight`).
+  Maßgeblich ist `firstLightProofCovers`: Marke, Modell, Familie, `invert_control_sign`, `invert_batt_sign`, `power_scale`; `consequences.js PROOF_KEYS` ist die Anzeige-Hälfte davon, beide gemeinsam ändern.
+  Der Text ist der der Korrektur-Knöpfe (`calibrationCorrectionEffects`).
+  Schreib-Funktionscode, Remote Mode, Batterie-Strategie und Totmannschalter lassen die Freigabe stehen; `inverterChange` sagt dort „bleibt bestehen, nicht mehr belegt".
+- **⚠ Das Formular hat kein Feld für `invert_control_sign`** und nimmt den gespeicherten Wert deshalb mit (`keepControlSign`).
+  Ohne das drehte jedes Speichern die Schreibrichtung zurück.
+  Auswahl und Freigabe liest es beim Öffnen und unmittelbar vor der Rückfrage frisch, weil die Kalibrier-Karte auf derselben Seite beides ändert.
 - Weitere Aufrufer: `calibration.js` (drei Korrekturen + „Freigabe
   zurücknehmen"), `curtail.js` (Abregelungs-Freigabe je Einheit), `sources.js`
   (eine freigegebene Fronius-Quelle zu löschen beendet ihre Abregelung).
@@ -47,9 +47,9 @@ aus `sources.js`). Regeln, die halten müssen:
   (`einrichten.html`); `static/*` ist `//go:embed`-ed - Kern nach jeder Änderung
   neu bauen.
 - Beweise: `internal/web/jstest/ui.test.js` (reine Texte inkl. der
-  Zwei-Hälften-Regel PLUS ein Klick-Test gegen den ECHTEN `calibration.js`-Pfad:
-  Abbrechen POSTet nichts, Bestätigen führt aus, nicht-entwertende Knöpfe fragen
-  nie) und `internal/web` `TestDevaluingActionsAskBeforeActing` (Struktur-Wächter:
+  Zwei-Hälften-Regel PLUS Klick-Tests gegen den ECHTEN `calibration.js`- und
+  `inverter.js`-Pfad: Abbrechen POSTet nichts, Bestätigen führt aus,
+  nicht-entwertende Aktionen fragen nie) und `internal/web` `TestDevaluingActionsAskBeforeActing` (Struktur-Wächter:
   Modul wird ausgeliefert, Ladereihenfolge stimmt, jede entwertende Aufrufstelle
   fragt). Gegen das echte Binary nachgemessen (Deye hybrid_3p, `:8484`):
   Allowlist-Freigabe → keine Behauptung; First-Light-Freigabe → Abbrechen ändert

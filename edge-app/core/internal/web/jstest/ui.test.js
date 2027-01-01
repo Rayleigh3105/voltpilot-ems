@@ -1685,28 +1685,40 @@ test("E3: eine Quelle mit Abregelungs-Freigabe nennt beim Entfernen BEIDE Folgen
   assert.match(C.sourceRemoval({ id: "c", role: "consumer" }, []), /nicht mehr mitgemessen/);
 });
 
-test("E3: ein Modellwechsel sagt, dass die Freigabe nicht mitwandert", () => {
+// Auftrag „Geändertes Vorzeichen nimmt die Steuerfreigabe der Box zurück"
+// (Audit-Fund CORE-3): die Box nimmt Freigabe, Bestätigungen und Steuerweg bei
+// Marke, Modell, Familie, beiden Vorzeichen und der Leistungsskalierung zurück,
+// und das Formular sagt es mit den Sätzen der Korrektur-Knöpfe.
+const DEYE_30K = {
+  brand: "deye", model: "sun-30k-sg01hp3", family: "hybrid_3p",
+  connection: { ip: "192.168.0.28", port: 8899, serial: "2985159064", remote_mode: "auto" },
+};
+const mit = (sel, connection, rest) =>
+  Object.assign({}, sel, rest, { connection: Object.assign({}, sel.connection, connection) });
+
+test("E3: jede Änderung, die die Freigabe zurücknimmt, nennt das vor dem Speichern", () => {
   const C = consequences();
-  const msg = C.inverterChange(
-    CAL_CERTIFIED,
-    { family: "hybrid_3p", connection: { power_scale: 10 } },
-    { family: "hybrid_1p", connection: { power_scale: 10 } }
-  );
-  assert.ok(msg);
-  assert.match(msg, /Für das neue Modell besteht hier noch keine Freigabe/);
-  assert.match(msg, /Fahrplan steuert diesen Wechselrichter dann nicht mehr/);
-  // Es wird NICHT behauptet, die alte Freigabe würde gelöscht - sie gilt weiter
-  // für das bisherige Modell.
-  assert.doesNotMatch(msg, /zurückgenommen/);
+  const faelle = {
+    "andere Marke": mit(DEYE_30K, {}, { brand: "kostal" }),
+    "anderes Modell derselben Familie": mit(DEYE_30K, {}, { model: "sun-12k-sg04lp3" }),
+    "andere Familie": mit(DEYE_30K, {}, { family: "hybrid_1p" }),
+    "Steuer-Vorzeichen": mit(DEYE_30K, { invert_control_sign: true }),
+    "Batterie-Vorzeichen": mit(DEYE_30K, { invert_batt_sign: true }),
+    "Leistungsskalierung": mit(DEYE_30K, { power_scale: 10 }),
+  };
+  for (const [name, neu] of Object.entries(faelle)) {
+    const msg = C.inverterChange(CAL_CERTIFIED, DEYE_30K, neu);
+    assert.ok(msg, name + ": ohne Rückfrage verfällt die Freigabe stumm");
+    assert.match(msg, /Steuerungs-Freigabe dieses Wechselrichters wird zurückgenommen/, name);
+    assert.match(msg, /Fahrplan steuert diesen Wechselrichter dann nicht mehr/, name);
+    assert.match(msg, /Bestätigungen für Vorzeichen und Skala werden zurückgesetzt/, name);
+    assert.doesNotMatch(msg, /bleibt bestehen/, name);
+  }
 });
 
-test("E3: geänderte Steuerwerte sagen ehrlich 'Freigabe bleibt, Nachweis veraltet'", () => {
+test("E3: die übrigen Steuerwerte sagen ehrlich 'Freigabe bleibt, Nachweis veraltet'", () => {
   const C = consequences();
-  const msg = C.inverterChange(
-    CAL_CERTIFIED,
-    { family: "hybrid_3p", connection: { power_scale: 1, invert_control_sign: false } },
-    { family: "hybrid_3p", connection: { power_scale: 10, invert_control_sign: false } }
-  );
+  const msg = C.inverterChange(CAL_CERTIFIED, DEYE_30K, mit(DEYE_30K, { remote_mode: "off" }));
   assert.ok(msg);
   assert.match(msg, /Freigabe bleibt bestehen/);
   assert.match(msg, /nicht mehr belegt/);
@@ -1716,16 +1728,18 @@ test("E3: geänderte Steuerwerte sagen ehrlich 'Freigabe bleibt, Nachweis veralt
 
 test("E3: ohne Freigabe und ohne Steuerwert-Änderung fragt das Formular nicht", () => {
   const C = consequences();
-  const same = { family: "hybrid_3p", connection: { power_scale: 10, ip: "192.168.0.28" } };
-  // (a) nicht freigegeben -> nie eine Rückfrage, egal was sich ändert.
+  // (a) nichts freigegeben oder bestätigt -> nie eine Rückfrage, egal was sich ändert.
   assert.strictEqual(
-    C.inverterChange({ certified: false }, same, { family: "hybrid_1p", connection: {} }), null);
+    C.inverterChange({ certified: false }, DEYE_30K, mit(DEYE_30K, {}, { family: "hybrid_1p" })), null);
   // (b) freigegeben, aber nur ein NICHT steuerrelevantes Feld geändert.
   assert.strictEqual(
-    C.inverterChange(CAL_CERTIFIED, same,
-      { family: "hybrid_3p", connection: { power_scale: 10, ip: "192.168.0.99" } }), null);
-  // (c) freigegeben und nichts geändert.
-  assert.strictEqual(C.inverterChange(CAL_CERTIFIED, same, same), null);
+    C.inverterChange(CAL_CERTIFIED, DEYE_30K, mit(DEYE_30K, { ip: "192.168.0.99" })), null);
+  // (c) freigegeben und nichts geändert - das Formular schickt die "Automatisch"-Null
+  //     mit, die der Server beim Senden weglässt.
+  assert.strictEqual(
+    C.inverterChange(CAL_CERTIFIED, DEYE_30K,
+      mit(DEYE_30K, { power_scale: 0, control_write_fc: 0, remote_watchdog_s: 0, invert_batt_sign: false })),
+    null);
 });
 
 test("E3: leer und fehlend sind derselbe Wert - ein Select erzeugt keine Geister-Rückfrage", () => {
@@ -1916,9 +1930,173 @@ test("E3: eine Freigabe aus der VoltPilot-Konfiguration wird NICHT als Rücknahm
 
   // Und das Wechselrichter-Formular behauptet über eine Allowlist-Freigabe
   // nichts - ob sie das neue Modell abdeckt, ist von hier aus nicht entscheidbar.
-  assert.strictEqual(
-    C.inverterChange(envOnly, { family: "sunspec", connection: {} },
-      { family: "hybrid_3p", connection: {} }), null);
+  // Die Bestätigungen fallen auch hier und werden genannt.
+  const form = C.inverterChange(envOnly, { family: "sunspec", connection: {} },
+    { family: "hybrid_3p", connection: {} });
+  assert.match(form, /Bestätigungen für Vorzeichen und Skala werden zurückgesetzt/);
+  assert.doesNotMatch(form, /Freigabe/);
+});
+
+/* ====== inverter.js: der zweite Weg an dieselben Werte, verdrahtet ====== */
+//
+// Auftrag „Geändertes Vorzeichen nimmt die Steuerfreigabe der Box zurück": die
+// Box-Seite sagt vor dem Speichern, dass die Freigabe verfällt, und eine
+// unveränderte Auswahl behält sie.
+
+// A node that keeps its children, so inverter.js reads back the very fields it
+// has just rendered.
+function baumKnoten() {
+  const handlers = {};
+  const attrs = {};
+  return {
+    hidden: false, checked: false, disabled: false, value: "", textContent: "",
+    dataset: {}, children: [],
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    set innerHTML(_) { this.children = []; },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === "id") this.id = String(v); },
+    removeAttribute(k) { delete attrs[k]; },
+    appendChild(c) { this.children.push(c); return c; },
+    scrollIntoView() {}, focus() {},
+    alle() { return this.children.flatMap((c) => [c].concat(c.alle ? c.alle() : [])); },
+    querySelector() { return null; },
+    querySelectorAll(sel) {
+      return sel === "[data-key]" ? this.alle().filter((n) => n.dataset && n.dataset.key) : [];
+    },
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    fire(type) { (handlers[type] || []).forEach((fn) => fn.call(this, { preventDefault() {} })); },
+  };
+}
+
+const FORM_KATALOG = {
+  brands: [{
+    id: "deye", label: "Deye", communication: "solarman_v5", families: [],
+    transports: [{ communication: "solarman_v5", label: "Solarman-V5" }],
+    fields: [
+      { key: "ip", label: "IP-Adresse", type: "text" },
+      { key: "port", label: "Port", type: "number", default: 8899 },
+      { key: "serial", label: "Datenlogger-Seriennummer", type: "text" },
+      { key: "invert_batt_sign", label: "Batterie-Vorzeichen invertieren (Messung)", type: "checkbox" },
+      { key: "power_scale", label: "Leistungsskalierung", type: "select", default: 0,
+        options: [{ value: 0, label: "Automatisch" }, { value: 1, label: "×1" }, { value: 10, label: "×10" }] },
+      { key: "remote_mode", label: "Fernsteuerung (Remote Mode)", type: "select", default: "auto",
+        options: [{ value: "auto", label: "Automatisch" }, { value: "off", label: "Aus" }] },
+    ],
+    models: [
+      { id: "sun-30k-sg01hp3", label: "SUN-30K-SG01HP3-EU", family: "hybrid_3p" },
+      { id: "sun-12k-sg04lp3", label: "SUN-12K-SG04LP3-EU", family: "hybrid_3p" },
+    ],
+  }],
+};
+
+// Drives the REAL inverter.js against a box whose selection and release state
+// the test can change behind the page's back.
+function wechselrichterFormular(box, confirmAnswer) {
+  const nodes = new Map();
+  const get = (id) => {
+    if (!nodes.has(id)) nodes.set(id, baumKnoten());
+    return nodes.get(id);
+  };
+  const doc = Object.assign(fakeDocument(), {
+    // Like the page, a field is found by the id it was rendered with.
+    getElementById: (id) => get("fields").alle().find((n) => n.id === id) || get(id),
+    createElement: baumKnoten,
+    createTextNode: (t) => ({ textContent: t }),
+  });
+  const posts = [];
+  const confirms = [];
+  const antwort = {
+    "/api/inverter": () => ({ catalog: FORM_KATALOG, selection: box.selection }),
+    "/api/calibration": () => ({ calibration: box.calibration }),
+    "/api/state": () => ({}),
+  };
+  load(["consequences.js", "modellsuche.js", "katalogwege.js", "inverter.js"], {
+    document: doc,
+    extra: {
+      setInterval() {},
+      confirm(msg) { confirms.push(msg); return confirmAnswer; },
+      VP: {
+        el: baumKnoten, clearVerify() {}, setPortalManaged() {}, lastReadLine() { return ""; },
+        statusPill() { return { dot: "", pill: "", label: "" }; },
+      },
+      VPPicker: {
+        montiere(host, o) {
+          host.dataset.value = o.wert == null ? "" : o.wert;
+          return {
+            wert: () => host.dataset.value || null,
+            setWert(v) { host.dataset.value = v; },
+            setOptionen() {},
+          };
+        },
+      },
+      fetch(url, init) {
+        if (init && init.method === "POST") {
+          const body = JSON.parse(init.body);
+          posts.push(body);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ selection: box.selection }) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(antwort[url]()))) });
+      },
+    },
+  });
+  const oeffnen = async () => { get("invEditBtn").fire("click"); await settle(); };
+  const speichern = async () => { get("form").fire("submit"); await settle(); };
+  return { posts, confirms, feld: (key) => doc.getElementById("f_" + key), oeffnen, speichern, get };
+}
+
+test("Formular: ein geändertes Batterie-Vorzeichen fragt vorher, Abbrechen speichert nichts", async () => {
+  const f = wechselrichterFormular({ selection: DEYE_30K, calibration: CAL_CERTIFIED }, false);
+  await settle();
+  await f.oeffnen();
+  f.feld("invert_batt_sign").checked = true;
+  await f.speichern();
+
+  assert.strictEqual(f.confirms.length, 1);
+  assert.match(f.confirms[0], /Steuerungs-Freigabe dieses Wechselrichters wird zurückgenommen/);
+  assert.strictEqual(f.posts.length, 0, "Abbrechen speichert nichts");
+  assert.strictEqual(f.get("form").hidden, false, "die Eingabe bleibt stehen");
+  assert.strictEqual(f.get("saveBtn").disabled, false, "und lässt sich erneut speichern");
+});
+
+test("Formular: nach der Bestätigung wird die geänderte Auswahl gespeichert", async () => {
+  const f = wechselrichterFormular({ selection: DEYE_30K, calibration: CAL_CERTIFIED }, true);
+  await settle();
+  await f.oeffnen();
+  f.feld("power_scale").dataset.value = "10";
+  await f.speichern();
+
+  assert.strictEqual(f.confirms.length, 1);
+  assert.match(f.confirms[0], /Steuerungs-Freigabe dieses Wechselrichters wird zurückgenommen/);
+  assert.strictEqual(f.posts.length, 1);
+  assert.strictEqual(f.posts[0].connection.power_scale, 10);
+});
+
+test("Formular: unverändert gespeichert bleibt das Steuer-Vorzeichen, und niemand wird gefragt", async () => {
+  // Das Formular hat für dieses Vorzeichen kein Feld - nur die Kalibrierung setzt
+  // es. Ohne Mitnahme dreht jedes Speichern die Schreibrichtung zurück.
+  const f = wechselrichterFormular(
+    { selection: mit(DEYE_30K, { invert_control_sign: true }), calibration: CAL_CERTIFIED }, false);
+  await settle();
+  await f.oeffnen();
+  await f.speichern();
+
+  assert.deepStrictEqual(f.confirms, []);
+  assert.strictEqual(f.posts.length, 1);
+  assert.strictEqual(f.posts[0].connection.invert_control_sign, true);
+});
+
+test("Formular: eine Korrektur der Kalibrier-Karte auf derselben Seite wird nicht überschrieben", async () => {
+  const box = { selection: DEYE_30K, calibration: CAL_CERTIFIED };
+  const f = wechselrichterFormular(box, false);
+  await settle();
+  // Nach dem Laden der Seite gesetzt und damit neu freigegeben.
+  box.selection = mit(DEYE_30K, { invert_batt_sign: true, power_scale: 10, invert_control_sign: true });
+  await f.oeffnen();
+  await f.speichern();
+
+  assert.deepStrictEqual(f.confirms, [], "nichts geändert, also keine Rückfrage");
+  assert.strictEqual(f.posts[0].connection.invert_batt_sign, true);
+  assert.strictEqual(f.posts[0].connection.power_scale, 10);
+  assert.strictEqual(f.posts[0].connection.invert_control_sign, true);
 });
 
 // --- Einheitsmodell Stufe 2: der read-only Spiegel ---------------------------

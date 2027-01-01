@@ -459,6 +459,83 @@ func (a *Agent) CalibrationConfirm(sign, scale *bool) (calibration.Snapshot, err
 	return a.calibrationSnapshot(now), err
 }
 
+// firstLightProofCovers reports whether a First-Light proof earned with prev still
+// says something about next: the same model read through the same register map, with
+// the same write sign, power scale and measured-battery sign. The address, the logger
+// serial and the other connection values are not part of the proof - Wiederfinden
+// moves the address on its own, and a moved box must keep its grant.
+func firstLightProofCovers(prev, next inverter.Selection) bool {
+	return prev.Brand == next.Brand && prev.Model == next.Model && prev.Family == next.Family &&
+		prev.Connection.InvertControlSign == next.Connection.InvertControlSign &&
+		prev.Connection.PowerScale == next.Connection.PowerScale &&
+		prev.Connection.InvertBattSign == next.Connection.InvertBattSign
+}
+
+// withdrawUnprovenFirstLight is called by every writer of the inverter selection
+// BEFORE next is stored or published: no setpoint may be driven with a new sign or
+// scale under the old grant. An error means the withdrawal did not reach the disk -
+// the caller must then keep the running selection, because a restart would bring the
+// grant back.
+func (a *Agent) withdrawUnprovenFirstLight(next inverter.Selection) error {
+	prev, ok := a.GetInverter()
+	if ok && firstLightProofCovers(prev, next) {
+		return nil
+	}
+	// next.Family as well: a grant this box earned for that family earlier was proven
+	// with values nobody has compared with next.
+	withdrawn, err := a.withdrawFirstLight("selection changed", prev.Family, next.Family)
+	if withdrawn {
+		a.nudgeSetpoint()
+	}
+	return err
+}
+
+// withdrawFirstLight drops the confirmations with their evidence and removes the
+// families' grants. The confirmations go first: a certify click in between then finds
+// nothing it could grant on.
+func (a *Agent) withdrawFirstLight(reason string, families ...string) (withdrawn bool, err error) {
+	a.calMu.Lock()
+	a.cal.ResetConfirmations()
+	a.calMu.Unlock()
+	return a.removeDeviceGrant(reason, families...)
+}
+
+// removeDeviceGrant removes the families' First-Light grants together with their
+// proven control path; removed reports whether there was one. When the removal cannot
+// be persisted the grants are restored, so memory and disk never disagree.
+func (a *Agent) removeDeviceGrant(reason string, families ...string) (removed bool, err error) {
+	hadPath := map[string]string{}
+	a.calMu.Lock()
+	for _, family := range families {
+		family = strings.ToLower(strings.TrimSpace(family))
+		if a.calCert[family] {
+			hadPath[family] = a.calPath[family]
+		}
+		delete(a.calCert, family)
+		delete(a.calPath, family)
+	}
+	a.calMu.Unlock()
+	if len(hadPath) == 0 {
+		return false, nil
+	}
+	if err := a.persistCalibrationCert(); err != nil {
+		a.calMu.Lock()
+		for family, path := range hadPath {
+			a.calCert[family] = true
+			if path != "" {
+				a.calPath[family] = path
+			}
+		}
+		a.calMu.Unlock()
+		return false, err
+	}
+	for family, path := range hadPath {
+		slog.Warn("First-Light: inverter control DECERTIFIED for this device",
+			"family", family, "was_path", path, "reason", reason)
+	}
+	return true, nil
+}
+
 // CalibrationCorrection patches the WRITE-path control sign / power scale AND the
 // READ-path measured-battery sign on the inverter connection and re-persists +
 // re-publishes the selection, so the next calibration write AND the measured
@@ -495,19 +572,10 @@ func (a *Agent) CalibrationCorrection(invertSign *bool, powerScale *float64, inv
 		}
 		return a.calibrationSnapshot(now), calErr("Die Korrektur konnte nicht gespeichert werden.")
 	}
-	// A sign/scale change invalidates prior confirmations + certification for this
-	// family (the proof is stale) - reset both so the operator re-verifies.
-	family := strings.ToLower(strings.TrimSpace(sel.Family))
-	a.calMu.Lock()
-	a.cal.ResetConfirmations()
-	decertified := a.calCert[family]
-	delete(a.calCert, family)
-	delete(a.calPath, family)
-	a.calMu.Unlock()
-	if decertified {
-		if err := a.persistCalibrationCert(); err != nil {
-			slog.Warn("could not persist decertification after a control correction", "err", err)
-		}
+	// SetInverter already withdrew the proof when a value changed. Pressing a button
+	// whose value was set before withdraws it too: the page announces it either way.
+	if _, err := a.withdrawFirstLight("sign/scale correction", sel.Family); err != nil {
+		return a.calibrationSnapshot(now), calErr("Die Freigabe konnte nicht zurückgenommen werden.")
 	}
 	a.nudgeSetpoint()
 	return a.calibrationSnapshot(now), nil
@@ -568,8 +636,7 @@ func (a *Agent) CalibrationCertify() (calibration.Snapshot, error) {
 // CalibrationDecertify is the deliberate counterpart to CalibrationCertify ("Freigabe
 // zurücknehmen", report §7 Gap A): it removes the selected family from the per-device
 // certification, re-persists, and nudges the setpoint so control_certified flips false
-// and the family returns to read-only. Mirrors CalibrationCertify's persist rollback so
-// the in-memory grant and the on-disk file never diverge. (An env-allowlisted family
+// and the family returns to read-only. The confirmations stay. (An env-allowlisted family
 // stays certified fleet-wide - this only revokes the per-device First-Light grant.)
 func (a *Agent) CalibrationDecertify() (calibration.Snapshot, error) {
 	now := time.Now().UTC()
@@ -581,24 +648,8 @@ func (a *Agent) CalibrationDecertify() (calibration.Snapshot, error) {
 	if family == "" {
 		return a.calibrationSnapshot(now), calErr("Kein Modell erkannt.")
 	}
-	a.calMu.Lock()
-	was := a.calCert[family]
-	wasPath := a.calPath[family]
-	delete(a.calCert, family)
-	delete(a.calPath, family)
-	a.calMu.Unlock()
-	if was {
-		if err := a.persistCalibrationCert(); err != nil {
-			// Roll back so memory matches disk (a restart would otherwise re-certify).
-			a.calMu.Lock()
-			a.calCert[family] = true
-			if wasPath != "" {
-				a.calPath[family] = wasPath
-			}
-			a.calMu.Unlock()
-			return a.calibrationSnapshot(now), calErr("Die Freigabe konnte nicht zurückgenommen werden.")
-		}
-		slog.Warn("First-Light: inverter control DECERTIFIED for this device (Freigabe zurückgenommen)", "family", family, "was_path", wasPath)
+	if _, err := a.removeDeviceGrant("Freigabe zurückgenommen", family); err != nil {
+		return a.calibrationSnapshot(now), calErr("Die Freigabe konnte nicht zurückgenommen werden.")
 	}
 	a.nudgeSetpoint() // control_certified now flips false -> the family is read-only again
 	return a.calibrationSnapshot(now), nil

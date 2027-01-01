@@ -36,6 +36,8 @@ envelope — implemented exactly:
   (`data-dir/calibration-certified.json`) that `Agent.controlCertified` merges with the env
   allowlist — so a released family drives the optimizer/arbiter live with NO env change.
   Never auto-certifies; a sign/scale correction resets the confirmations and revokes it.
+  So does every other writer of the selection (`SetInverter` behind the inverter form, `writeComponentPlan` behind a portal push) when brand, model, family, `invert_control_sign`, `power_scale` or `invert_batt_sign` change: `withdrawUnprovenFirstLight` runs BEFORE the selection is stored or published, and a withdrawal that cannot be persisted keeps the old selection.
+  An unchanged selection and a new address (Wiederfinden) keep the grant.
   The fleet-wide certification stays the `VP_CONTROL_CERTIFIED_FAMILIES` allowlist edit.
 - **`invert_control_sign`** (the WRITE-path sign, separate from the read-path
   `invert_grid_sign`) is plumbed through `inverter.Connection` + `BusPayload` + `Normalize`

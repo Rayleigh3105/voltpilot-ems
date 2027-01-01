@@ -202,6 +202,11 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 // previous state (the AddSource/DeleteSource rollback discipline), instead of a
 // Node-RED that self-wires to a configuration the box forgets on reboot.
 func (a *Agent) writeComponentPlan(plan componentapply.Plan) error {
+	if plan.Inverter != nil {
+		if err := a.withdrawUnprovenFirstLight(*plan.Inverter); err != nil {
+			return fmt.Errorf("Steuerungs-Freigabe nicht zurückgenommen: %w", err)
+		}
+	}
 	if plan.Inverter != nil && a.invStore != nil {
 		if err := a.invStore.Save(*plan.Inverter); err != nil {
 			return fmt.Errorf("Wechselrichter-Auswahl nicht gespeichert: %w", err)

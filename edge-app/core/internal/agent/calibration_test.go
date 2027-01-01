@@ -292,6 +292,193 @@ func TestCalibrationCorrectionResetsConfirmationsAndDecertifies(t *testing.T) {
 	}
 }
 
+// deyeRequest is the pilot Deye as the inverter form sends it.
+func deyeRequest() inverter.SelectionRequest {
+	return inverter.SelectionRequest{
+		Brand: inverter.BrandDeye, Model: "sun-30k-sg01hp3",
+		Connection: inverter.Connection{IP: "192.168.0.28", Serial: "2985159064"},
+	}
+}
+
+// grantedDeye is a box whose pilot Deye passed First-Light and drives on the remote
+// path. Its config comes back for a restart on the same disk.
+func grantedDeye(t *testing.T) (*Agent, *setpointSubscriber, config.Config) {
+	t.Helper()
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	a, addr := startBusOnlyAgent(t, cfg)
+	if _, err := a.SetInverter(deyeRequest()); err != nil {
+		t.Fatal(err)
+	}
+	proveCalibration(t, a)
+	if _, err := a.CalibrationCertify(); err != nil {
+		t.Fatal(err)
+	}
+	a.CalibrationAbort()
+	return a, subscribeSetpoint(t, addr), cfg
+}
+
+// scheduledControl publishes the setpoint of a fresh plan past the calibration's
+// revert grace and returns what Layer 1 then receives as control_enabled.
+func scheduledControl(t *testing.T, a *Agent, sub *setpointSubscriber) any {
+	t.Helper()
+	now := time.Now().UTC().Add(calibration.RevertGrace + 2*time.Minute)
+	a.mu.Lock()
+	a.currentPlan = freshPlan(now, -5, nil)
+	a.lastReading = guards.Reading{SocPct: 60, PvKw: 2, LoadKw: 3, GridLimitKw: guards.Unknown()}
+	a.mu.Unlock()
+	sub.mu.Lock()
+	sub.last = nil
+	sub.mu.Unlock()
+	a.applySetpoint(now)
+	var m map[string]any
+	waitFor(t, 5*time.Second, "a scheduled setpoint", func() bool {
+		var ok bool
+		m, ok = sub.latest()
+		return ok && m["source"] == "schedule"
+	})
+	return m["control_enabled"]
+}
+
+// Audit finding CORE-3: whoever changes the brand, the model, the family, a sign or the
+// power scale in the inverter form takes the proof away from the grant, exactly like
+// the correction buttons do - the battery could otherwise charge where it should
+// discharge. The grant, the confirmations and the proven path go, also on the disk.
+func TestAChangedInverterSelectionWithdrawsTheFirstLightGrant(t *testing.T) {
+	for name, change := range map[string]func(*inverter.SelectionRequest){
+		"brand": func(r *inverter.SelectionRequest) {
+			r.Brand, r.Model = inverter.BrandHuawei, "sun2000-m1"
+		},
+		"model of the same family": func(r *inverter.SelectionRequest) { r.Model = "sun-12k-sg04lp3" },
+		"family":                   func(r *inverter.SelectionRequest) { r.Model = "sun-8k-sg03lp1" },
+		"control sign":             func(r *inverter.SelectionRequest) { r.Connection.InvertControlSign = true },
+		"battery sign":             func(r *inverter.SelectionRequest) { r.Connection.InvertBattSign = true },
+		"power scale":              func(r *inverter.SelectionRequest) { r.Connection.PowerScale = 10 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, sub, cfg := grantedDeye(t)
+			if got := scheduledControl(t, a, sub); got != true {
+				t.Fatalf("precondition: the plan drives the granted inverter, control_enabled = %v", got)
+			}
+
+			req := deyeRequest()
+			change(&req)
+			if _, err := a.SetInverter(req); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := scheduledControl(t, a, sub); got != false {
+				t.Fatalf("the plan still drives the changed inverter, control_enabled = %v", got)
+			}
+			if snap := a.CalibrationSnapshot(); snap.SignConfirmed || snap.ScaleConfirmed || snap.EvidenceValid {
+				t.Fatalf("the old confirmations still count: %+v", snap)
+			}
+			restarted, err := New(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for when, box := range map[string]*Agent{"now": a, "after a restart": restarted} {
+				if box.controlCertified("hybrid_3p") || box.certifiedControlPath("hybrid_3p") != "" {
+					t.Fatalf("%s: the grant is still there, path %q", when, box.certifiedControlPath("hybrid_3p"))
+				}
+			}
+			// The former selection does not bring its grant back.
+			if _, err := a.SetInverter(deyeRequest()); err != nil {
+				t.Fatal(err)
+			}
+			if a.controlCertified("hybrid_3p") {
+				t.Fatal("choosing the former inverter again revived the withdrawn grant")
+			}
+		})
+	}
+}
+
+// The other half of CORE-3: saving the selection unchanged keeps the grant, and so does
+// a new address - the box follows a moved inverter on its own (Wiederfinden).
+func TestAnInverterSelectionWithTheSameProofKeepsTheGrant(t *testing.T) {
+	for name, change := range map[string]func(*inverter.SelectionRequest){
+		"unchanged":   func(*inverter.SelectionRequest) {},
+		"new address": func(r *inverter.SelectionRequest) { r.Connection.IP = "192.168.0.77" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, sub, _ := grantedDeye(t)
+			req := deyeRequest()
+			change(&req)
+			if _, err := a.SetInverter(req); err != nil {
+				t.Fatal(err)
+			}
+			if got := scheduledControl(t, a, sub); got != true {
+				t.Fatalf("the plan no longer drives the inverter, control_enabled = %v", got)
+			}
+			if got := a.certifiedControlPath("hybrid_3p"); got != "remote" {
+				t.Fatalf("the proven path is %q, want remote", got)
+			}
+			if snap := a.CalibrationSnapshot(); !snap.SignConfirmed || !snap.ScaleConfirmed {
+				t.Fatalf("the confirmations are gone: %+v", snap)
+			}
+		})
+	}
+}
+
+// A grant that cannot be removed from the disk would be back after the next restart,
+// with the new sign (CORE-3). The box then keeps the selection it was proven with.
+func TestAChangedSignIsRefusedWhenTheGrantCannotBeWithdrawnOnDisk(t *testing.T) {
+	a, _, cfg := grantedDeye(t)
+	// A folder where the grant file is staged: only this one write fails.
+	if err := os.Mkdir(filepath.Join(cfg.DataDir, "calibration-certified.json.tmp"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	req := deyeRequest()
+	req.Connection.InvertControlSign = true
+	if _, err := a.SetInverter(req); err == nil {
+		t.Fatal("the changed sign was accepted although the grant is still on the disk")
+	}
+
+	stored, ok, err := a.invStore.Load()
+	if err != nil || !ok {
+		t.Fatalf("inverter.json: ok=%v err=%v", ok, err)
+	}
+	running, _ := a.GetInverter()
+	if stored.Connection.InvertControlSign || running.Connection.InvertControlSign {
+		t.Fatal("the new sign took effect under the old grant")
+	}
+	if !a.controlCertified("hybrid_3p") || a.certifiedControlPath("hybrid_3p") != "remote" {
+		t.Fatal("the grant in memory differs from the one on the disk")
+	}
+}
+
+// Before CORE-3 was fixed, changing the family left the former family's grant on the
+// disk. Choosing that family again must not revive it: nobody compared its proof with
+// the values chosen now.
+func TestAGrantLeftOverFromAnEarlierFamilyIsNotRevived(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	before, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	onePhase := deyeRequest()
+	onePhase.Model = "sun-8k-sg03lp1"
+	if _, err := before.SetInverter(onePhase); err != nil {
+		t.Fatal(err)
+	}
+	leftOver := []byte(`{"version":1,"families":["hybrid_3p"],"paths":{"hybrid_3p":"remote"}}`)
+	if err := os.WriteFile(filepath.Join(cfg.DataDir, "calibration-certified.json"), leftOver, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetInverter(deyeRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if a.controlCertified("hybrid_3p") {
+		t.Fatal("the left-over grant drives the newly chosen inverter")
+	}
+}
+
 // TestCalibrationReadBattSignCorrectionSetsTheConnection proves Defect 1's operator
 // lever: the READ-side measured-battery sign correction lands on the inverter
 // connection (and is echoed in the snapshot) so the next decode honors it - the fix
@@ -591,15 +778,20 @@ func TestCertifiedControlPathIsRecordedPersistedAndPublished(t *testing.T) {
 // from one: a release, a blocked plan or a calibration test never backfills.
 func TestCertifiedControlPathBackfillsOnceFromANormalDrivingReadback(t *testing.T) {
 	dir := t.TempDir()
-	// The pilot's pre-deploy grant file: version 1, family granted, NO paths.
+	cfg := config.Defaults()
+	cfg.DataDir = dir
+	before, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selectDeye(t, before)
+	// The pilot's pre-deploy grant file next to its selection: version 1, family
+	// granted, NO paths.
 	pre, _ := json.Marshal(map[string]any{"version": 1, "families": []string{"hybrid_3p"}})
 	if err := os.WriteFile(filepath.Join(dir, "calibration-certified.json"), pre, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Defaults()
-	cfg.DataDir = dir
 	a, _ := startBusOnlyAgent(t, cfg)
-	selectDeye(t, a)
 	if !a.controlCertified("hybrid_3p") {
 		t.Fatal("precondition: the pre-path grant loads")
 	}

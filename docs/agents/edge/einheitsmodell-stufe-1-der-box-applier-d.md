@@ -57,6 +57,10 @@ Was HIER gelten muss:
   `TestABoxManagedPlantIsByteIdenticalUnderEveryPush`. Cloud-Seite (Listener raeumt die Zeile, `box_managed`):
   root `AGENTS.md` „Einheitsmodell Stufe 1". Beweise: `TestHandingAuthorityBackNeverUndoesWhatRuns` (Drahtform
   `{"authority":"box"}`) + `TestTheReturnedAuthorityIsReportedAgainAfterARestart`.
+- **Auch ein Push nimmt die Steuerungs-Freigabe zurueck**, wenn er Marke, Modell, Familie, ein
+  Batterie-Vorzeichen oder `power_scale` des Wechselrichters aendert (`withdrawUnprovenFirstLight`, vor dem
+  ersten Schreiben). Laesst sich die Ruecknahme nicht sichern, bleibt das laufende Soll stehen.
+  Beweis: `TestAPortalPushWithAnotherControlSignWithdrawsTheFirstLightGrant`.
 - **Der lokale Bus ist UNVERAENDERT.** Geschrieben wird durch die BESTEHENDEN `invStore`/`srcStore` und
   `publishInverterConfig`/`publishSourcesConfig`; `edge/inverter/config`, `edge/sources/config`, das
   Self-Wiring und die Telemetrie sind byte-identisch — nur der SCHREIBER wechselt. `sources.DeterministicID`

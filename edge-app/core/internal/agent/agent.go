@@ -4702,7 +4702,9 @@ func (a *Agent) GetInverter() (inverter.Selection, bool) {
 // SetInverter validates a selection request against the catalog, persists it,
 // updates the UI state, and (re-)publishes it retained on the local bus so
 // Layer 1 picks up the change immediately. A bad request returns a
-// *inverter.ValidationError (the web layer maps it to HTTP 400).
+// *inverter.ValidationError (the web layer maps it to HTTP 400). A change the
+// First-Light proof does not cover withdraws the device's control grant
+// (withdrawUnprovenFirstLight).
 func (a *Agent) SetInverter(req inverter.SelectionRequest) (inverter.Selection, error) {
 	// Einheitsmodell Stufe 1: on a portal-managed plant the Soll lives in the
 	// portal - two writers on one configuration would make the next push
@@ -4713,6 +4715,9 @@ func (a *Agent) SetInverter(req inverter.SelectionRequest) (inverter.Selection, 
 	sel, err := a.invCat.Normalize(req, time.Now())
 	if err != nil {
 		return inverter.Selection{}, err
+	}
+	if err := a.withdrawUnprovenFirstLight(sel); err != nil {
+		return inverter.Selection{}, fmt.Errorf("First-Light grant not withdrawn, selection kept: %w", err)
 	}
 	if err := a.invStore.Save(sel); err != nil {
 		return inverter.Selection{}, fmt.Errorf("inverter selection not persisted: %w", err)

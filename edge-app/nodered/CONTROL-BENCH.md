@@ -44,6 +44,10 @@ aus report §5.7 durch eine sichere, auf **jeder Achse begrenzte** Bedienoberfl�
   (`calibration-certified.json` im Data-Dir, in `Agent.controlCertified` mit der
   Env-Allowlist gemergt) – danach steuert der Fahrplan **diesen** Wechselrichter live. Es
   **auto-zertifiziert nie**.
+- **Andere Auswahl = neue Kalibrierung:** Ändert sich danach Marke, Modell, Familie, ein
+  Batterie-Vorzeichen (Steuerung oder Messung) oder `power_scale`, nimmt die Box Freigabe,
+  Bestätigungen und Steuerweg zurück - egal ob über die Korrektur-Knöpfe, das
+  Wechselrichter-Formular oder den Abgleich aus dem Portal. Eine neue Adresse behält sie.
 
 **Verhältnis zur Checkliste unten:** First-Light deckt die interaktiven Sign-/Scale-/
 „Batterie bewegt sich"-Punkte am echten Gerät ab. Die restlichen Prüfpunkte (Limit-vs-Force,

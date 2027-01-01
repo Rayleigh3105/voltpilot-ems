@@ -165,51 +165,46 @@
   }
 
   // Die Wechselrichter-Auswahl ist der ZWEITE Weg an dieselben Werte, die die
-  // Kalibrier-Korrektur schützt (Vorzeichen, Leistungsskalierung,
-  // Schreib-Funktionscode, Fernsteuerung) - nur nimmt der Server hier NICHTS
-  // zurück. Beide Fälle werden deshalb ehrlich unterschieden:
+  // Kalibrier-Korrektur schützt - und die Box behandelt ihn genauso:
   //
-  //   Familienwechsel (anderes Modell)  -> die Freigabe gilt für die bisherige
-  //       Modell-Familie; für die neue besteht keine, der Fahrplan steuert also
-  //       ab dem Speichern nicht mehr.
-  //   gleiche Familie, geänderte Steuerwerte -> die Freigabe BLEIBT, obwohl sie
-  //       mit den bisherigen Werten nachgewiesen wurde. Das ist keine
-  //       Entwertung, sondern ein veralteter Beweis - und genau so wird es
-  //       gesagt, nie als "wird zurückgenommen".
+  //   Marke, Modell, Familie oder einer der PROOF_KEYS geändert -> sie nimmt
+  //       Freigabe, Bestätigungen und Testergebnis zurück
+  //       (agent/calibration.go firstLightProofCovers). Der Text ist deshalb
+  //       Satz für Satz der der Korrektur.
+  //   nur einer der übrigen CONTROL_KEYS geändert -> die Freigabe BLEIBT,
+  //       obwohl sie mit den bisherigen Werten nachgewiesen wurde. Das ist ein
+  //       veralteter Beweis, keine Rücknahme - und genau so wird es gesagt.
   //
-  // Auch hier zählt NUR die auf diesem Gerät erteilte Freigabe: über die
-  // flottenweite Allowlist ist nicht entscheidbar, ob sie das neue Modell
-  // ebenfalls abdeckt - dann wird lieber nichts behauptet als etwas Falsches.
-  // Ohne Freigabe (der Normalfall) gibt es nichts zu nennen -> null.
-  var CONTROL_KEYS = [
-    "invert_control_sign",
-    "power_scale",
+  // Ohne Freigabe, Bestätigung und Testergebnis (der Normalfall) gibt es nichts
+  // zu nennen -> null.
+  var PROOF_KEYS = ["invert_control_sign", "power_scale", "invert_batt_sign"];
+  var CONTROL_KEYS = PROOF_KEYS.concat([
     "control_write_fc",
     "remote_mode",
     "remote_battery_strategy",
     "remote_watchdog_s",
-    "invert_batt_sign",
-  ];
+  ]);
 
   function inverterChange(cal, current, next) {
     var c = cal || {};
-    if (!c.device_certified) return null;
     var cur = current || {};
     var nxt = next || {};
-    var curFamily = norm(cur.family || c.family);
-    var nextFamily = norm(nxt.family);
-    if (nextFamily && curFamily && nextFamily !== curFamily) {
+    var otherModel = ["brand", "model", "family"].some(function (k) {
+      return norm(cur[k]) !== norm(nxt[k]);
+    });
+    var changed = changedControlKeys(cur.connection, nxt.connection);
+    var proofChanged = changed.some(function (k) { return PROOF_KEYS.indexOf(k) >= 0; });
+    if (otherModel || proofChanged) {
+      var effects = calibrationCorrectionEffects(c);
+      if (!effects.length) return null;
       return join(
-        "Ein anderes Modell zu wählen hat eine Folge:",
-        [
-          "Die auf diesem Gerät erteilte Steuerungs-Freigabe gilt für das bisherige " +
-            "Modell. Für das neue Modell besteht hier noch keine Freigabe.",
-          PLAN_STOPS,
-        ],
+        otherModel ? "Ein anderes Modell zu wählen hat eine Folge:"
+          : "Diese Änderung hat eine Folge:",
+        effects.map(function (e) { return e.text; }),
         AGAIN + "\n\nFortfahren?"
       );
     }
-    if (!changedControlKeys(cur.connection, nxt.connection).length) return null;
+    if (!c.device_certified || !changed.length) return null;
     return join(
       "Diese Änderung betrifft Werte, mit denen die Steuerung nachgewiesen wurde:",
       [
@@ -233,14 +228,17 @@
     return out;
   }
 
-  // Ein leeres Feld und ein fehlendes Feld sind derselbe "nicht gesetzt";
-  // die Selects liefern Strings, der Server Zahlen - also über String
-  // vergleichen, Booleans über die Wahrheit.
+  // Ein leeres Feld, ein fehlendes Feld und 0 sind derselbe "nicht gesetzt":
+  // der Server lässt die 0 ("Automatisch") beim Senden weg, das Formular
+  // schickt sie mit. Die Selects liefern Strings, der Server Zahlen - also über
+  // String vergleichen, Booleans über die Wahrheit.
   function same(a, b) {
-    if (a === undefined || a === null || a === "") a = "";
-    if (b === undefined || b === null || b === "") b = "";
     if (typeof a === "boolean" || typeof b === "boolean") return !!a === !!b;
-    return String(a) === String(b);
+    return unset(a) ? unset(b) : String(a) === String(b);
+  }
+
+  function unset(v) {
+    return v === undefined || v === null || v === "" || Number(v) === 0;
   }
 
   function norm(s) {

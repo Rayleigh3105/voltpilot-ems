@@ -170,6 +170,40 @@ func TestAPortalManagedPushBecomesTheLocalConfiguration(t *testing.T) {
 	}
 }
 
+// Audit-Fund CORE-3, zweiter Weg: auf einer im Portal verwalteten Anlage kommt ein
+// geändertes Vorzeichen über den Abgleich statt über die Box-Seite. Auch dann fällt die
+// Freigabe - und ein Abgleich mit denselben Werten lässt sie stehen.
+func TestAPortalPushWithAnotherControlSignWithdrawsTheFirstLightGrant(t *testing.T) {
+	const id = "5f0d2c9e-0000-0000-0000-000000000001"
+	a := newGateTestAgent(t)
+	a.applyEntityRegistry(portalPush("r1", applyEntity(id, entities.TypeBatteryHybrid, applyDeyeDriver)))
+	proveCalibration(t, a)
+	if _, err := a.CalibrationCertify(); err != nil {
+		t.Fatal(err)
+	}
+
+	moved := strings.Replace(applyDeyeDriver, "192.168.0.28", "192.168.0.77", 1)
+	a.applyEntityRegistry(portalPush("r2", applyEntity(id, entities.TypeBatteryHybrid, moved)))
+	if sel, _ := a.GetInverter(); sel.Connection.IP != "192.168.0.77" {
+		t.Fatalf("Abgleich r2 nicht angewandt: %+v", sel)
+	}
+	if !a.controlCertified("hybrid_3p") || a.certifiedControlPath("hybrid_3p") != "remote" {
+		t.Fatal("eine neue Adresse hat die Freigabe genommen")
+	}
+
+	turned := strings.Replace(moved, `"port":8899`, `"port":8899,"invert_control_sign":true`, 1)
+	a.applyEntityRegistry(portalPush("r3", applyEntity(id, entities.TypeBatteryHybrid, turned)))
+	if sel, _ := a.GetInverter(); !sel.Connection.InvertControlSign {
+		t.Fatalf("Abgleich r3 nicht angewandt: %+v", sel)
+	}
+	if a.controlCertified("hybrid_3p") || a.certifiedControlPath("hybrid_3p") != "" {
+		t.Fatal("die Freigabe gilt mit umgekehrtem Steuer-Vorzeichen weiter")
+	}
+	if snap := a.CalibrationSnapshot(); snap.SignConfirmed || snap.ScaleConfirmed {
+		t.Fatalf("die alten Bestätigungen zählen weiter: %+v", snap)
+	}
+}
+
 func TestAnUnchangedPushWritesNothing(t *testing.T) {
 	a := newGateTestAgent(t)
 	push := portalPush("r1", applyEntity("5f0d2c9e-0000-0000-0000-000000000001",

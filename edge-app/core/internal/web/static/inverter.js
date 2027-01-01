@@ -33,7 +33,7 @@
   var stateNowMs = 0;       // device clock at fetch time (honest "vor X")
 
   // The last /api/calibration snapshot, ONLY so a save can name what it does to
-  // an existing Steuerungs-Freigabe (E3). Best-effort: null = say nothing.
+  // an existing Steuerungs-Freigabe (E3). null = never read, say nothing.
   var lastCal = null;
 
   // Der Marken-Picker (VpPicker der Box, vppicker.js). Er ERSETZT das frühere
@@ -617,8 +617,14 @@
   }
 
   // openForm reveals the inverter form (edit or first setup); closeForm hides it
-  // back to the summary/empty row.
+  // back to the summary/empty row. The selection is read first: the calibration
+  // card on the same page changes signs and scale, and a form built from the
+  // earlier state would write them back.
   function openForm() {
+    loadSelection().catch(function () { /* offline: the last known state */ }).then(showForm);
+  }
+
+  function showForm() {
     buildForm();
     // Der Zeilen-Beleg gehört zur ZEILE; sobald das Formular übernimmt, hat er
     // dort nichts mehr zu suchen (der Formular-Test bringt seinen eigenen).
@@ -630,7 +636,6 @@
     $("formOk").hidden = true;
     $("formError").hidden = true;
     window.VP.clearVerify($("invVerify"));
-    loadCalibration();
     $("form").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
@@ -640,13 +645,35 @@
     renderSummary();
   }
 
-  // The release state is read fresh whenever the form opens, so the save-time
-  // question is about what is true NOW - never a stale claim.
-  function loadCalibration() {
-    fetch("/api/calibration", { cache: "no-store" })
+  function loadSelection() {
+    return fetch("/api/inverter", { cache: "no-store" })
       .then(function (r) { return r.json(); })
-      .then(function (j) { lastCal = (j && j.calibration) || null; })
-      .catch(function () { /* best-effort: without it the save just stays silent */ });
+      .then(function (data) {
+        catalog = data.catalog;
+        selection = data.selection || null;
+        // Einheitsmodell Stufe 2: gepflegt wird im Portal, hier wird gespiegelt.
+        // Ein älterer Kern sendet das Feld nicht -> undefined -> bedienbar wie
+        // bisher.
+        window.VP.setPortalManaged($("anlageCard"), !!data.portal_managed,
+          "anlagePortalNote");
+      });
+  }
+
+  function loadCalibration() {
+    return fetch("/api/calibration", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { lastCal = (j && j.calibration) || null; });
+  }
+
+  // Selection and release state are read right before the save-time question, so
+  // it is about what is true NOW. Unreachable: the last known state - the save
+  // itself then reports the lost connection.
+  function readCurrentState() {
+    var keepLastKnown = function () {};
+    return Promise.all([
+      loadSelection().catch(keepLastKnown),
+      loadCalibration().catch(keepLastKnown)
+    ]);
   }
 
   function loadStatus() {
@@ -663,16 +690,8 @@
   }
 
   function load() {
-    fetch("/api/inverter", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        catalog = data.catalog;
-        selection = data.selection || null;
-        // Einheitsmodell Stufe 2: gepflegt wird im Portal, hier wird gespiegelt.
-        // Ein älterer Kern sendet das Feld nicht -> undefined -> bedienbar wie
-        // bisher.
-        window.VP.setPortalManaged($("anlageCard"), !!data.portal_managed,
-          "anlagePortalNote");
+    loadSelection()
+      .then(function () {
         buildForm();
         renderSummary();
         loadStatus();
@@ -683,33 +702,38 @@
       });
   }
 
-  // familyOf resolves the register-map family of a picked model from the
-  // catalog - the form POSTs only {brand, model, connection}, the family is
-  // what the CERTIFICATION is keyed on (agent.controlCertified).
-  function familyOf(brandID, modelID) {
-    var b = brandById(brandID);
-    if (!b) return "";
-    var out = "";
-    (b.models || []).forEach(function (m) { if (m.id === modelID) out = m.family || ""; });
-    return out;
+  // familyOf resolves the register-map family of the form's choice - the form
+  // POSTs only {brand, model, connection}, the family is what the CERTIFICATION
+  // is keyed on (agent.controlCertified).
+  function familyOf(choice) {
+    var b = brandById(choice.brand);
+    return b ? W().familie(b, modelById(b, choice.model), choice.connection.transport) : "";
+  }
+
+  // The write sign has no field in this form - only the calibration sets it.
+  // Without carrying it over, every save would silently turn it back.
+  function keepControlSign(choice) {
+    if (selection && selection.brand === choice.brand && selection.model === choice.model
+        && selection.connection && selection.connection.invert_control_sign) {
+      choice.connection.invert_control_sign = true;
+    }
   }
 
   // Nebenwirkungs-Regel (E3, Audit): dieses Formular ist der ZWEITE Weg an
-  // genau die Werte, die die Kalibrier-Korrektur schützt (Vorzeichen,
-  // Leistungsskalierung, Schreib-Funktionscode, Fernsteuerung) - nur setzt der
-  // Server hier nichts zurück. Ein anderes Modell nimmt der Anlage faktisch die
-  // Steuerung (die Freigabe hängt an der bisherigen Familie); geänderte
-  // Steuerwerte bei gleicher Familie lassen die Freigabe bestehen, machen ihren
-  // Nachweis aber veraltet. consequences.js sagt beides getrennt und ehrlich -
-  // und schweigt, solange nichts freigegeben ist (der Normalfall).
+  // genau die Werte, die die Kalibrier-Korrektur schützt. Ein anderes Modell,
+  // ein Vorzeichen oder die Leistungsskalierung nehmen die Freigabe zurück, die
+  // übrigen Steuerwerte lassen sie bestehen. consequences.js sagt beides
+  // getrennt - und schweigt, solange nichts freigegeben oder bestätigt ist (der
+  // Normalfall).
   function askInverterChange(next) {
     var C = window.VPConsequences;
     if (!C || !lastCal) return true;
-    var current = {
-      family: selection ? selection.family : "",
-      connection: (selection && selection.connection) || {},
-    };
-    return C.ask(C.inverterChange(lastCal, current, next));
+    return C.ask(C.inverterChange(lastCal, selection, {
+      brand: next.brand,
+      model: next.model,
+      family: familyOf(next),
+      connection: next.connection
+    }));
   }
 
   function submit(e) {
@@ -725,19 +749,22 @@
       return;
     }
     var payload = collect();
-    payload.family = familyOf(payload.brand, payload.model);
-    if (!askInverterChange(payload)) return;
-    delete payload.family; // derived client-side only; the server owns it
     var btn = $("saveBtn");
     btn.disabled = true;
     btn.textContent = "Speichern…";
-    fetch("/api/inverter", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    })
-      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+    readCurrentState()
+      .then(function () {
+        keepControlSign(payload);
+        if (!askInverterChange(payload)) return null;
+        return fetch("/api/inverter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); });
+      })
       .then(function (res) {
+        if (!res) return; // not confirmed: the form stays open with its values
         if (!res.ok) {
           $("formError").hidden = false;
           $("formError").textContent = (res.body && res.body.error) || "Speichern fehlgeschlagen.";
