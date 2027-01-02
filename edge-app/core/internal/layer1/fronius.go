@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/froniusapi"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/gridphases"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/testconn"
 )
 
@@ -34,6 +35,7 @@ type froniusPlan struct {
 	Port           int
 	Addr           string
 	URL            string
+	MeterURL       string
 	Insecure       bool
 	InvertGridSign bool
 }
@@ -57,6 +59,7 @@ func planFronius(s *selection) (*froniusPlan, string) {
 		scheme = "https"
 	}
 	return &froniusPlan{IP: ip, Port: port, Addr: netJoin(ip, port), URL: froniusapi.PowerFlowURL(scheme, urlHost(ip), port),
+		MeterURL: froniusapi.MeterURL(scheme, urlHost(ip), port),
 		Insecure: insecure, InvertGridSign: truthy(conn["invert_grid_sign"])}, ""
 }
 
@@ -84,6 +87,21 @@ func (r *Runtime) getFronius(ctx context.Context, p *froniusPlan, timeout time.D
 	return res, nil
 }
 
+// froniusPhases is the second GET of a tick, the meter per phase. Any failure
+// costs the phases only; the PowerFlow reading stands.
+func (r *Runtime) froniusPhases(ctx context.Context, p *froniusPlan, res *froniusapi.Result, timeout time.Duration) *gridphases.Phases {
+	if _, metered := res.Reading["power_kw"]; !metered {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	body, err := r.httpGet(rctx, p.MeterURL, p.Insecure)
+	if err != nil {
+		return nil
+	}
+	return froniusapi.DecodeMeterPhases(body, froniusapi.Options{InvertGridSign: p.InvertGridSign})
+}
+
 // pollFronius is one tick of the primary read path. P_Akku is calibration
 // only: it is never published (the cloud derives the battery from the balance).
 func (r *Runtime) pollFronius(ctx context.Context, p *froniusPlan) {
@@ -98,7 +116,8 @@ func (r *Runtime) pollFronius(ctx context.Context, p *froniusPlan) {
 		r.noteError(p.Addr, "Fronius Solar API: "+err.Error())
 		return
 	}
-	r.publishTelemetry(p.Addr, telemetryFrom(res.Reading, nil, "", r.opts.Now()))
+	r.publishTelemetry(p.Addr, withPhases(telemetryFrom(res.Reading, nil, "", r.opts.Now()),
+		r.froniusPhases(ctx, p, res, froniusPollTimeout)))
 }
 
 // testFronius is readFronius: every failure is the one class fronius_api
@@ -119,11 +138,11 @@ func (r *Runtime) testFronius(ctx context.Context, p *froniusPlan, role string) 
 
 // froniusSourceReading is the executor's fronius_solar_api branch: PV, grid
 // and load from the one reading.
-func froniusSourceReading(res *froniusapi.Result, err error) inverterSourceReading {
+func froniusSourceReading(res *froniusapi.Result, err error, phases *gridphases.Phases) inverterSourceReading {
 	if err != nil || res == nil {
 		return inverterSourceReading{why: "keine Fronius-Antwort / keine Messwerte (Timeout, Verbindung abgewiesen oder Solar API deaktiviert)"}
 	}
-	return inverterSourceReading{reading: res.Reading, withLoad: true}
+	return inverterSourceReading{reading: res.Reading, withLoad: true, phases: phaseChannels(phases)}
 }
 
 // httpGet is ONE GET of a LAN device's API: the body of an answer below 400,

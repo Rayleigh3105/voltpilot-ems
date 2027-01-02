@@ -13,6 +13,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/datasourcestatus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/goeapi"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/gridphases"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/huaweidecode"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/kacoserial"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/kostaldxs"
@@ -173,7 +174,7 @@ func (r *Runtime) readSource(ctx context.Context, p sourcePlan) {
 	var out sourceOutcome
 	switch p.Comm {
 	case CommHuaweiModbus:
-		rd, err := r.readHuawei(rctx, p.Huawei)
+		rd, err := r.readHuawei(rctx, p.Huawei, p.Role == sources.RoleNetz)
 		release()
 		in := huaweiSourceReading(rd, err, p.Huawei)
 		in.requests, in.class = 1, errorClassOf(rctx, err, false)
@@ -234,8 +235,12 @@ func (r *Runtime) readSource(ctx context.Context, p sourcePlan) {
 		out = inverterOutcome(p, in)
 	case CommFroniusSolarAPI:
 		res, err := r.getFronius(rctx, p.Fronius, r.opts.HTTPTimeout)
+		var phases *gridphases.Phases
+		if err == nil && p.Role == sources.RoleNetz {
+			phases = r.froniusPhases(rctx, p.Fronius, res, r.opts.HTTPTimeout)
+		}
 		release()
-		in := froniusSourceReading(res, err)
+		in := froniusSourceReading(res, err, phases)
 		in.requests, in.class = 1, errorClassOf(rctx, err, false)
 		if errors.Is(err, errFroniusNoReading) || errors.Is(err, errHTTPStatus) || errors.Is(err, errBodyTooLarge) {
 			in.class = "fronius_api" // the flow's class for an answer without a reading
@@ -444,7 +449,7 @@ func huaweiSourceReading(rd *huaweiRead, err error, p *huaweiPlan) inverterSourc
 	if res == nil {
 		return inverterSourceReading{why: "Huawei: keine Messwerte decodiert"}
 	}
-	return inverterSourceReading{reading: res.Reading}
+	return inverterSourceReading{reading: res.Reading, phases: phaseChannels(huaweidecode.DecodeGridPhases(rd.Blocks, p.Opts))}
 }
 
 func kacoSourceReading(raw []byte, err error) inverterSourceReading {

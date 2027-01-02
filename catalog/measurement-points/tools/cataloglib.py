@@ -51,6 +51,11 @@ NOCH_NICHT_AN_DER_BOX: dict[str, str] = {
     # diese Punkte EINZELN per Messauswahl abrufen könnte - sie fehlen deshalb in der Box-Sicht, im
     # Palette-Katalog und in der Metadaten-Migration, bis ein eigener Edge-Release das traegt.
     "kaco_serial": "kein generischer Mess-Runtime-Adapter fuer die serielle Plattform",
+    # Zaehler je Phase am Netzanschluss (VOE-597): der Kern liest sie fest verdrahtet fuer den
+    # Phasenschutz (edge-app/core), nicht ueber eine Messauswahl.
+    "fronius_netzanschluss": "der Kern liest diese Werte selbst, nicht ueber eine Messauswahl",
+    "huawei_sun2000_netzanschluss": "der Kern liest diese Werte selbst, nicht ueber eine Messauswahl",
+    "kostal_plenticore_netzanschluss": "der Kern liest diese Werte selbst, nicht ueber eine Messauswahl",
 }
 
 # Cloud-only fact for UEMS AP-06 IP-21.  Family metadata is deliberately not part of

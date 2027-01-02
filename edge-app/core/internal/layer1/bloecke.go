@@ -12,6 +12,8 @@ type blockSpec struct {
 	FC    int
 	Start int
 	Count int
+	// Optional: a transport failure here keeps what was read before.
+	Optional bool
 }
 
 // readBlock is one block as read.
@@ -50,6 +52,8 @@ func (r *Runtime) readBlocks(ctx context.Context, addr string, unit byte, plan [
 			out.Blocks = append(out.Blocks, readBlock{FC: b.FC, Start: b.Start, Regs: regs})
 		case modbustcp.IsException(err) || strings.HasPrefix(err.Error(), "modbus:"):
 			// per-block isolation: the next block is still read
+		case b.Optional:
+			return out, nil
 		default:
 			return out, err
 		}

@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/gridphases"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbustcp"
 )
 
@@ -345,6 +346,8 @@ type Meta struct {
 type Result struct {
 	Reading map[string]float64 // pv_power_kw, power_kw and/or soc_pct
 	Meta    Meta
+	// Phases is the meter per phase, nil without a three-phase meter model.
+	Phases *gridphases.Phases
 }
 
 // DecodeInverter decodes the classified inverter model, nil when there is none,
@@ -429,51 +432,66 @@ func dcWatts(regs []uint16, typ string) (float64, bool) {
 	return v, finite(v)
 }
 
+// meterModel is the meter the decode reads: the first of model 201-204 or
+// 211-213 in the list.
+func meterModel(d Discovery) (m Model, isInt, ok bool) {
+	if !d.OK {
+		return Model{}, false, false
+	}
+	for _, m := range d.Models {
+		if _, isFloat := MeterFloat[m.ID]; isFloat {
+			return m, false, true
+		}
+		if _, isInt := MeterIntSF[m.ID]; isInt {
+			return m, true, true
+		}
+	}
+	return Model{}, false, false
+}
+
+// meterSign turns the meter's power into + import.
+func meterSign(d Discovery, img Image, invertGridSign bool) float64 {
+	sign := 1.0
+	// SolarEdge meters count export as positive. The maker's note only
+	// refers to IEEE 1459; the direction rests on what other energy
+	// managers apply (unmeasured by us). The user's switch flips on top.
+	if strings.HasPrefix(DecodeCommon(d, img).Hersteller, "SolarEdge") {
+		sign = -1
+	}
+	if invertGridSign {
+		sign = -sign
+	}
+	return sign
+}
+
 // DecodeMeter decodes the first meter model (int+SF 201-204 or float
 // 211/212/213): the grid power, import positive, flipped by invertGridSign.
 func DecodeMeter(d Discovery, img Image, invertGridSign bool) (float64, bool) {
-	if !d.OK {
+	m, isInt, ok := meterModel(d)
+	if !ok {
 		return 0, false
 	}
-	for _, m := range d.Models {
-		_, isFloat := MeterFloat[m.ID]
-		_, isInt := MeterIntSF[m.ID]
-		if !isFloat && !isInt {
-			continue
-		}
-		need := metFloat.W + 2
-		if isInt {
-			need = metInt.WSF + 1
-		}
-		if m.Len > need {
-			need = m.Len
-		}
-		regs := img.words(m.BodyAddr, need)
-		if regs == nil {
-			return 0, false
-		}
-		var w float64
-		if isInt {
-			var ok bool
-			if w, ok = scaledInt16(regs[metInt.W], regs[metInt.WSF]); !ok {
-				return 0, false
-			}
-		} else if w = f32(regs[metFloat.W], regs[metFloat.W+1]); !finite(w) {
-			return 0, false
-		}
-		sign := 1.0
-		// SolarEdge meters count export as positive. The maker's note only
-		// refers to IEEE 1459; the direction rests on what other energy
-		// managers apply (unmeasured by us). The user's switch flips on top.
-		if strings.HasPrefix(DecodeCommon(d, img).Hersteller, "SolarEdge") {
-			sign = -1
-		}
-		if invertGridSign {
-			sign = -sign
-		}
-		return round3(sign * w / 1000), true
+	need := metFloat.W + 2
+	if isInt {
+		need = metInt.WSF + 1
 	}
-	return 0, false
+	if m.Len > need {
+		need = m.Len
+	}
+	regs := img.words(m.BodyAddr, need)
+	if regs == nil {
+		return 0, false
+	}
+	var w float64
+	if isInt {
+		var ok bool
+		if w, ok = scaledInt16(regs[metInt.W], regs[metInt.WSF]); !ok {
+			return 0, false
+		}
+	} else if w = f32(regs[metFloat.W], regs[metFloat.W+1]); !finite(w) {
+		return 0, false
+	}
+	return round3(meterSign(d, img, invertGridSign) * w / 1000), true
 }
 
 // DecodeStorage is decodeStorage: the state of charge of storage model 124.
@@ -515,6 +533,7 @@ func DecodeMeasurements(d Discovery, img Image, t Target) *Result {
 	if p, ok := DecodeMeter(d, img, t.InvertGridSign); ok {
 		res.Reading["power_kw"] = p
 		res.Meta.Meter = true
+		res.Phases = DecodeMeterPhases(d, img, t.InvertGridSign)
 	}
 	if soc, ok := DecodeStorage(d, img); ok {
 		res.Reading["soc_pct"] = soc

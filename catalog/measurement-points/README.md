@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.12.23.1.json`](dist/measurement-point-catalog-2026.12.23.1.json).
+[`dist/measurement-point-catalog-2027.01.02.1.json`](dist/measurement-point-catalog-2027.01.02.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -339,6 +339,8 @@ den Laufzeitstand. `NOCH_NICHT_AN_DER_BOX` in `tools/cataloglib.py` nennt solche
 (`wago.pm494`/`wago.pm495` standen dort, bis sie mit dem Laufzeitstand 2026.09.23.3 an die Box
 gingen — UEMS AP-05 IP-6b —, `voltpilot.erzeuger_registerbild_v1` vom Inhaltsstand 2026.10.21.1 (UEMS EZ-6) bis
 zum Laufzeitstand 2026.10.21.1 mit dem Box-Leser aus EZ-5; beide wirksam mit dem Box-Release. Heute dort:
+`fronius_netzanschluss`, `huawei_sun2000_netzanschluss` und `kostal_plenticore_netzanschluss` (Zähler je
+Phase, die der Box-Kern selbst für den Phasenschutz liest) sowie
 `kaco_serial` — der Kern-Lesepfad liest die Powador-Altgeräte bereits fest verdrahtet, der generische
 Mess-Runtime-Adapter für die Einzelpunkt-Auswahl fehlt noch):
 

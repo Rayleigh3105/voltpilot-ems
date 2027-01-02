@@ -124,7 +124,7 @@ func (r *Runtime) pollSunSpec(ctx context.Context, p *sunspecPlan) {
 		r.noteError(p.Addr, "SunSpec ("+sunspecLabel(p)+"): "+sunspecNoValue+stoppedNote(l))
 		return
 	}
-	r.publishTelemetry(p.Addr, telemetryFrom(l.Result.Reading, nil, "", r.opts.Now()))
+	r.publishTelemetry(p.Addr, withPhases(telemetryFrom(l.Result.Reading, nil, "", r.opts.Now()), l.Result.Phases))
 }
 
 // sunspecSourceReading is the source executor's view of one read.
@@ -135,7 +135,7 @@ func sunspecSourceReading(l *sunspeclive.Lesung, err error) inverterSourceReadin
 	case !l.Found || l.Result == nil:
 		return inverterSourceReading{why: sunspecNoValue + stoppedNote(l)}
 	}
-	return inverterSourceReading{reading: l.Result.Reading}
+	return inverterSourceReading{reading: l.Result.Reading, phases: phaseChannels(l.Result.Phases)}
 }
 
 // stoppedNote names the refused read that ended a walk early.

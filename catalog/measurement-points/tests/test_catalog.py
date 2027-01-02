@@ -810,8 +810,11 @@ class WagoQuelleTest(unittest.TestCase):
         self.assertEqual({name: families[name] for name in self.KARTEN}, {"wago.pm494": True, "wago.pm495": True})
         # kaco_serial (Powador-Altgeräte, seriell): der Kern-Lesepfad kennt diese Familie bereits,
         # der generische Mess-Runtime-Adapter fehlt noch - siehe NOCH_NICHT_AN_DER_BOX.
-        self.assertEqual({name for name, an in families.items() if not an}, {"kaco_serial"})
-        self.assertEqual(set(cataloglib.NOCH_NICHT_AN_DER_BOX), {"kaco_serial"})
+        # Die Zähler je Phase (*_netzanschluss) liest der Kern selbst für den Phasenschutz.
+        zurueck = {"kaco_serial", "fronius_netzanschluss", "huawei_sun2000_netzanschluss",
+                   "kostal_plenticore_netzanschluss"}
+        self.assertEqual({name for name, an in families.items() if not an}, zurueck)
+        self.assertEqual(set(cataloglib.NOCH_NICHT_AN_DER_BOX), zurueck)
         self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.23.1")
         karten = [p for p in runtime_projection(self.catalog, "2026.12.23.1") if p["family"].startswith("wago.")]
         self.assertEqual(len(karten), 54)

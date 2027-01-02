@@ -42,7 +42,10 @@ Lässt die Box eine go-e wieder starten, wertet sie höchstens 15 s lang keine Z
 Bleibt der Messwert einer go-e aus, die die Box noch steuert, behält sie höchstens ihre letzte Vorgabe und schaltet nicht auf mehr Phasen; lud sie dabei, altert der freie Wert wie beim stummen Zähler.
 Das endet erst, wenn eine Verteilung mit dem wieder frischen Messwert neue Grenzen gesetzt hat.
 
-Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase.
+Den Netzstrom je Phase liefern Shelly Pro 3EM (Rolle Netz), Deye `hybrid_3p`, der Huawei Smart Power Sensor (dreiphasig), der KOSTAL Energiezähler am PLENTICORE, der Fronius-Zähler am Einspeisepunkt und SunSpec-Zählermodelle mit drei Phasen (203, 204, 213); den Ladestrom liefert OCPP `Current.Import` je Phase.
+Beim KOSTAL zählen die Phasen erst, wenn die Box den Zähler am Netzanschlusspunkt stehen hat (`primary_meter_location`): in der Einbaulage „Hausverbrauch“ misst er ohne den Wechselrichter, und kein Register nennt die Lage.
+Bei Huawei, KOSTAL, Fronius und SunSpec muss die Summe der Phasenleistungen zur Gesamtleistung desselben Zählers passen (höchstens 200 W oder 5 % daneben), sonst gelten die Werte je Phase als unbekannt.
+Die Registerlagen und ihre Herstellerunterlagen stehen im [Messpunktkatalog](../../catalog/measurement-points/README.md) in den Familien `*_netzanschluss`; SunSpec steht in den SunSpec-Modellen.
 Eine über ihre HTTP-API gesteuerte go-e liefert die Werte je Phase aus `nrg`.
 Solange die Hauptsicherung eingetragen ist, gilt ihre eigene Messung, und der Phasenschutz bremst sie.
 Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.

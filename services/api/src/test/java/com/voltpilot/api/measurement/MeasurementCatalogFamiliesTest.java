@@ -82,8 +82,10 @@ class MeasurementCatalogFamiliesTest {
     void aWagoCardFamilyPassesLiterallyNowThatTheBoxReadsIt() {
         MeasurementCatalog catalog = new MeasurementCatalog(new ObjectMapper());
         // Seit EZ-5 (Laufzeitstand 2026.10.21.1) ist auch das Erzeuger-Registerbild an der Box;
-        // kaco_serial (Powador-Altgeräte, seriell) hat noch keinen generischen Mess-Runtime-Adapter.
-        assertThat(catalog.familienNochNichtAnDerBox()).containsExactly("kaco_serial");
+        // kaco_serial (Powador-Altgeräte, seriell) hat noch keinen generischen Mess-Runtime-Adapter;
+        // *_netzanschluss liest der Box-Kern selbst für den Phasenschutz.
+        assertThat(catalog.familienNochNichtAnDerBox()).containsExactlyInAnyOrder("kaco_serial",
+                "fronius_netzanschluss", "huawei_sun2000_netzanschluss", "kostal_plenticore_netzanschluss");
         assertThat(MeasurementCatalogFamilies.expand(Set.of("wago.pm494", "wago.pm495"), catalog.families()))
                 .containsExactlyInAnyOrder("wago.pm494", "wago.pm495");
         assertThat(MeasurementCatalogFamilies.expand(Set.of("wago.pm495"), Set.of("wago.pm495")))

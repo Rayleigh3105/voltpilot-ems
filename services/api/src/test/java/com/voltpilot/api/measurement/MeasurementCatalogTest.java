@@ -124,8 +124,9 @@ class MeasurementCatalogTest {
         // 2026.12.18.2 bringt nur neue Takt-Vorschläge des Erzeuger-Registerbilds (default_cadence_s ist Cloud-Vorgabe);
         // 2026.12.22.1 hebt beide Stände wieder gleich (Gerätestörungen: Huawei Alarm 1 bis 3, Device status),
         // 2026.12.23.1 ebenso (Biogas-Bild).
+        // 2027.01.02.1 bringt nur Cloud-Wissen: die Zähler je Phase, die der Box-Kern selbst liest.
         assertThat(catalog.version()).isEqualTo("2026.12.23.1");
-        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.23.1");
+        assertThat(catalog.inhaltsstand()).isEqualTo("2027.01.02.1");
 
         assertThat(catalog.semantik("sunspec.model_203.totwhimp"))
                 .isEqualTo(new MeasurementCatalog.Semantik("active_energy", "import"));
@@ -207,7 +208,9 @@ class MeasurementCatalogTest {
         assertThat(wago).as("27 Punkte je Karte im Inhaltsstand").isEqualTo(54);
 
         // kaco_serial (Powador-Altgeräte, seriell): noch kein generischer Mess-Runtime-Adapter.
-        assertThat(catalog.familienNochNichtAnDerBox()).containsExactly("kaco_serial");
+        // *_netzanschluss: der Kern liest sie selbst für den Phasenschutz.
+        assertThat(catalog.familienNochNichtAnDerBox()).containsExactlyInAnyOrder("kaco_serial",
+                "fronius_netzanschluss", "huawei_sun2000_netzanschluss", "kostal_plenticore_netzanschluss");
         assertThat(catalog.families()).contains("wago.pm494", "wago.pm495", "voltpilot.erzeuger_registerbild_v1");
         assertThat(catalog.resolve("wago.pm495.karte[*].energy_import_total")).isNotNull();
         assertThat(catalog.search("", Set.of("wago.pm494", "wago.pm495"), null, null, null, false, false,

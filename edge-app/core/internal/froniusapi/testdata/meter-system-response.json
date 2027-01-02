@@ -1,0 +1,40 @@
+{
+  "Head": { "Status": { "Code": 0 } },
+  "Body": {
+    "Data": {
+      "0": {
+        "TimeStamp": 1406816001,
+        "Enable": 1,
+        "Visible": 1,
+        "PowerReal_P_Sum": -834.13,
+        "Meter_Location_Current": 0,
+        "PowerReal_P_Phase_1": -261.86,
+        "PowerReal_P_Phase_2": -296.26,
+        "PowerReal_P_Phase_3": -276.01,
+        "Current_AC_Phase_1": 1.43,
+        "Current_AC_Phase_2": 1.522,
+        "Current_AC_Phase_3": 1.44,
+        "Voltage_AC_Phase_1": 233.1,
+        "Voltage_AC_Phase_2": 234.4,
+        "Voltage_AC_Phase_3": 233.8
+      },
+      "1": {
+        "Details": { "Serial": "15160164", "Model": "Fronius SmartMeter", "Manufacturer": "Fronius" },
+        "TimeStamp": 1406816000,
+        "Enable": 1,
+        "Visible": 1,
+        "PowerReal_P_Sum": -235.27,
+        "Meter_Location_Current": 1,
+        "PowerReal_P_Phase_1": -235.27,
+        "PowerReal_P_Phase_2": 0,
+        "PowerReal_P_Phase_3": 0,
+        "Current_AC_Phase_1": 1.019,
+        "Current_AC_Phase_2": 0.012,
+        "Current_AC_Phase_3": 0.022,
+        "Voltage_AC_Phase_1": 232.7,
+        "Voltage_AC_Phase_2": 107.9,
+        "Voltage_AC_Phase_3": 107.9
+      }
+    }
+  }
+}

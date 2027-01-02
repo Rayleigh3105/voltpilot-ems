@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,7 +61,7 @@ func (r *Runtime) dialTCP(ctx context.Context, addr string) (net.Conn, error) {
 
 // readHuawei runs one session. err != nil is a TRANSPORT failure (dial, timeout,
 // connection lost): no blocks are usable then, like the reader's done(null).
-func (r *Runtime) readHuawei(ctx context.Context, p *huaweiPlan) (*huaweiRead, error) {
+func (r *Runtime) readHuawei(ctx context.Context, p *huaweiPlan, phases bool) (*huaweiRead, error) {
 	c, err := modbustcp.Dial(ctx, r.dialTCP, p.Addr, p.UnitID, r.opts.ConnectTimeout, r.opts.ReadTimeout)
 	if err != nil {
 		return nil, err
@@ -83,6 +84,15 @@ func (r *Runtime) readHuawei(ctx context.Context, p *huaweiPlan) (*huaweiRead, e
 			return nil, err // timeout / connection lost: the whole read is gone
 		}
 	}
+	// Last and only behind a sensor: a failure here costs the phases, never
+	// the reading above.
+	if phases && slices.ContainsFunc(out.Blocks, func(b huaweidecode.Block) bool { return b.Start == huaweidecode.RegMeterActivePowerW }) {
+		b := huaweidecode.PhaseRead()
+		out.Attempts++
+		if regs, err := c.ReadHolding(uint16(b.Start), uint16(b.Count)); err == nil {
+			out.Blocks = append(out.Blocks, huaweidecode.Block{Start: b.Start, Regs: regs})
+		}
+	}
 	return out, nil
 }
 
@@ -95,7 +105,7 @@ func (r *Runtime) pollHuawei(ctx context.Context, p *huaweiPlan) {
 	}
 	defer release()
 
-	rd, err := r.readHuawei(ctx, p)
+	rd, err := r.readHuawei(ctx, p, true)
 	if err != nil {
 		r.noteError(p.Addr, "Huawei: keine Antwort (Timeout oder Verbindung abgewiesen): "+err.Error())
 		return
@@ -112,7 +122,8 @@ func (r *Runtime) pollHuawei(ctx context.Context, p *huaweiPlan) {
 	// The flow's reading: the decoded channels + battery_power_kw on the LOCAL
 	// bus only (the core's house balance) + ts. No soc_source: the flow sets
 	// none for this brand.
-	r.publishTelemetry(p.Addr, telemetryFrom(res.Reading, res.BattKw, "", r.opts.Now()))
+	r.publishTelemetry(p.Addr, withPhases(telemetryFrom(res.Reading, res.BattKw, "", r.opts.Now()),
+		huaweidecode.DecodeGridPhases(rd.Blocks, p.Opts)))
 }
 
 // testHuawei is "Verbindung testen" for a Huawei (test-read.js readHuawei): a
@@ -128,7 +139,7 @@ func (r *Runtime) testHuawei(ctx context.Context, p *huaweiPlan, role string) te
 	}
 	defer release()
 
-	rd, err := r.readHuawei(ctx, p)
+	rd, err := r.readHuawei(ctx, p, false)
 	switch {
 	case err != nil && rd == nil && isDialError(err):
 		return testReadResult{ErrorCode: testconn.ErrUnreachable}

@@ -14,6 +14,8 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/desired"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/goe"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppsim"
@@ -659,5 +661,30 @@ func TestAWallboxThatMayStillBeChargingIsMarkedUnsure(t *testing.T) {
 	}
 	if cars := read(time.Hour, 0, 2*wallboxMeterMaxAge); len(cars) != 1 || !cars[0].Unsure {
 		t.Errorf("stale reading: %+v, want unsure", cars)
+	}
+}
+
+// A KOSTAL powermeter may sit in "home consumption" and then measures the
+// house without the inverter; no register tells which. Its phases count only
+// once the box setting says the meter is at the grid point (VOE-597).
+func TestKostalPhasesNeedTheMeterStatedAtTheGridPoint(t *testing.T) {
+	a := newGateTestAgent(t)
+	a.invMu.Lock()
+	a.inv = &inverter.Selection{Brand: "kostal", Model: "plenticore-plus", Family: "kostal_plenticore"}
+	a.invMu.Unlock()
+	reads := func() {
+		a.onLocalTelemetry("edge/telemetry", []byte(`{"power_kw":9.9,"grid_current_l1_a":31.4,`+
+			`"grid_current_l2_a":5,"grid_current_l3_a":7}`))
+	}
+	reads()
+	if sum := a.phaseProtectionSummary(); sum != nil && sum.Peak != nil {
+		t.Fatalf("no statement about the meter, yet its phases counted: %+v", sum.Peak)
+	}
+	if _, err := a.SetBalance(sources.BalanceSettings{PrimaryMeterLocation: guards.MeterAtGridPoint}); err != nil {
+		t.Fatal(err)
+	}
+	reads()
+	if sum := a.phaseProtectionSummary(); sum == nil || sum.Peak == nil || *sum.Peak.ImportA[0] != 31.4 {
+		t.Errorf("meter at the grid point: %+v, want L1 31.4 A", sum.Peak)
 	}
 }

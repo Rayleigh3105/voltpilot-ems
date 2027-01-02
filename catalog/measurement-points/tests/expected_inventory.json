@@ -1,5 +1,5 @@
 {
- "catalog_version": "2026.12.23.1",
+ "catalog_version": "2027.01.02.1",
  "runtime_catalog_version": "2026.12.23.1",
  "deye_lock_sha256": "30d4ff814fbb0e17a2322370b6763666ce5181b6468700ab1dab3b879d737b02",
  "deye_direct_register_points": {
@@ -9,9 +9,11 @@
   "string": 52
  },
  "family_counts": {
+  "fronius_netzanschluss": 11,
   "fronius_solar_api": 5,
   "goe.api_v2": 316,
   "huawei_sun2000_luna": 54,
+  "huawei_sun2000_netzanschluss": 12,
   "hybrid_1p": 199,
   "hybrid_3p": 624,
   "kaco_http": 7,
@@ -19,6 +21,7 @@
   "kaco_serial": 9,
   "kostal_piko": 9,
   "kostal_plenticore": 12,
+  "kostal_plenticore_netzanschluss": 10,
   "micro": 60,
   "ocpp.1_6": 22,
   "shelly.gen1": 59,
@@ -50,7 +53,7 @@
  },
  "goe_german_source_rows": 174,
  "goe_keys_with_german_label": 177,
- "manifest_sha256": "6bc6257f8867e9ecbe299e805f3ce3ebda5022aa7bfdfbb7594ee9392e52018a",
+ "manifest_sha256": "30611f1a64989e0a74b3d7d1fb235b8bdc00e0865037e7ba6bef52e3fa4dba0a",
  "shelly_raw_manifest_sha256": "3a68c3d0bedc74b7fc1dfdd9659743df241f45350abe1c7dbd5e8d8962a74d44",
  "source_versions": {
   "deye.string": "ac1d88b83268beeb0511b8a1b7fc8e17deddc044",
@@ -61,7 +64,7 @@
   "goe.api_v2": "b4d7f85325f5fd7243d007f7fd639ac2db16c5da",
   "shelly.status": "official-html-retrieved-2026-08-25",
   "ocpp.1_6.meter_values": "a1eec917af884db0585752f909a61893aa667480",
-  "builtin.inverter.runtime": "voltpilot-runtime-2026-12-22-r6",
+  "builtin.inverter.runtime": "voltpilot-runtime-2027-01-02-r7",
   "cloud.manufacturer_accuracy": "wago-public-sources-retrieved-2026-09-23",
   "wago.registerbild_v1": "voltpilot-wago-registerbild-v1.0-2026-09-16",
   "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18",
@@ -78,22 +81,22 @@
   "wago.pm494": 27,
   "wago.pm495": 27
  },
- "total_points": 2535,
+ "total_points": 2568,
  "quantity_counts": {
   "active_energy": 159,
-  "active_power": 203,
+  "active_power": 215,
   "apparent_energy": 49,
   "apparent_power": 39,
-  "current": 188,
+  "current": 197,
   "energy_capacity": 4,
   "frequency": 36,
-  "null": 1188,
+  "null": 1191,
   "power_factor": 41,
   "reactive_energy": 104,
   "reactive_power": 42,
   "soc": 29,
   "temperature": 133,
-  "voltage": 320
+  "voltage": 329
  },
  "direction_counts": {
   "charge": 4,
@@ -103,8 +106,8 @@
   "generation": 63,
   "import": 140,
   "import_export": 50,
-  "none": 608,
-  "null": 1540
+  "none": 617,
+  "null": 1564
  },
  "energy_points": 316,
  "energy_points_without_direction": 15

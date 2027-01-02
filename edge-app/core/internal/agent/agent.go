@@ -1926,7 +1926,7 @@ func (a *Agent) onLocalTelemetry(_ string, payload []byte) {
 	if battKw != nil && (math.IsNaN(*battKw) || math.IsInf(*battKw, 0)) {
 		battKw = nil
 	}
-	if current, voltage, ok := gridPhasesFromPayload(payload); ok && !a.hasGridSource() && !a.primaryGridNotSiteTotal() {
+	if current, voltage, ok := gridPhasesFromPayload(payload); ok && !a.hasGridSource() && a.primaryPhasesAtGridPoint() {
 		a.notePhaseGrid(ts, current, voltage)
 	}
 	a.foldSiteSample(ts, measurements, primary, battKw, bms)
@@ -5378,6 +5378,22 @@ func (a *Agent) primaryGridNotSiteTotal() bool {
 	a.srcMu.Lock()
 	defer a.srcMu.Unlock()
 	return a.bal.PrimaryGridNotSiteTotal
+}
+
+// primaryPhasesAtGridPoint: do the primary inverter's per-phase figures belong
+// to the connection point? Not after the opt-out above. A KOSTAL needs the
+// positive statement as well: its powermeter may sit in "home consumption" and
+// then measures the house without the inverter, and no register tells which.
+func (a *Agent) primaryPhasesAtGridPoint() bool {
+	a.invMu.Lock()
+	kostal := a.inv != nil && a.inv.Family == inverter.FamKostalPlenticore
+	a.invMu.Unlock()
+	a.srcMu.Lock()
+	defer a.srcMu.Unlock()
+	if kostal {
+		return a.bal.MeterLocation() == guards.MeterAtGridPoint
+	}
+	return !a.bal.PrimaryGridNotSiteTotal
 }
 
 // GetBalance returns the site power-balance settings (web.SourcesController).
