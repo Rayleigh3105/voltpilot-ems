@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "brand": "e3dc",
+  "brand_label": "E3/DC",
+  "model": "s10",
+  "model_label": "S10 Hauskraftwerk",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP · Protokoll E3DC",
+  "certification_status": "in_certification",
+  "certification_note": "Noch an keinem echten Gerät geprüft. Quelle: E3/DC-Kurzanleitung Modbus/TCP V1.6 vom 10.04.2017 (öffentliche Kopie).",
+  "note": "Am Gerät Modbus einschalten (ab Werk aus) und das Protokoll E3DC wählen. Annahmen bis zur Prüfung, aus freien Bibliotheken statt aus der Kurzanleitung: niedriges Wort zuerst und höchstens 10 Anfragen je Sekunde.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 100,
+    "blocks": [
+      { "kind": "holding", "address": 40067, "count": 16 }
+    ],
+    "channels": [
+      { "slug": "solar", "label": "Solarleistung", "unit": "W", "meaning": "solar",
+        "register": { "kind": "holding", "address": 40067, "data_type": "s32", "word_order": "little" } },
+      { "slug": "speicher", "label": "Speicherleistung", "unit": "W", "meaning": "battery", "positive": "charge",
+        "register": { "kind": "holding", "address": 40069, "data_type": "s32", "word_order": "little" } },
+      { "slug": "verbrauch", "label": "Verbrauch", "unit": "W", "meaning": "consumption",
+        "register": { "kind": "holding", "address": 40071, "data_type": "s32", "word_order": "little" } },
+      { "slug": "netz", "label": "Netzleistung", "unit": "W", "meaning": "grid", "positive": "import",
+        "register": { "kind": "holding", "address": 40073, "data_type": "s32", "word_order": "little" } },
+      { "slug": "zusatzeinspeiser", "label": "Zusätzliche Einspeiser (Rohwert)", "unit": "W",
+        "register": { "kind": "holding", "address": 40075, "data_type": "s32", "word_order": "little" } },
+      { "slug": "ladestand", "label": "Ladestand", "unit": "%", "meaning": "soc",
+        "register": { "kind": "holding", "address": 40082, "data_type": "u16" } }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [ { "kind": "holding", "address": 40000, "data_type": "u16", "equals": [58332] } ],
+      "model": { "kind": "holding", "address": 40019, "count": 16 },
+      "serial": { "kind": "holding", "address": 40035, "count": 16 }
+    }
+  }
+}

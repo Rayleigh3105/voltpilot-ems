@@ -8,6 +8,8 @@ import com.voltpilot.api.components.ComponentConnectionReceipts;
 import com.voltpilot.api.components.SelfBuildComponentService;
 import com.voltpilot.api.components.SelfBuildDefinition;
 import com.voltpilot.api.flows.FlowCompilerHttp;
+import com.voltpilot.api.templates.ProfileComponentTemplateSeeder;
+import com.voltpilot.api.templates.ShippedProfile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -116,6 +118,9 @@ class ComponentTemplateAdminApiTest {
 
     @Autowired
     ComponentConnectionReceipts receipts;
+
+    @Autowired
+    ProfileComponentTemplateSeeder shippedProfiles;
 
     private final ObjectMapper json = new ObjectMapper();
 
@@ -227,6 +232,45 @@ class ComponentTemplateAdminApiTest {
      * Handlung, die man nach einem Fehler braucht, und sie funktioniert nur,
      * weil der Filter INNERHALB der Fassungs-Auswahl steht.
      */
+    /**
+     * Mitgelieferte Profile ({@code geraeteprofil.md}): der Start legt sie als gesperrte Vorlage an, ein weiterer
+     * Lauf schreibt nichts, und eine vom Betreiber angelegte neuere Fassung bleibt die gültige und behält ihren
+     * Gerätetyp.
+     */
+    @Test
+    void aShippedProfileIsSeededOnceAndNeverOverwritesTheOperatorsVersion() throws Exception {
+        String admin = token("admin", "admin");
+        String customer = token("demo", "demo");
+        ShippedProfile e3dc = ShippedProfile.all(json).stream()
+                .filter(p -> p.templateRef().equals("certified:e3dc:s10")).findFirst().orElseThrow();
+        String ref = e3dc.templateRef();
+
+        assertThat(publicRefs(admin)).contains(ref);
+        assertThat(publicRefs(customer)).doesNotContain(ref);
+        assertThat(shippedProfiles.seed(e3dc)).isFalse();
+
+        Map<String, Object> released = new LinkedHashMap<>();
+        released.put("brand", e3dc.input().brand());
+        released.put("brandLabel", e3dc.input().brandLabel());
+        released.put("model", e3dc.input().model());
+        released.put("modelLabel", e3dc.input().modelLabel());
+        released.put("communication", "modbus_profil");
+        released.put("certificationStatus", "certified");
+        released.put("customerSelectable", true);
+        released.put("profile", e3dc.input().profile());
+        try {
+            assertThat(post(ADMIN_BASE + "/" + ref + "/versions", admin, released).getStatusCode())
+                    .isEqualTo(HttpStatus.CREATED);
+            assertThat(shippedProfiles.seed(e3dc)).isFalse();
+            assertThat(publicVersion(customer, ref)).isEqualTo(e3dc.version() + 1);
+            assertThat(json.readTree(get("/api/v1/component-templates/" + ref, customer).getBody())
+                    .path("deviceType").asText()).isEqualTo(e3dc.deviceType());
+        } finally {
+            cleanTemplate(ref);
+            shippedProfiles.seed(e3dc);
+        }
+    }
+
     @Test
     void aCertifiedTemplateIsCreatedVersionedWithdrawnAndRestored() throws Exception {
         String admin = token("admin", "admin");

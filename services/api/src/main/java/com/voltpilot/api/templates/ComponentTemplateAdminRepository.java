@@ -103,13 +103,24 @@ public class ComponentTemplateAdminRepository {
     /** Legt eine Fassung an. Der Schlüssel ist abgeleitet, die Fassung vorgegeben. */
     public void insert(String templateRef, int version, ComponentTemplateDefinition.Input in,
             ComponentTemplateDefinition.Result def, Instant certifiedAt, String actor) {
+        insert(templateRef, version, in, def, certifiedAt, actor, null);
+    }
+
+    /**
+     * Wie oben mit Gerätetyp. Ohne ihn erbt die Fassung den der letzten: das Admin-Formular kennt ihn nicht, und
+     * ein Zähler würde sonst mit seiner Prüfstand-Fassung in der Gerätesuche zum Wechselrichter.
+     */
+    public void insert(String templateRef, int version, ComponentTemplateDefinition.Input in,
+            ComponentTemplateDefinition.Result def, Instant certifiedAt, String actor, String deviceType) {
         jdbc.update("INSERT INTO component_template ("
                         + "kind, template_ref, version, brand, brand_label, model, model_label, "
                         + "family, family_label, communication, communication_label, "
                         + "transport_schema, channels, writes, rated_kw, control_tier, "
                         + "certification_status, certified_at, certification_note, note, "
-                        + "created_by, profile, customer_selectable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                        + "?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)",
+                        + "created_by, profile, customer_selectable, device_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                        + "?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, "
+                        + "coalesce(?, (SELECT device_type FROM component_template WHERE template_ref = ? "
+                        + "ORDER BY version DESC LIMIT 1)))",
                 ComponentTemplateDefinition.KIND_ADMIN, templateRef, version,
                 trim(in.brand()), trim(in.brandLabel()), trim(in.model()), trim(in.modelLabel()),
                 blankToNull(in.family()), blankToNull(in.familyLabel()),
@@ -119,7 +130,7 @@ public class ComponentTemplateAdminRepository {
                 trim(in.certificationStatus()),
                 certifiedAt == null ? null : java.sql.Timestamp.from(certifiedAt),
                 blankToNull(in.certificationNote()), blankToNull(in.note()), actor, def.profileJson(),
-                in.customerSelectable());
+                in.customerSelectable(), deviceType, templateRef);
     }
 
     /**

@@ -20,6 +20,23 @@ Beim Anlegen einer Komponente schreibt die API eine Kopie des Profils in `driver
 `profil` und `vorlage` (die `templateRef` der Vorlage, daran nennt die Box in der Gerätesuche ein Gerät, das sie schon liest) setzt allein der Server. `vergleich` (`ja`, `nein`) ist die Antwort des Kunden; bei einer neuen Baureihe verlangt die API sie beim Anlegen, und sie lässt sich ohne neuen Verbindungstest ändern.
 Die Box meldet die Fähigkeit `geraeteprofil` ([edge-supports.md](edge-supports.md)); ohne sie legt die API keine Profilkomponente an.
 
+## Mitgelieferte Profile
+
+Eine Datei je Baureihe unter `services/api/src/main/resources/componenttemplates/profile/<marke>_<modell>.json`; Box und Portal brauchen dafür keine Änderung.
+Die api legt sie beim Start als Vorlage `certified:<brand>:<model>` an (`ProfileComponentTemplateSeeder`).
+
+| Feld | Bedeutung |
+|---|---|
+| `version` | Pflicht, ab 1. Eine Fassung wird nie überschrieben: jede Änderung der Datei erhöht sie. Gibt es schon dieselbe oder eine höhere Fassung (auch eine vom Betreiber angelegte), wird nichts geschrieben. |
+| `brand`, `brand_label`, `model`, `model_label` | Pflicht; `brand` und `model` bilden den Schlüssel und ändern sich nie |
+| `device_type` | Pflicht: `inverter` oder `meter` (die Gerätesuche ordnet danach ein) |
+| `certification_status` | Pflicht, ohne Prüfung am echten Gerät `in_certification` |
+| `profile` | Pflicht, Format unten |
+| `family`, `family_label`, `communication_label`, `certification_note`, `note`, `rated_kw`, `customer_selectable` | wahlweise; Notizen höchstens 500 Zeichen. `customer_selectable` weglassen: dann gilt die Grundregel unten |
+
+Registernummern stehen in eigenen Worten mit Quelle und Fassung in `certification_note` und `note`; keine Herstellerunterlage kommt ins Projekt.
+`address` ist die Adresse auf der Leitung; Unterlagen mit 4xxxx-Nummern zählen oft eins höher.
+
 ## Felder
 
 | Feld | Bedeutung |
