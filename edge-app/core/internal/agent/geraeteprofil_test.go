@@ -144,6 +144,18 @@ func TestAProfileGridMeterTakesTheGridPointFromTheInverter(t *testing.T) {
 			if hint := info.Hint == guards.LeaderHintOneTimeTest; hint == zaehlt {
 				t.Errorf("one-time-test hint = %v with a counting meter = %v", hint, zaehlt)
 			}
+			// The two meters disagree for minutes: the inverter must not lead.
+			later := time.Now()
+			for s := 15; s <= 180; s += 15 {
+				later = time.Now().Add(time.Duration(s) * time.Second)
+				a.foldSiteSample(later.UTC(), map[string]float64{"power_kw": 9.9},
+					map[string]float64{"power_kw": 9.9}, nil, nil)
+			}
+			v, compared := a.leaderVerdict(later)
+			if mismatch := compared.Plausibility == guards.MeterPlausibilityMismatch; v.Leads == zaehlt || mismatch != zaehlt {
+				t.Errorf("inverter leads = %v, plausibility %s, against a differing meter that counts = %v",
+					v.Leads, compared.Plausibility, zaehlt)
+			}
 			// Without the inverter's own reading only the meter is left.
 			statement.PrimaryGridNotSiteTotal = true
 			if _, err := a.SetBalance(statement); err != nil {

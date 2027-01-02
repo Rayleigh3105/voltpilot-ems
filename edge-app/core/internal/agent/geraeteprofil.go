@@ -63,6 +63,18 @@ func (g *profilGeraet) frisch(now time.Time) map[string]float64 {
 	return out
 }
 
+// seit is the read time of the oldest value with this meaning.
+func (g *profilGeraet) seit(meaning string) (oldest time.Time) {
+	g.wertMu.Lock()
+	defer g.wertMu.Unlock()
+	for _, c := range g.def.Profile.Channels {
+		if at := g.werte[c.Slug].at; c.Meaning == meaning && (oldest.IsZero() || at.Before(oldest)) {
+			oldest = at
+		}
+	}
+	return oldest
+}
+
 func (g *profilGeraet) schliesse() {
 	g.zu.Store(true)
 	g.mu.Lock()
@@ -140,6 +152,7 @@ func hatSpeicher(p geraeteprofil.Profile) bool {
 type profilBilanz struct {
 	pv, battery, meterGrid, hybridGrid, soc *float64
 	pvMix, meterMix                         []string
+	meterAt                                 time.Time // of meterGrid
 	// storageUnknown: a battery of a profile device is not accounted for (no
 	// reading, or the device does not count), so the house is not measurable.
 	storageUnknown bool
@@ -176,6 +189,7 @@ func (a *Agent) profilBeitrag(now time.Time) profilBilanz {
 		case b.GridKw == nil:
 		case g.entityType == entities.TypeGridMeter && out.meterGrid == nil:
 			out.meterGrid = b.GridKw
+			out.meterAt = g.seit(geraeteprofil.Grid)
 			out.meterMix = []string{"gp:" + g.entityID}
 		case g.entityType == entities.TypeBatteryHybrid && out.hybridGrid == nil:
 			out.hybridGrid = b.GridKw

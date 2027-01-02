@@ -2021,11 +2021,15 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 	if g != nil {
 		measurements["power_kw"] = *g
 	}
-	// K6: the selection's OWN grid reading against the box's Netz meter - the
+	// K6: the selection's OWN grid reading against the box's grid meter - the
 	// plausibility half of "Zähler am Netzpunkt" (guards.MeterCheck). Only a
 	// real pair counts: both readings present, close enough in time.
 	if dev, ok := primary["power_kw"]; ok {
-		if mk, mat, ok := a.netzMeterReading(); ok {
+		mk, mat, ok := a.netzMeterReading()
+		if !ok && gp.meterGrid != nil {
+			mk, mat, ok = *gp.meterGrid, gp.meterAt, true
+		}
+		if ok {
 			a.meterCheck.Observe(ts, dev, mk, time.Now().UTC().Sub(mat))
 		}
 	}
