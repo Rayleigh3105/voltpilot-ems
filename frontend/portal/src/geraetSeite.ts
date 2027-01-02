@@ -55,7 +55,9 @@ import type { ComponentHealth, PlantComponent, PlantModel } from './komponenten'
 import { deviceState } from './komponenten';
 import { isPrivateHost } from './selbstbau';
 import { adresseText, istInDiesemGeraet } from './steuerungOrt';
-import { anlagensteuerungIdOf, chargePointIdOf, ioVerbraucherIdOf } from './geraetAdresse';
+import { anlagensteuerungIdOf, chargePointIdOf, ioVerbraucherIdOf,
+  profilEntityIdOf,
+} from './geraetAdresse';
 import { juengsteLesung, werteJe } from './anlagensteuerung';
 import { AUFBAU_REITER } from './ebenenNav';
 import { steuerbarJetzt } from './control';
@@ -369,6 +371,7 @@ const COMM_WORT: Record<string, string> = {
   kostal_piko_rtu: 'Modbus RTU über einen RS485-zu-Ethernet-Wandler',
   ocpp: 'OCPP 1.6J — die Säule wählt VoltPilot an',
   self_build: 'Modbus über das Netzwerk (selbst eingerichtet)',
+  modbus_profil: 'Modbus über das Netzwerk',
 };
 
 /**
@@ -641,6 +644,29 @@ function anlagensteuerungZustand(
     : { wort: 'meldet sich gerade nicht', ton: 'warn', detail: rel ? `zuletzt ${rel}` : null };
 }
 
+/** Das Wort eines Profil-Geräts: was es misst, sagt seine Komponente. */
+function profilArtWort(komponenten: PlantComponent[]): string {
+  const haupt = komponenten.find((c) => c.aspect === 'main')?.role;
+  if (haupt === 'storage') return 'Hybrid-Wechselrichter';
+  if (haupt === 'pv') return 'Wechselrichter';
+  return ROLLEN_WORT[haupt === 'grid' ? 'grid-meter' : 'consumer'];
+}
+
+/** Der Zustand ohne eigene Quelle: die Lesung seiner Komponente und ihr Alter. */
+function komponentenZustand(
+  c: PlantComponent,
+  now: number,
+): { wort: string; ton: GeraetTon; detail: string | null } {
+  const rel = alter(c.lastTelemetryAt, now);
+  if (c.health === 'ok') return { wort: 'liefert Daten', ton: 'ok', detail: rel };
+  if (c.health === 'stale') {
+    return { wort: 'meldet sich gerade nicht', ton: 'warn', detail: rel ? `zuletzt ${rel}` : null };
+  }
+  return c.health === 'never'
+    ? { wort: 'noch keine Daten', ton: 'off', detail: null }
+    : { wort: 'noch keine Rückmeldung', ton: 'off', detail: null };
+}
+
 /**
  * Die Geräteseite - EIN Aufruf, EIN Ergebnis. Alles Fehlende wird BENANNT,
  * nie weggelassen und nie erfunden.
@@ -714,7 +740,12 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
   const asEntity = !setup && !charger && !ioAusgang ? anlagensteuerungIdOf(input.geraetId) : null;
   const asKomponenten = asEntity ? (model?.components.filter((c) => c.entityId === asEntity) ?? []) : [];
   const anlagensteuerung = asKomponenten.length > 0 ? input.anlagensteuerung ?? null : null;
-  if (!setup && !charger && !ioAusgang && asKomponenten.length === 0) {
+  // Ein Profil-Gerät meldet die Box nicht als Quelle - erkannt über `plantModel` (seine Anbindung), nie geraten.
+  const gpEntity = !setup && !charger && !ioAusgang ? profilEntityIdOf(input.geraetId) : null;
+  const gpKomponenten = gpEntity && model?.devices.some((d) => d.id === input.geraetId)
+    ? model.components.filter((c) => c.entityId === gpEntity)
+    : [];
+  if (!setup && !charger && !ioAusgang && asKomponenten.length === 0 && gpKomponenten.length === 0) {
     return leer(
       asEntity
         ? 'Diese Anlagensteuerung ist an dieser Anlage nicht mehr eingebaut.'
@@ -753,6 +784,8 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
       ? ioKomponenten
       : asKomponenten.length > 0
       ? asKomponenten
+      : gpKomponenten.length > 0
+      ? gpKomponenten
       : (input.geraetId
         ? (model?.devices.find((d) => d.id === input.geraetId)?.componentIds
             .map((cid) => model?.components.find((c) => c.id === cid))
@@ -781,6 +814,9 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
       ? komponenten[0].label
       : asKomponenten.length > 0
       ? (anlagensteuerung?.bezeichnung ?? komponenten[0].label)
+      : gpKomponenten.length > 0
+      ? (technicalDeviceName({ edgeLabel: null, brand: componentRow?.brand ?? null, model: componentRow?.model ?? null })
+        ?? komponenten[0].label)
       : (technicalDeviceName({
           edgeLabel: setup?.label ?? null,
           brand: setup?.brand ?? null,
@@ -794,6 +830,8 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
     ? ROLLEN_WORT.consumer
     : asKomponenten.length > 0
     ? 'Anlagensteuerung'
+    : gpKomponenten.length > 0
+    ? profilArtWort(gpKomponenten)
     : geraeteArtWort(art, setup?.role ?? null, komponenten);
   const unterzeile = ioAusgang
     ? `${artWort} am Ausgang DO${ioAusgang.kanal} von ${modulName} an Ihrer ${boxMitName(boxLabel)}`
@@ -807,6 +845,8 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
       }
     : asKomponenten.length > 0
     ? anlagensteuerungZustand(input.anlagensteuerungWerte ?? null, now)
+    : gpKomponenten.length > 0
+    ? komponentenZustand(gpKomponenten[0], now)
     : quellenZustand(src, now);
 
   // K4: die Verbraucher an den Relais eines Moduls werden gesteuert, das
@@ -834,7 +874,7 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
     // ⚠ Ein Ladepunkt nennt seine OCPP-Kennung, nicht unser `cp-`-Präfix: die
     // steht am Gerät und im Anbinden-Dialog, das Präfix ist ein reiner
     // Adress-Schlüssel dieser Seite.
-    kennung: charger ? charger.chargePointId : input.geraetId,
+    kennung: charger ? charger.chargePointId : gpEntity ?? input.geraetId,
     zustand,
     steuerAbzeichen,
     modell: asKomponenten.length > 0
@@ -924,7 +964,7 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
       });
     }
     if (live.length === 0) liveLeer = 'Diese Säule meldet noch keine Stecker.';
-  } else {
+  } else if (gpKomponenten.length === 0) {
     const pv = num(src?.pvKw);
     const grid = num(src?.powerKw);
     const load = num(src?.loadKw);
@@ -1019,7 +1059,7 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
   }
   diagnose.push(ioAusgang
     ? { label: 'Modul auf der Box', wert: `${ioAusgang.modulGeraetId} · DO${ioAusgang.kanal}`, mono: true }
-    : { label: 'Kennung auf der Box', wert: input.geraetId, mono: true });
+    : { label: 'Kennung auf der Box', wert: gpEntity ?? input.geraetId, mono: true });
   if (!charger) {
     const row = componentRowOf(input.components, entityIds, input.geraetId);
     const familie = text(row?.family);
@@ -1050,7 +1090,8 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
     // Ein gemeldeter PV-Leistungswert (auch 0) beweist ein erzeugungsfähiges
     // Register; `num` fällt bei fehlendem Feld auf null zurück. Kein Wert =
     // keine Erzeugung, nie eine erfundene 0.
-    meldetErzeugung: !charger && num(src?.pvKw) != null,
+    meldetErzeugung: !charger
+      && (num(src?.pvKw) != null || gpKomponenten.some((c) => c.role === 'pv' && c.reading != null)),
     komponenten,
     komponentenLeer,
     bms: bmsZeilen(src ?? null),

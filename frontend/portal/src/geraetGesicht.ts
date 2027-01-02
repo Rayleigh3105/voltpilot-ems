@@ -48,6 +48,7 @@ import { channelLabel } from './channels';
 import { NACHWEIS_FREIGABE, type NachweisArt } from './consumers/questions';
 import { controlStrip } from './control';
 import { netzKwText, regeltNetzanschluss } from './curtailment';
+import { fehlendSaetze, type ProfilWerte } from './profilGeraet';
 import { fmtNum } from './format';
 import type { GeraetArt, GeraetTon } from './geraetSeite';
 import type { PlantComponent } from './komponenten';
@@ -145,6 +146,8 @@ export interface BuehneWerte {
   netzKw: number | null;
   /** Hausverbrauch (abgeleitet). */
   hausKw: number | null;
+  /** Der Hausverbrauch ist eine eigene Messung des Geräts, keine Ableitung. */
+  hausGemessen?: boolean;
   /** Batterieleistung: `+` lädt, `−` gibt ab. */
   batterieKw: number | null;
   ladestandPct: number | null;
@@ -298,6 +301,11 @@ export interface GesichtInput {
   heizstab?: { stufe: StufeMeldung | null } | null;
   /** UEMS EZ-10: die jüngsten Werte der Anlagensteuerung an ihrer Seite `as-…`. */
   anlagensteuerungWerte?: AnlagensteuerungWerte | null;
+  /**
+   * Die Werte eines Geräts mit Geräteprofil. Gesetzt ersetzen sie `/sources` (das es nicht hat), und die Seite
+   * trägt keine Fächer zum Steuern, Schreiben oder Register-Lesen.
+   */
+  profil?: ProfilWerte | null;
   now?: number;
 }
 
@@ -558,6 +566,7 @@ interface SpeicherTeil {
 function speicherTeil(input: GesichtInput): SpeicherTeil {
   const c = input.komponenten.find((k) => k.role === 'storage');
   if (!c) return { kacheln: [], ladestandPct: null, batterieKw: null, reservePct: null };
+  if (input.profil) return profilSpeicherTeil(input.profil);
   const out: HeldKachel[] = [];
   let ladestandPct: number | null = null;
   const knoten = input.speicherKnoten ?? null;
@@ -594,21 +603,39 @@ function speicherTeil(input: GesichtInput): SpeicherTeil {
     });
   }
   const batt = kanalWert(input.topologie, c.entityId, 'battery_power_kw');
-  if (batt) {
-    out.push({
-      key: 'batterie',
-      label: 'Batterieleistung',
-      wert: kw(Math.abs(batt.wert)),
-      wort: Math.abs(batt.wert) <= LAEUFT_AB_KW
-        ? 'ruht'
-        : batt.wert > 0 ? 'lädt' : 'gibt ab',
-    });
-  }
+  if (batt) out.push(batterieKachel(batt.wert));
   const reserve = guardZahl(input.entities, c.entityId, 'soc_min_pct');
   if (reserve != null) {
     out.push({ key: 'reserve', label: 'Reserve', wert: `${reserve} %`, wort: 'nicht unterschritten' });
   }
   return { kacheln: out, ladestandPct, batterieKw: batt?.wert ?? null, reservePct: reserve };
+}
+
+function batterieKachel(wert: number): HeldKachel {
+  return {
+    key: 'batterie',
+    label: 'Batterieleistung',
+    wert: kw(Math.abs(wert)),
+    wort: Math.abs(wert) <= LAEUFT_AB_KW ? 'ruht' : wert > 0 ? 'lädt' : 'gibt ab',
+  };
+}
+
+/** Der Speicher eines Profil-Geräts: nur seine eigenen Messwerte, keine Reserve (die schützt eine Steuerung). */
+function profilSpeicherTeil(profil: ProfilWerte): SpeicherTeil {
+  const { ladestand, batterie } = profil;
+  const kacheln: HeldKachel[] = [];
+  if (ladestand.wert != null) {
+    kacheln.push({
+      key: SPEICHER_KACHEL, label: 'Ladestand', wert: fmtNum(ladestand.wert, '%'), wort: 'geladen', gross: true,
+    });
+  }
+  if (batterie.wert != null) kacheln.push(batterieKachel(batterie.wert));
+  return {
+    kacheln,
+    ladestandPct: ladestand.wert,
+    batterieKw: batterie.wert,
+    reservePct: null,
+  };
 }
 
 /**
@@ -702,25 +729,27 @@ export function abregelungDiesesGeraets(
  */
 function heldWechselrichter(input: GesichtInput, mitSpeicher: boolean): Held {
   const src = input.src ?? null;
+  const profil = input.profil ?? null;
   const kacheln: HeldKachel[] = [];
-  const pv = num(src?.pvKw);
+  const pv = profil ? profil.solar.wert : num(src?.pvKw);
   // Der PV-Teil steht IMMER: ein Wechselrichter erzeugt, das ist seine Rolle -
   // eine fehlende Zahl ist dort eine Aussage über die Messung, kein fehlender
   // Gegenstand.
   kacheln.push({ key: 'pv', label: 'Solarstrom', wert: kw(pv), wort: null, gross: !mitSpeicher });
   const speicher = mitSpeicher ? speicherTeil(input) : null;
   if (speicher) kacheln.push(...speicher.kacheln);
-  const grid = num(src?.powerKw);
+  const grid = profil ? profil.netz.wert : num(src?.powerKw);
   if (grid != null) kacheln.push(netzKachel(grid));
-  const load = num(src?.loadKw);
+  const load = profil ? profil.verbrauch.wert : num(src?.loadKw);
   if (load != null) {
-    kacheln.push({ key: 'haus', label: 'Haus', wert: kw(load), wort: 'abgeleitet' });
+    kacheln.push({ key: 'haus', label: 'Haus', wert: kw(load), wort: profil ? null : 'abgeleitet' });
   }
   const werte: BuehneWerte = {
     ...KEINE_WERTE,
     pvKw: pv,
     netzKw: grid,
     hausKw: load,
+    hausGemessen: profil != null,
     batterieKw: speicher?.batterieKw ?? null,
     ladestandPct: speicher?.ladestandPct ?? null,
     reservePct: speicher?.reservePct ?? null,
@@ -774,8 +803,10 @@ function erzeugtSatz(pv: number | null, kwp: number | null): string {
 
 /** Der Held der Gattung C - Erzeugung, Nennleistung, Drosselung. */
 function heldPvMelder(input: GesichtInput): Held {
-  const pv = num(input.src?.pvKw)
-    ?? num(input.komponenten.find((c) => c.role === 'pv' && c.reading)?.reading?.value ?? null);
+  const pv = input.profil
+    ? input.profil.solar.wert
+    : num(input.src?.pvKw)
+      ?? num(input.komponenten.find((c) => c.role === 'pv' && c.reading)?.reading?.value ?? null);
   const kwp = kwpVon(input.komponenten, input.entities);
   const kacheln: HeldKachel[] = [
     { key: 'pv', label: 'Erzeugung jetzt', wert: kw(pv), wort: null, gross: true },
@@ -824,8 +855,10 @@ function heldZaehler(input: GesichtInput, eigenbau: boolean): Held {
   }
   // ⚠ Die GEMESSENE Netz-Komponente dieses Zählers - nur ihre Zahl, nie eine
   // geliehene: ein Unterzähler trägt keine `grid`-Rolle mit `primary`.
-  const grid = num(input.src?.powerKw)
-    ?? num(input.komponenten.find((c) => c.role === 'grid' && c.reading)?.reading?.value ?? null);
+  const grid = input.profil
+    ? input.profil.netz.wert
+    : num(input.src?.powerKw)
+      ?? num(input.komponenten.find((c) => c.role === 'grid' && c.reading)?.reading?.value ?? null);
   const massgeblich = input.komponenten.some((c) => c.role === 'grid' && c.primary);
   const richtung = grid == null ? null : grid < 0 ? 'Einspeisung' : grid > 0 ? 'Bezug' : null;
   // K2 (behobener Widerspruch): „Ihre Anlage bezieht …" ist eine Aussage über
@@ -1312,6 +1345,14 @@ function heldAnlagensteuerung(werte: AnlagensteuerungWerte | null): Held {
  * Die Gattung entscheidet den Held und die Sektions-Folge; die Sektionen selbst
  * bleiben die geteilten Bauteile.
  */
+/** Was die Bühne je Gattung zeigt - fehlt einem Profil-Gerät davon etwas, steht es beim Namen da. */
+const PROFIL_ERWARTET: Partial<Record<Gattung, readonly (keyof ProfilWerte)[]>> = {
+  'wechselrichter-speicher': ['solar', 'verbrauch', 'netz', 'batterie', 'ladestand'],
+  wechselrichter: ['solar'],
+  'pv-melder': ['solar'],
+  zaehler: ['netz'],
+};
+
 export function gesicht(input: GesichtInput): Gesicht {
   // Ein I/O-Modul misst keine Energie: es trägt die Rückfall-Gattung, und sein
   // Held erklärt, wo seine Zustände stehen, statt eine Reihe leerer
@@ -1319,12 +1360,14 @@ export function gesicht(input: GesichtInput): Gesicht {
   const ioModul = KERN_EIGEN.has((input.communication ?? '').trim());
   const gattung = ioModul ? 'geraet' : gattungVon(input);
   const registerMoeglich = gattung !== 'ladepunkt'
+    && !input.profil
     && !OHNE_REGISTER.has((input.communication ?? '').trim());
   // ⚠ BELEGT, nicht geraten: `freigabeFaehig` trägt genau die zwei Selbstbau-
   // Typen (`modbus-generic`/`modbus-load`) - es ist die Portal-Seite derselben
   // Menge, mit der auch der Freigabe-Assistent gattert.
   const eigenbau = input.komponenten.some((c) => c.freigabeFaehig);
-  const sektionen = sektionenVon({ gattung, registerMoeglich, eigenbau });
+  const sektionen = sektionenVon({ gattung, registerMoeglich, eigenbau })
+    .filter((s) => !input.profil || s === 'jetzt' || s === 'komponenten' || s === 'verbindung');
   const anlagensteuerung = anlagensteuerungIdOf(input.geraetId) != null;
   const held = ioModul
     ? heldIoModul()
@@ -1350,7 +1393,16 @@ export function gesicht(input: GesichtInput): Gesicht {
     ? { ...held, hinweis: KEINE_MESSWERTE }
     : held;
 
-  return { gattung, eigenbau, ioModul, anlagensteuerung, held: ehrlich, sektionen };
+  const benannt: Held = input.profil
+    ? {
+      ...ehrlich,
+      zeilen: [...ehrlich.zeilen, ...fehlendSaetze(
+        input.profil, PROFIL_ERWARTET[gattung] ?? [], input.komponenten.some((c) => c.health === 'ok'),
+      )],
+    }
+    : ehrlich;
+
+  return { gattung, eigenbau, ioModul, anlagensteuerung, held: benannt, sektionen };
 }
 
 /**

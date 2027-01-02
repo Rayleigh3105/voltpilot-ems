@@ -28278,7 +28278,18 @@ components:
               - type: object
                 properties:
                   typeLabel: { type: string }
-                  control: { type: boolean }
+                  control:
+                    type: boolean
+                    description: false for a device that is only read (nurGelesen), whatever the stored row says.
+                  communication:
+                    type: string
+                    nullable: true
+                    description: How the box reads the component, e.g. modbus_profil for a device profile.
+                  nurGelesen:
+                    type: boolean
+                    description: >
+                      A device profile, or an inverter template without a control primitive (control tier 0).
+                      control is then false and capabilities carries no actuate.
                   syncStatus: { type: string, enum: [in_sync, pending, missing_on_device, unreported, never_pushed] }
                   edgeSourceId: { type: string, nullable: true, description: The edge source this entity was adopted from (U2 pin). }
                   orphanedPin:

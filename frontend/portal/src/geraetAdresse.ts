@@ -95,6 +95,21 @@ export function komponenteIdOf(geraetId: string | null): string | null {
   return id ? id : null;
 }
 
+/**
+ * Die Kennung eines Geräts, das die Box aus einem Geräteprofil liest: `gp-<Entität>`. Es meldet keine eigene
+ * Quelle an der Box - seine Werte hängen an der Komponente -, hat aber seine eigene Seite.
+ */
+export function profilGeraetId(entityId: string): string {
+  return `gp-${entityId}`;
+}
+
+/** Rückrichtung: `gp-…` → die Entität des Profil-Geräts; null sonst. */
+export function profilEntityIdOf(geraetId: string | null): string | null {
+  if (!geraetId || !geraetId.startsWith('gp-')) return null;
+  const id = geraetId.slice(3);
+  return id ? id : null;
+}
+
 /** Rückrichtung: `as-…` → die Entität der Anlagensteuerung; null sonst (auch für eine Einheit `as-…~te-n`). */
 export function anlagensteuerungIdOf(geraetId: string | null): string | null {
   if (!geraetId || !geraetId.startsWith('as-') || geraetId.includes('~')) return null;

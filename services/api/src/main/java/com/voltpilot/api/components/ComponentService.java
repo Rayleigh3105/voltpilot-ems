@@ -898,7 +898,8 @@ public class ComponentService {
         if (row == null) {
             return;
         }
-        String caps = ComponentDefaults.profilKanaele(mapper, row.capabilitiesJson(), template.channels());
+        String caps = ComponentDefaults.profilKanaele(mapper, row.capabilitiesJson(), template.channels(),
+                template.profile());
         if (caps != null) {
             entityRepo.setCapabilities(entityId, caps);
         }

@@ -64,7 +64,7 @@ const VIELE = jeEigenerStandort([
   gewerbe('morgenrot', 'Bäckerei Morgenrot', 'Backgasse 3', 51.309, 9.452, 60, 48, 60),
   biogas('reiherwiese', 'Biogas Reiherwiese', 'Reiherwiese 2', 51.252, 9.503, 250),
   windpark('habichtskuppe', 'Windpark Habichtskuppe', 'Habichtskuppe 1', 51.381, 9.47, 900),
-  haus('quellenhang', 'Haus Quellenhang', 'Quellenhang 8', 51.327, 9.558, 8.2, 7.7),
+  { ...haus('quellenhang', 'Haus Quellenhang', 'Quellenhang 8', 51.327, 9.558, 8.2, 7.7), profil: true },
   haus('muehlenfurt', 'Haus Mühlenfurt', 'Mühlenfurt 5', 51.264, 9.445, 14.6, 15, true),
   gewerbe('spanholz', 'Schreinerei Spanholz', 'Werkweg 9', 51.296, 9.388, 99, 72, 0),
   gewerbe('weidenbach', 'Hofladen Weidenbach', 'Weidenbach 1', 51.351, 9.43, 45, 22, 30),

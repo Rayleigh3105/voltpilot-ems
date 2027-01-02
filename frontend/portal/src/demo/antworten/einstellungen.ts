@@ -7,7 +7,7 @@ import type { RuhezeitZustand, WegeAngebot } from '../../benachrichtigungenApi';
 import { get, route } from '../netz';
 import { VERGUETUNG_EUR, type Anlage } from '../modell';
 import type { Welt } from '../welten';
-import { teile } from './anlagen';
+import { PROFIL_KANAELE, teile } from './anlagen';
 import { NETZBETREIBER, VERMARKTER } from './erzeuger';
 
 function komponenten(a: Anlage): SiteComponents {
@@ -16,6 +16,13 @@ function komponenten(a: Anlage): SiteComponents {
     components: teile(a).map((t) => ({
       id: t.id, role: t.role, entityType: t.entityType, label: t.label, definitionVersion: 1,
       capacityKwp: t.id.endsWith('-speicher') || t.id.endsWith('-pv') ? a.pvKwp || null : null, syncStatus: 'in_sync',
+      ...(a.profil && t.entityType === 'battery-hybrid'
+        ? {
+          communication: 'modbus_profil', brand: 'sungrow', model: 'SH10RT', templateRef: 'certified:sungrow-sh10rt',
+          templateVersion: 1,
+          connection: { ip: '192.168.178.40', port: 502, unit_id: 1, vergleich: 'ja', profil: { channels: PROFIL_KANAELE } },
+        }
+        : {}),
     })),
   };
 }

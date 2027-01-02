@@ -499,7 +499,7 @@ function SpeicherGrafik({ w }: { w: BuehneWerte }) {
           <SwapText x={42} y={176} textAnchor="middle" className="vp-buehne-wert" value={kw(w.hausKw)} />
           {/* ⚠ Am Wechselrichter ist das Haus eine RECHNUNG, keine Messung -
               das Wort steht direkt am Wert, weil es keinen Chip mehr gibt. */}
-          <text x={42} y={190} textAnchor="middle" className="vp-buehne-klein">abgeleitet</text>
+          {!w.hausGemessen && <text x={42} y={190} textAnchor="middle" className="vp-buehne-klein">abgeleitet</text>}
         </>
       )}
       <circle cx={134} cy={88} r={21} fill="#fff" stroke={FARBE.ink} strokeWidth={1.5} />

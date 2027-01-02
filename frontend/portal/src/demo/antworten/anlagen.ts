@@ -8,7 +8,7 @@ import { FAEHIGKEIT_PHASENSCHUTZ } from '../../phasenschutz';
 import { derive } from '../../topology';
 import { get } from '../netz';
 import {
-  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, bisJetzt, erzeugungKw, erzeugungKwh, hatGeld, lage as werte, summe, tagesSumme, verbrauchGemessen, type Anlage,
+  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, bisJetzt, erzeugungKw, erzeugungKwh, hatGeld, lage as werte, speicherGesteuert, summe, tagesSumme, verbrauchGemessen, type Anlage,
 } from '../modell';
 import { LESER_RECHTE, VERWALTER_RECHTE } from '../rechte';
 import { standorte as demoStandorte, type DemoStandort, type Welt } from '../welten';
@@ -49,6 +49,19 @@ const liste = <T>(w: Welt, eintraege: T[]): SichtbareListe<T> => ({
 interface Messung { channel: string; unit: string; role: string; primary: boolean; value: number | null }
 interface Teil { id: string; entityType: string; typeLabel: string; role: string; category: string; label: string; control: boolean; measures: Messung[] }
 
+/**
+ * Das Geräteprofil der Demo: die Kanäle, die die Box vom Speicher selbst liest. Leistungen mit Bedeutung liefert
+ * sie in kW, auch wo das Profil W nennt.
+ */
+export const PROFIL_KANAELE = [
+  { slug: 'solarleistung', label: 'Solarleistung', unit: 'W', meaning: 'solar' },
+  { slug: 'verbrauch', label: 'Verbrauch', unit: 'W', meaning: 'consumption' },
+  { slug: 'netzleistung', label: 'Netzleistung', unit: 'W', meaning: 'grid' },
+  { slug: 'batterieleistung', label: 'Batterieleistung', unit: 'W', meaning: 'battery' },
+  { slug: 'ladestand', label: 'Ladestand', unit: '%', meaning: 'soc' },
+  { slug: 'batterietemperatur', label: 'Batterietemperatur', unit: '°C', meaning: 'temperature' },
+] as const;
+
 /** Die Komponenten einer Anlage, wie die Box sie melden würde. Beim Windpark gibt es nur den Netzanschluss. */
 export function teile(a: Anlage): Teil[] {
   const w = werte(a);
@@ -58,10 +71,14 @@ export function teile(a: Anlage): Teil[] {
     ({ id: `${a.id}-${rest}`, entityType, typeLabel, role, category, label, control, measures });
   const out: Teil[] = [];
   if (a.akkuKwh) {
-    out.push(teil('speicher', 'battery-hybrid', 'Hybridspeicher', 'storage', 'storage', 'Speicher', true, [
+    const eigene = { solar: w.pvKw, consumption: w.loadKw, grid: w.gridKw, battery: w.battKw, soc: w.socPct, temperature: 21.4 };
+    out.push(teil('speicher', 'battery-hybrid', 'Hybridspeicher', 'storage', 'storage', a.profil ? 'Sungrow SH10RT' : 'Speicher', !a.profil, [
       ...(a.pvKwp ? [messung('pv_power_kw', 'kW', 'pv', w.pvKw)] : []),
       messung('battery_power_kw', 'kW', 'storage', w.battKw),
       messung('soc_pct', '%', 'storage', w.socPct),
+      ...(a.profil
+        ? PROFIL_KANAELE.map((k) => messung(k.slug, k.unit === 'W' ? 'kW' : k.unit, '', eigene[k.meaning]))
+        : []),
     ]));
   } else if (a.pvKwp) {
     out.push(teil('pv', 'pv-inverter', 'Wechselrichter', 'pv', 'producer', 'Wechselrichter', false, [
@@ -102,6 +119,7 @@ function entities(a: Anlage): SiteEntities {
         ? { limits: { soc_min_pct: 10, soc_max_pct: 95 }, failsafe: { behavior: 'self-consumption' } }
         : null,
       syncStatus: 'in_sync',
+      ...(a.profil && t.entityType === 'battery-hybrid' ? { communication: 'modbus_profil', nurGelesen: true } : {}),
       observed: { health: still(a) ? 'stale' : 'ok', lastTelemetryAt: gemeldet, channels: t.measures.map((m) => m.channel), appliedType: t.entityType, reportedAt: gemeldet },
       edgeSourceId: null,
     })),
@@ -162,7 +180,7 @@ function overviewSite(w: Welt, a: Anlage): OverviewSite {
     deviceCount: 1, onlineCount: still(a) ? 0 : 1, waitingCount: 0, worstStatus: still(a) ? 'stale' : 'online', lastSeenAt: meldung(a),
     // Die freigegebene Anlagenliste zeigt auch bei Biogas die Einspeisung, das Cockpit dort „ohne Messung“.
     live: jetzt && { ts: jetzt.ts, pvKw: jetzt.pvKw, loadKw: jetzt.loadKw, gridKw: werte(a).gridKw, socPct: jetzt.socPct },
-    plannedSavingsTodayEur: a.akkuKwh ? Math.round((s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) * 100) / 100 : null,
+    plannedSavingsTodayEur: speicherGesteuert(a) ? Math.round((s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) * 100) / 100 : null,
     roleCounts: {
       pv: a.pvKwp ? 1 : 0, storage: a.akkuKwh ? 1 : 0, consumer: t.filter((x) => x.role === 'consumer').length, grid: a.bhkwKw ? 0 : 1,
     },
@@ -172,7 +190,7 @@ function overviewSite(w: Welt, a: Anlage): OverviewSite {
     },
     storageCapacityKwh: a.akkuKwh || null,
     chargePointCount: a.wallboxKw ? (a.lastArt === 'haus' ? 1 : 2) : 0,
-    anwendungen: a.akkuKwh ? ['speicher_fahrplan', 'monitoring', 'marktoptimierung'] : ['monitoring'],
+    anwendungen: speicherGesteuert(a) ? ['speicher_fahrplan', 'monitoring', 'marktoptimierung'] : ['monitoring'],
     standort: w.betriebsart === 'betreiber' ? null : (({ id, kurzzeichen, name }) => ({ id, kurzzeichen, name, gueltigAb: '2026-03-02' }))(standortVon(w, a)),
     lage: lageVon(a),
   };
@@ -194,7 +212,7 @@ function overview(w: Welt): Overview {
       const day = plusTage(heute(), i - 13);
       return {
         day,
-        savingsEur: w.anlagen.filter((a) => a.akkuKwh && hatGeld(a)).reduce((n, a) => {
+        savingsEur: w.anlagen.filter((a) => speicherGesteuert(a) && hatGeld(a)).reduce((n, a) => {
           const s = tagesSumme(a, day);
           return n + s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur);
         }, 0),
@@ -238,7 +256,7 @@ function standorte(w: Welt): StandorteAmStichtag {
   };
 }
 
-const steuerbar = (a: Anlage) => Boolean(a.akkuKwh || a.wallboxKw);
+const steuerbar = (a: Anlage) => speicherGesteuert(a) || a.wallboxKw > 0;
 /** Die Sätze, wie der Server sie schreibt (`FunktionService`, `FunktionZustandAbleitung`). */
 const GESTARTET = `Gestartet am ${START.slice(0, 10).split('-').reverse().join('.')}`;
 const NICHT_EINGERICHTET = '\u2014 noch nicht eingerichtet';
@@ -343,7 +361,7 @@ export function registriereAnlagen(w: Welt): void {
   });
   je('/profiles', (a) => ({
     profiles: ARBEITSWEISEN.map(([id, label]) => {
-      const active = id === 'marktvermarktung' ? a.akkuKwh > 0 && !a.zielKw : id === 'lastspitzenkappung' ? a.zielKw != null : id === 'lastmanagement' && a.wallboxKw > 22;
+      const active = id === 'marktvermarktung' ? speicherGesteuert(a) && !a.zielKw : id === 'lastspitzenkappung' ? a.zielKw != null : id === 'lastmanagement' && a.wallboxKw > 22;
       return {
         id, label, active, state: active ? 'an' : 'aus', derivedActive: active, unlocks: { views: [], widgets: [], moneyStream: null },
         requirements: [], blockedReason: null, origin: 'masterdata', flowRef: null, gatedNodeTypes: [], gatedNodesEnabled: true,

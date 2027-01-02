@@ -6,7 +6,7 @@ import type {
 import { get } from '../netz';
 import {
   AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
-  tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, type Anlage, type Summe, type Wert,
+  tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, speicherGesteuert, type Anlage, type Summe, type Wert,
 } from '../modell';
 import type { Welt } from '../welten';
 import { heute, mitternacht, plusTage, vorMinuten } from '../zeit';
@@ -93,7 +93,7 @@ function history(a: Anlage, range: HistoryRange, at: string): History {
       gridExportKwh: da && netz ? s.einspeisungKwh : null,
       gridCostEur: da && a.lastKw ? cent(s.stromkostenEur) : null,
       tarifArt: 'dynamisch', tarifPriced: true,
-      batterySavingsPlannedEur: a.akkuKwh ? cent(s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) : null,
+      batterySavingsPlannedEur: speicherGesteuert(a) ? cent(s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) : null,
       autarkiePct: da && a.lastKw && s.loadKwh ? Math.max(0, 100 * (1 - s.bezugKwh / s.loadKwh)) : null,
       eigenverbrauchPct: da && a.lastKw && erzeugt ? Math.max(0, 100 * (1 - s.einspeisungKwh / erzeugt)) : null,
     },
@@ -108,6 +108,13 @@ function history(a: Anlage, range: HistoryRange, at: string): History {
 
 function plan(a: Anlage, tag: string): SchedulePlan | undefined {
   if (!a.akkuKwh) return undefined;
+  // Wie die API ohne Planlauf: ein leerer Plan, kein Fehler.
+  if (!speicherGesteuert(a)) {
+    return {
+      planId: null, deviceId: null, generatedAt: null, slotMinutes: 15, savingsEur: null, bankedValueEur: null,
+      socStartPct: null, socEndPct: null, peakTargetKw: null, effectiveFloorSocPct: null, fallback14a: false, slots: [],
+    } as SchedulePlan;
+  }
   const werte = tagesgang(a, tag);
   const s = tagesSumme(a, heute());
   const bis = jetztIndex();
@@ -175,8 +182,8 @@ function geld(a: Anlage, range: string, at: string) {
     einspeiseErloesEur: cent(s.einspeiseErloesEur), eigenverbrauchsWertEur: cent(s.eigenverbrauchsWertEur),
     stromkostenEur: cent(s.stromkostenEur), nettoErgebnisEur: cent(netto),
     gesamtertragEur: cent(s.einspeiseErloesEur + s.eigenverbrauchsWertEur),
-    savedEur: a.akkuKwh ? cent(saved) : null, arbitrageEur: a.akkuKwh ? cent(saved * 0.28) : null,
-    pvShiftEur: a.akkuKwh ? cent(saved * 0.72) : null,
+    savedEur: speicherGesteuert(a) ? cent(saved) : null, arbitrageEur: speicherGesteuert(a) ? cent(saved * 0.28) : null,
+    pvShiftEur: speicherGesteuert(a) ? cent(saved * 0.72) : null,
     // Wie der Server: die Stromkosten nach Abzug der Einspeisung, das Portal rechnet den Netzbezug daraus zurück.
     baselineEur: cent(s.stromkostenEur - s.einspeiseErloesEur + Math.max(0, saved)), actualEur: cent(s.stromkostenEur - s.einspeiseErloesEur),
     selbstverbrauchKwh: cent(s.selbstKwh), eingespeistKwh: cent(s.einspeisungKwh),
@@ -217,7 +224,7 @@ function earnings(w: Welt, range: string, at: string) {
     const jeTag = tage.map((t) => ({ day: t, s: tagesSumme(a, t) }));
     return {
       ...g, id: a.id, name: a.name,
-      dailySaved: a.akkuKwh ? jeTag.map(({ day, s }) => ({ day, savedEur: cent(s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) })) : [],
+      dailySaved: speicherGesteuert(a) ? jeTag.map(({ day, s }) => ({ day, savedEur: cent(s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) })) : [],
       series: jeTag.map(({ day, s }) => ({ start: viertelStart(day, 0), gesamtertragEur: cent(s.einspeiseErloesEur + s.eigenverbrauchsWertEur) })),
       monthlyStrip: hatGeld(a) ? [{ month: heute().slice(0, 7), gesamtertragEur: g.gesamtertragEur }] : [],
     };
@@ -233,7 +240,7 @@ function earnings(w: Welt, range: string, at: string) {
 }
 
 function control(a: Anlage): ControlStatus | null {
-  if (!a.akkuKwh) return null;
+  if (!speicherGesteuert(a)) return null;
   const kw = lage(a).battKw;
   return {
     deviceId: boxId(a), commandedKw: kw, confirmedKw: kw, allMatch: true, controlEnabled: true, certified: true,
@@ -284,7 +291,7 @@ function prognose(a: Anlage): ForecastResponse {
 function befehle(a: Anlage): CommandHistory {
   const kw = lage(a).battKw;
   const seit = viertelStart(heute(), Math.max(0, jetztIndex() - 6));
-  const schreibt = a.akkuKwh > 0;
+  const schreibt = speicherGesteuert(a);
   return {
     recordingSince: '2026-03-02T09:00:00Z', accuracySeconds: 15, from: viertelStart(heute(), 0), to: vorMinuten(0),
     entityId: null, entityLabel: null, deviceRef: null, deviceIsBox: null, writes: schreibt, truncated: false,

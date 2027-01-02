@@ -189,7 +189,9 @@ import './GeraetSeite.css';
 import '../components/KomponenteAssistent.css';
 // Ebenso die Stile der Datenquellen-Dialoge (`vp-dqa-*`), seit „Zuständige Box wechseln“ nachgeladen wird.
 import '../components/DatenquelleAnlegen.css';
-import { AUFBAU_REITER, paketLandung } from '../ebenenNav';
+import { AUFBAU_REITER, darfSteuern, paketLandung } from '../ebenenNav';
+import { profilKanaele, profilWerte, weitereWerte, type ProfilKanal } from '../profilGeraet';
+import { VERGLEICH_NEIN_SATZ, vergleichAus } from '../komponentenAssistent';
 import { usePaket } from '../paketKontext';
 import { StringsAbschnitt } from '../components/StringsAbschnitt';
 import { useStringGeraet } from '../components/useStrings';
@@ -199,7 +201,7 @@ import { BiogasFormular } from '../components/BiogasFormular';
 import { einheitZeilen } from '../anlagensteuerung';
 import { einheitHref } from '../erzeugungseinheit';
 import { useBiogasLage } from '../useBiogasLage';
-import { anlagensteuerungGeraetId, anlagensteuerungIdOf, boxRefOf } from '../geraetAdresse';
+import { anlagensteuerungGeraetId, anlagensteuerungIdOf, boxRefOf, profilEntityIdOf } from '../geraetAdresse';
 import { aufbauBaum } from '../aufbauBaum';
 import { ablehnungenAus, zentraleListe } from '../zentraleListe';
 import { anbindungen as anbindungenVon, anbindungKurz, geraetImAufbau, kopfZustand } from '../geraetAnbindung';
@@ -306,9 +308,10 @@ function GeraetSeiteKern({
   // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort. Früh
   // abgeleitet, weil Teile unten in einer IIFE stehen (dort selbst kein Hook erlaubt).
   const rollen = useRollen();
-  const ladenImPaket = !paketLandung('laden', usePaket());
+  const paket = usePaket();
+  const ladenImPaket = !paketLandung('laden', paket);
   // Ohne Steuerung im Paket führt „Alle“ nur auf eine Seite, die weiterleitet.
-  const befehleImPaket = !paketLandung('befehle', usePaket());
+  const befehleImPaket = !paketLandung('befehle', paket);
   // Die BOX dieser Adresse - der Schlüssel, unter dem jedes Journal dieses
   // Geräts liegt (geschrieben wird immer über sie). Früh abgeleitet, weil die
   // Abrufe sie brauchen.
@@ -812,6 +815,21 @@ function GeraetSeiteKern({
   // ------------------------------------------------------------------
   // Das GESICHT dieser Seite - was die Bühne zeigt und welche Fächer es gibt.
   // ------------------------------------------------------------------
+  // Ein Gerät mit Geräteprofil: Adresse `gp-<Entität>`, Werte aus den Kanälen seiner Komponente.
+  const profilEntity = profilEntityIdOf(geraetId);
+  const profilZeile = useMemo(
+    () => (profilEntity ? (components?.components ?? []).find((r) => r.id === profilEntity) ?? null : null),
+    [components, profilEntity],
+  );
+  const profilKanalListe = useMemo(() => profilKanaele(profilZeile), [profilZeile]);
+  const profilTopologie = profilEntity
+    ? (topology?.entities ?? []).find((t) => t.id === profilEntity)
+    : undefined;
+  const profil = useMemo(
+    () => (profilEntity ? profilWerte(profilKanalListe, profilTopologie) : null),
+    [profilEntity, profilKanalListe, profilTopologie],
+  );
+
   const gesichtView: Gesicht | null = useMemo(() => {
     if (!view || !view.gefunden) return null;
     return gesicht({
@@ -851,9 +869,10 @@ function GeraetSeiteKern({
         ? { stufe: consumerStatus.find((st) => st.entityId === eigenerVerbraucher.id)?.stufe ?? null }
         : null,
       anlagensteuerungWerte,
+      profil,
       now,
     });
-  }, [view, data, sources, charging, control, curtailment, strategies, topology, fulfilment,
+  }, [view, data, sources, profil, charging, control, curtailment, strategies, topology, fulfilment,
     eigenerVerbraucher, geraetId, geraeteRef, box?.id, now, setupHier, kommunikation,
     eigeneKomponenten, ioAusgangAn, anlagensteuerungWerte, consumerStatus]);
   // Speicher-Bilanz (Anlagen-Check, BK-7 = A) und Gesundheit stehen auf der Seite des Speichers - dem Hybrid-Wechselrichter.
@@ -871,6 +890,8 @@ function GeraetSeiteKern({
       (r) => r.edgeSourceId === geraetId
         || view.komponenten.some((c) => c.entityId === r.id),
     );
+    // Ein Profil-Gerät wird nur über sein Profil gelesen - keine Messbibliothek daneben.
+    if (profilEntity) return [];
     const familien = geraetFamilien({
       soll: row?.family ?? null,
       ist: setup?.family ?? null,
@@ -881,7 +902,7 @@ function GeraetSeiteKern({
     // verstecken. Auf jedem anderen Gerät bleibt es bei der Ausblende-Regel.
     if (familien.length === 0 && geraetId === 'inverter') return null;
     return familien;
-  }, [view, data, components, geraetId, gesichtView]);
+  }, [view, data, components, geraetId, gesichtView, profilEntity]);
 
   // Die Grenzen-Zeilen - abgeleitet aus dem, was schon geladen ist; jede
   // Zeile nennt ihren Grund, keine wird erfunden.
@@ -949,7 +970,7 @@ function GeraetSeiteKern({
   // Komponente, also fragt die Seite nach ihr. Dasselbe gilt für eine
   // Anlagensteuerung (EZ-10): die Box liest sie über eine Datenquelle, und
   // `?device=as-…` beantwortet der Server mit 404 „Gerät nicht gefunden.“.
-  const verlaufEntity = ioVerbraucherIdOf(geraetId) ?? asEntity;
+  const verlaufEntity = ioVerbraucherIdOf(geraetId) ?? asEntity ?? profilEntity;
   const verlauf = useBefehleVerlauf({
     siteId: site.id,
     entityId: verlaufEntity,
@@ -1444,6 +1465,8 @@ function GeraetSeiteKern({
         const komponentenAktionen: MenueEintrag[] = [...zuordnungEintraege, ...loeschenEintraege];
 
         const massgeblich = held.werte.massgeblich;
+        // Ein Profil-Gerät ohne bestätigten Vergleich zählt nicht in die Bilanz - das gehört auf die Bühne.
+        const vergleichNein = profilEntity != null && vergleichAus(profilZeile?.connection) === 'nein';
         const grafik: BuehneGrafik | null = gesichtView.ioModul
           ? null
           : gesichtView.gattung === 'wechselrichter-speicher'
@@ -1521,6 +1544,16 @@ function GeraetSeiteKern({
               chips={nebenKacheln(held, zahl, grafik)}
               zeilen={held.zeilen}
               hinweis={held.hinweis}
+              warnung={vergleichNein ? (
+                <>
+                  <span>{VERGLEICH_NEIN_SATZ}</span>
+                  {bearbeitbar && (
+                    <Recht aktion="geraet.einrichten">
+                      <button type="button" className="vp-linklike" onClick={bearbeiten}>Werte vergleichen</button>
+                    </Recht>
+                  )}
+                </>
+              ) : null}
               markiert={angesprungeneKachel}
             />
           ),
@@ -1570,7 +1603,22 @@ function GeraetSeiteKern({
         // Dieselbe Ableitung wie der Kopf-Chip „steuert"/„nur Messung" (`steuerbarJetzt`) - nicht ein
         // zweites Urteil über denselben Augenblick.
         const steuertSchon = steuerbarJetzt(eigenerBeleg, new Date(now), true);
-        const steuerungBaustein: BausteinInhalt | null = steuerung
+        // Ein Profil-Gerät wird nur gelesen: eine Zeile, die den Weg zur Steuerung zeigt - und nur, wo das
+        // Paket sie trägt. Reine Messkunden sehen nichts über Steuern.
+        const profilSteuerung: BausteinInhalt | null = gesichtView.gattung === 'wechselrichter-speicher'
+          && darfSteuern(paket, 'speicher')
+          ? {
+            inhalt: (
+              <a className="vp-steuer-zeile" href={steuerungHref}>
+                <span>VoltPilot steuert den Speicher noch nicht</span>
+                <Icon name="chevron-right" size={16} />
+              </a>
+            ),
+          }
+          : null;
+        const steuerungBaustein: BausteinInhalt | null = profilEntity
+          ? profilSteuerung
+          : steuerung
           ? steuerungNurZeile
             ? {
               inhalt: (
@@ -1623,6 +1671,7 @@ function GeraetSeiteKern({
 
         // --- Speicher (vp-anlage-konzept-n1 E3, Scheibe S5) ------------------
         const speicherBaustein: BausteinInhalt | null = gesichtView.gattung === 'wechselrichter-speicher'
+          && !profilEntity
           ? {
             titel: 'Speicher',
             inhalt: (
@@ -1657,12 +1706,21 @@ function GeraetSeiteKern({
               />
             ),
           }
-          : heuteBaustein(site.id, gesichtView, view, setHeuteAusfall, heuteAusfall);
+          : heuteBaustein(site.id, gesichtView, view, setHeuteAusfall, heuteAusfall, profilKanalListe);
 
         // --- Zählerwerte (Unterverteilungen, Entscheid UV-3 A) ----------------
         // Phasen und Zählerstände eines Shelly-Zählers - als Unterzähler wie am Netzanschluss.
         const zaehler = zaehlerWerte(view.komponenten.map((c) => c.entityId), topology?.entities);
-        const zaehlerBaustein: BausteinInhalt | null = zaehler
+        // Was das Profil außer den Werten der Bühne liest (Temperaturen, eigene Messwerte).
+        const weitere = profilEntity ? weitereWerte(
+          profilKanalListe, profilTopologie,
+          gesichtView.gattung === 'wechselrichter-speicher' ? ['solar', 'consumption', 'grid', 'battery', 'soc']
+            : gesichtView.gattung === 'zaehler' ? ['grid']
+              : gesichtView.gattung === 'verbraucher' ? [] : ['solar'],
+        ) : [];
+        const zaehlerBaustein: BausteinInhalt | null = weitere.length > 0
+          ? { titel: 'Weitere Werte', inhalt: <ZeilenListe zeilen={weitere} /> }
+          : zaehler
           ? {
             titel: 'Zählerwerte',
             kopfRechts: (
@@ -1818,7 +1876,7 @@ function GeraetSeiteKern({
                     Reiter „Regeln" (sub `regeln`). vp-anlage-konzept-n1 §6.9 (Review 2
                     auf PR #2069): „Regeln mit diesem Gerät" statt „Regeln dieser Anlage" -
                     derselbe Weg, der EINE statt der vier entfallenen Menüeinträge. */}
-                {(view.kopf.steuerAbzeichen || steuerung
+                {(view.kopf.steuerAbzeichen || (steuerung && !profilEntity)
                   || bezuege.some((z) => z.label === 'Regeln, die dieses Gerät nutzen')) && (
                   <>
                     {' · '}
@@ -1896,7 +1954,7 @@ function GeraetSeiteKern({
           });
         }
         const summenwert = summenwertEinstieg(view);
-        if (summenwert && boxDevice?.id && geraetId) {
+        if (summenwert && boxDevice?.id && geraetId && !profilEntity) {
           technik.push({
             id: 'auswertung',
             inhalt: (
@@ -2010,7 +2068,9 @@ function GeraetSeiteKern({
               modell: view.kopf.anschluss ?? view.kopf.modell,
               symbol: kopfSymbol(gesichtView),
               zustand: kopfJetzt,
-              frische: src?.readAt ?? null,
+              frische: profilEntity
+                ? eigeneKomponenten[0]?.lastTelemetryAt ?? null
+                : src?.readAt ?? null,
               hinweis,
               abzeichen: (
                 <>
@@ -2202,9 +2262,10 @@ function heuteBaustein(
   view: GeraetSeiteView,
   setAusfall: (v: boolean) => void,
   ausfall: boolean,
+  profil: readonly ProfilKanal[] = [],
 ): BausteinInhalt | null {
   if (!g || ausfall) return null;
-  const kanal = heuteKanal(g, view.komponenten, g.held.werte.massgeblich);
+  const kanal = heuteKanal(g, view.komponenten, g.held.werte.massgeblich, profil);
   if (!kanal) return null;
   return {
     titel: `Heute · ${kanal.titel}`,

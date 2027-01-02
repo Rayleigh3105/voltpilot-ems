@@ -2141,6 +2141,10 @@ export interface SiteEntity {
   } | null;
   syncStatus: EntitySyncStatus;
   observed: EntityObserved | null;
+  /** Wie die Box die Komponente liest (`modbus_profil` = Geräteprofil); abwesend = älteres Backend. */
+  communication?: string | null;
+  /** Das Gerät wird nur gelesen: `control` ist dann false und es gibt kein `actuate`. */
+  nurGelesen?: boolean;
   /** The edge source this entity was adopted from (U2 matcher), else null. */
   edgeSourceId: string | null;
   /**

@@ -30,6 +30,8 @@ import { api } from '../apiVoll';
 import { anbindungApi } from '../geraetAnbindung';
 import { gr4Einstellungen, gr4Z5b, k5Kanaele } from '../test/geraetHerkunftFixtures';
 import { ENTITY_GORE, gore, goreNv, goreWerte } from '../test/anlagensteuerungFixtures';
+import { PaketAnbieter } from '../paketKontext';
+import geraeteprofil from '../../../../docs/contracts/v2/geraeteprofil-vectors.json';
 
 // Die nachgeladenen Stücke der Seite (`…Lazy`-Hüllen) einmal vorab übersetzen: die Fälle prüfen das Verhalten,
 // nicht die erste Übersetzung eines Moduls durch Vitest (auf einer ausgelasteten Maschine länger als `findBy` wartet).
@@ -2380,5 +2382,100 @@ describe('GE-2 · Anbindung an der Geräteseite', () => {
     expect(anbindung).not.toHaveTextContent('Last an der Box');
     expect(within(anbindung).queryByRole('button', { name: 'Zuständige Box wechseln' })).toBeNull();
     expect(anbindung).toHaveTextContent('Box und Last gelten für alle 2 Geräte an diesem Gateway');
+  });
+});
+
+/**
+ * Auftrag: ein Gerät, das über ein Geräteprofil gelesen wird, bekommt die Geräteseite mit seinen Werten -
+ * nichts über Steuern für reine Messkunden, fehlende Werte beim Namen. Die Box meldet es weder als Quelle
+ * noch als Wechselrichter; die Werte stehen je Kanal an der Komponente (Kanäle aus dem Vertragsvektor,
+ * Leistungen in kW, Laden und Netzbezug positiv).
+ */
+describe('Geräteseite eines Profil-Geräts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '#/');
+  });
+
+  const kanaele = geraeteprofil.profile.channels;
+  const WERTE: Record<string, number> = { pv: 6.4, last: 1.1, netz: -3.2, batterie: 2.1, ladestand: 64, temperatur: 21.4 };
+
+  function profilAnlage(o: { vergleich?: 'ja' | 'nein'; ohne?: string } = {}) {
+    const profil = kanaele.filter((k) => k.meaning !== o.ohne);
+    const messungen = profil.map((k) => ({ channel: k.slug, unit: k.unit === 'W' ? 'kW' : k.unit }));
+    stub({
+      sources: [],
+      entities: () => Promise.resolve({
+        registry: null,
+        localSetup: [],
+        entities: [{
+          ...entities.entities[0], label: 'Sungrow SH10RT', control: false, communication: 'modbus_profil',
+          nurGelesen: true, capabilities: { measure: messungen },
+          observed: { health: 'ok', lastTelemetryAt: FRISCH, channels: [], appliedType: 'battery-hybrid', reportedAt: FRISCH },
+        }],
+      }),
+    });
+    vi.spyOn(api, 'topology').mockResolvedValue({
+      schemaVersion: '1.0',
+      entities: [{
+        id: 'batt', entityType: 'battery-hybrid', type: 'battery-hybrid', typeLabel: 'Batteriespeicher',
+        label: 'Sungrow SH10RT', category: 'storage', health: 'ok',
+        capabilities: messungen.map((m) => ({ ...m, role: '', primary: false, value: WERTE[m.channel] })),
+      }],
+      topology: { nodes: [], links: [] },
+    } as unknown as SiteTopology);
+    vi.spyOn(api, 'siteComponents').mockResolvedValue({
+      componentAuthority: 'portal',
+      components: [{
+        id: 'batt', entityType: 'battery-hybrid', label: 'Sungrow SH10RT', communication: 'modbus_profil',
+        brand: 'sungrow', model: 'SH10RT', templateRef: 'certified:sungrow-sh10rt', definitionVersion: 1,
+        connection: { ip: '192.168.1.40', port: 502, unit_id: 1, vergleich: o.vergleich ?? 'ja', profil: { channels: profil } },
+      }],
+    });
+  }
+
+  const seite = <GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="gp-batt" devices={[box]} />;
+
+  it('zeigt die Werte des Geräts und bietet nichts zum Steuern des Geräts an', async () => {
+    profilAnlage();
+    render(seite);
+
+    expect(await screen.findByRole('heading', { name: 'Sungrow SH10RT' })).toBeInTheDocument();
+    const held = screen.getByTestId('geraet-held');
+    expect(held.querySelector('[data-kachel="speicher"]')).toHaveTextContent('64,0');
+    expect(held).toHaveTextContent('6,4');
+    expect(held).toHaveTextContent('1,1');
+    expect(held).toHaveTextContent('Einspeisung');
+    expect(held).toHaveTextContent('lädt');
+    // Der Verbrauch ist hier gemessen, keine Rechnung.
+    expect(held).not.toHaveTextContent('abgeleitet');
+    expect(screen.getByText('nur Messung')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'VoltPilot steuert den Speicher noch nicht' })).toBeInTheDocument();
+    expect(screen.queryByText('Aus dem Netz laden')).toBeNull();
+    expect(screen.queryByTestId('baustein-aktivitaet')).toBeNull();
+    expect(screen.getByText('Temperatur')).toBeInTheDocument();
+  });
+
+  it('sagt einem reinen Messkunden nichts über Steuern', async () => {
+    profilAnlage();
+    render(<PaketAnbieter value={{ basis: 'basis-industrie', gebucht: [] }}>{seite}</PaketAnbieter>);
+
+    await screen.findByTestId('geraet-held');
+    expect(screen.queryByText(/steuert/i)).toBeNull();
+  });
+
+  it('benennt, was das Gerät nicht liefert', async () => {
+    profilAnlage({ ohne: 'consumption' });
+    render(seite);
+
+    expect(await screen.findByText('Dieses Gerät liefert keine Werte für Verbrauch.')).toBeInTheDocument();
+  });
+
+  it('sagt nach „Nein“ beim Vergleich, dass die Werte nicht zählen, und führt zum Vergleich', async () => {
+    profilAnlage({ vergleich: 'nein' });
+    render(seite);
+
+    expect(await screen.findByText(/zählen noch nicht in Ihre Energiebilanz/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Werte vergleichen' })).toBeInTheDocument();
   });
 });

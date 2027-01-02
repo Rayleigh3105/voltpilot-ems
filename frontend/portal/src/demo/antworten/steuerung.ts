@@ -6,10 +6,10 @@ import type { ChargingConfig } from '../../ladepunkte';
 import type { SteuerartErgebnis, SteuerartWunsch } from '../../steuerartDialog';
 import type { RanglisteEintrag, SiteVerbraucher, Steuerart } from '../../verbraucherZone';
 import { get, route } from '../netz';
-import { anschlussKw, bisJetzt, erzeugungKw, ladeArt, ladeWahl, lage, phaseBremst, phasenschutz, PREISGRENZE_CT, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
+import { anschlussKw, bisJetzt, erzeugungKw, ladeArt, ladeWahl, lage, phaseBremst, phasenschutz, PREISGRENZE_CT, tagesgang, speicherGesteuert, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
 import type { Welt } from '../welten';
 import { heute, plusTage } from '../zeit';
-import { boxId, meldung, teile } from './anlagen';
+import { boxId, meldung, teile, PROFIL_KANAELE } from './anlagen';
 import type { Phasenschutz } from '../../phasenschutz';
 import { tageVon } from './werte';
 
@@ -30,7 +30,7 @@ function bisher(a: Anlage) {
 
 function rangliste(a: Anlage): RanglisteEintrag[] {
   const vorhanden = [
-    ...(a.akkuKwh ? [{ art: 'speicher', entityId: speicherId(a), name: 'Speicher' }] : []),
+    ...(speicherGesteuert(a) ? [{ art: 'speicher', entityId: speicherId(a), name: 'Speicher' }] : []),
     ...(a.wallboxKw ? [{ art: 'ladepunkt', entityId: wallboxId(a), name: a.lastArt === 'haus' ? 'Wallbox Carport' : 'Ladepark Hof' }] : []),
   ];
   const folge = raenge.get(a.id);
@@ -114,6 +114,9 @@ function komponentenVerlauf(a: Anlage, komponente: string, range: HistoryRange, 
     return Array.from({ length: Math.ceil(werte.length / je) }, (_, i) => ({ start: viertelStart(tag, i * je), werte: werte.slice(i * je, i * je + je) }));
   });
   const wert = (kanal: string, w: Wert): number | null => {
+    const bedeutung = PROFIL_KANAELE.find((k) => k.slug === kanal)?.meaning;
+    if (bedeutung === 'temperature') return 21.4;
+    if (bedeutung) return { solar: w.pvKw, consumption: w.loadKw, grid: w.gridKw, battery: w.battKw, soc: w.socPct }[bedeutung];
     if (kanal === 'pv_power_kw') return w.pvKw;
     if (kanal === 'load_kw') return w.loadKw;
     if (kanal === 'battery_power_kw') return w.battKw;

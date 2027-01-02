@@ -2,6 +2,8 @@ package com.voltpilot.api.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.voltpilot.api.components.ComponentDefaults;
 import com.voltpilot.api.entities.EntityObservedRepository;
 import com.voltpilot.api.entities.EntityObservedRepository.ObservedRow;
 import com.voltpilot.api.entities.EntityRegistryRepository;
@@ -13,6 +15,9 @@ import com.voltpilot.api.entities.WechselrichterUntergrenze;
 import com.voltpilot.api.entities.WechselrichterUntergrenzeRepository;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.repo.EntityHistoryRepository;
+import com.voltpilot.api.templates.BuiltinComponentTemplates;
+import com.voltpilot.api.templates.ComponentTemplateRepository;
+import com.voltpilot.api.templates.Geraeteprofil;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -76,7 +81,14 @@ public class EntityController {
             java.math.BigDecimal capacityKwp, String sourceKind, String certificationStatus,
             SocMinDto socMin,
             /** Zählerbaum-Konzept (E1 A): die Eltern-Komponente HEUTE, {@code null} = Wurzel. */
-            UUID haengtAn) {}
+            UUID haengtAn,
+            String communication,
+            /**
+             * Ein Geräteprofil oder eine Wechselrichter-Vorlage ohne Steuer-Primitiv: {@code control} ist dann
+             * {@code false} und {@code capabilities} trägt kein {@code actuate}, auch wo die gespeicherte Zeile
+             * (der Hybrid-Grundausstattung) steuerbar angelegt ist.
+             */
+            boolean nurGelesen) {}
 
     /**
      * Woher der Min. Ladestand eines Speichers kommt - nur an der Speicher-Komponente einer Anlage, deren
@@ -159,6 +171,14 @@ public class EntityController {
         this.untergrenzen = untergrenzen;
     }
 
+    /** Die Vorlagen sagen, ob ein Gerät nur gelesen wird; ohne Spring (Tests mit {@code new …}) keine. */
+    private ComponentTemplateRepository templates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void templates(ComponentTemplateRepository templates) {
+        this.templates = templates;
+    }
+
     public EntityController(Geltungsbereich geltungsbereich, EntityRegistryRepository registry,
             EntityObservedRepository observed, EntityHistoryRepository history,
             EntityTypeCatalog catalog, ObjectMapper mapper,
@@ -232,9 +252,14 @@ public class EntityController {
             // view - an edge that never sent local_setup proves nothing.
             Boolean orphanedPin = row.edgeSourceId() == null || localRows.isEmpty() ? null
                     : !reportedSourceIds.contains(row.edgeSourceId());
+            boolean nurGelesen = nurGelesen(row);
+            JsonNode capabilities = LenientJson.parse(mapper, row.capabilitiesJson());
+            if (nurGelesen && capabilities instanceof ObjectNode caps) {
+                caps.remove("actuate");
+            }
             entities.add(new EntityDto(row.id(), row.entityType(),
-                    catalog.labelFor(row.entityType()), row.role(), row.label(), row.control(),
-                    row.deviceId(), LenientJson.parse(mapper, row.capabilitiesJson()),
+                    catalog.labelFor(row.entityType()), row.role(), row.label(),
+                    row.control() && !nurGelesen, row.deviceId(), capabilities,
                     LenientJson.parse(mapper, row.guardConfigJson()),
                     syncStatus(state, obs, !observedRows.isEmpty(), reportedRevision),
                     obs == null ? null
@@ -244,7 +269,7 @@ public class EntityController {
                     row.edgeSourceId(), orphanedPin, row.capacityKwp(), row.sourceKind(),
                     certificationStatus(row.entityType()),
                     gelesen != null && row.id().equals(gelesen.entityId()) ? socMin(siteId, gelesen) : null,
-                    haengtAn.get(row.id())));
+                    haengtAn.get(row.id()), row.communication(), nurGelesen));
         }
         // Whatever the edge still reports that the registry no longer knows.
         List<String> staleOnDevice = new ArrayList<>(byEntity.keySet());
@@ -253,6 +278,19 @@ public class EntityController {
                 : new RegistrySummaryDto(state.revision(), state.composedAt(), state.deviceId(),
                         reportedRevision, reportedAt);
         return new SiteEntitiesDto(summary, entities, localSetup, staleOnDevice);
+    }
+
+    /** Steuer-Stufe 0 gilt nur für Wechselrichter: Wallbox und Relais stehen bei 0 und werden doch geschaltet. */
+    private boolean nurGelesen(EntityRow row) {
+        if (Geraeteprofil.COMMUNICATION.equals(row.communication())) {
+            return true;
+        }
+        if (templates == null || row.templateRef() == null) {
+            return false;
+        }
+        return templates.findNewestByRef(BuiltinComponentTemplates.PUBLIC_KINDS, row.templateRef())
+                .map(t -> ComponentDefaults.DEVICE_TYPE_INVERTER.equals(t.deviceType()) && t.controlTier() == 0)
+                .orElse(false);
     }
 
     private SocMinDto socMin(UUID siteId, WechselrichterUntergrenzeRepository.Eintrag gelesen) {

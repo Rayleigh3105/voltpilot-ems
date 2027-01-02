@@ -79,7 +79,7 @@ import { channelLabel, channelLabelFor } from './channels';
 import { deviceName } from './entityLabel';
 import { fmtNum } from './format';
 import { toComponentHealth, type ComponentHealth } from './komponentenHealth';
-import { anlagensteuerungGeraetId, komponenteGeraetId } from './geraetAdresse';
+import { anlagensteuerungGeraetId, komponenteGeraetId, profilGeraetId } from './geraetAdresse';
 import { EV_CHARGER } from './ladepunkte';
 import { reconcileProducerPv } from './pvReconcile';
 import { adoptableSources, suggestEntityType, type AdoptableSource } from './rollen';
@@ -213,6 +213,8 @@ export interface PlantComponent {
   channels: Messwert[];
   /** Steuerbar (a controllable component — Speicher / Wallbox). */
   control: boolean;
+  /** Das Gerät wird nur gelesen (Geräteprofil oder Vorlage ohne Steuerung). */
+  nurGelesen?: boolean;
   /**
    * Darf VoltPilot dieses Gerät SCHALTEN? (Einheitsmodell Stufe 4.) Die
    * Tatsache ist die Schreib-Fähigkeit der Entität - genau das, was die
@@ -660,6 +662,9 @@ export const COMPOSED_BASE_TYPES = ['grid-meter', 'house-load'] as const;
  * Stammdaten zusammengesetzt) und `null` (vor dem Begriff entstanden) sind es
  * nicht.
  */
+/** Die Anbindung eines Geräteprofils (Server: `Geraeteprofil.COMMUNICATION`). */
+const PROFIL_KOMMUNIKATION = 'modbus_profil';
+
 const EIGENER_TRANSPORT_KINDS: ReadonlySet<string> = new Set(['builtin', 'certified']);
 
 /**
@@ -668,8 +673,13 @@ const EIGENER_TRANSPORT_KINDS: ReadonlySet<string> = new Set(['builtin', 'certif
  * Verbindung aus derselben Vorlage - er IST aber das Gerät, das die Box als
  * Wechselrichter meldet, und bleibt damit das Hauptgerät der Anlage.
  */
-export function eigenerTransport(e: Pick<SiteEntity, 'entityType' | 'sourceKind'> | undefined | null): boolean {
-  if (!e || e.entityType === BATTERY_HYBRID_TYPE) return false;
+export function eigenerTransport(
+  e: Pick<SiteEntity, 'entityType' | 'sourceKind' | 'communication'> | undefined | null,
+): boolean {
+  if (!e) return false;
+  // Ein Profil-Gerät meldet die Box nie als Wechselrichter - auch als Hybrid ist es ein eigenes Gerät.
+  if (e.communication === PROFIL_KOMMUNIKATION) return true;
+  if (e.entityType === BATTERY_HYBRID_TYPE) return false;
   return e.sourceKind != null && EIGENER_TRANSPORT_KINDS.has(e.sourceKind);
 }
 
@@ -988,6 +998,7 @@ function joinDe(words: string[]): string {
  */
 export function deviceSummary(components: PlantComponent[]): string {
   if (components.length === 0) return 'Noch keiner Komponente zugeordnet';
+  const nurGelesen = components.every((c) => c.nurGelesen) ? ' · wird nur gelesen' : '';
   const controlled = components.filter((c) => c.control);
   const controls =
     controlled.length === 0
@@ -1004,15 +1015,15 @@ export function deviceSummary(components: PlantComponent[]): string {
     const verb = only.control ? 'Misst und steuert' : 'Misst';
     switch (only.role) {
       case 'pv':
-        return `${verb} seine PV-Leistung`;
+        return `${verb} seine PV-Leistung${nurGelesen}`;
       case 'storage':
-        return `${verb} den Speicher`;
+        return `${verb} den Speicher${nurGelesen}`;
       case 'grid':
-        return `${verb} den Netzanschluss`;
+        return `${verb} den Netzanschluss${nurGelesen}`;
       case 'house':
-        return `${verb} den Hausverbrauch`;
+        return `${verb} den Hausverbrauch${nurGelesen}`;
       default:
-        return `${verb} ${only.label}`;
+        return `${verb} ${only.label}${nurGelesen}`;
     }
   }
   const words: string[] = [];
@@ -1024,7 +1035,7 @@ export function deviceSummary(components: PlantComponent[]): string {
     const ownPvOnly = role === 'pv' && inRole.every((c) => c.aspect === 'pv');
     words.push(ownPvOnly ? 'eigene PV' : ROLE_MEASURE_WORD[role]);
   }
-  return `Misst ${joinDe(words)}${controls}`;
+  return `Misst ${joinDe(words)}${controls}${nurGelesen}`;
 }
 
 /** The role dots of a device card, in canonical order, each role once. */
@@ -1366,6 +1377,7 @@ export function plantModel(
         ),
       channels: componentChannels(e),
       control,
+      nurGelesen: e.nurGelesen === true,
       schaltbar,
       freigabeQuelle: schaltbar ? freigabeQuelleFor(e.entityType, e.certificationStatus) : null,
       freigabeFaehig: SELF_BUILT_TYPES.has(e.entityType),
@@ -1398,6 +1410,7 @@ export function plantModel(
         reading: orphaned ? null : readingFor('pv', caps, pvByEntity.get(e.id) ?? null),
         channels: [{ label: channelLabel(PV_CHANNEL), raw: PV_CHANNEL }],
         control: false,
+        nurGelesen: e.nurGelesen === true,
         // Ein Aspekt schaltet nie selbst - der Schreibweg gehört seinem Träger.
         schaltbar: false,
         freigabeQuelle: null,
@@ -1595,7 +1608,9 @@ export function plantModel(
   for (const c of components) {
     if (assigned.has(c.id) || c.orphaned || c.aspect !== 'main' || grundausstattung(c)) continue;
     const geschwister = componentsOfEntity(c.entityId).filter((k) => !assigned.has(k.id));
-    linkDevice(komponenteGeraetId(c.entityId), c.label, null, geschwister.map((k) => k.id));
+    const profil = entities.find((e) => e.id === c.entityId)?.communication === PROFIL_KOMMUNIKATION;
+    const id = profil ? profilGeraetId(c.entityId) : komponenteGeraetId(c.entityId);
+    linkDevice(id, c.label, null, geschwister.map((k) => k.id));
     for (const k of geschwister) ohneGeraet.add(k.id);
   }
 

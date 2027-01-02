@@ -70,9 +70,11 @@ public final class ComponentDefaults {
 
     /**
      * Ergänzt die Messwerte eines Geräteprofils ({@code template.channels}: slug, unit); vorhandene Kanäle
-     * bleiben. {@code null} = nichts zu ändern.
+     * bleiben. Einen Leistungskanal mit Bedeutung in W liefert die Box in kW - er trägt darum die Einheit kW.
+     * {@code null} = nichts zu ändern.
      */
-    static String profilKanaele(ObjectMapper mapper, String storedCapabilitiesJson, String channelsJson) {
+    static String profilKanaele(ObjectMapper mapper, String storedCapabilitiesJson, String channelsJson,
+            String profileJson) {
         if (channelsJson == null) {
             return null;
         }
@@ -84,10 +86,26 @@ public final class ComponentDefaults {
                     : stored.putArray("measure");
             java.util.Set<String> present = new java.util.HashSet<>();
             measure.forEach(m -> present.add(m.path("channel").asText()));
+            java.util.Set<String> inKw = new java.util.HashSet<>();
+            if (profileJson != null) {
+                for (JsonNode c : mapper.readTree(profileJson).path("channels")) {
+                    if (c.hasNonNull("meaning") && "W".equals(c.path("unit").asText())) {
+                        inKw.add(c.path("slug").asText());
+                    }
+                }
+            }
             boolean changed = false;
             for (JsonNode c : mapper.readTree(channelsJson)) {
-                if (present.add(c.path("slug").asText())) {
-                    measure.addObject().put("channel", c.path("slug").asText()).put("unit", c.path("unit").asText());
+                String slug = c.path("slug").asText();
+                if (present.add(slug)) {
+                    measure.addObject().put("channel", slug)
+                            .put("unit", inKw.contains(slug) ? "kW" : c.path("unit").asText());
+                    changed = true;
+                }
+            }
+            for (JsonNode m : measure) {
+                if (inKw.contains(m.path("channel").asText()) && "W".equals(m.path("unit").asText())) {
+                    ((ObjectNode) m).put("unit", "kW");
                     changed = true;
                 }
             }
@@ -102,6 +120,8 @@ public final class ComponentDefaults {
 
     /** Der Gerätetyp der Vorlage eines Zählers (Shelly Pro 3EM / Pro 3EM-400). */
     public static final String DEVICE_TYPE_METER = "meter";
+
+    public static final String DEVICE_TYPE_INVERTER = "inverter";
 
     /**
      * Die Kommunikationsarten, über die die Box einen ZÄHLER liest. Sie meldet dann

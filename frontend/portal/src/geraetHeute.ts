@@ -25,6 +25,7 @@ import { fmtNum } from './format';
 import type { Gattung } from './geraetGesicht';
 import type { PlantComponent } from './komponenten';
 import type { MiniPoint } from './miniChart';
+import type { ProfilKanal } from './profilGeraet';
 
 /** Welche Reihe die Karte zeigt. */
 export interface HeuteKanal {
@@ -55,8 +56,10 @@ export function heuteKanal(
   g: { gattung: Gattung; ioModul: boolean },
   komponenten: readonly PlantComponent[],
   massgeblich = false,
+  profil: readonly ProfilKanal[] = [],
 ): HeuteKanal | null {
   if (g.ioModul) return null;
+  if (profil.length > 0) return profilHeuteKanal(g.gattung, komponenten, profil, massgeblich);
   const main = (role: PlantComponent['role']) =>
     komponenten.find((c) => c.role === role && c.aspect === 'main');
   switch (g.gattung) {
@@ -119,6 +122,38 @@ export function heuteKanal(
     default:
       return null;
   }
+}
+
+/**
+ * Ein Profil-Gerät zeigt seine EIGENE Reihe: die Kanäle der Anlage (`soc_pct`, `pv_power_kw`) füllen sich erst,
+ * wenn seine Werte in die Bilanz zählen.
+ */
+function profilHeuteKanal(
+  gattung: Gattung,
+  komponenten: readonly PlantComponent[],
+  profil: readonly ProfilKanal[],
+  massgeblich: boolean,
+): HeuteKanal | null {
+  const entityId = komponenten.find((c) => c.aspect === 'main')?.entityId;
+  if (!entityId) return null;
+  const slug = (bedeutung: ProfilKanal['bedeutung']) => profil.find((k) => k.bedeutung === bedeutung)?.slug;
+  const reihe = (
+    channel: string | undefined, rest: Omit<HeuteKanal, 'entityId' | 'channel'>,
+  ): HeuteKanal | null => (channel ? { entityId, channel, ...rest } : null);
+  if (gattung === 'wechselrichter-speicher') {
+    return reihe(slug('soc'), { titel: 'Ladestand', einheit: '%', richtung: null, farbe: 'batt' });
+  }
+  if (gattung === 'zaehler') {
+    return reihe(slug('grid'), {
+      titel: massgeblich ? 'Netz' : 'Leistung', einheit: 'kW', richtung: 'netz', farbe: 'grid',
+    });
+  }
+  if (gattung === 'wechselrichter' || gattung === 'pv-melder') {
+    return reihe(slug('solar'), { titel: 'Erzeugung', einheit: 'kW', richtung: null, farbe: 'pv' });
+  }
+  return reihe(slug('consumption') ?? slug('heating_power'), {
+    titel: 'Leistung', einheit: 'kW', richtung: null, farbe: 'load',
+  });
 }
 
 /** Ein Extremwert mit seiner Viertelstunde. */

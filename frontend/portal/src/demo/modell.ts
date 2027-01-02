@@ -29,7 +29,12 @@ export interface Anlage {
   ort: { strasse: string; plz: string; ort: string; breite: number; laenge: number };
   /** Nur wo eine Welt mehrere Standorte hat; sonst gehört die Anlage zum Standort der Welt. */
   standort?: string;
+  /** Der Speicher wird über ein Geräteprofil gelesen: VoltPilot misst ihn, steuert ihn nicht. */
+  profil?: boolean;
 }
+
+/** VoltPilot führt den Speicher; ohne das gibt es weder Fahrplan noch Befehle noch Speichererlöse. */
+export const speicherGesteuert = (a: Anlage) => a.akkuKwh > 0 && !a.profil;
 
 export interface Wert {
   pvKw: number;
