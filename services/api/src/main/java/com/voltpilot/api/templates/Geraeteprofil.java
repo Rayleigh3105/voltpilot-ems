@@ -42,7 +42,7 @@ public final class Geraeteprofil {
     private static final Set<String> RESERVED = Set.of("power_kw", "pv_power_kw", "battery_power_kw", "soc_pct",
             "load_kw", "grid_limit_kw", "charge_state", "plug_state", "energy_kwh", "charge_current_l1_a",
             "charge_current_l2_a", "charge_current_l3_a");
-    private static final Set<String> DATA_TYPES = Set.of("u16", "s16", "u32", "s32", "float32");
+    private static final Set<String> DATA_TYPES = Set.of("u16", "s16", "u32", "s32", "float32", "float64");
     private static final Set<String> POWER =
             Set.of("solar", "consumption", "heating_power", "battery", "grid", "charging_power");
     /** Bedeutungen, die ein Gerät höchstens einmal trägt. */
@@ -66,6 +66,9 @@ public final class Geraeteprofil {
     public record Register(String kind, int address, @JsonProperty("data_type") String dataType,
             @JsonProperty("word_order") String wordOrder, Integer bit) {
         int count() {
+            if ("float64".equals(dataType)) {
+                return 4;
+            }
             return dataType != null && (dataType.equals("u32") || dataType.equals("s32")
                     || dataType.equals("float32")) ? 2 : 1;
         }
@@ -212,7 +215,9 @@ public final class Geraeteprofil {
                     || c.meaning() != null && !c.meaning().isEmpty() && c.minReadIntervalS() > MAX_MEANING_INTERVAL_S) {
                 out.add("read_interval");
             }
-            if (list(c.noValue()).size() > 8) {
+            // Vier Wörter passen in kein no_value; so ein Wert meldet "nichts" als NaN.
+            if (list(c.noValue()).size() > 8
+                    || c.register() != null && c.register().count() == 4 && !list(c.noValue()).isEmpty()) {
                 out.add("no_value");
             }
             BigInteger max = BigInteger.ONE.shiftLeft(c.register() != null && c.register().count() == 1 ? 16 : 32);
@@ -263,7 +268,7 @@ public final class Geraeteprofil {
             }
             Direction d = c.direction();
             if (d != null && (words == null || !validRegister(d.register())
-                    || "float32".equals(d.register().dataType()) || list(d.positiveWhen()).isEmpty()
+                    || isFloat(d.register().dataType()) || list(d.positiveWhen()).isEmpty()
                     || list(d.negativeWhen()).isEmpty()
                     || d.positiveWhen().stream().anyMatch(d.negativeWhen()::contains))) {
                 out.add("direction");
@@ -291,7 +296,7 @@ public final class Geraeteprofil {
             return c.states() == null;
         }
         if (c.states() == null || c.states().isEmpty()
-                || c.register() != null && "float32".equals(c.register().dataType()) || c.scale() != null
+                || c.register() != null && isFloat(c.register().dataType()) || c.scale() != null
                 || c.offset() != null) {
             return false;
         }
@@ -324,7 +329,7 @@ public final class Geraeteprofil {
                         || list(c.endsWith()).stream().anyMatch(end -> leer(end) || bytes(end) > 2 * c.count())) {
                     return false;
                 }
-            } else if (list(c.equals()).isEmpty() || c.count() != 0 || !list(c.endsWith()).isEmpty() || "float32".equals(c.dataType())
+            } else if (list(c.equals()).isEmpty() || c.count() != 0 || !list(c.endsWith()).isEmpty() || isFloat(c.dataType())
                     || !validRegister(new Register(c.kind(), c.address(), c.dataType(), null, null))) {
                 return false;
             }
@@ -356,6 +361,10 @@ public final class Geraeteprofil {
             return false;
         }
         return registerKind(r.kind()) && r.address() >= 0 && (long) r.address() + r.count() <= 65536;
+    }
+
+    private static boolean isFloat(String dataType) {
+        return dataType != null && dataType.startsWith("float");
     }
 
     private static boolean registerKind(String k) {

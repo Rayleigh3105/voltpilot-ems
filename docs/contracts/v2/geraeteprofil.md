@@ -48,16 +48,16 @@ Registernummern stehen in eigenen Worten mit Quelle und Fassung in `certificatio
 | `detect` | Erkennung für die Gerätesuche |
 | `bench[]` | Prüfstand: `model`, `firmware`, `date` (JJJJ-MM-TT), `result` (`passed`, `failed`); keine Kundendaten |
 
-Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5; mit `meaning` höchstens 30, denn die Box wertet einen Wert nur 60 Sekunden lang) und:
+Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type` `u16`, `s16`, `u32`, `s32`, `float32` oder `float64`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5; mit `meaning` höchstens 30, denn die Box wertet einen Wert nur 60 Sekunden lang) und:
 
 - `meaning`: `solar`, `consumption`, `heating_power`, `battery`, `grid` (alle in `W` oder `kW`), `soc` (`%`), `temperature` (`°C`). `soc` und `temperature` kommen höchstens einmal vor, Leistungen mehrerer Werte werden addiert.
 - `meaning` einer Wallbox: `charging_power` (`W`, `kW`), `current_l1`, `current_l2`, `current_l3` (`A`), `energy_total` (`Wh`, `kWh`), `charge_state` und `plug_state` (ohne Einheit, mit `states`). Jede kommt höchstens einmal vor.
-- `states`: Pflicht bei `charge_state` und `plug_state`, sonst verboten; nie mit `float32`, `scale` oder `offset`. Es ordnet den festen Wörtern die Rohwörter des Geräts zu, jedes Rohwort höchstens einmal. Wörter von `charge_state`: `starting`, `not_ready`, `waiting`, `charging`, `error`, `paused`; von `plug_state`: `free`, `cable`, `vehicle`. Der Wert ist die Stelle des Worts in dieser Reihenfolge, ab 0; ein unbekanntes Rohwort ist kein Messwert.
+- `states`: Pflicht bei `charge_state` und `plug_state`, sonst verboten; nie mit `float32`, `float64`, `scale` oder `offset`. Es ordnet den festen Wörtern die Rohwörter des Geräts zu, jedes Rohwort höchstens einmal. Wörter von `charge_state`: `starting`, `not_ready`, `waiting`, `charging`, `error`, `paused`; von `plug_state`: `free`, `cable`, `vehicle`. Der Wert ist die Stelle des Worts in dieser Reihenfolge, ab 0; ein unbekanntes Rohwort ist kein Messwert.
 - `positive`: Pflicht bei `battery` (`charge` oder `discharge`) und `grid` (`import` oder `export`), sonst verboten. Es sagt, was ein positiver Wert am Gerät bedeutet.
 - `direction`: die Richtung steht in einem zweiten Register: `register`, `positive_when[]`, `negative_when[]`. Der Betrag des Werts bekommt das Vorzeichen; ein unbekanntes Wort ist kein Messwert.
 - `scale_register`: ein `s16`-Register mit der Zehnerpotenz, mit der der Wert multipliziert wird (SunSpec-Skalenfaktor). Das Gerät darf sie mit seiner Software ändern, darum wird sie gelesen statt angenommen. Ein Faktor außerhalb von -10 bis 10 (auch 0x8000, "nicht vorhanden") ist kein Messwert.
 - `site_total`: nur bei `solar`. Der Wert ist die Summe der ganzen Anlage und kann Wechselrichter enthalten, die zusätzlich einzeln gelesen werden (Datenlogger, Speichersystem mit Zählung fremder Erzeuger). Wie er zählt, steht unter "Solar nie doppelt".
-- `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0.
+- `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0. Bei `float64` ist `no_value` verboten; dort ist NaN kein Messwert.
 
 Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
 Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` und `grid_limit_kw` sind für die Standortmessung vergeben, `charge_state`, `plug_state`, `charge_current_l1_a` bis `charge_current_l3_a` und `energy_kwh` für die Wallbox-Komponente.

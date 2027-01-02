@@ -111,6 +111,29 @@
     "no_value": [
      32768
     ]
+   },
+   {
+    "slug": "zaehler",
+    "label": "Zählerstand Bezug",
+    "unit": "kWh",
+    "register": {
+     "kind": "holding",
+     "address": 801,
+     "data_type": "float64"
+    },
+    "scale": 0.001
+   },
+   {
+    "slug": "zaehler_gedreht",
+    "label": "Zählerstand Einspeisung",
+    "unit": "kWh",
+    "register": {
+     "kind": "holding",
+     "address": 809,
+     "data_type": "float64",
+     "word_order": "little"
+    },
+    "scale": 0.001
    }
   ],
   "detect": {
@@ -5037,6 +5060,64 @@
    "codes": [
     "detect"
    ]
+  },
+  {
+   "name": "no_value passt nicht auf 64 Bit",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "zaehler",
+      "label": "Zählerstand Bezug",
+      "unit": "kWh",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "scale": 0.001,
+      "no_value": [
+       0
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "no_value"
+   ]
   }
 ,
     {"name": "Wallbox mit Ladezustand, Leistung, Strom und Zähler ist gültig", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "zustand", "label": "zustand", "unit": "", "meaning": "charge_state", "register": {"kind": "holding", "address": 1000, "data_type": "u32"}, "states": {"waiting": [2], "charging": [3]}}, {"slug": "stecker", "label": "stecker", "unit": "", "meaning": "plug_state", "register": {"kind": "holding", "address": 1004, "data_type": "u32"}, "states": {"free": [0], "cable": [1, 3], "vehicle": [5, 7]}}, {"slug": "strom_l1", "label": "strom_l1", "unit": "A", "meaning": "current_l1", "register": {"kind": "holding", "address": 1008, "data_type": "u32"}, "scale": 0.001}, {"slug": "leistung", "label": "leistung", "unit": "W", "meaning": "charging_power", "register": {"kind": "holding", "address": 1020, "data_type": "u32"}, "scale": 0.001}, {"slug": "zaehler", "label": "zaehler", "unit": "Wh", "meaning": "energy_total", "register": {"kind": "holding", "address": 1036, "data_type": "u32"}, "scale": 0.1}]}, "codes": []},
@@ -5046,7 +5127,98 @@
     {"name": "ein Rohwort für zwei Zustände", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "zustand", "label": "zustand", "unit": "", "meaning": "charge_state", "register": {"kind": "holding", "address": 1000, "data_type": "u32"}, "states": {"waiting": [2], "charging": [2]}}]}, "codes": ["states"]},
     {"name": "Strom in Watt", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "strom_l1", "label": "strom_l1", "unit": "W", "meaning": "current_l1", "register": {"kind": "holding", "address": 1008, "data_type": "u32"}}]}, "codes": ["unit"]},
     {"name": "Ladeleistung zweimal", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "leistung", "label": "leistung", "unit": "W", "meaning": "charging_power", "register": {"kind": "holding", "address": 1020, "data_type": "u32"}, "scale": 0.001}, {"slug": "leistung_2", "label": "leistung", "unit": "W", "meaning": "charging_power", "register": {"kind": "holding", "address": 1020, "data_type": "u32"}, "scale": 0.001}]}, "codes": ["meaning_twice"]},
-    {"name": "Kanalname der Wallbox ist vergeben", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "energy_kwh", "label": "energy_kwh", "unit": "Wh", "meaning": "energy_total", "register": {"kind": "holding", "address": 1036, "data_type": "u32"}}]}, "codes": ["channel_slug"]}
+    {"name": "Kanalname der Wallbox ist vergeben", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "energy_kwh", "label": "energy_kwh", "unit": "Wh", "meaning": "energy_total", "register": {"kind": "holding", "address": 1036, "data_type": "u32"}}]}, "codes": ["channel_slug"]},
+  {
+   "name": "Zustand passt nicht auf 64 Bit",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 500,
+    "channels": [
+     {
+      "slug": "zustand",
+      "label": "zustand",
+      "unit": "",
+      "meaning": "charge_state",
+      "register": {
+       "kind": "holding",
+       "address": 1000,
+       "data_type": "float64"
+      },
+      "states": {
+       "waiting": [
+        2
+       ],
+       "charging": [
+        3
+       ]
+      }
+     },
+     {
+      "slug": "stecker",
+      "label": "stecker",
+      "unit": "",
+      "meaning": "plug_state",
+      "register": {
+       "kind": "holding",
+       "address": 1004,
+       "data_type": "u32"
+      },
+      "states": {
+       "free": [
+        0
+       ],
+       "cable": [
+        1,
+        3
+       ],
+       "vehicle": [
+        5,
+        7
+       ]
+      }
+     },
+     {
+      "slug": "strom_l1",
+      "label": "strom_l1",
+      "unit": "A",
+      "meaning": "current_l1",
+      "register": {
+       "kind": "holding",
+       "address": 1008,
+       "data_type": "u32"
+      },
+      "scale": 0.001
+     },
+     {
+      "slug": "leistung",
+      "label": "leistung",
+      "unit": "W",
+      "meaning": "charging_power",
+      "register": {
+       "kind": "holding",
+       "address": 1020,
+       "data_type": "u32"
+      },
+      "scale": 0.001
+     },
+     {
+      "slug": "zaehler",
+      "label": "zaehler",
+      "unit": "Wh",
+      "meaning": "energy_total",
+      "register": {
+       "kind": "holding",
+       "address": 1036,
+       "data_type": "u32"
+      },
+      "scale": 0.1
+     }
+    ]
+   },
+   "codes": [
+    "states"
+   ]
+  }
  ],
  "plan": [
   {
@@ -5296,6 +5468,63 @@
     "pv": null,
     "netz": null,
     "ladestand": null
+   }
+  },
+  {
+   "name": "64-Bit-Zählerstand in Wh, ungerundet",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 801,
+     "count": 4,
+     "words": [
+      16797,
+      28468,
+      22016,
+      0
+     ]
+    }
+   ],
+   "values": {
+    "zaehler": 123456.7895
+   }
+  },
+  {
+   "name": "NaN ist kein Messwert",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 801,
+     "count": 4,
+     "words": [
+      32760,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "values": {
+    "zaehler": null
+   }
+  },
+  {
+   "name": "64 Bit, niederwertiges Wort zuerst",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 809,
+     "count": 4,
+     "words": [
+      0,
+      0,
+      34816,
+      16563
+     ]
+    }
+   ],
+   "values": {
+    "zaehler_gedreht": 5
    }
   }
  ],

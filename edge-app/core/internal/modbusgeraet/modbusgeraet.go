@@ -92,6 +92,8 @@ func (r Register) Count() int {
 	switch r.DataType {
 	case "u32", "s32", "float32":
 		return 2
+	case "float64":
+		return 4
 	}
 	return 1
 }
@@ -627,6 +629,16 @@ func Decode(r Register, regs []uint16, bits []bool, scale, offset float64) (floa
 		raw = float64(w0)
 	case "s16":
 		raw = float64(int16(w0))
+	case "float64":
+		var u uint64
+		for i := range 4 {
+			w := regs[i]
+			if r.WordOrder == "little" {
+				w = regs[3-i]
+			}
+			u = u<<16 | uint64(w)
+		}
+		raw = math.Float64frombits(u)
 	default:
 		w1 := regs[1]
 		hi, lo := w0, w1

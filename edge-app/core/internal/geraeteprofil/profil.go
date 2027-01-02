@@ -113,7 +113,7 @@ func validStates(c Channel) bool {
 	if words == nil {
 		return c.States == nil
 	}
-	if len(c.States) == 0 || c.Register.DataType == "float32" || c.Scale != nil || c.Offset != nil {
+	if len(c.States) == 0 || isFloat(c.Register.DataType) || c.Scale != nil || c.Offset != nil {
 		return false
 	}
 	seen := map[int64]bool{}
@@ -393,7 +393,8 @@ func Pruefe(p Profile) []Fehler {
 			c.Meaning != "" && c.MinReadInterval > MaxMeaningIntervalS {
 			fehl(ErrInterval, wo)
 		}
-		if len(c.NoValue) > MaxNoValues {
+		// Four words have no place in no_value; such a value reports "nothing" as NaN.
+		if len(c.NoValue) > MaxNoValues || c.Register.Count() == 4 && len(c.NoValue) > 0 {
 			fehl(ErrNoValue, wo)
 		}
 		for _, raw := range c.NoValue {
@@ -446,7 +447,7 @@ func Pruefe(p Profile) []Fehler {
 			fehl(ErrPositive, wo)
 		}
 		if r := c.Direction; r != nil {
-			if !directed || !validRegister(r.Register) || r.Register.DataType == "float32" ||
+			if !directed || !validRegister(r.Register) || isFloat(r.Register.DataType) ||
 				len(r.PositiveWhen) == 0 || len(r.NegativeWhen) == 0 || overlap(r.PositiveWhen, r.NegativeWhen) {
 				fehl(ErrDirection, wo)
 			}
@@ -466,11 +467,13 @@ func Pruefe(p Profile) []Fehler {
 	return out
 }
 
+func isFloat(dataType string) bool { return strings.HasPrefix(dataType, "float") }
+
 func registerKind(k string) bool { return k == "holding" || k == "input" }
 
 func validRegister(r modbusgeraet.Register) bool {
 	switch r.DataType {
-	case "", "u16", "s16", "u32", "s32", "float32":
+	case "", "u16", "s16", "u32", "s32", "float32", "float64":
 	default:
 		return false
 	}
@@ -506,7 +509,7 @@ func ValidDetect(d Detect) bool {
 				}
 			}
 		case len(c.Equals) > 0:
-			if c.Count != 0 || len(c.EndsWith) > 0 || c.DataType == "float32" ||
+			if c.Count != 0 || len(c.EndsWith) > 0 || isFloat(c.DataType) ||
 				!validRegister(modbusgeraet.Register{Kind: c.Kind, Address: c.Address, DataType: c.DataType}) {
 				return false
 			}
