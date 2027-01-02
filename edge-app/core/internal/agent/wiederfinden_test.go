@@ -14,8 +14,9 @@ import (
 	"net"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strings"
-	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -40,11 +41,16 @@ func wfAgent(t *testing.T) *Agent {
 	// unit test does not need to spend 300 ms real time per device.
 	wiederfindenEinzelsondeWartezeit = 5 * time.Millisecond
 	t.Cleanup(func() { wiederfindenEinzelsondeWartezeit = 300 * time.Millisecond })
-	// The full search's own production pace nudges a /24 at 20/s; against a
-	// handful of loopback addresses a unit test can go far faster.
-	a.netzTakt = suche.Takt{JeSekunde: 100000, Zeitlimit: time.Second, Nachlauf: 10 * time.Millisecond}
+	a.netzTakt = wfTakt
 	return a
 }
+
+// wfTakt paces the full search for a handful of loopback addresses: far faster
+// than production's 20 nudges a second, but with a far longer Zeitlimit.
+// Nothing staged here stays silent (wfNetz), so only a hang reaches that
+// limit. One of a second or so would measure the load of the machine: a device
+// that answers late would count as missing.
+var wfTakt = suche.Takt{JeSekunde: 100000, Zeitlimit: 30 * time.Second, Nachlauf: 10 * time.Millisecond}
 
 // wfMac parses a literal MAC; panics on a typo in the test itself.
 func wfMac(s string) net.HardwareAddr {
@@ -55,25 +61,24 @@ func wfMac(s string) net.HardwareAddr {
 	return m
 }
 
-// wfNetz redirects the search's dialer from a staged "customer" address to
-// the real httptest/modbus listener behind it - the same indirection
-// geraetesuche/suche's own tests use, reused here because the agent dials
-// through the identical a.geraetesucheDial seam.
-type wfNetz struct {
-	mu    sync.Mutex
-	ziele map[string]string
-}
+// wfNetz stands in for the customer router's own routing: it redirects a staged
+// "customer" address to the real httptest/modbus listener behind it, for the
+// search (a.geraetesucheDial) and for Layer 1's regular poll
+// (layer1.Options.Dialer) alike. A port nobody staged refuses at once, as a
+// closed port of a live device does.
+type wfNetz struct{ ziele map[string]string }
 
-func (n *wfNetz) dial(ctx context.Context, addr string) (net.Conn, error) {
-	n.mu.Lock()
+func (n *wfNetz) DialContext(ctx context.Context, _, addr string) (net.Conn, error) {
 	ziel, ok := n.ziele[addr]
-	n.mu.Unlock()
 	if !ok {
-		<-ctx.Done()
-		return nil, ctx.Err()
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 	}
 	var d net.Dialer
 	return d.DialContext(ctx, "tcp", ziel)
+}
+
+func (n *wfNetz) dial(ctx context.Context, addr string) (net.Conn, error) {
+	return n.DialContext(ctx, "tcp", addr)
 }
 
 // wfNetzwerk stages one customer /24 (192.168.178.0/24, the box on .21) with

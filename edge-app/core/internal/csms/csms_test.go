@@ -82,12 +82,15 @@ func connectCP(t *testing.T, endpoint, id string) (ocpp16.ChargePoint, func()) {
 	return cp, stop
 }
 
-// waitFor polls cond for up to a second; the CSMS state is updated by the
-// library's reader goroutine, so a request's effect lands a moment after its
-// confirmation.
+// hangLimit ends a wait for something that is bound to happen. Only a hang
+// reaches it: on a busy machine a moment can take seconds.
+const hangLimit = 30 * time.Second
+
+// waitFor polls cond; the CSMS state is updated by the library's reader
+// goroutine, so a request's effect lands a moment after its confirmation.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(hangLimit)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return

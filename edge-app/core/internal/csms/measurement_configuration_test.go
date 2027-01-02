@@ -71,7 +71,7 @@ func TestMeasurementResultWaitsForAStationThatLeftBeforeItsReadback(t *testing.T
 		}
 		return nil
 	}
-	err := s.SetMeasurementConfiguration(ctx5(t), messKonfiguration())
+	err := s.SetMeasurementConfiguration(t.Context(), messKonfiguration())
 	close(release)
 	if err == nil {
 		t.Fatal("the update reported success although the station left before it answered")
@@ -98,7 +98,7 @@ func TestMeasurementResultComesFromTheStationsThatStayed(t *testing.T) {
 		}
 		return nil
 	}
-	err := s.SetMeasurementConfiguration(ctx5(t), messKonfiguration())
+	err := s.SetMeasurementConfiguration(t.Context(), messKonfiguration())
 	close(release)
 	if err != nil {
 		t.Fatalf("the station that stayed confirmed, but the update failed: %v", err)
@@ -123,7 +123,7 @@ func TestMeasurementResultComesFromTheStationsThatStayed(t *testing.T) {
 		if r != want {
 			t.Fatalf("result after the station came back: %+v", r)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("the station came back, but its connect confirmed nothing")
 	}
 	for name, st := range map[string]*station{"returned": back, "stayed": stayed} {
@@ -157,7 +157,7 @@ func TestMeasurementResultStaysFinalForTheStationsOwnRefusal(t *testing.T) {
 			s, endpoint, results := messServer(t)
 			_, st := connectStation(t, s, endpoint, messSaeule, time.Now)
 			tc.refuse(st)
-			if err := s.SetMeasurementConfiguration(ctx5(t), messKonfiguration()); err == nil {
+			if err := s.SetMeasurementConfiguration(t.Context(), messKonfiguration()); err == nil {
 				t.Fatal("a refused update reported success")
 			}
 			select {

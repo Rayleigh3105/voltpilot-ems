@@ -34,29 +34,6 @@ import (
 	golayer1 "git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/layer1"
 )
 
-// wfRedirectDialer stands in for the customer router's own routing: the
-// fictional customer-network address a test configures (and the one
-// Wiederfinden adopts) is never really dialable, exactly like a box's own
-// config never names a loopback port - both the search's own probing
-// (geraetesucheDialer) and Layer 1's regular poll (layer1.Options.Dialer) go
-// through the SAME redirection, the way the kernel's real routing would
-// carry both to the same physical device.
-type wfRedirectDialer struct{ ziele map[string]string }
-
-func (d wfRedirectDialer) DialContext(ctx context.Context, _ string, addr string) (net.Conn, error) {
-	ziel, ok := d.ziele[addr]
-	if !ok {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}
-	var nd net.Dialer
-	return nd.DialContext(ctx, "tcp", ziel)
-}
-
-func (d wfRedirectDialer) dial(ctx context.Context, addr string) (net.Conn, error) {
-	return d.DialContext(ctx, "tcp", addr)
-}
-
 // wfHuaweiStandIn is a minimal SUN2000 Modbus stand-in (FC3 only) with a
 // caller-chosen soc_pct (register 37760, /10) so two instances read as
 // visibly different devices - the layer1 package's own huaweiStandIn always
@@ -181,7 +158,7 @@ func TestWiederfindenHaeltDasLesenAmLaufen(t *testing.T) {
 	altPort := wfHuaweiStandIn(t, 686) // 68.6 %
 	neuPort := wfHuaweiStandIn(t, 700) // 70.0 % - deliberately different
 
-	dialer := wfRedirectDialer{ziele: map[string]string{
+	dialer := &wfNetz{ziele: map[string]string{
 		"192.168.178.40:502": "127.0.0.1:" + strconv.Itoa(altPort),
 		"192.168.178.41:502": "127.0.0.1:" + strconv.Itoa(neuPort),
 	}}
@@ -190,7 +167,7 @@ func TestWiederfindenHaeltDasLesenAmLaufen(t *testing.T) {
 	wiederfindenEinzelsondeWartezeit = 5 * time.Millisecond
 	t.Cleanup(func() { wiederfindenEinzelsondeWartezeit = 300 * time.Millisecond })
 	a.geraetesucheDialer = dialer.dial
-	a.netzTakt = suche.Takt{JeSekunde: 100000, Zeitlimit: time.Second, Nachlauf: 10 * time.Millisecond}
+	a.netzTakt = wfTakt
 	a.netzSchnittstellen = func() ([]suche.Schnittstelle, error) {
 		return []suche.Schnittstelle{
 			{Name: "eth0", Prefixe: []netip.Prefix{netip.MustParsePrefix("192.168.178.21/24")}},

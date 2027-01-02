@@ -25,14 +25,14 @@ func switchingPolicy(id string, revision int64, switching bool) ocppcontrol.Poli
 // safety profile.
 func TestOnePhaseNeedsTheOperatorAndTheStation(t *testing.T) {
 	s, cp, st := goeStation(t, "GOE", nil)
-	if err := s.Commission(ctx5(t), "GOE", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "GOE", 11, 11, 10*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := cp.StartTransaction(1, "CARD", 0, types.NewDateTime(time.Now().UTC()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyLimitPhases(ctx5(t), "GOE", 1, tx.TransactionId, 2.5, 1); err == nil {
+	if err := s.ApplyLimitPhases(t.Context(), "GOE", 1, tx.TransactionId, 2.5, 1); err == nil {
 		t.Fatal("one phase without the operator's switch")
 	}
 
@@ -42,14 +42,14 @@ func TestOnePhaseNeedsTheOperatorAndTheStation(t *testing.T) {
 	if !s.ControlStatus(true, time.Now()).Stations[0].ProfilesAccepted {
 		t.Fatal("allowing the switch must not invalidate the safety profiles")
 	}
-	if err := s.ApplyLimitPhases(ctx5(t), "GOE", 1, tx.TransactionId, 2.5, 1); err == nil {
+	if err := s.ApplyLimitPhases(t.Context(), "GOE", 1, tx.TransactionId, 2.5, 1); err == nil {
 		t.Fatal("one phase although the station never said it can switch")
 	}
 
 	st.mu.Lock()
 	st.config[csms.KeyPhaseSwitch] = "true"
 	st.mu.Unlock()
-	if err := s.RefreshPhaseSwitch(ctx5(t), "GOE"); err != nil {
+	if err := s.RefreshPhaseSwitch(t.Context(), "GOE"); err != nil {
 		t.Fatal(err)
 	}
 	status := s.ControlStatus(true, time.Now())
@@ -57,7 +57,7 @@ func TestOnePhaseNeedsTheOperatorAndTheStation(t *testing.T) {
 		t.Fatalf("support not recorded: %+v", status.Stations[0])
 	}
 
-	if err := s.ApplyLimitPhases(ctx5(t), "GOE", 1, tx.TransactionId, 2.5, 1); err != nil {
+	if err := s.ApplyLimitPhases(t.Context(), "GOE", 1, tx.TransactionId, 2.5, 1); err != nil {
 		t.Fatal(err)
 	}
 	p := txProfile(t, st)
@@ -67,27 +67,27 @@ func TestOnePhaseNeedsTheOperatorAndTheStation(t *testing.T) {
 	if got := s.ControlStatus(true, time.Now()).Stations[0].Connectors[0].Phases; got != 1 {
 		t.Fatalf("commanded phases = %d", got)
 	}
-	cs, verdict, err := s.ReadBack(ctx5(t), "GOE", 1)
+	cs, verdict, err := s.ReadBack(t.Context(), "GOE", 1)
 	if err != nil || verdict != csms.ReadbackOK || cs.LimitKw == nil || math.Abs(*cs.LimitKw-2.484) > 1e-9 {
 		t.Fatalf("one-phase readback: %+v %s %v", cs, verdict, err)
 	}
 
 	// The band minimum must not floor below 6 A.
-	if err := s.ApplyLimitPhases(ctx5(t), "GOE", 1, tx.TransactionId, 1.38, 1); err != nil {
+	if err := s.ApplyLimitPhases(t.Context(), "GOE", 1, tx.TransactionId, 1.38, 1); err != nil {
 		t.Fatal(err)
 	}
 	if p := txProfile(t, st); p.limitW != 6 {
 		t.Fatalf("1.38 kW = %v A", p.limitW)
 	}
 
-	if err := s.ApplyLimitPhases(ctx5(t), "GOE", 1, tx.TransactionId, 5, 3); err != nil {
+	if err := s.ApplyLimitPhases(t.Context(), "GOE", 1, tx.TransactionId, 5, 3); err != nil {
 		t.Fatal(err)
 	}
 	if p := txProfile(t, st); p.phases != 3 || math.Abs(p.limitW-7.2) > 1e-9 {
 		t.Fatalf("three-phase profile: %+v", p)
 	}
 	// The plain call keeps doing what it always did.
-	if err := s.ApplyLimit(ctx5(t), "GOE", 1, tx.TransactionId, 5); err != nil {
+	if err := s.ApplyLimit(t.Context(), "GOE", 1, tx.TransactionId, 5); err != nil {
 		t.Fatal(err)
 	}
 	if p := txProfile(t, st); p.phases != 3 {
@@ -102,7 +102,7 @@ func TestTheInventoryAnswersThePhaseSwitch(t *testing.T) {
 	if err := s.SetControlPolicy(switchingPolicy("GOE", 2, true)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Commission(ctx5(t), "GOE", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "GOE", 11, 11, 10*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if v := s.ControlStatus(true, time.Now()).Stations[0].PhaseSwitchSupported; v == nil || !*v {
@@ -119,7 +119,7 @@ func TestARefusedInventoryIsAskedForTheOneKey(t *testing.T) {
 	st.mu.Lock()
 	st.rejectFullConfiguration = true
 	st.mu.Unlock()
-	if err := s.Commission(ctx5(t), "GOE", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "GOE", 11, 11, 10*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if v := s.ControlStatus(true, time.Now()).Stations[0].PhaseSwitchSupported; v == nil || *v {

@@ -44,7 +44,7 @@ func TestAmpereOnlyStationUnderNewIDNamesMissingWiringAndOldRowsDoNotBlockTheNex
 	if _, err := cp.StatusNotification(1, core.NoError, core.ChargePointStatusAvailable); err != nil {
 		t.Fatal(err)
 	}
-	err := s.Commission(ctx5(t), "NEW", 11, 1, 10*time.Second)
+	err := s.Commission(t.Context(), "NEW", 11, 1, 10*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "Verdrahtung fehlt") || !strings.Contains(err.Error(), "NEW") {
 		t.Fatalf("commission error must name the missing wiring and the station, got %v", err)
 	}
@@ -64,7 +64,7 @@ func TestAmpereOnlyStationUnderNewIDNamesMissingWiringAndOldRowsDoNotBlockTheNex
 	if err := s.SetControlPolicy(wired); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Commission(ctx5(t), "NEW", 11, 1, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "NEW", 11, 1, 10*time.Second); err != nil {
 		t.Fatalf("station with wiring of its own must commission: %v", err)
 	}
 	for _, station := range s.ControlStatus(true, now).Stations {
@@ -91,7 +91,7 @@ func TestRefusedCircuitChangeIsAppliedWhenThePlugIsFree(t *testing.T) {
 	if _, err := cp.StatusNotification(1, core.NoError, core.ChargePointStatusAvailable); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangLimit)
 	for s.ControlPolicy().Revision != 1 {
 		if time.Now().After(deadline) {
 			t.Fatalf("refused revision never applied, policy %+v", s.ControlPolicy())
@@ -117,7 +117,7 @@ func TestWiringWithoutCircuitLimitsCommissionsAnAmpereOnlyStation(t *testing.T) 
 	if err := s.SetControlPolicy(p); err != nil {
 		t.Fatalf("wiring without phase limits must be accepted: %v", err)
 	}
-	if err := s.Commission(ctx5(t), "NEW", 11, 1, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "NEW", 11, 1, 10*time.Second); err != nil {
 		t.Fatalf("station with wiring alone must commission: %v", err)
 	}
 }

@@ -8,7 +8,9 @@ import (
 
 // fakeWlanSkript writes a throwaway "#!/bin/sh" script that echoes fixed
 // "status" output - the same test pattern as web/einrichtung_test.go, so this
-// never depends on a real OpenWrt box.
+// never depends on a real OpenWrt box. The tests read it without the
+// heartbeat's 3 s deadline (wlanVerbindungZeit): starting a shell can take
+// longer than that on a busy machine, and here only the reading counts.
 func fakeWlanSkript(t *testing.T, aus string) string {
 	t.Helper()
 	pfad := filepath.Join(t.TempDir(), "wlan-anschluss.sh")
@@ -21,7 +23,7 @@ func fakeWlanSkript(t *testing.T, aus string) string {
 
 func TestWlanVerbindungVonSkriptLiestWlanMitSignal(t *testing.T) {
 	skript := fakeWlanSkript(t, "modus=wlan\nfunkmodul=an\nwlan_signal=-62\nwlan_kanal=6\n")
-	kind, signal := wlanVerbindungVonSkript(skript)
+	kind, signal := wlanVerbindungVonSkript(t.Context(), skript)
 	if kind != "wlan" || signal == nil || *signal != -62 {
 		t.Fatalf("got kind=%q signal=%v", kind, signal)
 	}
@@ -29,7 +31,7 @@ func TestWlanVerbindungVonSkriptLiestWlanMitSignal(t *testing.T) {
 
 func TestWlanVerbindungVonSkriptLiestKabelOhneSignal(t *testing.T) {
 	skript := fakeWlanSkript(t, "modus=kabel\nfunkmodul=aus\n")
-	kind, signal := wlanVerbindungVonSkript(skript)
+	kind, signal := wlanVerbindungVonSkript(t.Context(), skript)
 	if kind != "kabel" || signal != nil {
 		t.Fatalf("got kind=%q signal=%v", kind, signal)
 	}
@@ -38,7 +40,7 @@ func TestWlanVerbindungVonSkriptLiestKabelOhneSignal(t *testing.T) {
 // "keins" (noch nichts eingerichtet) ist unbekannt, nie eine erfundene Art.
 func TestWlanVerbindungVonSkriptKeinsIstUnbekannt(t *testing.T) {
 	skript := fakeWlanSkript(t, "modus=keins\n")
-	kind, signal := wlanVerbindungVonSkript(skript)
+	kind, signal := wlanVerbindungVonSkript(t.Context(), skript)
 	if kind != "" || signal != nil {
 		t.Fatalf("got kind=%q signal=%v", kind, signal)
 	}
@@ -49,14 +51,14 @@ func TestWlanVerbindungVonSkriptKeinsIstUnbekannt(t *testing.T) {
 // unbekannten Update-Zustand (UpdateStatusListener).
 func TestWlanVerbindungVonSkriptUnbekanntesWortWirdVerworfen(t *testing.T) {
 	skript := fakeWlanSkript(t, "modus=mesh\n")
-	kind, signal := wlanVerbindungVonSkript(skript)
+	kind, signal := wlanVerbindungVonSkript(t.Context(), skript)
 	if kind != "" || signal != nil {
 		t.Fatalf("got kind=%q signal=%v", kind, signal)
 	}
 }
 
 func TestWlanVerbindungVonSkriptEinFehlendesSkriptIstUnbekannt(t *testing.T) {
-	kind, signal := wlanVerbindungVonSkript(filepath.Join(t.TempDir(), "fehlt.sh"))
+	kind, signal := wlanVerbindungVonSkript(t.Context(), filepath.Join(t.TempDir(), "fehlt.sh"))
 	if kind != "" || signal != nil {
 		t.Fatalf("got kind=%q signal=%v", kind, signal)
 	}

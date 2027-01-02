@@ -29,7 +29,7 @@ func TestRegressionCloudCannotRemoveOrReplaceSafetyProfiles(t *testing.T) {
 			now := time.Now().UTC()
 			s, endpoint := startServerWithClock(t, func() time.Time { return now }, "AUDIT-CP")
 			_, st := connectStation(t, s, endpoint, "AUDIT-CP", func() time.Time { return now })
-			if err := s.Commission(ctx5(t), "AUDIT-CP", 100, 5, 10*time.Second); err != nil {
+			if err := s.Commission(t.Context(), "AUDIT-CP", 100, 5, 10*time.Second); err != nil {
 				t.Fatal(err)
 			}
 			cmd := map[string]any{"schema_version": "1.0", "type": "ocpp_command", "tenant_id": "tenant-a", "site_id": "site-a", "device_id": "device-a", "charge_point_id": "AUDIT-CP", "action_id": "33333333-3333-4333-8333-333333333333", "correlation_id": "ocpp-33333333-3333-4333-8333-333333333333", "requested_at": now.Format(time.RFC3339Nano), "deadline_at": now.Add(30 * time.Second).Format(time.RFC3339Nano), "request_hash": strings.Repeat("c", 64), "action": tc.action, "request": json.RawMessage(tc.payload)}

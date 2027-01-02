@@ -28,16 +28,17 @@ func (a *Agent) wlanVerbindung() (string, *int) {
 	if !a.isLight() || a.Cfg.WlanSkript == "" {
 		return "", nil
 	}
-	return wlanVerbindungVonSkript(a.Cfg.WlanSkript)
+	ctx, cancel := context.WithTimeout(context.Background(), wlanVerbindungZeit)
+	defer cancel()
+	return wlanVerbindungVonSkript(ctx, a.Cfg.WlanSkript)
 }
 
 // wlanVerbindungVonSkript ruft das Netz-Skript der Box NUR LESEND auf
 // ("status" ändert nichts, edge-light/openwrt/.../wlan-anschluss.sh,
 // befehl_status) und liest modus=/wlan_signal= aus seiner
-// "schluessel=wert"-Ausgabe - derselben Form wie web/einrichtung.go.
-func wlanVerbindungVonSkript(skript string) (string, *int) {
-	ctx, cancel := context.WithTimeout(context.Background(), wlanVerbindungZeit)
-	defer cancel()
+// "schluessel=wert"-Ausgabe - derselben Form wie web/einrichtung.go. Die Frist
+// setzt der Aufrufer über ctx.
+func wlanVerbindungVonSkript(ctx context.Context, skript string) (string, *int) {
 	aus, err := exec.CommandContext(ctx, skript, "status").Output()
 	if err != nil {
 		return "", nil

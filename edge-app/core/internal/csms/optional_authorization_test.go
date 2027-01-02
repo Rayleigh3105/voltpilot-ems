@@ -56,7 +56,7 @@ func goeFirmware594(st *station) {
 // commissioned, and with phase limits no charge could even start.
 func TestAnAbsentOptionalAuthorizationKeyIsAlreadyTheSafeState(t *testing.T) {
 	s, st := ampereStationWithPhaseLimits(t, "GOE", goeFirmware594)
-	if err := s.Commission(ctx5(t), "GOE", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "GOE", 11, 11, 10*time.Second); err != nil {
 		t.Fatalf("the go-e's missing keys must not block commissioning: %v", err)
 	}
 	st.mu.Lock()
@@ -82,7 +82,7 @@ func TestAReadOnlyKeyMustAlreadyHoldTheSafeValue(t *testing.T) {
 				st.readOnly["AllowOfflineTxForUnknownId"] = true
 				st.config["AllowOfflineTxForUnknownId"] = tc.value
 			})
-			err := s.Commission(ctx5(t), "OFFLINE", 11, 11, 10*time.Second)
+			err := s.Commission(t.Context(), "OFFLINE", 11, 11, 10*time.Second)
 			if !tc.blocked && err != nil {
 				t.Fatalf("a read-only key already in the safe state must not block: %v", err)
 			}
@@ -99,7 +99,7 @@ func TestAReadOnlyKeyMustAlreadyHoldTheSafeValue(t *testing.T) {
 // before it sends it, and the StartTransaction after it.
 func TestARemoteStartTheBoxCheckedNeedsNoSecondCheck(t *testing.T) {
 	s, st := ampereStationWithPhaseLimits(t, "WRITABLE", func(*station) {})
-	if err := s.Commission(ctx5(t), "WRITABLE", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "WRITABLE", 11, 11, 10*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
@@ -110,7 +110,7 @@ func TestARemoteStartTheBoxCheckedNeedsNoSecondCheck(t *testing.T) {
 	}
 
 	s, _ = ampereStationWithPhaseLimits(t, "FIXED", goeFirmware594)
-	if err := s.Commission(ctx5(t), "FIXED", 11, 11, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "FIXED", 11, 11, 10*time.Second); err != nil {
 		t.Fatalf("a fixed AuthorizeRemoteTxRequests must not block commissioning: %v", err)
 	}
 }
@@ -124,7 +124,7 @@ func TestALocalListThatStaysOnBlocks(t *testing.T) {
 		st.readOnly["LocalAuthListEnabled"] = true
 		st.config["LocalAuthListEnabled"] = "true"
 	})
-	err := s.Commission(ctx5(t), "LIST", 11, 11, 10*time.Second)
+	err := s.Commission(t.Context(), "LIST", 11, 11, 10*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "LocalAuthListEnabled") {
 		t.Fatalf("a local list that stays on must block commissioning, got %v", err)
 	}
@@ -138,7 +138,7 @@ func TestAnOptionalKeyTheStationHasMustStillHoldTheSafeValue(t *testing.T) {
 		st.notSupported = map[string]bool{"AuthorizationCacheEnabled": true}
 		st.config["AuthorizationCacheEnabled"] = "true"
 	})
-	err := s.Commission(ctx5(t), "CACHED", 11, 11, 10*time.Second)
+	err := s.Commission(t.Context(), "CACHED", 11, 11, 10*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "AuthorizationCacheEnabled") {
 		t.Fatalf("an existing cache that cannot be switched off must block, got %v", err)
 	}

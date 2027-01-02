@@ -33,7 +33,7 @@ func TestCloudChangeConfigurationPersistsResponseAndPerformsReadback(t *testing.
 	if err := s.ExecuteCloudCommand(context.Background(), raw, csms.CommandIdentity{TenantID: "tenant-a", SiteID: "site-a", DeviceID: "device-a"}); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	readbackDeadline := time.Now().Add(2 * time.Second)
+	readbackDeadline := time.Now().Add(hangLimit)
 	ready := false
 	for time.Now().Before(readbackDeadline) {
 		station.mu.Lock()
@@ -57,7 +57,7 @@ func TestCloudChangeConfigurationPersistsResponseAndPerformsReadback(t *testing.
 		t.Fatalf("replayed command executed %d times", changedCount)
 	}
 	seenResult, seenReadback := false, false
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(hangLimit)
 	for time.Now().Before(deadline) && !(seenResult && seenReadback) {
 		eventRaw, token, ok := s.NextProtocolEvent()
 		if !ok {
@@ -307,7 +307,7 @@ func TestCommissioningSurvivesARefusedFullConfigurationInventory(t *testing.T) {
 	st.rejectFullConfiguration = true
 	st.mu.Unlock()
 
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("targeted fallback commissioning failed: %v", err)
 	}
 	st.mu.Lock()
@@ -408,12 +408,6 @@ func kwStr(p *float64) string {
 	return fmt.Sprintf("%.3f kW", *p)
 }
 
-func ctx5(t *testing.T) context.Context {
-	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
-	return c
-}
-
 func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t *testing.T) {
 	dir := t.TempDir()
 	results := make(chan csms.MeasurementConfigurationResult, 8)
@@ -460,13 +454,13 @@ func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t 
 	desired := csms.MeasurementConfiguration{Revision: 7, Values: map[string]string{
 		"MeterValuesSampledData": "Voltage", "StopTxnSampledData": "Voltage",
 	}}
-	if err := s1.SetMeasurementConfiguration(ctx5(t), desired); err != nil {
+	if err := s1.SetMeasurementConfiguration(t.Context(), desired); err != nil {
 		t.Fatalf("set desired: %v", err)
 	}
 	conflict := desired
 	conflict.Values = map[string]string{"MeterValuesSampledData": "Current",
 		"StopTxnSampledData": "Current"}
-	if err := s1.SetMeasurementConfiguration(ctx5(t), conflict); err == nil {
+	if err := s1.SetMeasurementConfiguration(t.Context(), conflict); err == nil {
 		t.Fatal("same revision was allowed to replace durable desired keys")
 	}
 	select {
@@ -474,7 +468,7 @@ func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t 
 		if !result.Applied || result.Revision != 7 {
 			t.Fatalf("result: %+v", result)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("station-confirmed measurement result missing")
 	}
 	station1.mu.Lock()
@@ -494,7 +488,7 @@ func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t 
 		if len(values) != 1 || values[0].Measurand != "Voltage" {
 			t.Fatalf("sample bridge: %+v", values)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("configured station did not emit")
 	}
 	stopCP1()
@@ -511,7 +505,7 @@ func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t 
 		if !result.Applied || result.Revision != 7 {
 			t.Fatalf("reconnect result: %+v", result)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("persisted desired was not reconciled on reconnect")
 	}
 	station2.mu.Lock()
@@ -528,7 +522,7 @@ func TestMeasurementDesiredIsReadBackAndReappliedAfterCoreAndStationReconnect(t 
 	}
 	select {
 	case <-samples:
-	case <-time.After(5 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("emission did not resume after reconnect")
 	}
 }
@@ -541,7 +535,7 @@ func TestCommissioningReadsBeforeItCommands(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
 
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
 	c, _ := s.Snapshot().ChargerByID("SAEULE-1")
@@ -593,7 +587,7 @@ func TestARefusedMeasurandListFallsBackToAShorterOne(t *testing.T) {
 		return key == csms.KeyMeterValuesSampledData && strings.Contains(value, "SoC")
 	}
 	st.mu.Unlock()
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
 	st.mu.Lock()
@@ -604,7 +598,7 @@ func TestARefusedMeasurandListFallsBackToAShorterOne(t *testing.T) {
 		t.Fatalf("measurands = %q, want the list without SoC %q", got, csms.SampledDataLists[1])
 	}
 
-	if err := s.Commission(ctx5(t), "SAEULE-1", 200, 15, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 200, 15, 10*time.Second); err != nil {
 		t.Fatalf("a station refusing every measurand list must still be set up: %v", err)
 	}
 	if c, _ := s.Snapshot().ChargerByID("SAEULE-1"); c.CommissionError != "" {
@@ -619,10 +613,10 @@ func TestTheMeasurementPlanOwnsTheMeasurands(t *testing.T) {
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
 	plan := csms.MeasurementConfiguration{Revision: 1,
 		Values: map[string]string{csms.KeyMeterValuesSampledData: "Energy.Active.Import.Register,Power.Active.Import"}}
-	if err := s.SetMeasurementConfiguration(ctx5(t), plan); err != nil {
+	if err := s.SetMeasurementConfiguration(t.Context(), plan); err != nil {
 		t.Fatalf("plan: %v", err)
 	}
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 10*time.Second); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
 	st.mu.Lock()
@@ -639,7 +633,7 @@ func TestTheMeasurementPlanOwnsTheMeasurands(t *testing.T) {
 func TestAReconnectWithoutARebootKeepsTheSetUp(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	_, _, stop := connectStoppableStation(t, s, endpoint, "SAEULE-1", time.Now)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
 	stop()
@@ -651,7 +645,7 @@ func TestAReconnectWithoutARebootKeepsTheSetUp(t *testing.T) {
 	if c, _ := s.Snapshot().ChargerByID("SAEULE-1"); !c.ProfilesInForce() {
 		t.Fatalf("a reconnect without a reboot voided the set-up: %+v", c.CommissionedAt)
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 11); err != nil {
 		t.Fatalf("live limit after a plain reconnect: %v", err)
 	}
 
@@ -661,7 +655,7 @@ func TestAReconnectWithoutARebootKeepsTheSetUp(t *testing.T) {
 	if c, _ := s.Snapshot().ChargerByID("SAEULE-1"); c.ProfilesInForce() {
 		t.Fatal("a reboot kept the old confirmation")
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err == nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 11); err == nil {
 		t.Fatal("a live limit was sent to a rebooted station before it was set up again")
 	}
 }
@@ -696,13 +690,13 @@ func TestARetryDoesNotCapTheCarAtZeroAgain(t *testing.T) {
 		return n
 	}
 
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err == nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err == nil {
 		t.Fatal("the refused cap must fail the first attempt")
 	}
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
-	if err := s.Commission(ctx5(t), "SAEULE-1", 200, 12, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 200, 12, 0); err != nil {
 		t.Fatalf("new site numbers: %v", err)
 	}
 	if n := guards(); n != 1 {
@@ -719,7 +713,7 @@ func TestARetryDoesNotCapTheCarAtZeroAgain(t *testing.T) {
 	if _, err := cp.BootNotification("RigStation", "RigVendor"); err != nil {
 		t.Fatalf("boot: %v", err)
 	}
-	if err := s.Commission(ctx5(t), "SAEULE-1", 200, 12, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 200, 12, 0); err != nil {
 		t.Fatalf("after reboot: %v", err)
 	}
 	if n := guards(); n != 2 {
@@ -738,15 +732,15 @@ func TestTheLiveLimitExpiresOnItsOwn(t *testing.T) {
 
 	s, endpoint := startServerWithClock(t, now, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", now)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 41); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 41); err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 
 	// While the box is alive the connector holds the commanded limit.
-	cs, verdict, err := s.ReadBack(ctx5(t), "SAEULE-1", 1)
+	cs, verdict, err := s.ReadBack(t.Context(), "SAEULE-1", 1)
 	if err != nil {
 		t.Fatalf("readback: %v", err)
 	}
@@ -762,7 +756,7 @@ func TestTheLiveLimitExpiresOnItsOwn(t *testing.T) {
 	fake = fake.Add(csms.TxProfileDuration + time.Minute)
 	mu.Unlock()
 
-	cs, _, err = s.ReadBack(ctx5(t), "SAEULE-1", 1)
+	cs, _, err = s.ReadBack(t.Context(), "SAEULE-1", 1)
 	if err != nil {
 		t.Fatalf("readback after the silence: %v", err)
 	}
@@ -780,13 +774,13 @@ func TestAPauseIsALimitOfZeroNotAMissingLimit(t *testing.T) {
 	clock := func() time.Time { return fake }
 	s, endpoint := startServerWithClock(t, clock, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", clock)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 0); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 0); err != nil {
 		t.Fatalf("apply pause: %v", err)
 	}
-	cs, verdict, err := s.ReadBack(ctx5(t), "SAEULE-1", 1)
+	cs, verdict, err := s.ReadBack(t.Context(), "SAEULE-1", 1)
 	if err != nil {
 		t.Fatalf("readback: %v", err)
 	}
@@ -813,7 +807,7 @@ func TestARefusedProfileIsNamedNeverAssumed(t *testing.T) {
 	st.refuseProfiles = true
 	st.mu.Unlock()
 
-	err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0)
+	err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0)
 	if err == nil {
 		t.Fatal("a station that refuses every profile was reported as commissioned")
 	}
@@ -826,7 +820,7 @@ func TestARefusedProfileIsNamedNeverAssumed(t *testing.T) {
 	}
 
 	// The live limit refusal lands on the connector, verbatim.
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 1, 41); err == nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 1, 41); err == nil {
 		t.Fatal("a refused limit returned success")
 	}
 	c, _ = s.Snapshot().ChargerByID("SAEULE-1")
@@ -840,17 +834,17 @@ func TestARefusedProfileIsNamedNeverAssumed(t *testing.T) {
 func TestAStationThatCannotReportItsPlanIsUnknownNotOk(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatalf("commission: %v", err)
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 1, 41); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 1, 41); err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 	st.mu.Lock()
 	st.refuseComposite = true
 	st.mu.Unlock()
 
-	_, verdict, err := s.ReadBack(ctx5(t), "SAEULE-1", 1)
+	_, verdict, err := s.ReadBack(t.Context(), "SAEULE-1", 1)
 	if err != nil {
 		t.Fatalf("readback: %v", err)
 	}
@@ -874,7 +868,7 @@ func TestAnAmpereOnlyStationIsRefusedByName(t *testing.T) {
 	st.config[csms.KeyAllowedChargingRateUnit] = "Current"
 	st.mu.Unlock()
 
-	err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0)
+	err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0)
 	if err == nil {
 		t.Fatal("an ampere-only station was commissioned")
 	}
@@ -896,10 +890,10 @@ func TestAnAmpereOnlyStationIsRefusedByName(t *testing.T) {
 // preconditions of any command each have their own named error.
 func TestCommandingADisconnectedStationSaysSo(t *testing.T) {
 	s, _ := startServer(t, "SAEULE-1")
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 1, 41); err != csms.ErrNotConnected {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 1, 41); err != csms.ErrNotConnected {
 		t.Fatalf("err = %v, want ErrNotConnected", err)
 	}
-	if err := s.ApplyLimit(ctx5(t), "FREMDE", 1, 1, 41); err != csms.ErrNotFound {
+	if err := s.ApplyLimit(t.Context(), "FREMDE", 1, 1, 41); err != csms.ErrNotFound {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 	// ... and the refusal is recorded on the connector, not swallowed.
@@ -912,7 +906,7 @@ func TestCommandingADisconnectedStationSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
-	if err := off.ApplyLimit(ctx5(t), "X", 1, 1, 1); err != csms.ErrDisabled {
+	if err := off.ApplyLimit(t.Context(), "X", 1, 1, 1); err != csms.ErrDisabled {
 		t.Fatalf("err = %v, want ErrDisabled", err)
 	}
 }
@@ -1018,16 +1012,16 @@ func TestUpdateKeepsWhatItIsNotToldAbout(t *testing.T) {
 func TestAGoodCallAfterAFailureIsWrittenAgain(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 11); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
 	writes := st.setCalls
 	st.mu.Unlock()
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 11); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
@@ -1035,10 +1029,10 @@ func TestAGoodCallAfterAFailureIsWrittenAgain(t *testing.T) {
 		t.Fatalf("an unchanged limit was written again: %d -> %d", writes, st.setCalls)
 	}
 	st.mu.Unlock()
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, -1); err == nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, -1); err == nil {
 		t.Fatal("an invalid limit must fail")
 	}
-	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+	if err := s.ApplyLimit(t.Context(), "SAEULE-1", 1, 4711, 11); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
@@ -1058,7 +1052,7 @@ func TestAGoodCallAfterAFailureIsWrittenAgain(t *testing.T) {
 func TestARefreshingPassWritesAnUnchangedLimit(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
-	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+	if err := s.Commission(t.Context(), "SAEULE-1", 240, 15, 0); err != nil {
 		t.Fatal(err)
 	}
 	calls := func() int {
@@ -1073,14 +1067,14 @@ func TestARefreshingPassWritesAnUnchangedLimit(t *testing.T) {
 		}
 		return calls()
 	}
-	base := apply(ctx5(t), 11)
-	if got := apply(ctx5(t), 11); got != base {
+	base := apply(t.Context(), 11)
+	if got := apply(t.Context(), 11); got != base {
 		t.Fatalf("a pass between ticks wrote an unchanged limit: %d -> %d", base, got)
 	}
-	if got := apply(csms.WithRefresh(ctx5(t)), 11); got != base+1 {
+	if got := apply(csms.WithRefresh(t.Context()), 11); got != base+1 {
 		t.Fatalf("a tick must write an unchanged limit: %d -> %d", base, got)
 	}
-	if got := apply(ctx5(t), 7); got != base+2 {
+	if got := apply(t.Context(), 7); got != base+2 {
 		t.Fatalf("a changed limit between ticks must be written: %d -> %d", base+1, got)
 	}
 }

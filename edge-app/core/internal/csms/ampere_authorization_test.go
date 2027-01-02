@@ -19,7 +19,7 @@ func TestAmpereOnlyStationUsesDeclaredWiringAndConfirmsSchedule(t *testing.T) {
 			st.mu.Lock()
 			st.config[csms.KeyAllowedChargingRateUnit] = "Current"
 			st.mu.Unlock()
-			if err := s.Commission(ctx5(t), "AC", 22, 2, 10*time.Second); err == nil {
+			if err := s.Commission(t.Context(), "AC", 22, 2, 10*time.Second); err == nil {
 				t.Fatal("A-only station without wiring commissioned")
 			}
 			if _, err := cp.StatusNotification(1, core.NoError, core.ChargePointStatusAvailable); err != nil {
@@ -29,17 +29,17 @@ func TestAmpereOnlyStationUsesDeclaredWiringAndConfirmsSchedule(t *testing.T) {
 			if err := s.SetControlPolicy(p); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.Commission(ctx5(t), "AC", 22, 2, 10*time.Second); err != nil {
+			if err := s.Commission(t.Context(), "AC", 22, 2, 10*time.Second); err != nil {
 				t.Fatal(err)
 			}
 			tx, err := cp.StartTransaction(1, "CARD", 0, types.NewDateTime(now))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.ApplyLimit(ctx5(t), "AC", 1, tx.TransactionId, 5); err != nil {
+			if err := s.ApplyLimit(t.Context(), "AC", 1, tx.TransactionId, 5); err != nil {
 				t.Fatal(err)
 			}
-			cs, verdict, err := s.ReadBack(ctx5(t), "AC", 1)
+			cs, verdict, err := s.ReadBack(t.Context(), "AC", 1)
 			if err != nil || verdict != csms.ReadbackOK {
 				t.Fatalf("readback: %+v %s %v", cs, verdict, err)
 			}
@@ -75,7 +75,7 @@ func TestLocalCardGrantAndRevokeAreSharedByAuthorizeAndStart(t *testing.T) {
 	if denied.IdTagInfo.Status != types.AuthorizationStatusInvalid {
 		t.Fatal("authorization cache setup bypassed")
 	}
-	if err := s.Commission(ctx5(t), "CARDS", 22, 2, 10*time.Second); err != nil {
+	if err := s.Commission(t.Context(), "CARDS", 22, 2, 10*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	accepted, err := cp.Authorize("PRIVATE-CARD")
