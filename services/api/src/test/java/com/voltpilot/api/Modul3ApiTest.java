@@ -189,8 +189,7 @@ class Modul3ApiTest {
         String demo = token("demo", "demo");
         LocalDate heute = LocalDate.now(BERLIN);
         LocalDate tag = heute.minusDays(5);
-        String site = createSite(demo, "Modul 3 ohne Preis", "32");
-        exec("UPDATE site SET tarif_art = 'ohne', tarif_param_ct_kwh = NULL WHERE id = '" + site + "'");
+        String site = createSite(demo, "Modul 3 ohne Preis", null);
         UUID netz = nergie("Modul3 Netz ohne Preis", tag.getYear(), heute.getYear());
         exec("UPDATE site SET netzbetreiber_id = '" + netz + "' WHERE id = '" + site + "'");
         for (int stunde : new int[] {9, 12, 17}) {
@@ -474,7 +473,10 @@ class Modul3ApiTest {
 
     private String createSite(String token, String name, String festCt) {
         Map<String, Object> payload = new HashMap<>(Map.of("name", name, "biddingZone", "CH",
-                "plantKind", "eigenverbrauch", "tarifArt", "fest", "tarifParamCtKwh", new BigDecimal(festCt)));
+                "plantKind", "eigenverbrauch", "tarifArt", festCt == null ? "ohne" : "fest"));
+        if (festCt != null) {
+            payload.put("tarifParamCtKwh", new BigDecimal(festCt));
+        }
         ResponseEntity<Map<String, Object>> created = rest.exchange(url("/api/v1/sites"), HttpMethod.POST,
                 new HttpEntity<>(payload, bearer(token)), new ParameterizedTypeReference<>() {});
         assertThat(created.getStatusCode()).as(String.valueOf(created.getBody())).isEqualTo(HttpStatus.CREATED);
