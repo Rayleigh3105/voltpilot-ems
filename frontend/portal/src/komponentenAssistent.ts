@@ -1101,6 +1101,21 @@ export function istProfilGeraet(t: { communication?: string | null } | null | un
   return t?.communication === 'modbus_profil';
 }
 
+/** Was der Kunde zu einem Profil-Gerät wissen muss, bevor die Box es liest. */
+export function profilHinweise(
+  t: { communication?: string | null; modelLabel?: string; note?: string | null; anlagensumme?: boolean } | null | undefined,
+): string[] {
+  if (!t || !istProfilGeraet(t)) return [];
+  const hinweise = t.note?.trim() ? [t.note.trim()] : [];
+  if (t.anlagensumme) {
+    // Die Box nimmt den größeren Wert (geraeteprofil.SolarSum), nie die Summe.
+    hinweise.push(
+      `${t.modelLabel} misst die ganze Solaranlage, VoltPilot zählt nichts doppelt. Dafür müssen alle Wechselrichter am Gerät angeschlossen sein.`,
+    );
+  }
+  return hinweise;
+}
+
 export function vergleichAus(connection: Record<string, unknown> | null | undefined): Vergleich | null {
   const v = connection?.vergleich;
   return v === 'ja' || v === 'nein' ? v : null;

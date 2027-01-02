@@ -96,6 +96,13 @@ public record ComponentTemplateDto(
         return p == null || !p.proven();
     }
 
+    /** Das Profil liest die Solarleistung der ganzen Anlage; das Portal sagt es beim Einrichten. */
+    @JsonProperty("anlagensumme")
+    public boolean anlagensumme() {
+        Geraeteprofil.Profile p = Geraeteprofil.gespeichert(profile);
+        return p != null && p.channels().stream().anyMatch(Geraeteprofil.Channel::siteTotal);
+    }
+
     /** Ob Kunden diese Vorlage wählen dürfen. */
     public boolean waehlbar() {
         return Geraeteprofil.waehlbar(customerSelectable, communication, profile);

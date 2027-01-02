@@ -41,6 +41,7 @@ import {
   testErgebnis,
   uebernahmeHinweis,
   istProfilGeraet,
+  profilHinweise,
   vergleichAus,
   VERGLEICH_FRAGE,
   VERGLEICH_NEIN_SATZ,
@@ -975,6 +976,7 @@ export function AnlegenFlow({
 
               {template && (
                 <>
+                  <ProfilHinweise template={template} />
                   {gruppen.pflicht.map((field) => (
                     <Feld key={field.key} feld={field} wert={verbindung[field.key]} onChange={setzeFeld} disabled={editorBusy} />
                   ))}
@@ -1338,6 +1340,7 @@ export function AnlegenFlow({
             titel="Anschluss"
             stand={fehlend.length > 0 ? fehlendText : 'vollständig'}
           >
+            <ProfilHinweise template={template} />
             {gruppen.pflicht.map((f) => (
               <Feld key={f.key} feld={f} wert={verbindung[f.key]} onChange={setzeFeld} onBlur={feldVerlassen} disabled={speichern} />
             ))}
@@ -1635,6 +1638,19 @@ export function AnlegenFlow({
   }
 
   return null;
+}
+
+function ProfilHinweise({ template }: { template: ComponentTemplate | null | undefined }) {
+  return (
+    <>
+      {profilHinweise(template).map((satz) => (
+        <p key={satz} className="vp-ein-notiz">
+          <Icon name="info" size={15} />
+          <span>{satz}</span>
+        </p>
+      ))}
+    </>
+  );
 }
 
 /** EIN Verbindungsfeld, GENERISCH aus dem `transport_schema` der Vorlage. */

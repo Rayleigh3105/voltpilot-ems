@@ -422,6 +422,17 @@ describe('ein neues Gerät aus einem Geräteprofil', () => {
     await waitFor(() => expect(createComponent).toHaveBeenCalled());
     expect(createComponent.mock.calls[0][1].connection.vergleich).toBe('nein');
   });
+
+  // VOE-608: "das Portal sagt es in einem Satz" (Solar-Log), und eine Anlagensumme darf nicht doppelt zählen.
+  it('sagt am Anschluss, was am Gerät einzuschalten ist und dass die Anlagensumme nicht doppelt zählt', async () => {
+    const satz = 'Beim Solar-Log ist Modbus seit Firmware 6.4.2 ausgeschaltet: Schalten Sie es am Gerät ein.';
+    const profil = { ...template, communication: 'modbus_profil', modelLabel: 'Solar-Log', note: satz, anlagensumme: true };
+    componentTemplates.mockResolvedValue([profil]);
+    componentTemplate.mockResolvedValue(profil);
+    oeffne({ startTemplate: profil as never });
+    expect(await screen.findByText(satz)).toBeVisible();
+    expect(screen.getByText(/misst die ganze Solaranlage, VoltPilot zählt nichts doppelt/)).toBeVisible();
+  });
 });
 
 describe('die Aufgabe folgt dem Modell', () => {

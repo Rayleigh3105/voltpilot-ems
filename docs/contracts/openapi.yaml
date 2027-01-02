@@ -27186,6 +27186,11 @@ components:
         neu:
           type: boolean
           description: New at VoltPilot - a profile series never checked on a real device.
+        anlagensumme:
+          type: boolean
+          description: >
+            The profile reads the solar power of the whole plant, including other
+            inverters. The box never adds it to their readings.
     Consumer:
       type: object
       description: A controllable consumer's master data + control-activation state.

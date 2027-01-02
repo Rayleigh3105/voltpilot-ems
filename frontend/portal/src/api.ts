@@ -2264,6 +2264,8 @@ export interface ComponentTemplate {
   neu?: boolean;
   /** Die Freigabe für Kunden; `false` = gesperrt (nur das Plattform-Team sieht sie), `null` = Vorgabe. */
   customerSelectable?: boolean | null;
+  /** Das Profil liest die Solarleistung der ganzen Anlage, auch die anderer Wechselrichter. */
+  anlagensumme?: boolean;
 }
 
 /** Ein Feld des `transport_schema` einer Vorlage. */
