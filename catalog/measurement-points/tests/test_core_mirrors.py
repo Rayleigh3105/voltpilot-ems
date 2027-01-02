@@ -17,7 +17,12 @@ class CoreMirrorsTest(unittest.TestCase):
     def test_proven_register_pairs_and_cloud_package_are_current(self):
         metadata = validated()
         self.assertEqual(SOURCE.read_bytes(), WRITER.read_bytes())
-        self.assertEqual(7, len(metadata["mappings"]))
+        self.assertEqual(10, len(metadata["mappings"]))
+        # Every meter model the SunSpec reader takes the grid power from, as far as the catalog
+        # has the model: a missing one leaves the core value without its `spiegel` mark for good.
+        # Model 204 is read too, but has no catalog point.
+        self.assertEqual({f"sunspec.model_{model}.w" for model in (201, 202, 203, 211, 212, 213)},
+                         {m["point_key"] for m in metadata["mappings"] if m["family"] == "sunspec_live"})
         # Hybrid-3p has a register fallback, battery power is derived, SoC can be estimated.
         # None is sufficient evidence for one fixed physical register.
         self.assertNotIn("hybrid_3p", {m["family"] for m in metadata["mappings"]})

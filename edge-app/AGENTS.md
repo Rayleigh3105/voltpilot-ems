@@ -9,7 +9,7 @@ Go-Core, Node-RED-I/O und OTA-Updater bilden die Kunden-Box. [Laufzeitregeln](..
 - Neue Env-Optionen müssen im Core, Beispiel-Env, Compose und erzeugten Installations-Compose ankommen.
 - Generierte Flows aus `build-flows.js` erzeugen; eingebettete Module nicht als unabhängige Kopien pflegen. `flows-sync.test.js` prüft die Übereinstimmung.
 - Edge Light (`../edge-light`) nutzt Go-Zwillinge von Node-RED-Modulen hinter denselben Bus-Topics. Nach Änderungen an `nodered/deye/solarman-v5.js`, `deye-decode.js`, `goe/goe-api.js`, `huawei/huawei-decode.js` oder `kaco/kaco-serial-decode.js` die Vektoren mit dem jeweiligen `*-vectors.gen.js` daneben neu erzeugen; die Go-Tests in `core/internal/{solarmanv5,deyedecode,goeapi,huaweidecode,kacoserial}` zeigen, ob der Zwilling nachziehen muss. Modbus TCP spricht der Core nur über `core/internal/modbustcp`. `vp-edge-core` und `vp-edge-light` teilen den Programmrahmen `core/internal/edgemain`.
-- Änderungen an `DefaultCatalog()` verlangen den vorgesehenen Vorlagenexport. Messpunkt-/Runtime-Artefakte mit den Katalogwerkzeugen erzeugen, nicht manuell editieren.
+- Änderungen an `DefaultCatalog()` verlangen den vorgesehenen Vorlagenexport. Messpunkt-/Runtime-Artefakte mit den Katalogwerkzeugen erzeugen, nicht manuell editieren. Nach einer Änderung an einem Decoder, den `catalog/measurement-points/core-channel-mirrors.json` als `driver` nennt (etwa `sunspec-live.js`), `check_core_mirrors.py` laufen lassen ([Kernspiegel](../docs/agents/root/uems-kern-spiegel.md)).
 - Cloud-Standard ist `https://portal.voltpilot.de`. Geänderte MQTT-Endpunkte bei Enrollment-Reconcile auch bei identischer Geräte-ID übernehmen; der MQTT-Client cached seinen Broker.
 
 ## Identität, Quellen und Transport

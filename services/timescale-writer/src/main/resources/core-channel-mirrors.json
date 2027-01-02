@@ -73,6 +73,54 @@
       "family": "sunspec_live",
       "entity_type": "grid-meter",
       "channel": "power_kw",
+      "point_key": "sunspec.model_201.w",
+      "address": {
+        "base": "discovered",
+        "kind": "sunspec_relative",
+        "model_id": 201,
+        "offset_words": 18,
+        "width_words": 1
+      },
+      "selector": "model:201/W",
+      "driver": "edge-app/nodered/sunspec/sunspec-live.js",
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
+    },
+    {
+      "family": "sunspec_live",
+      "entity_type": "grid-meter",
+      "channel": "power_kw",
+      "point_key": "sunspec.model_202.w",
+      "address": {
+        "base": "discovered",
+        "kind": "sunspec_relative",
+        "model_id": 202,
+        "offset_words": 18,
+        "width_words": 1
+      },
+      "selector": "model:202/W",
+      "driver": "edge-app/nodered/sunspec/sunspec-live.js",
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
+    },
+    {
+      "family": "sunspec_live",
+      "entity_type": "grid-meter",
+      "channel": "power_kw",
+      "point_key": "sunspec.model_203.w",
+      "address": {
+        "base": "discovered",
+        "kind": "sunspec_relative",
+        "model_id": 203,
+        "offset_words": 18,
+        "width_words": 1
+      },
+      "selector": "model:203/W",
+      "driver": "edge-app/nodered/sunspec/sunspec-live.js",
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
+    },
+    {
+      "family": "sunspec_live",
+      "entity_type": "grid-meter",
+      "channel": "power_kw",
       "point_key": "sunspec.model_211.w",
       "address": {
         "base": "discovered",
@@ -83,7 +131,7 @@
       },
       "selector": "model:211/W",
       "driver": "edge-app/nodered/sunspec/sunspec-live.js",
-      "driver_sha256": "e3c104c4a9e793e7453431260ca4c966cc727cdc667a1aa77e91d7f54dccaf35"
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
     },
     {
       "family": "sunspec_live",
@@ -99,7 +147,7 @@
       },
       "selector": "model:212/W",
       "driver": "edge-app/nodered/sunspec/sunspec-live.js",
-      "driver_sha256": "e3c104c4a9e793e7453431260ca4c966cc727cdc667a1aa77e91d7f54dccaf35"
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
     },
     {
       "family": "sunspec_live",
@@ -115,7 +163,7 @@
       },
       "selector": "model:213/W",
       "driver": "edge-app/nodered/sunspec/sunspec-live.js",
-      "driver_sha256": "e3c104c4a9e793e7453431260ca4c966cc727cdc667a1aa77e91d7f54dccaf35"
+      "driver_sha256": "860a70431d842216c6868879c9498e957fe84d2ed4575467cd80d9eb1e045814"
     }
   ]
 }

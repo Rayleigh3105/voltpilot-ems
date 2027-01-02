@@ -29,7 +29,7 @@ class MeasurementCatalogFamiliesTest {
 
         assertThat(configured).containsExactlyInAnyOrder(
                 "string", "hybrid_1p", "hybrid_3p", "micro",
-                "sunspec", "sunspec_live", "fronius_solar_api",
+                "sunspec_live", "fronius_solar_api",
                 "kaco_http", "kaco_http_hybrid", "kostal_plenticore", "kostal_piko", "kaco_serial", "huawei_sun2000_luna",
                 "goe_http_api", "shelly_http", "shelly_em_triphase", "ebyte_m31");
         for (String family : configured) {
@@ -56,8 +56,13 @@ class MeasurementCatalogFamiliesTest {
                     .as("builtin family %s must not fall through", family)
                     .isNotEmpty();
         }
-        assertThat(MeasurementCatalogFamilies.expand(Set.of("sunspec_live"), catalog.families()))
-                .hasSize(19).allMatch(f -> f.startsWith("sunspec.model_"));
+        // No template offers "sunspec" any more; a component stored with the fixed register image
+        // (communication modbus_tcp) keeps it.
+        for (String family : Set.of("sunspec_live", "sunspec")) {
+            assertThat(MeasurementCatalogFamilies.expand(Set.of(family), catalog.families()))
+                    .as("family %s offers the points of every SunSpec model", family)
+                    .hasSize(19).allMatch(f -> f.startsWith("sunspec.model_"));
+        }
     }
 
     /**

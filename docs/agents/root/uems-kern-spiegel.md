@@ -5,6 +5,9 @@ Familie und Komponententyp schränken die Zuordnung ein; Register/Selektor komme
 der Decoder-Fingerabdruck hält die Gegenprüfung am Kern-Leser fest. Prüf-/Packwerkzeug:
 `python3 catalog/measurement-points/tools/check_core_mirrors.py` (`--write` aktualisiert die
 Cloud-Writer-Kopie). Die Daten gehören nicht zu `EDGE_FIELDS` oder zur Box-Konfiguration.
+Meldet das Werkzeug einen geänderten Decoder, zuerst prüfen, ob er einen Kern-Kanal jetzt auch aus
+anderen Registern füllt, und fehlende Paare eintragen. Nur den Fingerabdruck nachzuziehen lässt die
+Kennzeichnung dieser Werte still fehlen, und sie kommt nicht nach.
 
 ## Schreiben und Identität
 
@@ -61,7 +64,8 @@ LueckenMelder und SpeicherklasseHistorie. Sie bekommen mit diesem Paket keinen s
 ## Grenzen und Nachweise
 
 - Belegte Paare: Deye hybrid_1p Netz/Last, Kostal Netz, Fronius Solar API Netz sowie
-  SunSpec 211/212/213 Wirkleistung. Ohne passende Registry-Familie und Komponente keine Aussage.
+  SunSpec 201/202/203 und 211/212/213 Wirkleistung. Den Zähler 204 liest der Kern auch, der
+  Katalog hat dafür keinen Messpunkt. Ohne passende Registry-Familie und Komponente keine Aussage.
 - Deye hybrid_3p wechselt zwischen verschiedenen Netzregistern; SoC kann geschätzt sein,
   Batterie-/PV-Leistung kann aus mehreren Registern berechnet sein. Solche Kanäle werden
   ausdrücklich nicht pauschal einer ähnlich benannten Kataloggröße zugeordnet.
