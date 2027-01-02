@@ -174,7 +174,16 @@ func contains(list []int64, v int64) bool {
 // Matches evaluates one recognition check against the words read at it.
 func (c Check) Matches(regs []uint16) bool {
 	if c.Text != "" {
-		return strings.HasPrefix(Text(regs), c.Text)
+		read := Text(regs)
+		if !strings.HasPrefix(read, c.Text) {
+			return false
+		}
+		for _, end := range c.EndsWith {
+			if len(read) >= len(end) && strings.EqualFold(read[len(read)-len(end):], end) {
+				return true
+			}
+		}
+		return len(c.EndsWith) == 0
 	}
 	reg := modbusgeraet.Register{Kind: c.Kind, Address: c.Address, DataType: c.DataType}
 	if len(regs) < reg.Count() {

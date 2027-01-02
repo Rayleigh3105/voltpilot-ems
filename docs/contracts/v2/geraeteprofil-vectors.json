@@ -4308,6 +4308,735 @@
    "codes": [
     "site_total"
    ]
+  },
+  {
+   "name": "Erkennung: Modellname mit erlaubtem Ende",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "holding",
+       "address": 39002,
+       "count": 16,
+       "text": "H3-",
+       "ends_with": [
+        "-Smart"
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": []
+  },
+  {
+   "name": "Erkennung: leeres Ende",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "holding",
+       "address": 39002,
+       "count": 16,
+       "text": "H3-",
+       "ends_with": [
+        ""
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "detect"
+   ]
+  },
+  {
+   "name": "Erkennung: mehr als 4 Enden",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "holding",
+       "address": 39002,
+       "count": 16,
+       "text": "H3-",
+       "ends_with": [
+        "-A",
+        "-B",
+        "-C",
+        "-D",
+        "-E"
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "detect"
+   ]
+  },
+  {
+   "name": "Erkennung: Ende länger als der Text",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "holding",
+       "address": 39002,
+       "count": 2,
+       "text": "H3-",
+       "ends_with": [
+        "-Smart"
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "detect"
+   ]
+  },
+  {
+   "name": "Erkennung: Ende an einer Zahl",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "holding",
+       "address": 39000,
+       "data_type": "u16",
+       "equals": [
+        261
+       ],
+       "ends_with": [
+        "-Smart"
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "detect"
+   ]
   }
  ],
  "plan": [

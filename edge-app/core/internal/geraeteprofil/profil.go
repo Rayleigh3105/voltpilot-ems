@@ -45,6 +45,7 @@ const (
 	MaxNoValues         = 8
 	MaxChecks           = 4
 	MaxTextCount        = 32
+	MaxEndings          = 4
 	MaxBench            = 100
 )
 
@@ -121,7 +122,8 @@ type Block struct {
 }
 
 // Check is one condition of the recognition: a number among Equals, or a text
-// starting with Text.
+// starting with Text. Series whose model names differ only at the end (a rating
+// sits in between) narrow the text with EndsWith.
 type Check struct {
 	Kind     string  `json:"kind"`
 	Address  int     `json:"address"`
@@ -129,6 +131,8 @@ type Check struct {
 	Equals   []int64 `json:"equals,omitempty"`
 	Count    int     `json:"count,omitempty"`
 	Text     string  `json:"text,omitempty"`
+	// EndsWith lists the allowed endings of the text, any letter case.
+	EndsWith []string `json:"ends_with,omitempty"`
 }
 
 // TextRegister is a model name or serial number held in registers.
@@ -410,11 +414,17 @@ func ValidDetect(d Detect) bool {
 	for _, c := range d.Checks {
 		switch {
 		case c.Text != "":
-			if len(c.Equals) > 0 || c.DataType != "" || !text(c.Kind, c.Address, c.Count) || len(c.Text) > 2*c.Count {
+			if len(c.Equals) > 0 || c.DataType != "" || !text(c.Kind, c.Address, c.Count) || len(c.Text) > 2*c.Count ||
+				len(c.EndsWith) > MaxEndings {
 				return false
 			}
+			for _, end := range c.EndsWith {
+				if end == "" || len(end) > 2*c.Count {
+					return false
+				}
+			}
 		case len(c.Equals) > 0:
-			if c.Count != 0 || c.DataType == "float32" ||
+			if c.Count != 0 || len(c.EndsWith) > 0 || c.DataType == "float32" ||
 				!validRegister(modbusgeraet.Register{Kind: c.Kind, Address: c.Address, DataType: c.DataType}) {
 				return false
 			}

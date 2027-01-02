@@ -203,3 +203,20 @@ func TestSkalierungAusRegister(t *testing.T) {
 func gleich(a, b *float64) bool {
 	return (a == nil) == (b == nil) && (a == nil || math.Abs(*a-*b) <= 1e-9)
 }
+
+// VOE-639: "Gerätesuche über Modellname ... unbekannte Geräte ablehnen". The
+// model names are the ones the public FOX ESS integrations know; H3 Pro and the
+// older H3 share the prefix and must not match the Smart recognition.
+func TestModellnameMitEnde(t *testing.T) {
+	check := Check{Kind: "holding", Address: 39002, Count: 16, Text: "H3-", EndsWith: []string{"-Smart"}}
+	for name, want := range map[string]bool{"H3-10.0-Smart": true, "H3-8.0-SMART": true,
+		"H3-Pro-20.0": false, "H3-12.0-E": false, "H3-10.0-M": false, "H3-": false} {
+		regs := make([]uint16, check.Count)
+		for i := 0; i < len(name); i++ {
+			regs[i/2] |= uint16(name[i]) << (8 * (1 - i%2))
+		}
+		if got := check.Matches(regs); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+}
