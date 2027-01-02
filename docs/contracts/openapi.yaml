@@ -21982,6 +21982,8 @@ paths:
               schema: { $ref: '#/components/schemas/HochlastBetrieb' }
         '204':
           description: "das Betriebsmodell läuft an dieser Anlage nicht"
+        '404':
+          description: "Anlage nicht gefunden"
   /api/v1/hochlast-fristen:
     get:
       tags: [hochlastzeiten]

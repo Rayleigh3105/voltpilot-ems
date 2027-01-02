@@ -214,7 +214,7 @@ public class SiteProfileService {
         UUID tenantId = TenantContext.get();
         if (SiteProfileStateRepository.STATE_AN.equals(state)) {
             // VOR dem Ablösen: ein abgelehntes Einschalten darf das laufende Betriebsmodell nicht beenden.
-            if (HOCHLAST.equals(anwendung.id()) && !hochlast.eingeschaltet(siteId)) {
+            if (HOCHLAST.equals(anwendung.id()) && !hochlast.meidet(siteId)) {
                 String grund = blockedReason(anwendung, requirements(anwendung,
                         derivationInput(site, usageProfiles.plantSignals(siteId, site), indexFlows(siteId)), siteId),
                         null);

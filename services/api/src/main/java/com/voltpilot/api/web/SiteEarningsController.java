@@ -296,7 +296,7 @@ public class SiteEarningsController {
                 geplant,
                 SteuerungGrund.fuer(savedSteuerung, einordnung, geplant),
                 series,
-                mitLaufendemViertelstundenMittel(EarningsController.peakShaving(site, today, peakRows, hochlast.eingeschaltet(siteId)),
+                mitLaufendemViertelstundenMittel(EarningsController.peakShaving(site, today, peakRows, hochlast.meidet(siteId)),
                         siteId),
                 savedSteuerungMitBestand,
                 steuerungZeitraum(zeitraum));
@@ -308,7 +308,7 @@ public class SiteEarningsController {
      * ({@link AnlagenflussWerteLeser#netzLastspitzeLaufendKw}) - EIN Live-Wert je Anfrage dieser
      * EINEN Anlage, anders als die Flotten-Erlöse (§6.7, kein Live-Wert über viele Anlagen).
      * {@code null}, wenn es keinen Lastspitzen-Block gibt (kein Leistungspreis oder
-     * Hochlastzeiten meiden eingeschaltet - {@code basis == null}).
+     * Hochlastzeiten meiden läuft - {@code basis == null}).
      */
     private PeakShavingDto mitLaufendemViertelstundenMittel(PeakShavingDto basis, UUID siteId) {
         if (basis == null) {

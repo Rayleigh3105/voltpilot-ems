@@ -96,12 +96,12 @@ public class HochlastBetriebService {
         return erfuellt;
     }
 
-    public boolean eingeschaltet(UUID siteId) {
+    public boolean meidet(UUID siteId) {
         return laufend(siteId).isPresent();
     }
 
-    /** Alle Anlagen des Kundenbereichs, auf denen {@link #eingeschaltet} gilt. */
-    public Set<UUID> eingeschalteteAnlagen() {
+    /** Alle Anlagen des Kundenbereichs, auf denen {@link #meidet} gilt. */
+    public Set<UUID> meidendeAnlagen() {
         return repo.betriebe().stream().filter(b -> b.beendet() == null)
                 .map(HochlastBetriebRepository.Betrieb::siteId).collect(Collectors.toSet());
     }
@@ -217,6 +217,8 @@ public class HochlastBetriebService {
 
     /** {@code null}, solange die Grenze nicht gilt. */
     public HochlastBetriebDto.Ansicht ansicht(UUID siteId) {
+        // 404 wie jede Anlagen-Route: ohne dies verriete ein 204, dass die Kennung außerhalb des Standorts nichts heißt.
+        zeiten.heutigeWahl(siteId);
         HochlastBetriebRepository.Betrieb b = laufend(siteId).filter(this::laeuft).orElse(null);
         if (b == null) {
             return null;

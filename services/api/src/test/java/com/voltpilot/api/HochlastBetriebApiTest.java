@@ -209,7 +209,7 @@ class HochlastBetriebApiTest {
         assertThat(anzahl("SELECT count(*) FROM site_hochlast_betrieb")).isZero();
 
         assertThat(call(HttpMethod.GET, "/api/v1/sites/" + fremdeAnlage() + "/hochlast-betrieb", kunde, null)
-                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private ResponseEntity<String> schalten(String profile, String id, String state, String token) {

@@ -21,7 +21,7 @@ public class HochlastBetriebController {
         this.service = service;
     }
 
-    /** 204, solange das Betriebsmodell an dieser Anlage nicht läuft (auch bei fremder Anlage: RLS). */
+    /** 204, solange das Betriebsmodell an dieser Anlage nicht läuft; 404 für eine Anlage außerhalb der Sicht. */
     @GetMapping("/sites/{siteId}/hochlast-betrieb")
     public ResponseEntity<HochlastBetriebDto.Ansicht> ansicht(@PathVariable UUID siteId) {
         HochlastBetriebDto.Ansicht ansicht = service.ansicht(siteId);

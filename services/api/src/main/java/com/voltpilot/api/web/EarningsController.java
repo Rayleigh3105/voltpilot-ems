@@ -202,7 +202,7 @@ public class EarningsController {
         // market value: always the RUNNING billing period, anchored on today.
         Map<UUID, List<PeakShavingRepository.PeriodPeak>> peakPeriods =
                 peaks.peaksByPeriod(today);
-        Set<UUID> hochlastMeiden = hochlast.eingeschalteteAnlagen();
+        Set<UUID> hochlastMeiden = hochlast.meidendeAnlagen();
 
         // The Ertrag chart series over the SELECTED range: hourly for a day,
         // daily for a month, monthly for a year / "Gesamt".
