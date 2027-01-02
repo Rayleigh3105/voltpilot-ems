@@ -539,8 +539,11 @@ func TestALateGoeNeverSwitchesUp(t *testing.T) {
 			pass(start) // learns the position and starts the dwell
 			pass(start.Add(time.Second))
 			goeLate(a, wid)
+			a.ocppStep(context.Background())
 			setCeiling(a, wid, wallboxCeiling{One: &seven, Three: &seven})
 			pass(start.Add(10 * time.Minute))
+			reads(16, 0, 0) // back before the next step
+			pass(start.Add(20 * time.Minute))
 			if psm, _, _ := fake.phaseSnapshot(); psm != goe.PsmForce1 {
 				t.Errorf("switched to psm=%d while the reading was late", psm)
 			}
@@ -557,12 +560,20 @@ func TestALateGoeTheBudgetPausedStaysOff(t *testing.T) {
 	a.wallbox.mu.Unlock()
 	pass(time.Now())
 	goeLate(a, wid)
-	a.wallbox.mu.Lock()
-	a.wallbox.caps = nil
-	a.wallbox.mu.Unlock()
+	a.ocppStep(context.Background())
 	pass(time.Now())
 	if frc, _, _ := fake.snapshot(); frc != goe.FrcOff {
-		t.Errorf("frc=%d, want the paused go-e still off", frc)
+		t.Errorf("reading late: frc=%d, want the paused go-e still off", frc)
+	}
+	reads(0, 0, 0)
+	pass(time.Now())
+	if frc, _, _ := fake.snapshot(); frc != goe.FrcOff {
+		t.Errorf("reading back before the next step: frc=%d, want the paused go-e still off", frc)
+	}
+	a.ocppStep(context.Background())
+	pass(time.Now())
+	if frc, _, _ := fake.snapshot(); frc != goe.FrcOn {
+		t.Errorf("after the next step: frc=%d, want it freed", frc)
 	}
 }
 

@@ -168,7 +168,7 @@ func (a *Agent) runGoeControlPass(ctx context.Context, doer goe.Doer,
 			desired := goe.DesiredPhaseMode(cfg, cmd)
 			ph := sw.Observe(now, desired)
 			// A switch up would give more than the late go-e was last sent.
-			if desired > ph.Active && a.wallboxLate(e.ID, time.Now()) {
+			if desired > ph.Active && a.wallboxLate(e.ID) {
 				ph.SwitchAllowed = false
 			}
 			cmd.Phase = &ph
@@ -264,7 +264,7 @@ func (a *Agent) goeCommandFor(entityID string) goe.Command {
 	cmd = a.capWallboxCommand(entityID, cmd)
 	ceiling := a.wallboxMaxA(entityID)
 	cmd.MaxCurrentA, cmd.MaxThreePhaseA = ceiling.One, ceiling.Three
-	return a.holdLateSetting(entityID, cmd, time.Now())
+	return a.holdLateSetting(entityID, cmd)
 }
 
 // capWallboxCommand applies the P6 distributor allocation to a granted consumer

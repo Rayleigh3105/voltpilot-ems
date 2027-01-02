@@ -98,7 +98,9 @@ type phaseRuntime struct {
 	since   time.Time
 	claimed map[string]time.Time
 	// given is the last setting each go-e was sent.
-	given     map[string]goeSetting
+	given map[string]goeSetting
+	// late names the go-e the distribution holds at that setting.
+	late      map[string]bool
 	meterless bool
 	limiting  int
 	free      *lastmgmt.PhaseFree
@@ -125,6 +127,7 @@ func (a *Agent) phaseProtection() *phaseRuntime {
 		p.wallbox = map[string]wallboxPhases{}
 		p.draws = map[string]phaseDraw{}
 		p.given = map[string]goeSetting{}
+		p.late = map[string]bool{}
 	})
 	return p
 }
@@ -517,7 +520,7 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		byOrder[sessions[i].Key] = &sessions[i]
 	}
 	// First, because they are drawing already.
-	claims = a.lateWallboxClaims(set, byOrder, now)
+	claims = a.lateWallboxClaims(set, byOrder)
 	late := map[string]bool{}
 	for _, c := range claims {
 		late[c.Key] = true
@@ -736,23 +739,45 @@ func (a *Agent) noteGoeSetting(entityID string, cmd goe.Command, plan goe.Plan, 
 	p.given[entityID] = g
 }
 
-// wallboxLate reports a go-e whose reading is overdue while the main fuse is set.
-func (a *Agent) wallboxLate(entityID string, now time.Time) bool {
+// holdLateWallboxes notes which go-e the coming step has no reading of, and
+// returns what the step calls once its caps and ceilings are noted. A go-e is
+// held from before a step takes its limits away until after one has given it
+// new ones, so a reading that returns between two steps frees nothing.
+func (a *Agent) holdLateWallboxes(set lastmgmt.Settings, now time.Time) (noted func()) {
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	late := map[string]bool{}
+	for _, w := range set.Wallboxes {
+		if r, has := p.wallbox[w.EntityID]; has && set.MainFuseA > 0 && now.Sub(r.at) > wallboxMeterMaxAge {
+			late[w.EntityID] = true
+			p.late[w.EntityID] = true
+		}
+	}
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.late = late
+	}
+}
+
+// wallboxLate reports a go-e the distribution holds for a late reading.
+func (a *Agent) wallboxLate(entityID string) bool {
+	// Switching the protection off frees at once.
 	if a.mainFuse() <= 0 {
 		return false
 	}
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	r, has := p.wallbox[entityID]
-	return has && now.Sub(r.at) > wallboxMeterMaxAge
+	return p.late[entityID]
 }
 
 // holdLateSetting keeps a go-e at no more than it was last sent while its
 // reading is late: the sum budget and the phase rule have no session for it
 // then, so their limits would otherwise fall away.
-func (a *Agent) holdLateSetting(entityID string, cmd goe.Command, now time.Time) goe.Command {
-	if !a.wallboxLate(entityID, now) {
+func (a *Agent) holdLateSetting(entityID string, cmd goe.Command) goe.Command {
+	if !a.wallboxLate(entityID) {
 		return cmd
 	}
 	p := a.phaseProtection()
@@ -779,14 +804,14 @@ func lower[T int | float64](a, b *T) *T {
 // lateWallboxClaims keeps the phases of a late go-e that was drawing: it claims
 // what it was last sent, out of a free figure that ages like that of a silent
 // meter. The caller holds p.mu.
-func (a *Agent) lateWallboxClaims(set lastmgmt.Settings, sessions map[string]*lastmgmt.Session,
-	now time.Time) (out []lastmgmt.PhaseClaim) {
+func (a *Agent) lateWallboxClaims(set lastmgmt.Settings,
+	sessions map[string]*lastmgmt.Session) (out []lastmgmt.PhaseClaim) {
 	p := a.phaseProtection()
 	for _, w := range set.Wallboxes {
 		key := lastmgmt.WallboxKey(w.EntityID)
 		r, has := p.wallbox[w.EntityID]
 		amps := p.given[w.EntityID].amps
-		if sessions[key] != nil || !has || now.Sub(r.at) <= wallboxMeterMaxAge || amps == 0 ||
+		if sessions[key] != nil || !has || !p.late[w.EntityID] || amps == 0 ||
 			drawCount(r.currentA) == 0 || !a.wallboxCommanded(w.EntityID) {
 			continue
 		}

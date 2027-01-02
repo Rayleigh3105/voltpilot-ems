@@ -412,6 +412,7 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	// take part as VIRTUAL sessions - same budget, same source lane, same
 	// Rangliste. A site with no `wallboxes[]` gets an empty list and every
 	// line below is byte-for-byte pre-P6.
+	noted := a.holdLateWallboxes(set, now)
 	sessions = append(sessions, a.wallboxSessions(set, allocKw, now)...)
 	// P7: a FAHRZEUG-PROFIL overrides the station's lane for THIS session.
 	// ⚠ It runs FIRST, before boost and bridge, and that order IS the
@@ -489,6 +490,7 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	// BEFORE the OCPP write, so a cap and its station profile are formed from
 	// the same decision.
 	a.noteWallboxCaps(plan)
+	noted()
 	if allowed {
 		a.ocppApply(ctx, plan, byKey, banded, now)
 		// AP-15 IP-20: an allocation lowered below the measured draw MUST show
