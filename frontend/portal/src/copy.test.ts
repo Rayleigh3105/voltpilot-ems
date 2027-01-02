@@ -632,6 +632,9 @@ function isKundentext(text: string): boolean {
  */
 const GERAETE_MODUS = /auf Modus [„"]/g;
 
+/** Der Menüname in SolarEdges SetApp, den der Kunde am Gerät genau so sucht. */
+const SETAPP_MENUE = /„Site Communication“/g;
+
 /**
  * Alle dokumentierten Ausnahmen an EINER Stelle — so kann kein Fall des
  * Wächters versehentlich eine davon vergessen (und keiner eine zu viel haben).
@@ -639,6 +642,7 @@ const GERAETE_MODUS = /auf Modus [„"]/g;
 function ohneAusnahmen(text: string): string {
   return text
     .replace(GERAETE_MODUS, ' ')
+    .replace(SETAPP_MENUE, ' ')
     .replace(ADMIN_EDGE_UPDATES, ' ')
     .replace(ZEIT_SLOT, ' ');
 }
