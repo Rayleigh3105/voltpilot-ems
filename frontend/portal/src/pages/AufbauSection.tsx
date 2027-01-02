@@ -111,7 +111,7 @@ import { HeizstabAnlegen } from '../components/HeizstabAnlegen';
 import { geraetesucheBezug } from '../geraetesucheHerkunft';
 import type { GeraetesucheFund } from '../geraetesuche';
 import { vorbelegung } from '../geraetesucheAnsicht';
-import { felder } from '../komponentenAssistent';
+import { felder, istProfilGeraet, vergleichAus, VERGLEICH_NEIN_SATZ } from '../komponentenAssistent';
 import { AddDeviceDrawer, DeviceDetailDrawer } from '../components/DeviceDrawers';
 import { AnlageAnlegenDrawerLazy } from '../components/AnlageAnlegenDrawerLazy';
 import { StandortDialog } from '../components/StandortDialog';
@@ -296,6 +296,8 @@ export function AufbauSection({
     modellBearbeitenKomponente(typeof window === 'undefined' ? '' : window.location.hash),
   );
   const [renameError, setRenameError] = useState<string | null>(null);
+  /** Das Profil-Gerät, dessen mit „Nein“ beantworteter Vergleich gerade geklärt wird. */
+  const [vergleichId, setVergleichId] = useState<string | null>(null);
   const [freigabe, setFreigabe] = useState<PlantComponent | null>(null);
   const [repin, setRepin] = useState<PlantComponent | null>(null);
   // Aus „Geräte suchen“ geöffnet: die Quelle an der Adresse des Fundes ist vorgewählt (nie still gespeichert).
@@ -852,6 +854,33 @@ export function AufbauSection({
     tu();
   };
 
+  const vergleichZeile = components?.components.find((row) => row.id === vergleichId);
+  if (vergleichZeile) {
+    const boxId = data?.entities.find((e) => e.id === vergleichZeile.id)?.deviceId;
+    return (
+      <div className="vp-auf">
+        <AnlegenFlow
+          key={`vergleich:${site.id}:${vergleichZeile.id}`}
+          siteId={site.id}
+          box={devices?.find((d) => d.id === boxId) ?? fuehrendeBoxOf(devices, site.id) ?? undefined}
+          bearbeiten={vergleichZeile}
+          inlineBearbeitung
+          siteName={site.name}
+          geraetKennung={model?.components.find((c) => c.entityId === vergleichZeile.id)?.derivedLabel ?? ''}
+          onClose={() => setVergleichId(null)}
+          onSaved={(result) => {
+            setVergleichId(null);
+            setComponents(result);
+            setErfolg('Änderungen gespeichert.');
+            // Die Bestätigung steht oben auf der Anlage, der Speichern-Knopf unten im Formular.
+            document.documentElement.scrollTop = 0;
+            reload();
+          }}
+        />
+      </div>
+    );
+  }
+
   if (rename) {
     return (
       <div className="vp-auf">
@@ -938,6 +967,20 @@ export function AufbauSection({
           {neuHinweis}
         </div>
       )}
+      {components?.components
+        .filter((row) => istProfilGeraet(row) && vergleichAus(row.connection) === 'nein')
+        .map((row) => (
+          <div key={`vergleich-${row.id}`} className="vp-alert vp-alert-warn" role="status">
+            „{row.label}“: {VERGLEICH_NEIN_SATZ}{' '}
+            {portalManaged && (
+              <Recht aktion="geraet.einrichten" kurz={mehrfachGesperrt}>
+                <button type="button" className="vp-linklike" onClick={() => setVergleichId(row.id)}>
+                  Werte vergleichen
+                </button>
+              </Recht>
+            )}
+          </div>
+        ))}
       {fortsetzen && messen && (
         <div className="vp-auf-einrichtung" role="status">
           <Icon name="list" size={16} />

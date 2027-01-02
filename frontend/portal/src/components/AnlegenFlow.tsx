@@ -1,5 +1,5 @@
 import { Recht } from './Recht';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { Input } from '../../designsystem/components/forms/Input';
@@ -249,7 +249,9 @@ export function AnlegenFlow({
     () => (edit ? { ...(edit.connection ?? {}) } : startTemplate ? initialeVerbindung(startTemplate, startVerbindung) : {}),
   );
   const [erweitertOffen, setErweitertOffen] = useState(false);
-  const [technikOffen, setTechnikOffen] = useState(false);
+  // Wer „Nein“ geantwortet hat, kommt zum Klären zurück: die Frage steht dann offen und im Blick.
+  const [vergleichZuKlaeren] = useState(() => vergleichAus(edit?.connection) === 'nein');
+  const [technikOffen, setTechnikOffen] = useState(vergleichZuKlaeren);
   const [testZustand, setTestZustand] = useState<TestZustand>('ungeprueft');
   const [testText, setTestText] = useState<TestErgebnis | null>(null);
   /** Die Antwort auf den Vergleich mit der Geräteanzeige; nur Geräteprofile stellen die Frage. */
@@ -734,8 +736,13 @@ export function AnlegenFlow({
     }, 0);
   }
 
+  // Stabil, damit nur das erste Erscheinen der Frage scrollt und nicht jede Eingabe.
+  const zeigeVergleich = useCallback((el: HTMLDivElement | null) => {
+    if (el && vergleichZuKlaeren) el.scrollIntoView?.({ block: 'center' });
+  }, [vergleichZuKlaeren]);
+
   const vergleichFrage = vergleichFragen && template ? (
-    <div className="vp-assist-vergleich" role="group" aria-label={VERGLEICH_FRAGE}>
+    <div ref={zeigeVergleich} className="vp-assist-vergleich" role="group" aria-label={VERGLEICH_FRAGE}>
       <strong>{VERGLEICH_FRAGE}</strong>
       {template.neu && <p>{template.modelLabel} ist neu bei VoltPilot. Ihre Antwort hilft allen mit diesem Gerät.</p>}
       <div>

@@ -62,6 +62,7 @@ Eine eingebaute Vorlage bekommt die Einstellung aus dem Katalog der Box (`custom
 
 Eine Baureihe gilt als **neu**, solange `bench` keinen Eintrag mit `passed` hat.
 Beim Einrichten einer neuen Baureihe beantwortet der Kunde die Frage "Stimmen die Werte mit der Anzeige am Gerät überein?".
+Nach "Nein" steht auf der Anlage ein Hinweis, dessen Knopf "Werte vergleichen" das Bearbeiten mit dieser Frage öffnet.
 
 | `vergleich` | neue Baureihe | geprüfte Baureihe |
 |---|---|---|

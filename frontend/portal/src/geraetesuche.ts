@@ -98,7 +98,10 @@ export interface GeraetesucheFund {
   hersteller: string | null;
   /** Wie die Box es meldet; bei Shelly der Modellcode (`SPSW-003XE16EU`). */
   modell: string | null;
-  /** Der Produktname zum Code, wo der Hersteller ihn belegt („Shelly Pro 3"); null = unbekannt, `modell` gilt. */
+  /**
+   * Der Produktname zum Code, wo der Hersteller ihn belegt („Shelly Pro 3"), bei einem Geräteprofil-Fund der
+   * Markenname seiner Vorlage mit dem gemeldeten Modell; null = unbekannt, `modell` gilt.
+   */
   modellName: string | null;
   seriennummer: string | null;
   firmware: string | null;

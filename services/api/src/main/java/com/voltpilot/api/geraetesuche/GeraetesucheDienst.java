@@ -305,12 +305,17 @@ public class GeraetesucheDienst {
 
     /**
      * Ein Profil-Fund trägt als Hersteller die Katalogkennung („acmetest“); den Markennamen kennt nur seine Vorlage,
-     * das Modell dagegen nur das Gerät (eine Baureihe deckt mehrere ab).
+     * das Modell dagegen nur das Gerät (eine Baureihe deckt mehrere ab). Meldet das Gerät kein Modell, schickt
+     * die Box die Bezeichnung der Vorlage, die schon mit der Marke beginnen kann.
      */
     private static String produktName(GeraetesucheBericht.Fund f, List<ComponentTemplateDto> katalog) {
         return katalog.stream().filter(t -> t.templateRef().equals(f.vorlage())).findFirst()
-                .map(t -> f.modell() == null ? t.modelLabel() : t.brandLabel() + " " + f.modell())
+                .map(t -> f.modell() == null ? t.modelLabel() : mitMarke(t.brandLabel(), f.modell()))
                 .orElseGet(() -> ShellyModellnamen.name(f));
+    }
+
+    private static String mitMarke(String marke, String modell) {
+        return modell.regionMatches(true, 0, marke, 0, marke.length()) ? modell : marke + " " + modell;
     }
 
     private static GeraetesucheDto.Fund fund(GeraetesucheBericht.Fund f, GeraetesucheAbgleich.Ergebnis a,

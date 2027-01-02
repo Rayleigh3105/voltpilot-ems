@@ -1,5 +1,4 @@
 import { Recht } from '../components/Recht';
-import { istProfilGeraet, vergleichAus, VERGLEICH_NEIN_SATZ } from '../komponentenAssistent';
 import { InfoTip } from '../components/InfoTip';
 import { HeizstabKarte } from '../components/HeizstabKarte';
 import { HeizstabVerlauf, VerlaufUmschalter } from '../components/HeizstabVerlauf';
@@ -1288,19 +1287,6 @@ function GeraetSeiteKern({
       {editNotice && !editOpen && !renameTarget && (
         <div className="vp-alert vp-alert-ok" role="status">
           <Icon name="check" size={16} /> {editNotice}
-        </div>
-      )}
-
-      {!editOpen && !renameTarget && istProfilGeraet(editRow) && vergleichAus(editRow?.connection) === 'nein' && (
-        <div className="vp-alert vp-alert-warn" role="status">
-          {VERGLEICH_NEIN_SATZ}{' '}
-          {components?.componentAuthority === 'portal' && (
-            <Recht aktion="geraet.einrichten">
-              <button type="button" className="vp-linklike" onClick={() => { setEditNotice(null); setEditOpen(true); }}>
-                Werte vergleichen
-              </button>
-            </Recht>
-          )}
         </div>
       )}
 

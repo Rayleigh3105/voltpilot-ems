@@ -160,7 +160,8 @@ export function herstellerName(h: string | null): string | null {
 
 /**
  * „Deye Hybrid-Wechselrichter", „Shelly Pro 3", „Shelly SPSW-XXXX", „Modbus-Gerät" - ohne erfundenen Modellnamen:
- * den Produktnamen nur, wo die API ihn aus einer Herstellerquelle kennt (`modellName`), sonst den Code der Box.
+ * den Produktnamen nur, wo die API ihn kennt (`modellName`: Herstellerquelle oder Marke der Profil-Vorlage), sonst
+ * den Code der Box.
  */
 export function fundTitel(f: GeraetesucheFund): string {
   if (f.modellName && f.modellName.trim()) return f.modellName.trim();

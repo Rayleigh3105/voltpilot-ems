@@ -730,6 +730,66 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     );
   });
 
+  // VOE-606: „bei »Nein« zählen die Werte nicht in die Bilanz, bis sie geklärt sind“ - ein Profil-Gerät hat
+  // keine Geräteseite, der Rückweg steht deshalb im Kurzblick.
+  // VOE-606: „bei »Nein« zählen die Werte nicht in die Bilanz, bis sie geklärt sind“.
+  it('führt ein mit „Nein“ beantwortetes Profil-Gerät von der Anlage zurück zum Vergleich', async () => {
+    stub();
+    const id = 'profil-pv';
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      entities: [
+        ...entities.entities,
+        {
+          id,
+          entityType: 'producer',
+          typeLabel: 'Erzeuger',
+          role: 'pv',
+          label: 'ACME Solar',
+          control: false,
+          deviceId: 'missing-device',
+          capabilities: { measure: [{ channel: 'pv_power_kw', unit: 'kW' }] },
+          guards: null,
+          syncStatus: 'in_sync',
+          observed: null,
+          edgeSourceId: null,
+          sourceKind: 'certified',
+        },
+      ],
+    });
+    vi.mocked(api.siteComponents).mockResolvedValue({
+      componentAuthority: 'portal',
+      components: [
+        {
+          id,
+          role: 'pv-generation',
+          entityType: 'producer',
+          label: 'ACME Solar',
+          templateRef: 'certified:acmetest:profil_a',
+          definitionVersion: 1,
+          brand: 'acmetest',
+          model: 'profil_a',
+          templateVersion: 1,
+          communication: 'modbus_profil',
+          connection: { ip: '10.0.0.10', port: 502, vergleich: 'nein' },
+        },
+      ],
+    } as never);
+    vi.spyOn(api, 'componentTemplates').mockResolvedValue([{
+      templateRef: 'certified:acmetest:profil_a', kind: 'certified', version: 1, brand: 'acmetest', brandLabel: 'ACME Prüfstand',
+      model: 'profil_a', modelLabel: 'ACME Solar 5', deviceType: 'inverter', communication: 'modbus_profil',
+      communicationLabel: 'Modbus TCP',
+      transportSchema: [{ key: 'ip', label: 'IP-Adresse', type: 'text', required: true }, { key: 'port', label: 'Port', type: 'number', default: 502 }],
+    }] as never);
+    rendere();
+
+    const hinweis = (await screen.findByText(/Diese Werte zählen noch nicht in Ihre Energiebilanz\./)).closest('[role="status"]') as HTMLElement;
+    expect(hinweis).toHaveTextContent('„ACME Solar“');
+    fireEvent.click(within(hinweis).getByRole('button', { name: 'Werte vergleichen' }));
+    expect(await screen.findByRole('heading', { name: 'ACME Solar bearbeiten' })).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Stimmen die Werte mit der Anzeige am Gerät überein?' })).toBeVisible();
+  });
+
   it('öffnet eine nicht adressierbare Komponente per Adresse inline im Aufbau', async () => {
     stub(`#/anlage/${site.id}/modell?bearbeiten=1&komponente=grid`);
     rendere();

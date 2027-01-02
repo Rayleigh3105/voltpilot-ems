@@ -457,6 +457,14 @@ class GeraetesucheApiTest {
         JsonNode gefunden = fund(kunde(w, get(w.pfad() + "/" + suchId)).body(), "geraeteprofil:A2600012345");
         assertThat(gefunden.path("modellName").asText()).isEqualTo("ACME Prüfstand SH10RT");
         assertThat(gefunden.path("vorlagen").toString()).contains(ref);
+
+        // Ohne Modellregister meldet die Box die Bezeichnung der Vorlage; die Marke steht dann nicht doppelt da.
+        profil.put("modell", "ACME Prüfstand Hybrid A");
+        UUID zweite = gestartet(w);
+        assertThat(listener.handle(w.topic("geraetesuche-ergebnis"),
+                bytes(ergebnis(w, zweite, "fertig", null, List.of(profil))), Instant.now())).isTrue();
+        assertThat(fund(kunde(w, get(w.pfad() + "/" + zweite)).body(), "geraeteprofil:A2600012345")
+                .path("modellName").asText()).isEqualTo("ACME Prüfstand Hybrid A");
     }
 
     @Test
