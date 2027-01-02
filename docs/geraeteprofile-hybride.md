@@ -52,3 +52,5 @@ Quelle: SMA, Parameterliste STPxx-3SE-40, Firmware 3.01.09.R, auf files.sma.de.
 - Offen: ob die DC-Leistung nachts „kein Wert“ meldet; dann ist die Solarleistung nachts unbekannt.
 - Sunny Boy Storage ist nicht dabei: für die Reihe liegt keine Registerliste vor.
 - Die Seriennummer liest die Gerätesuche über ihre vorhandene SMA-Erkennung.
+- Passt das Profil, ersetzt sein Fund den SunSpec-Fund von SMA: nur das Profil liest den Speicher.
+  Solange die Baureihe gesperrt ist, sucht die Box sie für Kunden nicht und der SunSpec-Fund bleibt.
