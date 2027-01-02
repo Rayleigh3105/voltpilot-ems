@@ -37,6 +37,7 @@ Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Z�
 Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
 Als höchster Hausstrom zählt nur, was mindestens 30 s anliegt, weil der Zähler ein ladendes Auto vor dem Ladepunkt sieht.
+Meldet ein Ladepunkt, dass er zu laden beginnt, zählen die Zählerwerte der letzten 15 s aus demselben Grund nicht als Hausstrom.
 Lässt die Box eine go-e wieder starten, wertet sie höchstens 15 s lang keine Zählerwerte, solange die go-e noch 0 A meldet.
 Bleibt der Messwert einer go-e aus, die die Box noch steuert, behält sie höchstens ihre letzte Vorgabe und schaltet nicht auf mehr Phasen; lud sie dabei, altert der freie Wert wie beim stummen Zähler.
 Das endet erst, wenn eine Verteilung mit dem wieder frischen Messwert neue Grenzen gesetzt hat.

@@ -311,6 +311,28 @@ func TestACarTheMeterSeesFirstNeverEntersTheHouseMaximum(t *testing.T) {
 	}
 }
 
+// Once the charge point reports the car, the readings that held it as house
+// current no longer lower it, even before the car's amps are known.
+func TestACarTheMeterSeesFirstIsNotLoweredForItsOwnCurrent(t *testing.T) {
+	for name, reported := range map[string]CarPhases{
+		"with its current":    plugged([3]float64{16, 16, 16}),
+		"without its current": {Key: car, Drawing: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := proven(t)
+			idle := plugged([3]float64{})
+			for at := 70; at <= 100; at += 5 {
+				feedGuard(g, time.Duration(at)*time.Second, idleHouse, idle)
+			}
+			early := [3]float64{19, 18, 20}
+			g.Observe(GridPhases{At: phaseT0.Add(105 * time.Second), CurrentA: early}, []CarPhases{idle})
+			g.Observe(GridPhases{At: phaseT0.Add(110 * time.Second), CurrentA: early}, []CarPhases{reported})
+			// 31.5 - 3, 31.5 - 2, 31.5 - 4
+			wantFree(t, g, 110*time.Second, [3]float64{28, 29, 27}, PhaseMeasured)
+		})
+	}
+}
+
 // A hob switching off as the car starts looks like a reversed clamp once.
 func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 	g := proven(t)

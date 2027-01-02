@@ -335,6 +335,15 @@ func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 			g.baselines[c.Key] = slices.DeleteFunc(g.baselines[c.Key], func(b phaseBaseline) bool {
 				return grid.At.Sub(b.at) < phaseBaselineLag
 			})
+			// Nor may they count it as house current. The free figure is set
+			// here because a reading without the car's current ends Observe
+			// early; with no reading left it stays as it was.
+			g.window = slices.DeleteFunc(g.window, func(s houseSample) bool {
+				return grid.At.Sub(s.at) < phaseBaselineLag
+			})
+			if len(g.window) > 0 {
+				g.frozen = g.windowFree()
+			}
 		}
 		if c.Unsure {
 			continue
