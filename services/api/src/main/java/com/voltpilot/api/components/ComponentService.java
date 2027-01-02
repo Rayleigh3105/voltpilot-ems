@@ -232,6 +232,10 @@ public class ComponentService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Die Box dieser Anlage liest dieses Gerät noch nicht. Bitte erst die Box aktualisieren.");
             }
+            if (ComponentDefaults.SMA_EMETER.equals(communication)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Die Box dieser Anlage liest diesen Zähler noch nicht. Bitte erst die Box aktualisieren.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Die Box dieser Anlage liest einen Deye über das Modbus TCP seines Datenloggers noch nicht "
                             + "(Fähigkeit deye_modbus_tcp fehlt). Bitte erst die Box aktualisieren - oder den Deye "
@@ -241,8 +245,8 @@ public class ComponentService {
 
     /** Das Wort, das die Box für diesen Anbindungsweg melden muss; {@code null} = jede Box liest ihn. */
     private static String faehigkeitFuer(String communication) {
-        if (DEYE_MODBUS_TCP.equals(communication)) {
-            return DEYE_MODBUS_TCP;
+        if (DEYE_MODBUS_TCP.equals(communication) || ComponentDefaults.SMA_EMETER.equals(communication)) {
+            return communication;
         }
         return Geraeteprofil.COMMUNICATION.equals(communication) ? Geraeteprofil.FAEHIGKEIT : null;
     }

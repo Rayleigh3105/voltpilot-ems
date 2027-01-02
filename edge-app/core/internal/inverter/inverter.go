@@ -19,9 +19,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/smaemeter"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -71,6 +73,9 @@ const (
 	// at the connection point or a sub-meter as a consumer source); the Docker
 	// box does not read it yet (follow-up), its Node-RED names it as unknown.
 	CommShellyEMHTTP = "shelly_em_http"
+	// CommSmaEmeter listens to the multicast an SMA Energy Meter or Sunny Home
+	// Manager sends by itself (internal/smaemeter); the serial number names it.
+	CommSmaEmeter = "sma_emeter"
 	// CommEbyteModbusTCP is an Ebyte M31-U distributed I/O host (digital
 	// inputs + relay outputs, expandable by U-series modules) over Modbus TCP.
 	// Like Shelly the CORE owns the whole socket (source poll, connection test
@@ -715,6 +720,8 @@ const (
 	// in the profile "triphase" (em:0 + emdata:0, internal/shellyem). The
 	// single-channel profiles (em1: "monophase", Pro EM) are not read yet.
 	FamShellyEMTriphase = "shelly_em_triphase"
+	// FamSmaEmeter is the EMETER telegram.
+	FamSmaEmeter = "sma_emeter"
 	// FamEbyteM31 is the single profile of the Ebyte M31-U host: the register
 	// map is documented and identical across the host line, and the module
 	// stack (how many inputs/outputs) is discovered from the device.
@@ -1061,6 +1068,22 @@ func shellyModels() []Model {
 
 // ModelShellyPro3EM is the catalog model of the Shelly three-phase meter.
 const ModelShellyPro3EM = "shelly-pro-3em"
+
+// smaMeterFields: the meter is found by its serial number; the address is what
+// the network shows for it.
+func smaMeterFields() []Field {
+	return []Field{
+		{Key: "serial", Label: "Seriennummer des Zählers", Type: "text", Required: true,
+			Help: "Steht auf dem Typenschild. Daran erkennt die Box die Messwerte dieses Zählers."},
+		{Key: "ip", Label: "IP-Adresse des Zählers", Type: "text", Required: true,
+			Help: "Die Adresse des Zählers im lokalen Netz, wie sie der Router anzeigt. Die Box hört nur zu und sendet nichts an den Zähler."},
+		{Key: "invert_grid_sign", Label: "Vorzeichen umkehren", Type: "checkbox",
+			Help: "Nur wenn der Zähler gegen die Flussrichtung angeschlossen ist. Richtig angeschlossen ist Bezug positiv und Einspeisung negativ."},
+	}
+}
+
+// ModelSmaEnergyMeter is the catalog model of SMA's meter.
+const ModelSmaEnergyMeter = "sma-energy-meter"
 
 // ebyteFields describes the M31 connection: host, Modbus-TCP port and unit id.
 // No channel field: the DEVICE is one component, its outputs are assigned to
@@ -1849,12 +1872,12 @@ func DefaultCatalog() Catalog {
 				// nach einem Bench-Lauf am echten Geraet (CONTROL-BENCH.md).
 				ControlTier: ControlTierSunSpec,
 			},
-			sunspecPVBrand(BrandSMA, "SMA",
+			smaMitZaehler(sunspecPVBrand(BrandSMA, "SMA",
 				"Nur Wechselrichter ohne Speicher. "+neuBeiVoltPilot,
 				Model{ID: "sma-sunspec", Label: "Sunny Boy / Sunny Tripower (ohne Speicher)",
 					Note: "Modbus ist ab Werk aus: im Installationsassistenten der Weboberfläche unter „Netzwerkkonfiguration“ im Reiter „Modbus“ einschalten."},
 				sunspecFieldsFor(defaultSunSpecTCPPort, "Modbus-TCP-Port, üblicherweise 502.",
-					defaultSMAUnitID, "SMA-Wechselrichter antworten unter SunSpec ab Werk auf 126 (SMA-Unit-ID plus 123).")),
+					defaultSMAUnitID, "SMA-Wechselrichter antworten unter SunSpec ab Werk auf 126 (SMA-Unit-ID plus 123)."))),
 			sunspecPVBrand(BrandSolarEdge, "SolarEdge",
 				"Nur Wechselrichter ohne Speicher. Es ist nur eine Modbus-Verbindung gleichzeitig möglich. "+neuBeiVoltPilot,
 				Model{ID: "solaredge-sunspec", Label: "Wechselrichter (ohne Speicher)",
@@ -1968,6 +1991,22 @@ func sunspecPVBrand(id, label, note string, m Model, fields []Field) Brand {
 		}},
 		ControlTier: ControlTierReadOnly,
 	}
+}
+
+// smaMitZaehler adds SMA's meter to the brand: its own model with its own
+// device type and way, which the inverter never offers.
+func smaMitZaehler(b Brand) Brand {
+	locked := false // until a real device has been checked (VOE-612)
+	b.Models[0].Transports = []string{CommSunSpecTCP}
+	b.Models = append(b.Models, Model{ID: ModelSmaEnergyMeter, Label: "Energy Meter / Sunny Home Manager (Zähler)",
+		Family: FamSmaEmeter, DeviceType: DeviceTypeMeter, Transports: []string{CommSmaEmeter},
+		CustomerSelectable: &locked,
+		Note:               "Die Box hört die Messwerte mit, die der Zähler selbst ins Netzwerk sendet · nur lesend"})
+	b.Families = append(b.Families, Family{ID: FamSmaEmeter, Label: "SMA EMETER-Protokoll",
+		Note: "Öffentliches Protokoll von SMA (Multicast): Wirkleistung gesamt und je Phase, Zählerstände, Strom und Spannung; nur lesend"})
+	b.Transports = append(b.Transports, Transport{Communication: CommSmaEmeter, Label: "SMA EMETER (Multicast, nur hörend)",
+		Family: FamSmaEmeter, Fields: smaMeterFields(), ReadOnly: true})
+	return b
 }
 
 // resolveCatalog fuellt die ABGELEITETEN Felder des Baums, damit jeder Abnehmer
@@ -2911,6 +2950,13 @@ func (c Catalog) Normalize(req SelectionRequest, now time.Time) (Selection, erro
 		conn.RemoteMode, conn.RemoteWatchdogS, conn.RemoteBatteryStrategy = "", 0, 0
 		conn.ByteOrder = ""
 		conn.MAC = ""
+	case CommSmaEmeter:
+		// Listened to, never asked: the serial number is the identity.
+		conn.Serial = strings.TrimSpace(conn.Serial)
+		if n, err := strconv.ParseUint(conn.Serial, 10, 32); err != nil || n == 0 {
+			return Selection{}, invalid("Bitte geben Sie die Seriennummer des Zählers an.")
+		}
+		conn = Connection{IP: conn.IP, Port: smaemeter.Port, Serial: conn.Serial, InvertGridSign: conn.InvertGridSign}
 	case CommEbyteModbusTCP:
 		// Ebyte M31 Modbus TCP: host + port + unit id (+ the pinned MAC). The
 		// module stack is DISCOVERED by the core (internal/ebyte), never

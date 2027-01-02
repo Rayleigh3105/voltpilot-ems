@@ -17982,6 +17982,49 @@
       "customer_selectable": false
     },
     {
+      "template_ref": "builtin:sma:sma-energy-meter",
+      "kind": "builtin",
+      "version": 1,
+      "brand": "sma",
+      "brand_label": "SMA",
+      "model": "sma-energy-meter",
+      "model_label": "Energy Meter / Sunny Home Manager (Zähler)",
+      "device_type": "meter",
+      "family": "sma_emeter",
+      "family_label": "SMA EMETER-Protokoll",
+      "communication": "sma_emeter",
+      "communication_label": "SMA EMETER (Multicast, nur hörend)",
+      "transport_schema": [
+        {
+          "key": "serial",
+          "label": "Seriennummer des Zählers",
+          "type": "text",
+          "required": true,
+          "help": "Steht auf dem Typenschild. Daran erkennt die Box die Messwerte dieses Zählers."
+        },
+        {
+          "key": "ip",
+          "label": "IP-Adresse des Zählers",
+          "type": "text",
+          "required": true,
+          "help": "Die Adresse des Zählers im lokalen Netz, wie sie der Router anzeigt. Die Box hört nur zu und sendet nichts an den Zähler."
+        },
+        {
+          "key": "invert_grid_sign",
+          "label": "Vorzeichen umkehren",
+          "type": "checkbox",
+          "help": "Nur wenn der Zähler gegen die Flussrichtung angeschlossen ist. Richtig angeschlossen ist Bezug positiv und Einspeisung negativ."
+        }
+      ],
+      "channels": null,
+      "writes": null,
+      "rated_kw": null,
+      "control_tier": 0,
+      "certification_status": "builtin",
+      "note": "Die Box hört die Messwerte mit, die der Zähler selbst ins Netzwerk sendet · nur lesend",
+      "customer_selectable": false
+    },
+    {
       "template_ref": "builtin:solaredge:solaredge-sunspec",
       "kind": "builtin",
       "version": 1,

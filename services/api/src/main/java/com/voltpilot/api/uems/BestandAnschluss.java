@@ -30,6 +30,8 @@ import java.util.Map;
  *       {@code kostal_dxs}): {@code schema://host:port} —
  *       {@code https}, wo der Treiber es nimmt ({@code scheme: https} oder {@code insecure_tls}),
  *       sonst {@code http}.</li>
+ *   <li>SMA Energy Meter / Sunny Home Manager ({@code sma_emeter}): {@code ip:port/serial}; gelesen wird
+ *       nach der Seriennummer, eine Geräte-ID gibt es nicht.</li>
  *   <li>KACO seriell über einen RS485-zu-Ethernet-Wandler ({@code kaco_serial}): {@code ip:port}
  *       — des WANDLERS, nicht des Wechselrichters —, die Geräte-ID ist die RS485-Busadresse
  *       (1-32, {@code address}; KEINE Modbus-Unit-ID, dieses Protokoll kennt kein Modbus). 0 ist
@@ -78,7 +80,7 @@ public final class BestandAnschluss {
      */
     record Transport(String protokoll, Integer standardPort, Integer standardGeraeteId, Weg weg) {}
 
-    enum Weg { MODBUS, MODBUS_UNIT_NULL_GUELTIG, MODBUS_BAUKASTEN, SOLARMAN, HTTP, KACO_SERIAL }
+    enum Weg { MODBUS, MODBUS_UNIT_NULL_GUELTIG, MODBUS_BAUKASTEN, SOLARMAN, SERIENNUMMER, HTTP, KACO_SERIAL }
 
     /** Die geschlossene, vollständige Tabelle — ein neuer Transport kommt hierher UND in den Vertrag. */
     static final Map<String, Transport> TRANSPORTE = Map.ofEntries(
@@ -98,6 +100,8 @@ public final class BestandAnschluss {
             Map.entry("goe_http_api", new Transport("http", 80, null, Weg.HTTP)),
             Map.entry("shelly_http", new Transport("http", 80, null, Weg.HTTP)),
             Map.entry("shelly_em_http", new Transport("http", 80, null, Weg.HTTP)),
+            // Nur gehört: die Seriennummer gehört zum Weg wie beim Datenlogger, eine Geräte-ID gibt es nicht.
+            Map.entry("sma_emeter", new Transport("sma_emeter", 9522, null, Weg.SERIENNUMMER)),
             Map.entry("ebyte_modbus_tcp", new Transport("modbus_tcp", 502, 1, Weg.MODBUS)),
             Map.entry("kaco_serial", new Transport("kaco_serial", 8899, 1, Weg.KACO_SERIAL)),
             Map.entry("kostal_dxs", new Transport("http", 80, null, Weg.HTTP)),
@@ -129,6 +133,14 @@ public final class BestandAnschluss {
                 JsonNode tr = c.path("transport");
                 yield modbus(t, text(tr.get("host")), tr.get("port"),
                         geraeteId(tr.get("unit_id"), t.standardGeraeteId(), false), kadenz);
+            }
+            case SERIENNUMMER -> {
+                String host = text(c.get("ip"));
+                String seriennummer = text(c.get("serial"));
+                String adresse = host == null || seriennummer == null ? null
+                        : normalisiert(t.protokoll(), host + ":" + port(c.get("port"), t.standardPort()) + "/"
+                                + seriennummer);
+                yield new Anschluss(t.protokoll(), adresse, null, kadenz);
             }
             case SOLARMAN -> {
                 String host = text(c.get("ip"));

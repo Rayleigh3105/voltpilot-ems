@@ -201,10 +201,10 @@
       "erkenner": "sma",
       "art": "zaehler",
       "schnitt": 2,
-      "communication": null,
+      "communication": "sma_emeter",
       "docker": null,
-      "go_kern": "kein_leseweg",
-      "wie": "SMA Energy Meter / Home Manager 2.0: nur zuhören (Speedwire-Multicast), daher nur Edge Light."
+      "go_kern": "uebernehmen",
+      "wie": "SMA Energy Meter / Sunny Home Manager 2.0: nur zuhören (Speedwire-Multicast), Edge Light und Edge Industrie."
     },
     {
       "erkenner": "victron",

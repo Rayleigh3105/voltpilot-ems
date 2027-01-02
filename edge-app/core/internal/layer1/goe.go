@@ -224,6 +224,9 @@ func (r *Runtime) readSource(ctx context.Context, p sourcePlan) {
 	case CommShellyEM:
 		out = r.readShellyEMSource(rctx, p)
 		release()
+	case CommSmaEmeter:
+		out = r.readSmaEmeterSource(rctx, p)
+		release()
 	case CommSolarmanV5, CommDeyeModbusTCP:
 		res, requests, err := r.readDeyeSource(rctx, p.Deye)
 		release()

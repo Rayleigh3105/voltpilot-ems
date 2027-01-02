@@ -296,6 +296,8 @@ func TransportIdentity(s Source) string {
 	case inverter.CommModbusTCP, inverter.CommFroniusSunSpec, inverter.CommSunSpecTCP,
 		inverter.CommKacoModbus, inverter.CommEbyteModbusTCP, inverter.CommDeyeModbusTCP:
 		parts = append(parts, strconv.Itoa(s.Connection.UnitID))
+	case inverter.CommSmaEmeter:
+		parts = append(parts, strings.TrimSpace(s.Connection.Serial))
 	case inverter.CommKacoHTTP:
 		// Die Seriennummer adressiert EINEN Wechselrichter hinter der
 		// Kommunikationseinheit - zwei Geraete an EINEM Stick sind zwei
@@ -423,6 +425,9 @@ func (s Source) busEntry() map[string]any {
 		conn["profile"] = s.Connection.Profile
 		conn["invert_grid_sign"] = s.Connection.InvertGridSign
 		conn["invert_batt_sign"] = s.Connection.InvertBattSign
+	case inverter.CommSmaEmeter:
+		conn["serial"] = s.Connection.Serial
+		conn["invert_grid_sign"] = s.Connection.InvertGridSign
 	case inverter.CommKacoSerial:
 		// Powador behind an RS485-to-Ethernet converter: the RS485 bus address
 		// (1-32) is the reader's one addressing field - without it every

@@ -78,6 +78,32 @@ class NetzspannungRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    private static final String DER_KANAELE = "FROM telemetry_v2 WHERE site_id = ? AND entity_id = ? "
+            + "AND channel = ANY (?) AND value > 0 AND value <= 500 AND time >= ?";
+
+    /** Der jüngste Wert, den die Komponente selbst gemeldet hat ({@code telemetry_v2}). */
+    Wert letzterKanal(UUID siteId, UUID entityId, List<String> kanaele, Instant seit) {
+        List<Wert> rows = kanaele("SELECT value, time " + DER_KANAELE + " ORDER BY time DESC LIMIT 1",
+                siteId, entityId, kanaele, seit);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    List<Wert> hoechsteKanaele(UUID siteId, UUID entityId, List<String> kanaele, Instant seit) {
+        return kanaele("SELECT max(value), time_bucket(INTERVAL '15 minutes', time) AS beginn " + DER_KANAELE
+                + " GROUP BY beginn ORDER BY beginn", siteId, entityId, kanaele, seit);
+    }
+
+    private List<Wert> kanaele(String sql, UUID siteId, UUID entityId, List<String> kanaele, Instant seit) {
+        return jdbc.query(con -> {
+            var ps = con.prepareStatement(sql);
+            ps.setObject(1, siteId);
+            ps.setString(2, entityId.toString());
+            ps.setArray(3, con.createArrayOf("text", kanaele.toArray()));
+            ps.setTimestamp(4, Timestamp.from(seit));
+            return ps;
+        }, (rs, n) -> new Wert(rs.getDouble(1), rs.getTimestamp(2).toInstant()));
+    }
+
     /** Je Viertelstunde der höchste Wert ab {@code seit}. */
     List<Wert> hoechste(Lesestelle l, Instant seit) {
         return lesen("SELECT max(s.decoded_numeric), time_bucket(INTERVAL '15 minutes', s.time) AS beginn "

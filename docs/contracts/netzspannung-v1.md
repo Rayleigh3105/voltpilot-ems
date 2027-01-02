@@ -13,6 +13,8 @@ Je Anlage gilt die beste Stufe, für die Werte vorliegen.
 | `hybrid` | Netzseite des Hybrid-Wechselrichters: Deye `hybrid_3p`, SunSpec | `grid.grid-l1..3-voltage`, `model_103/113` |
 | `solar` | Solar-Wechselrichter: SunSpec, Deye `hybrid_3p` | wie `hybrid` |
 
+Ein Gerät, das seine Spannung selbst als Messwert meldet (`grid_voltage_l1_v` bis `l3_v` in `telemetry_v2`: Geräteprofil, SMA Energy Meter), zählt in seiner Stufe ohne Messpunkte; im Messplan wird dafür nichts eingeschaltet.
+
 Ein Netzzähler, der aus den Werten des Wechselrichters zusammengesetzt ist, zählt nicht als eigener Zähler.
 
 ## Regeln

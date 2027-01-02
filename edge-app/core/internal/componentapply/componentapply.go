@@ -348,7 +348,7 @@ func roleFor(e entities.Entity, d Driver) (string, error) {
 	// a measure-only device entity. It is read on the consumer side: its power
 	// is the load of that part of the plant and never becomes the grid value,
 	// which belongs to the one grid meter alone.
-	if d.Communication == inverter.CommShellyEMHTTP {
+	if d.Communication == inverter.CommShellyEMHTTP || d.Communication == inverter.CommSmaEmeter {
 		return sources.RoleConsumer, nil
 	}
 	return "", &unassignableRole{fmt.Sprintf(

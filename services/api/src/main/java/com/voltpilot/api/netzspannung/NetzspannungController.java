@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class NetzspannungController {
 
     /** Älter zeigt das Portal auch mit Altersangabe nicht mehr. */
-    private static final Duration ZURUECK = Duration.ofDays(30);
+    static final Duration ZURUECK = Duration.ofDays(30);
     private static final Duration FRISCH = Duration.ofSeconds(900);
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
@@ -48,7 +48,9 @@ public class NetzspannungController {
         for (NetzspannungQuellen.Lieferant l : quellen.der(siteId)) {
             List<Wert> phasen = new ArrayList<>();
             for (List<String> punkte : l.punkte().jePhase()) {
-                phasen.add(repo.letzter(stelle(siteId, l, punkte), jetzt.minus(ZURUECK)));
+                phasen.add(l.eigeneKanaele()
+                        ? repo.letzterKanal(siteId, l.entityId(), punkte, jetzt.minus(ZURUECK))
+                        : repo.letzter(stelle(siteId, l, punkte), jetzt.minus(ZURUECK)));
             }
             Instant neuester = phasen.stream().filter(w -> w != null).map(Wert::zeit)
                     .max(Instant::compareTo).orElse(null);
@@ -69,8 +71,10 @@ public class NetzspannungController {
                     w == null ? null : w.zeit(), w == null ? null : NetzspannungRegeln.stufe(w.volt())));
         }
         Instant mitternacht = jetzt.atZone(ZONE).toLocalDate().atStartOfDay(ZONE).toInstant();
-        List<NetzspannungDto.Punkt> tag = repo
-                .hoechste(stelle(siteId, stand.lieferant(), stand.lieferant().punkte().alle()), mitternacht)
+        var beste = stand.lieferant();
+        List<NetzspannungDto.Punkt> tag = (beste.eigeneKanaele()
+                ? repo.hoechsteKanaele(siteId, beste.entityId(), beste.punkte().alle(), mitternacht)
+                : repo.hoechste(stelle(siteId, beste, beste.punkte().alle()), mitternacht))
                 .stream().map(w -> new NetzspannungDto.Punkt(w.zeit(), w.volt())).toList();
         return new NetzspannungDto(stand.lieferant().quelle().wort(), phasen, tag);
     }

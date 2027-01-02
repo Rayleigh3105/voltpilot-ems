@@ -123,11 +123,14 @@ public final class ComponentDefaults {
 
     public static final String DEVICE_TYPE_INVERTER = "inverter";
 
+    /** SMA Energy Meter / Sunny Home Manager: meldet als Netz-Zähler auch Strom und Spannung je Phase. */
+    public static final String SMA_EMETER = "sma_emeter";
+
     /**
      * Die Kommunikationsarten, über die die Box einen ZÄHLER liest. Sie meldet dann
      * neben der Leistung seine Zählerstände und Phasen (Box: {@code agent.meterEntityTelemetry}).
      */
-    public static final java.util.Set<String> ZAEHLER_KOMMUNIKATION = java.util.Set.of("shelly_em_http");
+    public static final java.util.Set<String> ZAEHLER_KOMMUNIKATION = java.util.Set.of("shelly_em_http", SMA_EMETER);
 
     /** Wird diese Komponente über einen Zähler gelesen? */
     public static boolean ueberZaehler(String communication) {
@@ -155,6 +158,13 @@ public final class ComponentDefaults {
                 }
             }
         }
+        if (SMA_EMETER.equals(communication == null ? null : communication.trim())) {
+            for (String[] kanal : new String[][] {{"grid_current_l1_a", "A"}, {"grid_current_l2_a", "A"},
+                    {"grid_current_l3_a", "A"}, {"grid_voltage_l1_v", "V"}, {"grid_voltage_l2_v", "V"},
+                    {"grid_voltage_l3_v", "V"}}) {
+                measure.addObject().put("channel", kanal[0]).put("unit", kanal[1]);
+            }
+        }
         return caps;
     }
 
@@ -176,21 +186,24 @@ public final class ComponentDefaults {
             stored = mapper.createObjectNode();
         }
         java.util.Set<String> details = new java.util.LinkedHashSet<>();
-        for (JsonNode m : netzZaehlerCapabilities(mapper, catalog, ZAEHLER_KOMMUNIKATION.iterator().next())
-                .path("measure")) {
+        // Die Kanäle JEDES Zählerwegs: beim Wechsel geht, was der neue nicht liefert.
+        for (JsonNode m : netzZaehlerCapabilities(mapper, catalog, SMA_EMETER).path("measure")) {
             String ch = m.path("channel").asText();
             if (!"power_kw".equals(ch)) {
                 details.add(ch);
             }
         }
         boolean zaehler = ueberZaehler(communication);
+        java.util.Set<String> geliefert = new java.util.HashSet<>();
+        netzZaehlerCapabilities(mapper, catalog, communication).path("measure")
+                .forEach(m -> geliefert.add(m.path("channel").asText()));
         ArrayNode before = stored.path("measure").isArray() ? (ArrayNode) stored.get("measure")
                 : mapper.createArrayNode();
         ArrayNode after = mapper.createArrayNode();
         java.util.Set<String> present = new java.util.HashSet<>();
         for (JsonNode m : before) {
             String ch = m.path("channel").asText();
-            if (!zaehler && details.contains(ch)) {
+            if (details.contains(ch) && !geliefert.contains(ch)) {
                 continue;
             }
             present.add(ch);

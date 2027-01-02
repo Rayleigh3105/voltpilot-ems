@@ -31,6 +31,8 @@ func bekanntPaar(b Bekannt) (erk, art string, ok bool) {
 		return "shelly", "schaltaktor", true
 	case "shelly_em_http":
 		return "shelly", "zaehler", true
+	case "sma_emeter":
+		return "sma", "zaehler", true
 	case "goe_http_api":
 		return "goe", "wallbox", true
 	case "fronius_solar_api":
@@ -62,6 +64,8 @@ func standardPort(communication string) int {
 		return solarmanv5.DefaultPort
 	case "shelly_http", "shelly_em_http", "goe_http_api", "fronius_solar_api":
 		return 80
+	case "sma_emeter":
+		return 9522
 	case "kaco_http":
 		return 8484
 	case "kostal_modbus":

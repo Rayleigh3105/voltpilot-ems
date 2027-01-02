@@ -125,6 +125,10 @@
     {
       "code": "kostal_piko_rtu",
       "name": "Modbus RTU über Wandler"
+    },
+    {
+      "code": "sma_emeter",
+      "name": "SMA-Messwerte im Netzwerk"
     }
   ],
   "urteile": [

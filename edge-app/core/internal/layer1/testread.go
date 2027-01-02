@@ -93,6 +93,8 @@ func (r *Runtime) testRead(ctx context.Context, req *testReadRequest) testReadRe
 		return r.testSunSpec(ctx, p, req.Role)
 	case CommShellyEM:
 		return r.testShellyEM(ctx, &req.selection, req.Role)
+	case CommSmaEmeter:
+		return r.testSmaEmeter(ctx, &req.selection, req.Role)
 	case CommKostalDxs:
 		p, why := planKostalDxs(&req.selection)
 		if p == nil {

@@ -34,6 +34,7 @@ export const PROTOKOLLE = [
   { code: 'solarman_v5', name: 'Solarman-Datenlogger' },
   { code: 'kaco_serial', name: 'Serieller RS485-Wandler' },
   { code: 'kostal_piko_rtu', name: 'Modbus RTU über Wandler' },
+  { code: 'sma_emeter', name: 'SMA-Messwerte im Netzwerk' },
 ] as const;
 export type Protokoll = (typeof PROTOKOLLE)[number]['code'];
 

@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "wallbox_treiber", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung`, `biogas_bild` und `phasenschutz`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "wallbox_treiber", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `sma_emeter`, `direktvermarktung`, `biogas_bild` und `phasenschutz`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -175,6 +175,9 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   (Kommunikation `deye_modbus_tcp`, Port 502, Geräteadresse 1; Beleg `layer1/deyemodbus_test.go`). Nur der Go-Kern
   meldet es (`box_arten: ["edge_light", "edge_industrie"]`). Die Cloud legt einen Deye auf diesem Weg nur an einer Box
   mit diesem Wort an (sonst 409): eine ältere Box fiele auf den Solarman-Weg zurück und lehnte die Anlage ab.
+- `sma_emeter`: die Box liest einen SMA Energy Meter oder Sunny Home Manager aus dessen Multicast (Kommunikation `sma_emeter`,
+  Identität ist die Seriennummer, sie sendet nichts an den Zähler; Beleg `layer1/smaemeter_test.go`). Nur der Go-Kern meldet es.
+  Die Cloud legt einen solchen Zähler nur an einer Box mit diesem Wort an.
 - `biogas_bild` (23.12.2026): die Box liest das [Biogas-Bild v1](biogas-bild.md) einer Anlagensteuerung (Funktionscode 4 ab Register 3000, einmal je Minute, nur lesend; Beleg `layer1/biogas_test.go`).
   Ihre Messwerte-Bibliothek gibt die `biogas.*`-Punkte der Katalogfamilie `voltpilot.biogas_bild_v1` (Laufzeitstand 2026.12.23.1) an diesen Leser, und der Server nimmt die Werte über die Metadaten dieses Laufzeitstands an.
   Nur der Go-Kern meldet es (`box_arten: ["edge_light", "edge_industrie"]`); die Palette der Docker-Box hat keinen Leser und lehnt diese Punkte mit `driver_unavailable` ab.

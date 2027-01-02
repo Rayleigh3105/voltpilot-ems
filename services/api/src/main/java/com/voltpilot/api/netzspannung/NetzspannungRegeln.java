@@ -62,6 +62,10 @@ final class NetzspannungRegeln {
                 List.of("sunspec.model_" + ganzzahl + ".phvphc", "sunspec.model_" + gleitkomma + ".phvphc"));
     }
 
+    /** Die Kanäle, unter denen ein Gerät seine Netzspannung selbst meldet (Geräteprofil, SMA Energy Meter). */
+    static final Punkte EIGENE_KANAELE = new Punkte(List.of("grid_voltage_l1_v"), List.of("grid_voltage_l2_v"),
+            List.of("grid_voltage_l3_v"));
+
     /**
      * Die WAGO-Energiekarte 750-495 an Stelle {@code index} im Registerbild. Bei der 750-494 ist die Skala der
      * Spannung im Katalog unbelegt, sie liefert deshalb keine.

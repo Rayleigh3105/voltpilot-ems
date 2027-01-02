@@ -58,7 +58,7 @@ public final class GeraetesucheVertrag {
     public static final List<String> HINDERNISSE = List.of("geschuetzt", "lokale_api_aus");
     public static final List<String> COMMUNICATIONS = List.of("solarman_v5", "shelly_http", "shelly_em_http",
             "goe_http_api", "fronius_solar_api", "fronius_sunspec", "sunspec_tcp", "kaco_http", "kostal_modbus",
-            "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp", "modbus_profil");
+            "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp", "sma_emeter", "modbus_profil");
     public static final List<String> SCHRITTE = List.of("netze_bestimmen", "nachbarn_finden", "geraete_ansprechen",
             "geraete_erkennen");
     public static final List<String> ROLLEN = List.of("kundennetz", "box_netz");
@@ -110,7 +110,7 @@ public final class GeraetesucheVertrag {
             new KatalogZeile("kostal", "wechselrichter", 2, "kostal_modbus", UEBERNEHMEN, NICHT_MIT_DIESER_BOX),
             new KatalogZeile("huawei", "wechselrichter", 2, "huawei_modbus", UEBERNEHMEN, UEBERNEHMEN),
             new KatalogZeile("sma", "wechselrichter", 2, "sunspec_tcp", UEBERNEHMEN, UEBERNEHMEN),
-            new KatalogZeile("sma", "zaehler", 2, null, null, KEIN_LESEWEG),
+            new KatalogZeile("sma", "zaehler", 2, "sma_emeter", null, UEBERNEHMEN),
             new KatalogZeile("victron", "wechselrichter", 2, null, KEIN_LESEWEG, KEIN_LESEWEG),
             new KatalogZeile("opendtu_ahoy", "dtu", 2, null, KEIN_LESEWEG, KEIN_LESEWEG),
             new KatalogZeile("ebyte", "io_modul", 2, "ebyte_modbus_tcp", UEBERNEHMEN, UEBERNEHMEN),

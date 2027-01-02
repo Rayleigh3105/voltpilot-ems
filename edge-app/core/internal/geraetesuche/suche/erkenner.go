@@ -51,10 +51,11 @@ var kette = []portKette{
 func (l *Lauf) erkenne(ctx context.Context, g *geraet) bool {
 	// An SMA energy meter announced itself on Speedwire (Edge Light).
 	if g.hinweis.speedwire != 0 && l.erkenner["sma"] {
-		sn := strconv.FormatUint(uint64(g.hinweis.speedwire), 10)
+		serial := g.hinweis.speedwire
+		sn := strconv.FormatUint(uint64(serial), 10)
 		return l.melde(geraetesuche.Fund{Schluessel: "sma:" + sn, Erkenner: "sma", Art: "zaehler", Hersteller: "sma",
 			Seriennummer: sn, Erkennung: geraetesuche.ErkennungSicher, Merkmale: []string{"speedwire_multicast"},
-			Verbindung: geraetesuche.Verbindung{IP: g.ip.String(), Port: 9522}})
+			Verbindung: geraetesuche.Verbindung{Communication: "sma_emeter", IP: g.ip.String(), Port: 9522, Serial: &serial}})
 	}
 	modbusPort := 0
 	for _, k := range kette {

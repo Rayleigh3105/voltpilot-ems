@@ -5047,6 +5047,14 @@ func (a *Agent) onSourceTelemetry(topic string, payload []byte) {
 			details[ch] = *u
 		}
 	}
+	if current, voltage, ok := gridPhasesFromPayload(payload); ok {
+		for p := range current {
+			details[sources.GridCurrentChannels[p]] = current[p]
+			if voltage[p] > 0 {
+				details[sources.GridVoltageChannels[p]] = voltage[p]
+			}
+		}
+	}
 	a.meterEntityTelemetry(id, meterReading{load: load, details: details}, m.Ts, now)
 	a.sourcesSiteSample(now)
 }

@@ -94,7 +94,7 @@ var (
 	Anbindungen      = []string{AnbindungUebernehmen, AnbindungSelbstBeschreiben, AnbindungNichtMitDieserBox, AnbindungKeinLeseweg, AnbindungNurAnzeige}
 	Erkennungen      = []string{ErkennungSicher, ErkennungWahrscheinlich, ErkennungUnbekannt}
 	Hindernisse      = []string{"geschuetzt", "lokale_api_aus"}
-	Communications   = []string{"solarman_v5", "shelly_http", "shelly_em_http", "goe_http_api", "fronius_solar_api", "fronius_sunspec", "sunspec_tcp", "kaco_http", "kostal_modbus", "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp", geraeteprofil.Communication}
+	Communications   = []string{"solarman_v5", "shelly_http", "shelly_em_http", "goe_http_api", "fronius_solar_api", "fronius_sunspec", "sunspec_tcp", "kaco_http", "kostal_modbus", "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp", "sma_emeter", geraeteprofil.Communication}
 	Schritte         = []string{"netze_bestimmen", "nachbarn_finden", "geraete_ansprechen", "geraete_erkennen"}
 	Rollen           = []string{"kundennetz", "box_netz"}
 	Zustaende        = []string{"fertig", "abgebrochen", "fehlgeschlagen", "abgelehnt"}
@@ -135,7 +135,7 @@ var Katalog = []KatalogZeile{
 	{"kostal", "wechselrichter", 2, "kostal_modbus", AnbindungUebernehmen, AnbindungNichtMitDieserBox},
 	{"huawei", "wechselrichter", 2, "huawei_modbus", AnbindungUebernehmen, AnbindungUebernehmen},
 	{"sma", "wechselrichter", 2, "sunspec_tcp", AnbindungUebernehmen, AnbindungUebernehmen},
-	{"sma", "zaehler", 2, "", "", AnbindungKeinLeseweg},
+	{"sma", "zaehler", 2, "sma_emeter", "", AnbindungUebernehmen},
 	{"victron", "wechselrichter", 2, "", AnbindungKeinLeseweg, AnbindungKeinLeseweg},
 	{"opendtu_ahoy", "dtu", 2, "", AnbindungKeinLeseweg, AnbindungKeinLeseweg},
 	{"ebyte", "io_modul", 2, "ebyte_modbus_tcp", AnbindungUebernehmen, AnbindungUebernehmen},

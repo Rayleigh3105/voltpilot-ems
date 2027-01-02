@@ -154,6 +154,13 @@
       "evidence": "edge-app/core/internal/agent/koppel_hand_test.go"
     },
     {
+      "name": "sma_emeter",
+      "meaning": "Die Box liest einen SMA Energy Meter oder Sunny Home Manager aus dessen Multicast (Kommunikation sma_emeter, Seriennummer), nur hörend. Erst dann legt die Cloud einen solchen Zähler an.",
+      "advertised": true,
+      "box_arten": ["edge_light", "edge_industrie"],
+      "evidence": "edge-app/core/internal/layer1/smaemeter_test.go"
+    },
+    {
       "name": "deye_modbus_tcp",
       "meaning": "Die Box liest und steuert einen Deye über das Modbus TCP seines Datenlogger-Sticks (Kommunikation deye_modbus_tcp, Port 502, Geräteadresse 1): derselbe Leseplan, Decoder und Steuerweg wie über Solarman V5, nur der Transport ist reines Modbus TCP. Erst dann legt die Cloud einen Deye auf diesem Weg an; eine ältere Box fiele auf den Solarman-Weg zurück und lehnte die Anlage ohne Logger-Seriennummer ab.",
       "advertised": true,

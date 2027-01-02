@@ -44,6 +44,9 @@ class NetzspannungMessplan {
                     continue;
                 }
                 var beste = lieferanten.get(0);
+                if (beste.eigeneKanaele()) {
+                    continue; // Nichts einzuschalten: die Komponente meldet ihre Spannung selbst.
+                }
                 Map<String, Integer> punkte = new LinkedHashMap<>();
                 beste.punkte().alle().forEach(p -> punkte.put(p, NetzspannungRegeln.TAKT_S));
                 var ergebnis = selections.eingaengeErgaenzen(beste.deviceId(), beste.entityId(), punkte, AKTEUR);

@@ -167,6 +167,9 @@ type StatusExtension struct {
 // Modbus TCP of its logger stick (layer1/deyemodbus.go). Only the Go core;
 // the Docker box's Node-RED does not read that way.
 //
+// sma_emeter: Layer 1 listens to an SMA Energy Meter or Sunny Home Manager
+// (layer1/smaemeter.go). Only the Go core.
+//
 // direktvermarktung (vp-direktvermarktung-konzept d2 §5.7 "Zustellung"): the
 // box consumes the retained partner profile on v2/direktvermarktung, lays the
 // connection down in the tunnel manager's file contract
@@ -207,7 +210,7 @@ func BuiltSupports(boxArt string) []string {
 		"bezugsgrenze_zeitfenster",
 		geraeteprofil.Capability, wallbox.Capability)
 	if geraetesuche.GoKern(boxArt) {
-		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit,
+		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", "sma_emeter", direktvermarkter.Capability, biogasbild.Faehigkeit,
 			"phasenschutz")
 	}
 	if boxArt == geraetesuche.BoxArtEdgeLight {

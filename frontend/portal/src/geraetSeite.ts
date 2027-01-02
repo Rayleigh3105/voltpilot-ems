@@ -366,6 +366,7 @@ const COMM_WORT: Record<string, string> = {
   goe_http_api: 'go-e über das Netzwerk',
   shelly_http: 'Shelly über das Netzwerk',
   shelly_em_http: 'Shelly-Zähler über das Netzwerk',
+  sma_emeter: 'Messwerte, die der Zähler selbst ins Netzwerk sendet',
   ebyte_modbus_tcp: 'Modbus über das Netzwerk',
   kostal_dxs: 'Web-API über das Netzwerk',
   kostal_piko_rtu: 'Modbus RTU über einen RS485-zu-Ethernet-Wandler',

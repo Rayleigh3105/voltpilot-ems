@@ -38,16 +38,17 @@ type sourcePlan struct {
 	URL  string // goe_http_api: the status URL
 	Addr string // the lane key: one request at a time per device
 
-	Huawei   *huaweiPlan     // huawei_modbus
-	Kaco     *kacoSerialPlan // kaco_serial
-	Sunspec  *sunspecPlan    // sunspec_tcp / fronius_sunspec
-	ShellyEM *shellyEMPlan   // shelly_em_http
-	Kostal   *kostalDxsPlan  // kostal_dxs
-	Modbus   *modbusPlan     // modbus_tcp
-	Fronius  *froniusPlan    // fronius_solar_api
-	KacoHTTP *kacoHTTPPlan   // kaco_http
-	NH3      *nh3Plan        // kaco_modbus
-	Deye     *solarmanPlan   // solarman_v5
+	Huawei    *huaweiPlan     // huawei_modbus
+	Kaco      *kacoSerialPlan // kaco_serial
+	Sunspec   *sunspecPlan    // sunspec_tcp / fronius_sunspec
+	ShellyEM  *shellyEMPlan   // shelly_em_http
+	SmaEmeter *smaEmeterPlan  // sma_emeter
+	Kostal    *kostalDxsPlan  // kostal_dxs
+	Modbus    *modbusPlan     // modbus_tcp
+	Fronius   *froniusPlan    // fronius_solar_api
+	KacoHTTP  *kacoHTTPPlan   // kaco_http
+	NH3       *nh3Plan        // kaco_modbus
+	Deye      *solarmanPlan   // solarman_v5
 
 	// Conn is the source's connection as configured (sunspec: the curtailment
 	// path reads curtail_write_fc off it).
@@ -93,7 +94,7 @@ func ReadsAsSource(comm, role string) string {
 	case goeapi.Family, CommHuaweiModbus, CommKacoSerial, CommSunSpecTCP, CommFroniusSunSpec, CommFroniusSolarAPI,
 		CommKacoHTTP, CommKacoModbus, CommSolarmanV5, CommDeyeModbusTCP:
 		return ""
-	case CommShellyEM:
+	case CommShellyEM, CommSmaEmeter:
 		if role == sources.RoleErzeuger {
 			return "ein Zähler liefert keinen PV-Wert (als Netz-Zähler oder Unterzähler/Verbraucher anlegen)"
 		}
@@ -234,6 +235,14 @@ func parseSourcesConfig(payload []byte) (plans []sourcePlan, notes []sourceNote,
 			}
 			plans = append(plans, sourcePlan{ID: id, Role: role, Comm: comm, IP: sp.IP, Port: sp.Port, Addr: sp.Addr, ShellyEM: sp})
 			notes = append(notes, sourceNote{false, "Quelle " + id + " (" + role + "): shelly_em_http " + sp.Addr + " -> Leseplan (Shelly.GetStatus, em:0)"})
+		case comm == CommSmaEmeter:
+			ep, why := planSmaEmeter(conn)
+			if ep == nil {
+				notes = append(notes, sourceNote{true, "Quelle " + id + " (" + role + ") NICHT VERDRAHTET: " + why})
+				continue
+			}
+			plans = append(plans, sourcePlan{ID: id, Role: role, Comm: comm, Addr: ep.Addr, SmaEmeter: ep})
+			notes = append(notes, sourceNote{false, "Quelle " + id + " (" + role + "): sma_emeter Seriennummer " + strconv.FormatUint(uint64(ep.Serial), 10) + " -> Leseplan (Multicast, nur hoerend)"})
 		case isSunSpecComm(comm):
 			// The flow's plan: port num(conn.port, 502), unit num(conn.unit_id, 1),
 			// model_type auto unless float/int_sf.

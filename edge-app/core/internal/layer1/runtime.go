@@ -21,6 +21,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/smaemeter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
@@ -89,6 +90,8 @@ type Options struct {
 	Dialer solarmanv5.Dialer
 	// Listen opens the listener of the partner interface (net.Listen when nil).
 	Listen func(network, address string) (net.Listener, error)
+	// Emeter waits for one SMA EMETER telegram (smaemeter.Read when nil).
+	Emeter func(ctx context.Context, serial uint32) (smaemeter.Telegram, error)
 	Now    func() time.Time
 	Logger *slog.Logger
 }

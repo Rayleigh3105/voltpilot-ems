@@ -75,7 +75,9 @@ public final class DatenquelleRegeln {
          * Ausweg neben der Web-API ({@code http}); eigener Code, weil die Registerkarte nur
          * community-belegt und das Drahtprotokoll kein echtes Modbus TCP ist.
          */
-        KOSTAL_PIKO_RTU("kostal_piko_rtu", "Modbus RTU über Wandler");
+        KOSTAL_PIKO_RTU("kostal_piko_rtu", "Modbus RTU über Wandler"),
+        /** SMA Energy Meter / Sunny Home Manager: die Box hört sein Multicast mit und fragt nie. */
+        SMA_EMETER("sma_emeter", "SMA-Messwerte im Netzwerk");
 
         private final String code;
         private final String kundenwort;

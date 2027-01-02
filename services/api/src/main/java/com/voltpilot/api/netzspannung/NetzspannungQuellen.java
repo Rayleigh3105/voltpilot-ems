@@ -5,6 +5,7 @@ import com.voltpilot.api.measurement.MeasurementSelectionRepository;
 import com.voltpilot.api.netzspannung.NetzspannungRegeln.Punkte;
 import com.voltpilot.api.netzspannung.NetzspannungRegeln.Quelle;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -20,7 +21,13 @@ class NetzspannungQuellen {
     private static final Pattern KARTE_495 = Pattern.compile("750-495(?!\\d)");
 
     /** {@code deviceId}: die Box, die die Komponente heute liest. */
-    record Lieferant(Quelle quelle, UUID entityId, UUID deviceId, Punkte punkte) {}
+    record Lieferant(Quelle quelle, UUID entityId, UUID deviceId, Punkte punkte) {
+
+        /** Meldet die Komponente ihre Spannung selbst, statt über Messpunkte der Box? */
+        boolean eigeneKanaele() {
+            return punkte == NetzspannungRegeln.EIGENE_KANAELE;
+        }
+    }
 
     private final NetzspannungRepository repo;
     private final EinmalAuftragZiel ziel;
@@ -55,6 +62,9 @@ class NetzspannungQuellen {
             Punkte punkte = punkte(quelle, box, k.entityId());
             if (punkte != null) {
                 out.add(new Lieferant(quelle, k.entityId(), box, punkte));
+            } else if (repo.letzterKanal(siteId, k.entityId(), NetzspannungRegeln.EIGENE_KANAELE.alle(),
+                    Instant.now().minus(NetzspannungController.ZURUECK)) != null) {
+                out.add(new Lieferant(quelle, k.entityId(), box, NetzspannungRegeln.EIGENE_KANAELE));
             }
         }
         out.sort(Comparator.comparing(Lieferant::quelle));

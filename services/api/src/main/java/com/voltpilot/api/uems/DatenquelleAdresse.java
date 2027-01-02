@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  *       fehlend = 8899 (der Port des Datenloggers); die Seriennummer des Datenloggers ist Teil des
  *       Wegs, weil jeder Solarman-V5-Rahmen sie trägt (ohne sie liest der Treiber nicht). Die
  *       Slave-ID des Wechselrichters ist eine Geräte-ID der Quelle, kein Teil der Adresse.</li>
+ *   <li>SMA EMETER: {@code host:port/seriennummer}, Port fehlend = 9522; gelesen wird nach der
+ *       Seriennummer.</li>
  * </ul>
  */
 public final class DatenquelleAdresse {
@@ -37,6 +39,9 @@ public final class DatenquelleAdresse {
 
     /** Der Standard-Port des Solarman-V5-Datenloggers (Deye). */
     public static final int SOLARMAN_PORT = 8899;
+
+    /** Der Speedwire-Port, auf dem SMA-Zähler senden. */
+    public static final int SMA_EMETER_PORT = 9522;
 
     private static final Pattern HOSTNAME =
             Pattern.compile("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$");
@@ -66,7 +71,12 @@ public final class DatenquelleAdresse {
         return switch (protokoll) {
             case "modbus_tcp", "sunspec_modbus" -> modbus(adresse, MODBUS_PORT);
             case "http" -> http(adresse.strip());
-            case "solarman_v5" -> solarman(adresse);
+            case "solarman_v5" -> mitSeriennummer(adresse, SOLARMAN_PORT,
+                    "Ein Solarman-Datenlogger braucht seine Seriennummer: Host:Port/Seriennummer,"
+                            + " z. B. 192.168.0.28:8899/2985159064.");
+            case "sma_emeter" -> mitSeriennummer(adresse, SMA_EMETER_PORT,
+                    "Ein SMA-Zähler braucht seine Seriennummer: Host:Port/Seriennummer,"
+                            + " z. B. 192.168.0.40:9522/1900123456.");
             default -> adresse.strip();
         };
     }
@@ -117,19 +127,17 @@ public final class DatenquelleAdresse {
     }
 
     /** {@code host:port/seriennummer} — die Seriennummer bleibt, wie sie ist (kein Kleinschreiben). */
-    private static String solarman(String roh) {
+    private static String mitSeriennummer(String roh, int standardPort, String fehlt) {
         String a = roh.replaceAll("\\s+", "");
         int trenner = a.lastIndexOf('/');
         if (trenner < 0) {
-            throw new Ungueltig("Ein Solarman-Datenlogger braucht seine Seriennummer: Host:Port/Seriennummer,"
-                    + " z. B. 192.168.0.28:8899/2985159064.");
+            throw new Ungueltig(fehlt);
         }
         String seriennummer = a.substring(trenner + 1);
         if (!SERIENNUMMER.matcher(seriennummer).matches()) {
-            throw new Ungueltig("Die Seriennummer des Datenloggers besteht aus Ziffern und Buchstaben,"
-                    + " z. B. 2985159064.");
+            throw new Ungueltig("Die Seriennummer besteht aus Ziffern und Buchstaben, z. B. 2985159064.");
         }
-        return modbus(a.substring(0, trenner), SOLARMAN_PORT) + "/" + seriennummer;
+        return modbus(a.substring(0, trenner), standardPort) + "/" + seriennummer;
     }
 
     private static int port(String port, int standardPort) {

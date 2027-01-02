@@ -36,6 +36,7 @@ package agent
 import (
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sort"
 	"time"
 
@@ -66,7 +67,7 @@ func (a *Agent) meterEntityTelemetry(sourceID string, r meterReading, tsRaw stri
 	for _, s := range a.srcs {
 		if s.ID == sourceID {
 			role = s.Role
-			meter = s.Communication == inverter.CommShellyEMHTTP
+			meter = s.Communication == inverter.CommShellyEMHTTP || s.Communication == inverter.CommSmaEmeter
 			break
 		}
 	}
@@ -82,7 +83,8 @@ func (a *Agent) meterEntityTelemetry(sourceID string, r meterReading, tsRaw stri
 	if role == sources.RoleConsumer && r.load != nil {
 		channels["power_kw"] = *r.load
 	}
-	for _, ch := range sources.MeterDetailChannels {
+	// Current and voltage reach only a component that declares them (entityMeasures below).
+	for _, ch := range slices.Concat(sources.MeterDetailChannels, sources.GridCurrentChannels[:], sources.GridVoltageChannels[:]) {
 		if v, ok := r.details[ch]; ok {
 			channels[ch] = v
 		}

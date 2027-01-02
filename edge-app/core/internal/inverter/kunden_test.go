@@ -4,6 +4,7 @@ package inverter
 // what is choosable today stays choosable.
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -19,17 +20,20 @@ func TestALockedModelIsNotOfferedOrAcceptedOnTheBoxPage(t *testing.T) {
 			offered[b.ID+"/"+m.ID] = true
 		}
 	}
-	locked := map[string]string{BrandSMA: "sma-sunspec", BrandSolarEdge: "solaredge-sunspec"}
+	// VOE-609 adds SMA's meter to the locked ones.
+	locked := map[string]string{BrandSMA + "/sma-sunspec": BrandSMA,
+		BrandSMA + "/" + ModelSmaEnergyMeter: BrandSMA, BrandSolarEdge + "/solaredge-sunspec": BrandSolarEdge}
 	for _, b := range cat.Brands {
 		for _, m := range b.Models {
-			if want := locked[b.ID] != m.ID; offered[b.ID+"/"+m.ID] != want {
-				t.Errorf("%s/%s offered = %v, want %v", b.ID, m.ID, !want, want)
+			key := b.ID + "/" + m.ID
+			if _, want := locked[key]; offered[key] == want {
+				t.Errorf("%s offered = %v, want %v", key, offered[key], !want)
 			}
 		}
 	}
-	for brand, model := range locked {
-		if err := cat.CustomerCheck(brand, model); err == nil {
-			t.Errorf("%s/%s is accepted on the box page", brand, model)
+	for key, brand := range locked {
+		if err := cat.CustomerCheck(brand, strings.TrimPrefix(key, brand+"/")); err == nil {
+			t.Errorf("%s is accepted on the box page", key)
 		}
 	}
 	if err := cat.CustomerCheck(BrandKaco, "kaco-blueplanet-15-0-tl3"); err != nil {
