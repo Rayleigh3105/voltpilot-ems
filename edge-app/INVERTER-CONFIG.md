@@ -14,6 +14,7 @@ flowchart LR
 ## Vertrag
 
 `edge/inverter/config`: Core → Node-RED, QoS 1, retained. Der Core veröffentlicht beim Start und bei Änderungen. Unbekannte Zusatzfelder ignorieren; `schema_version` bleibt für additive Erweiterungen `1.0`.
+Eine leere retained Nachricht heißt "keine Auswahl" (ein Profilgerät hat den Wechselrichter ersetzt); jeder Leser muss ihn dann aufgeben.
 
 | Feld | Bedeutung |
 |---|---|

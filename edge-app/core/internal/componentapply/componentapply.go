@@ -114,7 +114,8 @@ var ErrNoConfiguration = errors.New("der Push enthält keine Geräte-Konfigurati
 
 // EmptiedPlan is the plan of an empty Soll on a box the portal already owns:
 // no additional source any more, the inverter selection untouched (exactly as
-// in every plan that names no inverter). Only the caller knows whether the
+// in every plan that names no inverter, unless profile devices replaced it -
+// the agent decides that from the registry). Only the caller knows whether the
 // portal owns the box, so Derive itself never returns it.
 func EmptiedPlan(revision string) Plan { return Plan{Revision: revision} }
 

@@ -137,7 +137,8 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 		// Bearbeitung ist gesperrt) - hielte die Box sie fest, läse sie ein
 		// gelöschtes Gerät weiter, meldete es weiter an die Box-Seite und wäre
 		// nirgends mehr zu entfernen. Der Wechselrichter bleibt wie bei jedem
-		// Plan ohne Wechselrichter unberührt.
+		// Plan ohne Wechselrichter unberührt - außer Profilgeräte haben ihn
+		// ersetzt (profilErsetztWechselrichter).
 		rejected := plan.Rejected
 		plan, err = componentapply.EmptiedPlan(reg.Revision), nil
 		plan.Rejected = rejected
@@ -201,7 +202,7 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 
 // writeComponentPlan persists and publishes the derived configuration.
 //
-// Ordering is deliberate: BOTH files are written before ANY retained publish.
+// Ordering is deliberate: BOTH files are written (or removed) before ANY retained publish.
 // A failed write therefore leaves disk and the local bus consistent with the
 // previous state (the AddSource/DeleteSource rollback discipline), instead of a
 // Node-RED that self-wires to a configuration the box forgets on reboot.
@@ -217,7 +218,7 @@ func (a *Agent) writeComponentPlan(plan componentapply.Plan, dropInverter bool) 
 		}
 	}
 	if dropInverter {
-		if err := a.removeInverterSelection(); err != nil {
+		if err := a.forgetStoredInverter(); err != nil {
 			return fmt.Errorf("Wechselrichter-Auswahl nicht entfernt: %w", err)
 		}
 	}
@@ -227,6 +228,9 @@ func (a *Agent) writeComponentPlan(plan componentapply.Plan, dropInverter bool) 
 		}
 	}
 
+	if dropInverter {
+		a.clearInverterSelection()
+	}
 	if plan.Inverter != nil {
 		sel := *plan.Inverter
 		a.invMu.Lock()
@@ -359,10 +363,9 @@ func (a *Agent) persistComponentRecord(rec componentapply.Record) {
 	}
 }
 
-// removeInverterSelection ends the read and control path of the primary
-// inverter: as long as one is selected the box forms no sample from the devices
-// the Core reads itself (sourcesOnlyPlant).
-func (a *Agent) removeInverterSelection() error {
+// forgetStoredInverter is the disk half of replacing the primary inverter by
+// profile devices; clearInverterSelection ends its read and control path.
+func (a *Agent) forgetStoredInverter() error {
 	prev, ok := a.GetInverter()
 	if !ok {
 		return nil
@@ -372,11 +375,18 @@ func (a *Agent) removeInverterSelection() error {
 	if err != nil {
 		return err
 	}
-	if a.invStore != nil {
-		if err := a.invStore.Delete(); err != nil {
-			return err
-		}
+	if withdrawn {
+		a.nudgeSetpoint()
 	}
+	if a.invStore != nil {
+		return a.invStore.Delete()
+	}
+	return nil
+}
+
+// clearInverterSelection: as long as one is selected the box forms no sample
+// from the devices the Core reads itself (sourcesOnlyPlant).
+func (a *Agent) clearInverterSelection() {
 	a.invMu.Lock()
 	a.inv = nil
 	a.invMu.Unlock()
@@ -389,8 +399,4 @@ func (a *Agent) removeInverterSelection() error {
 	}
 	a.applyMirrorNativeUnit()
 	a.refreshPlatformCertAfterSelectionChange()
-	if withdrawn {
-		a.nudgeSetpoint()
-	}
-	return nil
 }

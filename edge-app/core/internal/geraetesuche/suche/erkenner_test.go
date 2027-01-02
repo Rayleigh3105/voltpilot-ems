@@ -447,9 +447,11 @@ func TestJedesKatalogPaarHatEinenErkenner(t *testing.T) {
 		{Communication: "shelly_http", IP: "10.77.0.36"}, {Communication: "fronius_sunspec", IP: "10.77.0.37"},
 		{Communication: "modbus_tcp", IP: "10.77.0.38", Rolle: "plant-controller"}, {Communication: "kaco_http", IP: "10.77.0.39"},
 		{Communication: "shelly_em_http", IP: "10.77.0.40"}, {Communication: "sunspec_tcp", IP: "10.77.0.41"},
-		{Communication: "deye_modbus_tcp", IP: "10.77.0.42", UnitID: 1}} {
+		{Communication: "deye_modbus_tcp", IP: "10.77.0.42", UnitID: 1},
+		{Communication: "modbus_profil", IP: "10.77.0.43", UnitID: 1, Vorlage: "certified:sungrow:sh10rt"},
+		{Communication: "modbus_profil", IP: "10.77.0.44", Vorlage: "certified:acme:zaehler", Zaehler: true}} {
 		f, ok := bekanntFund(b)
-		if !ok || !f.LiestBoxSchon {
+		if !ok || !f.LiestBoxSchon || f.Vorlage != b.Vorlage || (b.Zaehler && f.Art != "zaehler") {
 			t.Fatalf("%+v: %+v", b, f)
 		}
 		f.Anbindung = mustRow(t, f).Anbindung(geraetesuche.BoxArtDocker)

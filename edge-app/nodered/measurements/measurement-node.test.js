@@ -8,6 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('events');
+const net = require('net');
 const Runtime = require('./measurement-runtime');
 const driver = require('./measurement-driver');
 const planner = require('./measurement-planner');
@@ -171,4 +172,25 @@ test('a reconnect burst of entity configs produces ONE status, not one each', as
   await settle();
   const after = client.published.filter((m) => m.topic === 'edge/measurements/config-status').length;
   assert.equal(after - before, 1, 'twelve registry descriptors must coalesce into one re-apply');
+});
+
+test('an empty retained inverter selection gives the replaced inverter up at once', async (t) => {
+  // The core clears it when a profile device replaced the inverter
+  // (INVERTER-CONFIG.md); both box kinds must stop reading the old one.
+  let connections = 0;
+  const inverter = net.createServer((socket) => { connections++; socket.destroy(); });
+  await new Promise((resolve) => inverter.listen(0, '127.0.0.1', resolve));
+  t.after(() => inverter.close());
+  const { client, node } = harness(t);
+  send(client, 'edge/inverter/config',
+    { schema_version:'1.0', brand:'deye', family:'hybrid_1p', communication:'solarman_v5',
+      connection:{ ip:'127.0.0.1', port:inverter.address().port, serial:'1', mb_slave_id:1 } });
+  send(client, 'edge/inverter/config', '');
+  assert.deepEqual(node.warnings, []);
+
+  send(client, 'edge/measurements/config',
+    config([{ point_key:'deye.hybrid_1p.battery.battery', cadence_s:30 }]));
+  // Two runs of the node's 250 ms tick: a selection still held would be read.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.equal(connections, 0);
 });

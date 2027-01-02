@@ -335,7 +335,8 @@ module.exports = function (RED) {
           scheduleApply();
           return;
         }
-        const value = JSON.parse(raw.toString());
+        // An empty retained payload on the inverter topic means "no selection".
+        const value = topic === INVERTER && !raw.length ? null : JSON.parse(raw.toString());
         if (topic === OCPP_RESULT) {
           const resolve = ocppPending.get(value.revision);
           if (resolve) { ocppPending.delete(value.revision); resolve(value); }

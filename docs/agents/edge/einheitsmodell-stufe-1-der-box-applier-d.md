@@ -34,7 +34,9 @@ Was HIER gelten muss:
   sonst naehme ein noch leeres Portal einer laufenden Anlage ihren Lesepfad. NACH der Uebernahme stammt
   jede Quelle aus dem Portal (lokale Bearbeitung ist gesperrt): dann heisst das leere Soll „letztes Geraet
   geloescht", und die Box wendet `componentapply.EmptiedPlan` an (keine Quelle mehr, Wechselrichter
-  unberuehrt). Vorher las sie ein im Portal geloeschtes Geraet weiter und meldete es dauerhaft auf der
+  unberuehrt). Ausnahme bei jedem Plan ohne Wechselrichter: sind alle Hybrid-Speicher des Pushs
+  Profilgeraete (`modbus_profil`), entfernt die Box die gespeicherte Auswahl und veroeffentlicht
+  `edge/inverter/config` leer. Vorher las sie ein im Portal geloeschtes Geraet weiter und meldete es dauerhaft auf der
   Box-Seite, ohne dass es irgendwo zu entfernen war.
 - **Die angewandte Revision wird PROTOKOLLIERT** (`componentapply.Store` → `<data>/components-applied.json`,
   atomar tmp+rename, Schema-versioniert wie `calibration-certified.json`; ein Satz aus einer ZUKUENFTIGEN
