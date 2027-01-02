@@ -62,12 +62,6 @@ public final class ComponentTemplateDefinition {
                     Geraeteprofil.COMMUNICATION);
 
     /** Die Verbindungsfelder jeder Profil-Vorlage; Register und Richtung stehen im Profil. */
-    private static final String PROFIL_FELDER = """
-            [{"key":"ip","label":"IP-Adresse des Geräts","type":"text","required":true},\
-            {"key":"port","label":"Port","type":"number","default":502},\
-            {"key":"unit_id","label":"Modbus-Unit-ID","type":"number","default":1}]""";
-
-    /** Feld-Arten des Verbindungs-Formulars (das Vokabular der `:8484`-Seite). */
     private static final List<String> FIELD_TYPES = List.of("text", "number", "select", "checkbox");
 
     private static final List<String> REGISTER_KINDS = List.of("holding", "input");
@@ -177,8 +171,8 @@ public final class ComponentTemplateDefinition {
         String writes = null;
         String profile = null;
         if (Geraeteprofil.COMMUNICATION.equals(comm)) {
-            schema = PROFIL_FELDER;
             channels = checkProfile(in, errors);
+            schema = channels == null ? null : profilFelder(in.profile());
             profile = in.profile() == null ? null : in.profile().toString();
         } else {
             schema = checkTransportSchema(in.transportSchema(), errors);
@@ -260,6 +254,16 @@ public final class ComponentTemplateDefinition {
         gelesen.profile().channels().forEach(c -> channels.addObject()
                 .put("slug", c.slug()).put("label", c.label()).put("unit", c.unit()));
         return channels.toString();
+    }
+
+    /** Port und Unit-ID sind vorbelegt, wie das Profil sie kennt: nicht jedes Gerät antwortet unter Unit-ID 1. */
+    private static String profilFelder(JsonNode profile) {
+        Geraeteprofil.Detect detect = Geraeteprofil.lies(profile).profile().detect();
+        return """
+                [{"key":"ip","label":"IP-Adresse des Geräts","type":"text","required":true},\
+                {"key":"port","label":"Port","type":"number","default":%d},\
+                {"key":"unit_id","label":"Modbus-Unit-ID","type":"number","default":%d}]"""
+                .formatted(detect == null ? 502 : detect.port(), detect == null ? 1 : detect.unitId());
     }
 
     private static String checkTransportSchema(JsonNode node, List<String> errors) {
