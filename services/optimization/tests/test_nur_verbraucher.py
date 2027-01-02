@@ -96,10 +96,10 @@ def _wallbox(name: str):
         rated_power_kw=float(fall["profil"]["rated_power_kw"]),
     )
 
-    def lade(dsn, site_id, slot_starts, slot_minutes, spot_ct, import_ct):
+    def lade(dsn, site_id, slot_starts, slot_minutes, spot_ct, import_ct, guenstig):
         load = compile_consumer(
             profile, dict(fall["dokument"], entity_id=WALLBOX),
-            slot_starts, slot_minutes, spot_ct, import_ct,
+            slot_starts, slot_minutes, spot_ct, import_ct, guenstig,
         )
         return (load,) if load is not None else ()
 

@@ -328,6 +328,12 @@ class Modul3ApiTest {
 
         // 32 - 3,9627 / 2 = 30,02: darunter liegt nur die günstige Stufe (28,04 ct).
         assertThat(grenze(site)).isEqualByComparingTo("30.02");
+
+        // Ohne günstigere Stufe bleibt „Günstig" wählbar und lädt zum normalen Preis.
+        Map<String, Object> ohneGuenstige = new java.util.HashMap<>(EIGEN);
+        ohneGuenstige.put("ntCt", 6);
+        assertThat(setzen(demo, site, true, ohneGuenstige, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(grenze(site)).isEqualByComparingTo("32.00");
     }
 
     // ------------------------------------------------------------------ helpers

@@ -256,6 +256,14 @@ def _price_window(
     )
 
 
+def _ist_preisgrenze(condition: dict) -> bool:
+    """Die Form der Steuerart „Günstig" (api ``SteuerartProjektion``): EIN Blatt „Bezugspreis unter X"."""
+    return (
+        condition.get("signal") == "market.import_price_ct_kwh"
+        and condition.get("operator") in ("lt", "lte")
+    )
+
+
 def compile_consumer(
     profile: ConsumerProfileRow,
     document: dict,
@@ -263,6 +271,7 @@ def compile_consumer(
     slot_minutes: int,
     spot_ct_kwh: list[float],
     import_ct_kwh: list[float],
+    guenstig_slots: tuple[int, ...] | None = None,
 ) -> ControllableLoadEntity | None:
     """Compile one active policy document into a solver entity, or ``None``
     when nothing in it is solver-relevant for this horizon (empty windows,
@@ -303,6 +312,8 @@ def compile_consumer(
             # price_below_threshold fuer eine Pflichtregel. Ohne das lief
             # „Günstig" ohne Ziel an einer OCPP-Saeule jederzeit voll.
             if kind == "reactive" and window is not None:
+                if guenstig_slots is not None and _ist_preisgrenze(req["condition"]):
+                    window = guenstig_slots
                 target_kw = _resolve_target_kw(req.get("target", {}), profile)
                 if target_kw is not None:
                     price_governed = True
@@ -491,6 +502,7 @@ def load_consumer_entities(
     slot_minutes: int,
     spot_ct_kwh: list[float],
     import_ct_kwh: list[float],
+    guenstig_slots: tuple[int, ...] | None = None,
 ) -> tuple[ControllableLoadEntity, ...]:
     """Every solver-relevant consumer of one site: ENABLED profile, ACTIVE
     policy, CONNECTED entity (§17) - compiled against this horizon. One bad
@@ -564,6 +576,7 @@ def load_consumer_entities(
                 slot_minutes,
                 spot_ct_kwh,
                 import_ct_kwh,
+                guenstig_slots,
             )
         except Exception as exc:  # one bad policy never sinks the site
             logger.warning(

@@ -272,7 +272,7 @@ class _SitesCursor:
             # AP-15 Folgepunkt (load_fuehrende_boxen): keine Mehr-Box-Anlage.
             self._rows = []
             return
-        if "FROM anlage_preiszeitraum" in sql:
+        if "FROM anlage_preiszeitraum" in sql or "FROM anlage_preisfassung" in sql:
             # load_modul3: keine Anlage mit Netzentgelt nach Uhrzeit.
             self._rows = []
             return

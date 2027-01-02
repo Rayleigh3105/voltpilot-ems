@@ -152,7 +152,7 @@ def test_shadow_persists_consumer_slots_only_for_the_flagged_site(monkeypatch):
     )
     calls: list = []
 
-    def fake_loader(dsn, site_id, slot_starts, slot_minutes, spot, imp):
+    def fake_loader(dsn, site_id, slot_starts, slot_minutes, spot, imp, guenstig):
         calls.append(site_id)
         return (heater,) if site_id == flagged.site_id else ()
 

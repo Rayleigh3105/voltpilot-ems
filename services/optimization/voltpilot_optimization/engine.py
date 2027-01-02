@@ -28,6 +28,7 @@ from voltpilot_optimization.config import (
     v2_plan_site_ids,
 )
 from voltpilot_optimization.consumer_inputs import load_consumer_entities
+from voltpilot_optimization.pricing import guenstige_slots
 from voltpilot_optimization.domain import SchedulePlan
 from voltpilot_optimization.entities import from_v1_input
 from voltpilot_optimization.persistence_v2 import SitePlanRepository
@@ -400,6 +401,7 @@ def _shadow_publish_v2(
                     inp.slot_minutes,
                     [p / 10.0 for p in inp.prices_eur_mwh],
                     [p / 10.0 for p in co_inp.import_prices],
+                    guenstige_slots(site.tariff, inp.slot_starts),
                 )
         except Exception as exc:
             logger.warning(

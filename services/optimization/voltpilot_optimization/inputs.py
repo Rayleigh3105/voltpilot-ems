@@ -745,6 +745,7 @@ def load_battery_sites(
                         # byte-identically - report §5.2).
                         pv_einheiten=tuple(pv_einheiten.get(site_id, [])),
                         modul3=modul3.get(site_id, ()),
+                        guenstig_nach_netzentgelt=site_id in modul3,
                         # No site_supply_price row = None = the legacy import
                         # model, byte-identically (report §3.1 rollout rule).
                         supply_price=(

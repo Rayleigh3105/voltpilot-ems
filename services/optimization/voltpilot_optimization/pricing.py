@@ -62,7 +62,7 @@ from voltpilot_optimization.config import (
     default_supply_components_enabled,
     eeg_rate_schedule,
 )
-from voltpilot_optimization.netzentgelt_modul3 import Abschnitt, aufschlag_ct_kwh
+from voltpilot_optimization.netzentgelt_modul3 import Abschnitt, aufschlag_ct_kwh, in_guenstigster_stufe
 
 logger = logging.getLogger("voltpilot.optimization.pricing")
 
@@ -213,6 +213,8 @@ class SiteTariff:
     pv_einheiten: tuple[PvEinheit, ...] = ()
     #: Die Zeiträume mit gewähltem § 14a-Modul 3 (leer = keine Wahl, jeder Preis wie ohne).
     modul3: tuple[Abschnitt, ...] = ()
+    #: Die Anlage hat Modul 3 gewählt oder früher gewählt.
+    guenstig_nach_netzentgelt: bool = False
 
 
 def structured_import_prices(
@@ -245,6 +247,15 @@ def import_prices(
         p + aufschlag_ct_kwh(tariff.modul3, start) * CT_PER_KWH_TO_EUR_PER_MWH
         for p, start in zip(preise, slot_starts, strict=True)
     ]
+
+
+def guenstige_slots(tariff: SiteTariff, slot_starts: list[datetime]) -> tuple[int, ...] | None:
+    """Die Viertelstunden der Steuerart „Günstig" beim festen Preis mit Netzentgelt nach Uhrzeit: die billigste Stufe
+    des Quartals, ohne günstige Stufe jede zum normalen Preis. Die gespeicherte Preisgrenze zählt dann nicht - sie
+    folgte keiner Preisänderung. ``None`` = die Preisgrenze gilt."""
+    if tariff.tarif_art != TARIF_FEST or not tariff.guenstig_nach_netzentgelt:
+        return None
+    return tuple(i for i, start in enumerate(slot_starts) if in_guenstigster_stufe(tariff.modul3, start))
 
 
 def _tarif_preise(

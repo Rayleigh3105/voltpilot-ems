@@ -58,8 +58,8 @@ def _im_fenster(fenster: str, minute: int) -> bool:
     return False
 
 
-def aufschlag_ct_kwh(abschnitte: tuple[Abschnitt, ...], at: datetime) -> float:
-    """(Stufe - normale Stufe) x (1 + USt) der Viertelstunde ab ``at``; 0 ohne Wahl oder Daten."""
+def _stufen(abschnitte: tuple[Abschnitt, ...], at: datetime) -> tuple[Stufen | None, float]:
+    """Die Stufen des Quartals, in dem ``at`` liegt, samt USt-Faktor; ``None`` ohne Wahl, Daten oder ausgesetzt."""
     for a in abschnitte:
         if (a.von is not None and at < a.von) or (a.bis is not None and at >= a.bis):
             continue
@@ -67,17 +67,29 @@ def aufschlag_ct_kwh(abschnitte: tuple[Abschnitt, ...], at: datetime) -> float:
         # Fehlt ein Jahr, gilt das jüngste ältere weiter.
         jahr = max((j for j, _ in a.jahre if j <= lokal.year), default=None)
         stufen = a.jahre.get((jahr, (lokal.month - 1) // 3 + 1)) if jahr is not None else None
-        if stufen is None:
-            return 0.0
-        minute = lokal.hour * 60 + lokal.minute
-        if _im_fenster(stufen.ht_fenster, minute):
-            delta = stufen.ht_ct - stufen.st_ct
-        elif _im_fenster(stufen.nt_fenster, minute):
-            delta = stufen.nt_ct - stufen.st_ct
-        else:
-            return 0.0
-        return delta * (1.0 + a.ust_pct / 100.0)
+        return stufen, 1.0 + a.ust_pct / 100.0
+    return None, 1.0
+
+
+def aufschlag_ct_kwh(abschnitte: tuple[Abschnitt, ...], at: datetime) -> float:
+    """(Stufe - normale Stufe) x (1 + USt) der Viertelstunde ab ``at``; 0 ohne Wahl oder Daten."""
+    stufen, ust = _stufen(abschnitte, at)
+    if stufen is None:
+        return 0.0
+    lokal = at.astimezone(_BERLIN)
+    minute = lokal.hour * 60 + lokal.minute
+    if _im_fenster(stufen.ht_fenster, minute):
+        return (stufen.ht_ct - stufen.st_ct) * ust
+    if _im_fenster(stufen.nt_fenster, minute):
+        return (stufen.nt_ct - stufen.st_ct) * ust
     return 0.0
+
+
+def in_guenstigster_stufe(abschnitte: tuple[Abschnitt, ...], at: datetime) -> bool:
+    """Liegt ``at`` in der billigsten Stufe seines Quartals? Ohne günstige Stufe ist das die normale."""
+    stufen, ust = _stufen(abschnitte, at)
+    tief = min(0.0, (stufen.nt_ct - stufen.st_ct) * ust) if stufen is not None and stufen.nt_fenster else 0.0
+    return aufschlag_ct_kwh(abschnitte, at) <= tief + 1e-9
 
 
 def eigene_jahre(eigen: dict) -> dict[tuple[int, int], Stufen | None]:
@@ -87,7 +99,8 @@ def eigene_jahre(eigen: dict) -> dict[tuple[int, int], Stufen | None]:
 
 
 def load_modul3(dsn: str, site_id: UUID | None = None) -> dict[UUID, tuple[Abschnitt, ...]]:
-    """Je Anlage die Zeiträume mit Modul 3, die noch nicht vorbei sind. Anlagen ohne Wahl fehlen."""
+    """Je Anlage die Zeiträume mit Modul 3, die noch nicht vorbei sind. Anlagen, die es nie gewählt haben, fehlen;
+    eine Anlage mit nur früherer Wahl steht ohne Zeiträume drin."""
     import psycopg  # lazy: optional [db] extra
 
     try:
@@ -106,6 +119,15 @@ def load_modul3(dsn: str, site_id: UUID | None = None) -> dict[UUID, tuple[Absch
                 {"site_id": str(site_id) if site_id is not None else None},
             )
             fassungen = cur.fetchall()
+            # Auch aufgehobene Fassungen: sonst verschwände eine von Anfang an zurückgenommene Wahl.
+            cur.execute(
+                """
+                SELECT DISTINCT site_id FROM anlage_preisfassung
+                 WHERE modul3 AND (%(site_id)s::uuid IS NULL OR site_id = %(site_id)s::uuid)
+                """,
+                {"site_id": str(site_id) if site_id is not None else None},
+            )
+            je_gewaehlt = [r[0] for r in cur.fetchall()]
             betreiber = sorted({str(r[4]) for r in fassungen if r[4] is not None and r[5] is None})
             netz: dict[str, dict[tuple[int, int], Stufen | None]] = {}
             if betreiber:
@@ -124,7 +146,7 @@ def load_modul3(dsn: str, site_id: UUID | None = None) -> dict[UUID, tuple[Absch
         # Der Optimierer kann vor der Migration der api ausgerollt sein; dann gibt es noch keine Wahl.
         logger.warning("netzentgelt_modul3.schema_fehlt", exc_info=True)
         return {}
-    result: dict[UUID, list[Abschnitt]] = {}
+    result: dict[UUID, list[Abschnitt]] = {sid: [] for sid in je_gewaehlt}
     for (sid, von, bis, ust, nb, eigen) in fassungen:
         jahre = eigene_jahre(json.loads(eigen)) if eigen is not None else netz.get(str(nb), {})
         if jahre:

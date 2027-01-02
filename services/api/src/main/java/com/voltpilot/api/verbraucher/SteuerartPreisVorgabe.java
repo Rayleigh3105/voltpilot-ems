@@ -57,8 +57,7 @@ public class SteuerartPreisVorgabe {
      * Die Preisgrenze, unter der die letzten sieben Tage im billigsten Viertel
      * lagen - auf 0,5 ct gerundet, damit sie wie eine gewaehlte Zahl aussieht.
      * {@code null}, wenn diese Anlage keine Zone oder keinen Preis hat. Beim festen
-     * Tarif gilt statt dessen {@link #zwischenDenStufen}: eine Grenze gibt es nur mit
-     * Netzentgelt nach Uhrzeit und hinterlegtem Preis.
+     * Tarif gilt statt dessen {@link #zwischenDenStufen}.
      *
      * <p>Die Aufloesungen werden NICHT gemischt: liegen Viertelstunden-Preise
      * im Fenster, zaehlen nur sie - sonst waeren Stunden, die in beiden Formen
@@ -102,13 +101,15 @@ public class SteuerartPreisVorgabe {
     }
 
     /**
-     * Beim festen Tarif liegt die Grenze mitten zwischen günstiger und normaler Netzentgelt-Stufe - ein Quartil
-     * der Preise träfe bei nur drei Werten eine der Stufen selbst. {@code null} ohne günstigere Stufe in den
-     * nächsten sieben Tagen. Nicht auf halbe Cent gerundet: bei kleinem Abstand fiele die Grenze auf eine Stufe.
+     * Beim festen Tarif mit Netzentgelt nach Uhrzeit folgt „Günstig" im Planer den günstigen Zeiten, nicht dieser
+     * Zahl ({@code voltpilot_optimization/pricing.py}, {@code guenstige_slots}). Sie füllt das Feld der Regel: mitten
+     * zwischen günstiger und normaler Stufe, ohne günstigere Stufe in den nächsten sieben Tagen der Preis selbst.
+     * {@code null} ohne Wahl oder ohne hinterlegten Preis. Nicht auf halbe Cent gerundet: bei kleinem Abstand fiele
+     * die Grenze auf eine Stufe.
      */
     private BigDecimal zwischenDenStufen(UUID siteId, Instant jetzt) {
         return jdbc.queryForList(
-                "SELECT CASE WHEN t.tief < 0 THEN round(t.tarif + t.tief / 2, 2) END FROM ("
+                "SELECT round(t.tarif + least(t.tief, 0) / 2, 2) FROM ("
                         + "SELECT pf.tarif_param_ct_kwh AS tarif, min(netz_modul3_aufschlag_ct("
                         + "pf.modul3_netzbetreiber_id, pf.modul3_eigen, COALESCE(pf.ust_pct, 19), g.slot)) AS tief "
                         + "FROM generate_series(time_bucket('15 minutes', ?::timestamptz), ?::timestamptz,"
