@@ -440,7 +440,8 @@ func TestTheCooktopOnL1LowersAGoeReadFromItsSource(t *testing.T) {
 	p := a.phaseProtection()
 	p.mu.Lock()
 	late := p.wallbox[wid]
-	late.currentA, late.at = [3]float64{7, 7, 7}, late.at.Add(-2*wallboxMeterMaxAge)
+	// The car is nearly full: less than the 6 A a new start would need.
+	late.currentA, late.at = [3]float64{3, 3, 3}, late.at.Add(-2*wallboxMeterMaxAge)
 	p.wallbox[wid] = late
 	p.mu.Unlock()
 	a.srcMu.Lock()
@@ -457,6 +458,134 @@ func TestTheCooktopOnL1LowersAGoeReadFromItsSource(t *testing.T) {
 	setMainFuse(t, a, 0)
 	if kw := a.wallboxChargingKw(a.ocpp.currentSettings(), time.Now()); kw != 0 {
 		t.Errorf("without the fuse the go-e takes part with %v kW, want building load as before", kw)
+	}
+}
+
+// switchingGoe is a commanded go-e that may switch phases, read over its HTTP
+// API behind a 35 A fuse. pass runs one control pass at a given time.
+func switchingGoe(t *testing.T, psm int) (a *Agent, wid string, fake *fakeGoeServer,
+	reads func(l1, l2, l3 float64), pass func(at time.Time)) {
+	t.Helper()
+	fake = &fakeGoeServer{amp: 6, psm: psm}
+	srv := httptest.NewServer(fake.handler())
+	t.Cleanup(srv.Close)
+	host, port := splitHostPort(t, srv.URL)
+	reg, wid := phaseWallboxRegistry(host, port)
+	reg.Entities[0].EdgeSourceID = "src-goe"
+
+	a = ocppAgent(t, nil)
+	a.Cfg.ControlEnabled, a.Cfg.ConsumerControlEnabled = true, true
+	wallboxSite(t, a, lastmgmt.Wallbox{EntityID: wid, RatedKw: 11.04, MinKw: 1.38, Rank: 1}, 0)
+	setMainFuse(t, a, 35)
+	a.srcMu.Lock()
+	a.srcs = []sources.Source{{ID: "src-goe", Role: sources.RoleConsumer}}
+	a.srcReadings = map[string]sourceReading{}
+	a.srcMu.Unlock()
+	a.entMu.Lock()
+	a.entRegistry = reg
+	a.entMu.Unlock()
+	a.arb.SetEntities(reg)
+	a.arb.SubmitInternal(&desired.Desired{
+		EntityID: wid, RequestID: "req-goe",
+		Source:   desired.Source{Kind: desired.SourceFlow, FlowID: "f1", NodeID: "n1"},
+		Priority: desired.ClassFlow, TTL: time.Hour, IssuedAt: time.Now().UTC(),
+		Commands: entities.Commands{SetpointKw: ptr(11.04)}, RequestedType: entities.CmdSetpointKw,
+	})
+	a.arb.Tick()
+	reads = func(l1, l2, l3 float64) {
+		a.onSourceTelemetry("edge/sources/src-goe/telemetry", []byte(fmt.Sprintf(
+			`{"load_kw":%g,"charge_current_l1_a":%g,"charge_current_l2_a":%g,"charge_current_l3_a":%g}`,
+			(l1+l2+l3)*0.23, l1, l2, l3)))
+	}
+	switchers := map[string]*goe.PhaseSwitcher{}
+	pass = func(at time.Time) {
+		a.runGoeControlPass(context.Background(), goeHTTPDoer{c: srv.Client()}, map[string]string{},
+			map[string]time.Time{}, switchers, at)
+	}
+	return a, wid, fake, reads, pass
+}
+
+// goeLate ages the go-e's last reading beyond what counts as fresh.
+func goeLate(a *Agent, wid string) {
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r := p.wallbox[wid]
+	r.at = r.at.Add(-2 * wallboxMeterMaxAge)
+	p.wallbox[wid] = r
+}
+
+func setCeiling(a *Agent, wid string, c wallboxCeiling) {
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.maxA = map[string]wallboxCeiling{lastmgmt.WallboxKey(wid): c}
+}
+
+// A go-e on one phase because another phase is full, or with a switch wish
+// still waiting out its dwell, must not go to three phases while nobody can see
+// what it draws.
+func TestALateGoeNeverSwitchesUp(t *testing.T) {
+	seven, none := 7, 0
+	for name, held := range map[string]wallboxCeiling{
+		"another phase full":  {One: &seven, Three: &none},
+		"switch wish waiting": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, wid, fake, reads, pass := switchingGoe(t, goe.PsmForce1)
+			reads(16, 0, 0)
+			setCeiling(a, wid, held)
+			start := time.Now()
+			pass(start) // learns the position and starts the dwell
+			pass(start.Add(time.Second))
+			goeLate(a, wid)
+			setCeiling(a, wid, wallboxCeiling{One: &seven, Three: &seven})
+			pass(start.Add(10 * time.Minute))
+			if psm, _, _ := fake.phaseSnapshot(); psm != goe.PsmForce1 {
+				t.Errorf("switched to psm=%d while the reading was late", psm)
+			}
+		})
+	}
+}
+
+// The sum budget's pause has no session to live in once the reading is late.
+func TestALateGoeTheBudgetPausedStaysOff(t *testing.T) {
+	a, wid, fake, reads, pass := switchingGoe(t, goe.PsmForce3)
+	reads(0, 0, 0)
+	a.wallbox.mu.Lock()
+	a.wallbox.caps = map[string]float64{wid: 0}
+	a.wallbox.mu.Unlock()
+	pass(time.Now())
+	goeLate(a, wid)
+	a.wallbox.mu.Lock()
+	a.wallbox.caps = nil
+	a.wallbox.mu.Unlock()
+	pass(time.Now())
+	if frc, _, _ := fake.snapshot(); frc != goe.FrcOff {
+		t.Errorf("frc=%d, want the paused go-e still off", frc)
+	}
+}
+
+// A one-phase car on a go-e that stands on three phases is bound by its own
+// house phase only.
+func TestAOnePhaseCarOnAThreePhaseGoeIgnoresTheOtherPhases(t *testing.T) {
+	a, _, fake, reads, pass := switchingGoe(t, goe.PsmForce3)
+	control := func() {
+		a.ocppStep(context.Background())
+		pass(time.Now())
+	}
+	reads(0, 0, 0)
+	reads(0, 0, 0)
+	meterReadsIdle(t, a, 3, 2, 4)
+	control()
+	reads(16, 0, 0)
+	reads(16, 0, 0)
+	meterReads(t, a, 19, 2, 4)
+	meterReads(t, a, 19, 28, 4)
+	control()
+	control()
+	if frc, amp, _ := fake.snapshot(); frc != goe.FrcOn || amp != 16 {
+		t.Errorf("frc=%d amp=%d, want the car on L1 untouched by a full L2", frc, amp)
 	}
 }
 

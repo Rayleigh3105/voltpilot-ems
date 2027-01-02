@@ -36,7 +36,7 @@ Solange die Hausphase eines ein- oder zweiphasig ladenden Autos unbekannt ist, z
 Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Zähler, mindestens aber 6 A, soweit die Messung sie hergibt; erst ein zweiter Ladestart mit demselben Bild meldet `klemme_verkehrt`.
 Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
-Bleibt der Messwert einer go-e aus, die die Box noch steuert, behält sie höchstens ihre letzte Vorgabe; lud sie dabei, altert der freie Wert wie beim stummen Zähler.
+Bleibt der Messwert einer go-e aus, die die Box noch steuert, behält sie höchstens ihre letzte Vorgabe und schaltet nicht auf mehr Phasen; lud sie dabei, altert der freie Wert wie beim stummen Zähler.
 
 Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase.
 Eine über ihre HTTP-API gesteuerte go-e liefert die Werte je Phase aus `nrg`.

@@ -95,8 +95,10 @@ type phaseRuntime struct {
 	maxA     map[string]wallboxCeiling
 	// since is the first look at the charge points, claimed the last time each
 	// wallbox was one of ours.
-	since     time.Time
-	claimed   map[string]time.Time
+	since   time.Time
+	claimed map[string]time.Time
+	// given is the last setting each go-e was sent.
+	given     map[string]goeSetting
 	meterless bool
 	limiting  int
 	free      *lastmgmt.PhaseFree
@@ -122,6 +124,7 @@ func (a *Agent) phaseProtection() *phaseRuntime {
 		p.peak, p.previous = stored.Peak, stored.Previous
 		p.wallbox = map[string]wallboxPhases{}
 		p.draws = map[string]phaseDraw{}
+		p.given = map[string]goeSetting{}
 	})
 	return p
 }
@@ -501,7 +504,6 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	last := p.maxA
 	p.free, p.limiting, p.maxA = nil, 0, nil
 	if !ok || p.meterless {
 		return
@@ -515,7 +517,7 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		byOrder[sessions[i].Key] = &sessions[i]
 	}
 	// First, because they are drawing already.
-	claims = a.lateWallboxClaims(set, byOrder, last, now)
+	claims = a.lateWallboxClaims(set, byOrder, now)
 	late := map[string]bool{}
 	for _, c := range claims {
 		late[c.Key] = true
@@ -575,7 +577,12 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 			if cfg.MaxCurrentA > 0 {
 				wiredA = float64(cfg.MaxCurrentA)
 			}
-			onOne = pl.switching && drawn.count == 1
+			// The position the go-e reports, not what its car happens to draw.
+			onOne = pl.switching && p.given[entityID].position == 1
+			if onOne && drawn.count > 0 {
+				drawn.forced = true
+				p.draws[key] = drawn
+			}
 		}
 
 		maxKw := s.MaxKw
@@ -710,40 +717,84 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 	p.limiting = lastmgmt.LimitingPhase(free.A, held)
 }
 
-// lateWallboxClaims keeps the wallboxes we still command whose reading is late,
-// and which therefore have no session: each claims no more than its last
-// setting, out of a free figure that ages like that of a silent meter. The
-// caller holds p.mu.
+// goeSetting is what a go-e was last sent: the command, the whole amps it
+// came to (0 = off) and the phase position the go-e reports (0 = unknown).
+type goeSetting struct {
+	cmd      goe.Command
+	amps     int
+	position int
+}
+
+func (a *Agent) noteGoeSetting(entityID string, cmd goe.Command, plan goe.Plan, position int) {
+	g := goeSetting{cmd: cmd, position: position}
+	if plan.Mode == "charge" && plan.Amp != nil {
+		g.amps = *plan.Amp
+	}
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.given[entityID] = g
+}
+
+// wallboxLate reports a go-e whose reading is overdue while the main fuse is set.
+func (a *Agent) wallboxLate(entityID string, now time.Time) bool {
+	if a.mainFuse() <= 0 {
+		return false
+	}
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r, has := p.wallbox[entityID]
+	return has && now.Sub(r.at) > wallboxMeterMaxAge
+}
+
+// holdLateSetting keeps a go-e at no more than it was last sent while its
+// reading is late: the sum budget and the phase rule have no session for it
+// then, so their limits would otherwise fall away.
+func (a *Agent) holdLateSetting(entityID string, cmd goe.Command, now time.Time) goe.Command {
+	if !a.wallboxLate(entityID, now) {
+		return cmd
+	}
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	last := p.given[entityID].cmd
+	if last.OnOff != nil && !*last.OnOff {
+		cmd.OnOff = last.OnOff
+	}
+	cmd.SetpointKw = lower(cmd.SetpointKw, last.SetpointKw)
+	cmd.MaxCurrentA = lower(cmd.MaxCurrentA, last.MaxCurrentA)
+	cmd.MaxThreePhaseA = lower(cmd.MaxThreePhaseA, last.MaxThreePhaseA)
+	return cmd
+}
+
+// lower is the smaller of two limits, nil = none.
+func lower[T int | float64](a, b *T) *T {
+	if a == nil || b != nil && *b < *a {
+		return b
+	}
+	return a
+}
+
+// lateWallboxClaims keeps the phases of a late go-e that was drawing: it claims
+// what it was last sent, out of a free figure that ages like that of a silent
+// meter. The caller holds p.mu.
 func (a *Agent) lateWallboxClaims(set lastmgmt.Settings, sessions map[string]*lastmgmt.Session,
-	last map[string]wallboxCeiling, now time.Time) (out []lastmgmt.PhaseClaim) {
+	now time.Time) (out []lastmgmt.PhaseClaim) {
 	p := a.phaseProtection()
 	for _, w := range set.Wallboxes {
 		key := lastmgmt.WallboxKey(w.EntityID)
 		r, has := p.wallbox[w.EntityID]
-		if sessions[key] != nil || !has || now.Sub(r.at) <= wallboxMeterMaxAge || !a.wallboxCommanded(w.EntityID) {
+		amps := p.given[w.EntityID].amps
+		if sessions[key] != nil || !has || now.Sub(r.at) <= wallboxMeterMaxAge || amps == 0 ||
+			drawCount(r.currentA) == 0 || !a.wallboxCommanded(w.EntityID) {
 			continue
 		}
-		drawn, mask := drawCount(r.currentA), lastmgmt.AllPhases
-		maxA := math.Inf(1)
-		if drawn > 0 {
-			maxA = math.Ceil(max(r.currentA[0], r.currentA[1], r.currentA[2]))
-			if drawn < 3 {
-				mask = p.guard.PhasesOf(key, lastmgmt.DrawMask(r.currentA))
-			}
+		mask := lastmgmt.AllPhases
+		if drawCount(r.currentA) < 3 {
+			mask = p.guard.PhasesOf(key, lastmgmt.DrawMask(r.currentA))
 		}
-		ceilings := []*int{last[key].One, last[key].Three}
-		if drawn == 1 || drawn == 2 {
-			ceilings = ceilings[:1]
-		}
-		for _, c := range ceilings {
-			if c != nil {
-				maxA = math.Min(maxA, float64(*c))
-			}
-		}
-		// Neither a draw nor a limit: there is nothing to hold.
-		if !math.IsInf(maxA, 1) {
-			out = append(out, lastmgmt.PhaseClaim{Key: key, Phases: mask, MaxA: maxA})
-		}
+		out = append(out, lastmgmt.PhaseClaim{Key: key, Phases: mask, MaxA: float64(amps)})
 	}
 	return out
 }
