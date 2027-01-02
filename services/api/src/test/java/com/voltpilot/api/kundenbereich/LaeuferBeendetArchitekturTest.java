@@ -109,6 +109,7 @@ public class LaeuferBeendetArchitekturTest {
                     + " muss auch eine Box eines beendeten Bereichs erreichen"),
             entry("ComponentTemplateSeeder", "Plattform-Katalog, kein Kundenbereich"),
             entry("WagoComponentTemplateSeeder", "Plattform-Katalog, kein Kundenbereich"),
+            entry("ProfileComponentTemplateSeeder", "Plattform-Katalog, kein Kundenbereich"),
             entry("NachtlaufWatcher", "Werkstatt: legt Aufträge nur für Boxen ohne Kundenkonto an, kein"
                     + " Kundenbereich"));
 

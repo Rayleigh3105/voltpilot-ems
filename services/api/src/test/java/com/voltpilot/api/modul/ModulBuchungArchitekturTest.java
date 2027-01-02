@@ -126,6 +126,7 @@ class ModulBuchungArchitekturTest {
             entry("CertificateNotAfterBackfillRunner", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
             entry("ComponentTemplateSeeder", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
             entry("WagoComponentTemplateSeeder", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("ProfileComponentTemplateSeeder", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
             entry("OcppActionAblaufLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
             entry("EndgueltigkeitLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
             entry("ErsatzwertLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
