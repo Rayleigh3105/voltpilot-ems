@@ -137,8 +137,12 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
   // Nutzerwunsch: der Kunde entscheidet selbst, ob jede Phase geschützt wird; Vorgabe ist aus.
   describe('Netzanschluss: „Jede Phase schützen“', () => {
     const config = { gridLimitKw: 22, priorityChargePointIds: [], chargePoints: [{ chargePointId: 'lp1' }], phaseProtection: false, mainFuseA: null };
-    const blattMit = (schutz: Phasenschutz, onSaved = vi.fn(), misstNur = false) => {
-      vi.spyOn(api, 'chargingConfig').mockResolvedValue(config);
+    const blattMit = (schutz: Phasenschutz, { onSaved = vi.fn(), misstNur = false, an = false, kann = ['phasenschutz'] } = {}) => {
+      vi.spyOn(api, 'chargingConfig').mockResolvedValue(an ? { ...config, phaseProtection: true, mainFuseA: 35 } : config);
+      vi.spyOn(api, 'edgeVersions').mockResolvedValue({
+        eintraege: [{ deviceId: 'd-1', siteId: 's-1', coreVersion: 'edge-light-2026.12.4', paletteVersion: null, reportedAt: '2027-01-02T10:00:00Z', capabilities: kann }],
+        teilansicht: { sichtbar: 1, gesamt: 1 },
+      });
       vi.spyOn(api, 'phaseProtection').mockResolvedValue(schutz);
       vi.spyOn(api, 'siteEntities').mockResolvedValue({ registry: null, entities: [], staleOnDevice: [], localSetup: [] });
       vi.spyOn(api, 'siteChargers').mockResolvedValue({ budget: null, chargers: [] });
@@ -148,6 +152,7 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
       );
       return onSaved;
     };
+    const ohneWerte: Phasenschutz = { peak30d: { days: 0, importA: [null, null, null] }, boxes: [] };
     const gemessen: Phasenschutz = { peak30d: { days: 30, importA: [40, 18, 20] }, boxes: [] };
     afterEach(() => vi.restoreAllMocks());
 
@@ -173,13 +178,36 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
     });
 
     it('steht ohne Messung je Phase als Satz statt als Schalter', async () => {
-      blattMit({ peak30d: { days: 0, importA: [null, null, null] }, boxes: [] });
+      blattMit(ohneWerte);
       expect(await screen.findByText(/Ihr Zähler misst nur die Summe/)).toBeInTheDocument();
       expect(screen.queryByRole('checkbox', { name: 'Jede Phase schützen' })).not.toBeInTheDocument();
     });
 
+    it('nennt bei einer älteren Box die Box-Version statt des Zählers und bietet keinen Schalter an', async () => {
+      blattMit(ohneWerte, { kann: ['geraetesuche'] });
+      expect(await screen.findByText('Der Schutz je Phase ist erst mit einer neuen Box-Version möglich.')).toBeInTheDocument();
+      expect(screen.queryByText(/nur die Summe/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'Jede Phase schützen' })).not.toBeInTheDocument();
+    });
+
+    it('verspricht unter dem eingeschalteten Schalter nichts, was die ältere Box nicht kann', async () => {
+      blattMit(ohneWerte, { an: true, kann: ['geraetesuche'] });
+      expect(await screen.findByRole('checkbox', { name: 'Jede Phase schützen' })).toBeChecked();
+      expect(screen.getByRole('status')).toHaveTextContent('Der Schutz je Phase ist erst mit einer neuen Box-Version möglich.');
+      expect(screen.queryByText(/lädt langsamer|Wird beim nächsten Laden geprüft/)).not.toBeInTheDocument();
+    });
+
+    it('lässt eine begonnene Eingabe stehen, wenn die hinterlegte Grenze erst danach ankommt', () => {
+      const blatt = (kw: number | null) =>
+        <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={kw} misstNur onCancel={() => {}} onSaved={() => {}} />;
+      const { rerender } = render(blatt(null));
+      fireEvent.change(screen.getByLabelText('Bezug höchstens (kW)'), { target: { value: '30' } });
+      rerender(blatt(22));
+      expect(screen.getByLabelText('Bezug höchstens (kW)')).toHaveValue('30');
+    });
+
     it('fehlt an einer reinen Messanlage', async () => {
-      blattMit(gemessen, vi.fn(), true);
+      blattMit(gemessen, { misstNur: true });
       await new Promise((r) => setTimeout(r, 0));
       expect(screen.queryByText(/Phase schützen|nur die Summe/)).not.toBeInTheDocument();
       expect(api.phaseProtection).not.toHaveBeenCalled();
@@ -656,11 +684,11 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  it('… und für "Netzanschluss"', async () => {
+  it('… und für "Netzanschluss", mit der hinterlegten Grenze in "Bezug höchstens"', async () => {
     window.location.hash = '#/anlage/s-1/technik?abschnitt=netzanschluss';
-    const { restore } = await renderEinstellungen();
+    const { restore } = await renderEinstellungen({}, {}, null, null, undefined, undefined, 22);
     const sheet = await screen.findByRole('dialog', { name: 'Netzanschluss' });
-    expect(sheet).toBeInTheDocument();
+    await waitFor(() => expect(within(sheet).getByLabelText('Bezug höchstens (kW)')).toHaveValue('22'));
     window.location.hash = '';
     restore();
   });

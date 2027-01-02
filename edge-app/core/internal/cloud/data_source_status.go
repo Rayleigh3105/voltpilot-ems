@@ -181,6 +181,12 @@ type StatusExtension struct {
 // catalog family voltpilot.biogas_bild_v1. Both Go-core box kinds carry the
 // reader; the Docker box's palette refuses those points.
 //
+// phasenschutz (status-phase-protection.md): the box reads the connection
+// point's current per phase and limits charging at the main fuse
+// (agent/phasenschutz.go). It sends no phase_protection block while the meter
+// gives only the sum and the protection is off, so this word is how the portal
+// tells such a box from an older one. The Docker box reads no phase currents.
+//
 // sunspec_modellbeginn (edge-supports.md): the box reads SunSpec catalog points
 // from the model's ID register (messwerte/erkennung.go; the Docker box's palette
 // alike, both updated by the same release). An older box reads them two
@@ -200,7 +206,8 @@ func BuiltSupports(boxArt string) []string {
 		"bezugsgrenze_zeitfenster",
 		geraeteprofil.Capability)
 	if geraetesuche.GoKern(boxArt) {
-		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit)
+		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit,
+			"phasenschutz")
 	}
 	if boxArt == geraetesuche.BoxArtEdgeLight {
 		out = append(out, fernneustart.Faehigkeit)

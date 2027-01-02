@@ -5,7 +5,11 @@ import { api } from '../apiVoll';
 import { deviceName } from '../entityLabel';
 import type { ChargingConfig } from '../ladepunkte';
 import type { SiteEntities } from '../api';
-import { NUR_SUMME_SATZ, nurSumme, spitze, zustand, type Phasenschutz } from '../phasenschutz';
+import { boxFaehig } from '../boxFaehigkeit';
+import {
+  BOX_ZU_ALT_SATZ, FAEHIGKEIT_PHASENSCHUTZ, NUR_SUMME_SATZ, boxZuAlt, nurSumme, spitze, zustand,
+  type Phasenschutz, type Zustand,
+} from '../phasenschutz';
 import { LIVE_POLL_MS } from '../pollCadence';
 import { TEXTE } from '../rechteTexte';
 import { useFreshnessPoll } from '../useFreshnessPoll';
@@ -42,6 +46,7 @@ interface Stand {
   schutz: Phasenschutz;
   entities: SiteEntities | null;
   ladepunkte: boolean;
+  zuAlt: boolean;
 }
 
 /**
@@ -64,13 +69,15 @@ export function usePhasenschutz(siteId: string, aktiv: boolean, darf: boolean) {
       api.phaseProtection(siteId),
       api.siteEntities(siteId).catch(() => null),
       api.siteChargers(siteId).catch(() => null),
+      api.edgeVersions().then((antwort) => antwort.eintraege).catch(() => null),
     ]).then(
-      ([config, schutz, entities, charging]) => {
+      ([config, schutz, entities, charging, versionen]) => {
         if (weg) return;
         const ladepunkte = Boolean(
           charging?.chargers.length || config.wallboxes?.length || config.chargePoints?.length,
         );
-        setStand({ config, schutz, entities, ladepunkte });
+        const zuAlt = boxZuAlt(schutz, boxFaehig(versionen, siteId, FAEHIGKEIT_PHASENSCHUTZ));
+        setStand({ config, schutz, entities, ladepunkte, zuAlt });
         setAn(config.phaseProtection === true);
         setSicherung(config.mainFuseA != null ? String(config.mainFuseA) : '');
       },
@@ -108,9 +115,9 @@ export function usePhasenschutz(siteId: string, aktiv: boolean, darf: boolean) {
   }
 
   const hinweis = nachfrage ?? (an && wert === stand?.config.mainFuseA ? stand?.config.mainFuseHint : null);
-  const feldBlock = !sichtbar ? null : !warAn && nurSumme(stand.schutz) ? (
+  const feldBlock = !sichtbar ? null : !warAn && (stand.zuAlt || nurSumme(stand.schutz)) ? (
     <div className="vp-phasen">
-      <p className="vp-note">{NUR_SUMME_SATZ}</p>
+      <p className="vp-note">{stand.zuAlt ? BOX_ZU_ALT_SATZ : NUR_SUMME_SATZ}</p>
     </div>
   ) : (
     <div className="vp-phasen">
@@ -124,7 +131,11 @@ export function usePhasenschutz(siteId: string, aktiv: boolean, darf: boolean) {
           }}
           label="Jede Phase schützen"
         />
-        <p className="vp-note">Das Auto lädt langsamer, bevor eine Phase voll ist.</p>
+        {stand.zuAlt ? (
+          <ZustandZeile ton="warn" text={BOX_ZU_ALT_SATZ} />
+        ) : (
+          <p className="vp-note">Das Auto lädt langsamer, bevor eine Phase voll ist.</p>
+        )}
         {!darf && <small>{TEXTE.recht_fehlt}</small>}
       </div>
       {!an && <Spitze schutz={stand.schutz} />}
@@ -147,7 +158,7 @@ export function usePhasenschutz(siteId: string, aktiv: boolean, darf: boolean) {
               {hinweis}
             </p>
           )}
-          {warAn && <ZustandZeile schutz={stand.schutz} zaehler={zaehlerName(stand.entities)} />}
+          {warAn && !stand.zuAlt && <ZustandZeile {...zustand(stand.schutz, zaehlerName(stand.entities))} />}
         </div>
       )}
     </div>
@@ -169,12 +180,11 @@ function Spitze({ schutz }: { schutz: Phasenschutz }) {
   );
 }
 
-function ZustandZeile({ schutz, zaehler }: { schutz: Phasenschutz; zaehler: string }) {
-  const z = zustand(schutz, zaehler);
+function ZustandZeile({ ton, text }: Zustand) {
   return (
-    <p className={`vp-phasen-zustand ${z.ton}`} role="status">
+    <p className={`vp-phasen-zustand ${ton}`} role="status">
       <span aria-hidden="true" />
-      {z.text}
+      {text}
     </p>
   );
 }

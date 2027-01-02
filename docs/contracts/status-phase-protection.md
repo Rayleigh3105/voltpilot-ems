@@ -5,6 +5,7 @@ Der Schalter kommt als `main_fuse_a` im [Lade-Konfigurationsdokument](mqtt-charg
 Beispiele für beide Seiten stehen in [status-phase-protection-vectors.json](status-phase-protection-vectors.json).
 
 Der Block fehlt, solange die Box keinen Zähler mit Werten je Phase hat und der Schalter aus ist.
+Eine ältere Box sendet ihn nie; ob eine Box den Phasenschutz kann, sagt das Wort `phasenschutz` in [`supports[]`](v2/edge-supports.md).
 Er folgt in jedem Herzschlag, nicht nur bei Änderung.
 Alle Listen sind L1, L2, L3 in Ampere.
 **Ein fehlendes Feld ist unbekannt und nie 0.**
@@ -48,7 +49,7 @@ Bei Huawei, KOSTAL, Fronius und SunSpec muss die Summe der Phasenleistungen zur 
 Die Registerlagen und ihre Herstellerunterlagen stehen im [Messpunktkatalog](../../catalog/measurement-points/README.md) in den Familien `*_netzanschluss`; SunSpec steht in den SunSpec-Modellen.
 Eine über ihre HTTP-API gesteuerte go-e liefert die Werte je Phase aus `nrg`.
 Solange die Hauptsicherung eingetragen ist, gilt ihre eigene Messung, und der Phasenschutz bremst sie.
-Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.
+Die Docker-Box liest keine Phasenwerte, meldet bei eingeschaltetem Schalter `nur_summe` und nie das Wort `phasenschutz`; ihr `nur_summe` sagt deshalb nichts über den Zähler.
 
 ## Was die Cloud damit macht
 

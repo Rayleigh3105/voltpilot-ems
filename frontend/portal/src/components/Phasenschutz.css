@@ -39,7 +39,7 @@
   height: 0.6rem;
   margin-top: 0.4em;
   border-radius: 50%;
-  background: var(--vp-text-light);
+  background: var(--vp-text-muted);
 }
 
 .vp-phasen-zustand.ok > span {

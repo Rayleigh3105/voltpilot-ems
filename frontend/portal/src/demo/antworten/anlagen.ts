@@ -1,9 +1,10 @@
 /** Stammdaten, Geräte und die Lage der Anlagen - alles, was nicht eine Zeitreihe ist. */
 import type {
-  Device, Funktionen, Lage, Overview, OverviewSite, Selbstauskunft, SichtbareListe, Site, SiteAsset, SiteEntities,
+  Device, EdgeVersion, Funktionen, Lage, Overview, OverviewSite, Selbstauskunft, SichtbareListe, Site, SiteAsset, SiteEntities,
   SiteEntity, SiteTopology, SiteUsageProfile, StandorteAmStichtag, TenantContext, Unternehmen,
 } from '../../api';
 import { ausstattungFaehigkeiten } from '../../ausstattung';
+import { FAEHIGKEIT_PHASENSCHUTZ } from '../../phasenschutz';
 import { derive } from '../../topology';
 import { get } from '../netz';
 import {
@@ -308,7 +309,10 @@ export function registriereAnlagen(w: Welt): void {
   get('/overview', () => overview(w));
   get('/sites', () => liste(w, w.anlagen.map(site)));
   get('/devices', () => liste(w, w.anlagen.map(device)));
-  get('/edge-versions', () => liste(w, []));
+  get('/edge-versions', () => liste(w, w.anlagen.map((a): EdgeVersion => ({
+    deviceId: boxId(a), siteId: a.id, coreVersion: null, paletteVersion: null, reportedAt: meldung(a),
+    capabilities: ['data_sources', 'geraetesuche', FAEHIGKEIT_PHASENSCHUTZ],
+  }))));
   get('/unternehmen', (): Unternehmen => ({
     zustand: w.misst ? 'angelegt' : 'nicht_angelegt', id: w.misst ? BEREICH_ID : null, name: w.misst ? w.bereich : null,
     kurzname: w.misst ? w.bereich : null, zeitzone: w.misst ? 'Europe/Berlin' : null, standortZahl: w.misst ? demoStandorte(w).length : 0,

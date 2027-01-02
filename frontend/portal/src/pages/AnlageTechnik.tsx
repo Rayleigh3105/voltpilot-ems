@@ -1781,7 +1781,10 @@ export function StammdatenEditForm({
   const [lat, setLat] = useState<number | null>(site.latitude ?? null);
   const [lon, setLon] = useState<number | null>(site.longitude ?? null);
   const [maxFeedIn, setMaxFeedIn] = useState(premiumInputText(site.maxFeedInKw ?? null));
-  const [gridLimit, setGridLimit] = useState(premiumInputText(gridLimitKw));
+  // `null` = noch nichts eingegeben. Beim Öffnen per Direktlink kommt die hinterlegte Grenze erst nach dem
+  // Blatt an; sie füllt das Feld dann noch, überschreibt aber keine Eingabe.
+  const [gridLimitEingabe, setGridLimitEingabe] = useState<string | null>(null);
+  const gridLimit = gridLimitEingabe ?? premiumInputText(gridLimitKw);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1975,7 +1978,7 @@ export function StammdatenEditForm({
                 placeholder="z. B. 30"
                 inputMode="decimal"
                 value={gridLimit}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimit(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimitEingabe(e.target.value)}
               />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>

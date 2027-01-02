@@ -41,6 +41,11 @@ export interface PhasenschutzEinstellung {
 
 export const NUR_SUMME_SATZ = 'Ihr Zähler misst nur die Summe. Einzelne Phasen schützt VoltPilot nicht.';
 
+export const BOX_ZU_ALT_SATZ = 'Der Schutz je Phase ist erst mit einer neuen Box-Version möglich.';
+
+/** Mit diesem Wort meldet eine Box, dass sie den Strom je Phase liest und danach kürzt (edge-supports.md). */
+export const FAEHIGKEIT_PHASENSCHUTZ = 'phasenschutz';
+
 const zahl = (v: number) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(v);
 
 const phasenWort = (phasen: number[]) => {
@@ -182,6 +187,16 @@ export function spitze(ps: Phasenschutz | null | undefined): { davor: string; we
  */
 export function nurSumme(ps: Phasenschutz): boolean {
   return ps.boxes.some((b) => b.status.state === 'nur_summe') || (!ps.boxes.length && ps.peak30d.days < 1);
+}
+
+/**
+ * Ob der Schutz an der Box scheitert statt am Zähler. Auch eine neue Box meldet ohne Werte je Phase nichts,
+ * solange der Schalter aus ist; dann unterscheidet nur ihre Fähigkeit beide Fälle. Ein `nur_summe` von einer
+ * Box ohne die Fähigkeit sagt nichts über den Zähler: sie liest keine Phasen. `boxKann === null`: unbekannt.
+ */
+export function boxZuAlt(ps: Phasenschutz, boxKann: boolean | null): boolean {
+  if (ps.boxes.some((b) => b.status.state !== 'nur_summe')) return false;
+  return boxKann === false || (boxKann === null && !ps.boxes.length && ps.peak30d.days < 1);
 }
 
 export interface Zustand {

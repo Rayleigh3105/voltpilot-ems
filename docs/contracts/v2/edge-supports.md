@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung` und `biogas_bild`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung`, `biogas_bild` und `phasenschutz`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -175,6 +175,10 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   Ihre Messwerte-Bibliothek gibt die `biogas.*`-Punkte der Katalogfamilie `voltpilot.biogas_bild_v1` (Laufzeitstand 2026.12.23.1) an diesen Leser, und der Server nimmt die Werte über die Metadaten dieses Laufzeitstands an.
   Nur der Go-Kern meldet es (`box_arten: ["edge_light", "edge_industrie"]`); die Palette der Docker-Box hat keinen Leser und lehnt diese Punkte mit `driver_unavailable` ab.
   Die Cloud fragt das Wort noch nirgends ab; die Auswahl von Biogas-Werten im Portal ist noch nicht gebaut.
+- `phasenschutz` (02.01.2027): die Box liest den Netzstrom je Phase und kürzt das Laden an der Hauptsicherung ([Phasenschutz](../status-phase-protection.md), Beleg `agent/phasenschutz_test.go`).
+  Misst ihr Zähler nur die Summe und ist der Schalter aus, sendet sie keinen Block `phase_protection`, genau wie eine ältere Box; erst dieses Wort unterscheidet beide.
+  Ohne das Wort sagt das Portal unter Anlage › Netzanschluss, dass der Schutz eine neue Box-Version braucht, statt dem Zähler die Schuld zu geben.
+  Nur der Go-Kern meldet es (`box_arten: ["edge_light", "edge_industrie"]`); die Docker-Box liest keine Phasenwerte.
 - `sunspec_modellbeginn` (01.01.2027): die Box liest SunSpec-Katalogpunkte (Messwerte und Gerätemeldungen) ab dem ID-Register
   des Modells (`offset_words` zählt wie die SunSpec-Modelldefinitionen); Beleg `messwerte/sunspec_modellbeginn_test.go` und
   derselbe Vektor in der Palette der Docker-Box. Ältere Stände lesen zwei Register zu weit, deshalb nimmt die Cloud
@@ -219,7 +223,7 @@ melden beide Box-Arten: Edge Light liest das Erzeuger-Bild mit dem Go-Zwilling (
 Punkt ebenso je Ziel einmal wie die Palette der Docker-Box. Damit bekommt eine Anlagensteuerung an einer Edge Light den
 Mess-Plan mit `entity_id` je Komponente statt des zusammengelegten Plans: zwei Anlagensteuerungen an einer Box, die sich
 Punktnamen teilen, werden einander zugeordnet statt benannt abgelehnt (`driver_unavailable`).
-`koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines. Dasselbe gilt für `koppel_hand` und `biogas_bild` (der Leser des Biogas-Bilds steckt in Layer 1).
+`koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines. Dasselbe gilt für `koppel_hand` und `biogas_bild` (der Leser des Biogas-Bilds steckt in Layer 1) und für `phasenschutz` (die Docker-Box liest keine Phasenwerte).
 `fern_neustart` meldet nur Edge Light (`box_arten: ["edge_light"]`): die Stufen sind OpenWrt-Befehle (procd, `ubus`, `vp-wartung`, `reboot`).
 Das Feld liest nur der Go-Test (`cloud/edge_supports_test.go`); Java und TS überlesen es.
 

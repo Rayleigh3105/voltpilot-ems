@@ -16,7 +16,7 @@ public final class EdgeSupports {
             "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln",
             "steuerlogik_steuerarten",
             "bezugsgrenze_zeitfenster", "geraeteprofil", "koppelbild", "koppel_hand", "deye_modbus_tcp", "direktvermarktung",
-            "biogas_bild", "fern_neustart", "sunspec_modellbeginn");
+            "biogas_bild", "phasenschutz", "fern_neustart", "sunspec_modellbeginn");
     private EdgeSupports() {}
 
     public static List<String> parse(JsonNode block, Consumer<String> unknown) {

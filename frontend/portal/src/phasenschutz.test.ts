@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import vectors from '../../../docs/contracts/status-phase-protection-vectors.json';
 import {
   aktiveSicherung,
+  boxZuAlt,
   kuerzung,
   netzanschlussSatz,
   nurSumme,
@@ -94,6 +95,21 @@ describe('der Zustand unter der Hauptsicherung', () => {
   it('kennt eine Anlage ohne Werte je Phase, auch bevor der Schalter je an war', () => {
     expect(nurSumme({ peak30d: { days: 0, importA: [null, null, null] }, boxes: [] })).toBe(true);
     expect(nurSumme(stand(block('switched-off-only-the-day-peak')))).toBe(false);
+  });
+
+  // Nutzerwunsch: eine ältere Box soll nicht als Zähler ohne Phasen dastehen.
+  it('schreibt fehlende Werte der älteren Box zu, nicht dem Zähler', () => {
+    const nichts: Phasenschutz = { peak30d: { days: 0, importA: [null, null, null] }, boxes: [] };
+    expect(boxZuAlt(nichts, false)).toBe(true);
+    expect(boxZuAlt(nichts, null)).toBe(true);
+    expect(boxZuAlt(nichts, true)).toBe(false);
+    // Die Docker-Box meldet `nur_summe`, ohne je eine Phase zu lesen.
+    expect(boxZuAlt(stand(block('meter-gives-the-sum-only')), false)).toBe(true);
+    expect(boxZuAlt(stand(block('meter-gives-the-sum-only')), true)).toBe(false);
+    // Nach einem Tausch zählen die Messtage der früheren Box nicht für die jetzige.
+    expect(boxZuAlt(stand(null), false)).toBe(true);
+    // Werte je Phase beweisen die Box, auch wenn ihre Fähigkeiten nicht geladen sind.
+    expect(boxZuAlt(stand(block('switched-off-only-the-day-peak')), null)).toBe(false);
   });
 });
 

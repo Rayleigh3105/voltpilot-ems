@@ -9,6 +9,7 @@
  * befohlen ist, und eine Abweichung, die länger als 3 min anhält, als Hinweis (HZ-4 B).
  */
 
+import { boxFaehig } from './boxFaehigkeit';
 import { HALTEGRUENDE } from './consumers/schaltspur';
 import { CONSUMER_REASON_TEXT, uhrzeit } from './consumers/status';
 
@@ -303,13 +304,10 @@ export const HAND_MINUTEN = 120;
  * kein Stand gemeldet) - dann bleibt die Stufenwahl, die jede Box kann.
  */
 export function phasenFaehig(
-  versionen: readonly { siteId: string; capabilities?: string[] | null; supports?: string[] | null }[] | null,
+  versionen: Parameters<typeof boxFaehig>[0],
   siteId: string,
 ): boolean | null {
-  if (!versionen) return null;
-  const boxen = versionen.filter((v) => v.siteId === siteId);
-  if (boxen.length === 0) return null;
-  return boxen.some((v) => (v.capabilities ?? v.supports ?? []).includes(FAEHIGKEIT_PHASEN));
+  return boxFaehig(versionen, siteId, FAEHIGKEIT_PHASEN);
 }
 
 /** Ein laufender Handeingriff (start oder stop, nicht abgelaufen), sonst null. */
