@@ -53,6 +53,8 @@ Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`
 - `meaning`: `solar`, `consumption`, `heating_power`, `battery`, `grid` (alle in `W` oder `kW`), `soc` (`%`), `temperature` (`°C`). `soc` und `temperature` kommen höchstens einmal vor, Leistungen mehrerer Werte werden addiert.
 - `positive`: Pflicht bei `battery` (`charge` oder `discharge`) und `grid` (`import` oder `export`), sonst verboten. Es sagt, was ein positiver Wert am Gerät bedeutet.
 - `direction`: die Richtung steht in einem zweiten Register: `register`, `positive_when[]`, `negative_when[]`. Der Betrag des Werts bekommt das Vorzeichen; ein unbekanntes Wort ist kein Messwert.
+- `scale_register`: ein `s16`-Register mit der Zehnerpotenz, mit der der Wert multipliziert wird (SunSpec-Skalenfaktor). Das Gerät darf sie mit seiner Software ändern, darum wird sie gelesen statt angenommen. Ein Faktor außerhalb von -10 bis 10 (auch 0x8000, "nicht vorhanden") ist kein Messwert.
+- `site_total`: nur bei `solar`. Der Wert ist die Summe der ganzen Anlage und kann Wechselrichter enthalten, die zusätzlich einzeln gelesen werden (Datenlogger, Speichersystem mit Zählung fremder Erzeuger). Wie er zählt, steht unter "Solar nie doppelt".
 - `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0.
 
 Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
@@ -99,6 +101,24 @@ Gezählt wird je Art der Komponente:
 Die gemessenen Werte selbst zeigt die Box in jedem Fall an der Komponente.
 Fehlt einer Bedeutung gerade ein Wert, ist ihre Summe unbekannt; eine Teilsumme wäre falsch.
 
+## Solar nie doppelt
+
+Eine Anlagensumme (`site_total`) wird nie zu Werten addiert, die dieselbe Anlage schon liefert:
+Das erste Gerät mit Summe (Hybrid vor weiteren) trägt nur bei, was die Summe über Wechselrichter, weitere Quellen und eigene Erzeugung der Profil-Geräte hinaus zeigt.
+Zusammen ergibt sich so der höhere von beiden Werten.
+
+| sonst gelesen | Anlagensumme | Anlage zählt |
+|---|---|---|
+| nichts | 12 kW | 12 kW |
+| ein Wechselrichter von zweien, 5 kW | 12 kW | 12 kW |
+| alle Wechselrichter, 12 kW | 12 kW | 12 kW |
+| ein Wechselrichter, den das Gerät nicht kennt, 5 kW | 12 kW | 12 kW, also 5 kW zu wenig |
+
+Den letzten Fall kann die Box nicht vom zweiten unterscheiden; das Portal sagt es beim Einrichten.
+Jedes weitere Gerät mit Summe trägt nur seine eigene Erzeugung bei.
+Seine Komponente meldet als `pv_power_kw` nur diesen Beitrag, weil die Cloud die Komponenten addiert.
+Ein Gerät kann neben der Summe seine eigene Erzeugung als zweiten `solar`-Wert ohne `site_total` nennen; für die Anzeige am Gerät gilt dann die Summe.
+
 ## Ablehnungen
 
-`format`, `version`, `transport`, `gap`, `block`, `channel_count`, `channel_slug`, `register`, `scale`, `read_interval`, `meaning`, `positive`, `unit`, `meaning_twice`, `direction`, `no_value`, `detect`, `bench`.
+`format`, `version`, `transport`, `gap`, `block`, `channel_count`, `channel_slug`, `register`, `scale`, `read_interval`, `meaning`, `positive`, `unit`, `meaning_twice`, `direction`, `no_value`, `site_total`, `detect`, `bench`.

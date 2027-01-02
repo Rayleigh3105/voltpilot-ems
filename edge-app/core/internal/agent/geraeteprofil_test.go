@@ -366,3 +366,46 @@ func TestTheSearchKnowsAProfileDeviceTheBoxReads(t *testing.T) {
 		t.Fatalf("known: %+v", b)
 	}
 }
+
+// Intent (VOE-608): a logger's PV total of the site beside an inverter that is
+// read on its own - nothing counts twice, and reading one of the logger's
+// inverters directly must not shrink the site to that one inverter.
+func TestASiteTotalBesideADirectlyReadInverterNeverAddsUp(t *testing.T) {
+	for _, boxArt := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtDocker} {
+		for name, f := range map[string]struct {
+			primary, want float64
+		}{
+			"one of the logger's inverters": {primary: 4, want: 6.4},
+			"all of them":                   {primary: 6.4, want: 6.4},
+			"an idle inverter":              {primary: 0, want: 6.4},
+		} {
+			t.Run(boxArt+"/"+name, func(t *testing.T) {
+				sim, profil := gpSim(t)
+				for _, c := range profil["channels"].([]any) {
+					if channel := c.(map[string]any); channel["meaning"] == "solar" {
+						channel["site_total"] = true
+					}
+				}
+				push := gpPush(t, sim, profil, "ja")
+				logger := applyEntity(gpHybrid, entities.TypeProducer, string(push.Entities[0].Driver))
+				push.Entities = []entities.Entity{logger, applyEntity(gpHaus, entities.TypeHouseLoad, "")}
+				a := gpBox(t, boxArt, push)
+
+				a.runGeraeteprofilPoll(context.Background(), time.Now())
+				for {
+					e, ok := a.buf.Next()
+					if !ok {
+						break
+					}
+					_ = a.buf.Ack(e.Seq)
+				}
+				a.foldSiteSample(time.Now().UTC(), map[string]float64{"pv_power_kw": f.primary},
+					map[string]float64{"pv_power_kw": f.primary}, nil, nil)
+
+				if got := entnimm(t, a)["pv_power_kw"]; !nahe(got, f.want) {
+					t.Errorf("site PV = %v, want %v", got, f.want)
+				}
+			})
+		}
+	}
+}

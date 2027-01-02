@@ -42,6 +42,25 @@ type vektoren struct {
 		Expect     map[string]*float64 `json:"expect"`
 		Missing    []string            `json:"missing"`
 	} `json:"balance"`
+	Scaled []struct {
+		Name    string  `json:"name"`
+		Channel Channel `json:"channel"`
+		Answers []struct {
+			Request
+			Words []uint16 `json:"words"`
+		} `json:"answers"`
+		Value *float64 `json:"value"`
+	} `json:"scaled"`
+	SolarSum []struct {
+		Name    string  `json:"name"`
+		OtherKw float64 `json:"other_kw"`
+		Devices []struct {
+			PvKw     *float64 `json:"pv_kw"`
+			PvSiteKw *float64 `json:"pv_site_kw"`
+		} `json:"devices"`
+		Adds []*float64 `json:"adds"`
+		Sum  *float64   `json:"sum"`
+	} `json:"solar_sum"`
 }
 
 func laden(t *testing.T) (vektoren, Profile) {
@@ -137,4 +156,50 @@ func deref(v *float64) any {
 		return nil
 	}
 	return *v
+}
+
+// Intent (VOE-608): a value never counts twice. A device's PV total of the
+// whole site may contain inverters that are read on their own as well; and a
+// scale factor the device keeps in a register is read, not assumed.
+func TestAnlagensumme(t *testing.T) {
+	v, _ := laden(t)
+	if len(v.SolarSum) == 0 {
+		t.Fatal("no solar_sum vectors")
+	}
+	for _, f := range v.SolarSum {
+		var devices []Beitrag
+		for _, d := range f.Devices {
+			devices = append(devices, Beitrag{PvKw: d.PvKw, PvSiteKw: d.PvSiteKw})
+		}
+		sum, adds := SolarSum(devices, f.OtherKw)
+		if !gleich(sum, f.Sum) {
+			t.Errorf("%s: sum %v, want %v", f.Name, deref(sum), deref(f.Sum))
+		}
+		for i := range f.Adds {
+			if !gleich(adds[i], f.Adds[i]) {
+				t.Errorf("%s: device %d adds %v, want %v", f.Name, i, deref(adds[i]), deref(f.Adds[i]))
+			}
+		}
+	}
+}
+
+func TestSkalierungAusRegister(t *testing.T) {
+	v, _ := laden(t)
+	if len(v.Scaled) == 0 {
+		t.Fatal("no scaled vectors")
+	}
+	for _, f := range v.Scaled {
+		answers := Answers{}
+		for _, a := range f.Answers {
+			answers[a.Request] = a.Words
+		}
+		got, ok := f.Channel.Value(answers)
+		if ok != (f.Value != nil) || (ok && math.Abs(got-*f.Value) > 1e-9) {
+			t.Errorf("%s: %v (ok=%v), want %v", f.Name, got, ok, deref(f.Value))
+		}
+	}
+}
+
+func gleich(a, b *float64) bool {
+	return (a == nil) == (b == nil) && (a == nil || math.Abs(*a-*b) <= 1e-9)
 }

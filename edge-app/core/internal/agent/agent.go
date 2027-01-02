@@ -1991,8 +1991,8 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 	// nothing (never a fabricated 0), so with zero sources this is a no-op and
 	// the single-source path stays byte-for-byte unchanged.
 	// Profile devices (geraeteprofil.go) join each step like a further source.
-	gp := a.profilBeitrag(time.Now())
 	extraPv, pvMix := a.aggregateSourcePv()
+	gp := a.profilBeitrag(time.Now(), extraPv+primary["pv_power_kw"])
 	if gp.pv != nil {
 		extraPv += *gp.pv
 		pvMix = strings.Join(append(gp.pvMix, pvMix), ",")

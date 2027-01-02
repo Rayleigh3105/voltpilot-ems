@@ -99,7 +99,8 @@ func (a *Agent) sourcesSiteSample(now time.Time) {
 	if !a.sourcesOnlyPlant(now) {
 		return
 	}
-	gp := a.profilBeitrag(time.Now())
+	// Only whether there is anything to fold; the fold decides what counts.
+	gp := a.profilBeitrag(time.Now(), 0)
 	a.srcMu.Lock()
 	freshPv, freshGrid := gp.pv != nil, gp.meterGrid != nil || gp.hybridGrid != nil
 	for _, s := range a.srcs {

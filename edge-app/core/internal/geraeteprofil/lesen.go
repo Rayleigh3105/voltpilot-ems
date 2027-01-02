@@ -1,6 +1,7 @@
 package geraeteprofil
 
 import (
+	"math"
 	"strings"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbusgeraet"
@@ -17,13 +18,17 @@ func (r Request) holds(reg modbusgeraet.Register) bool {
 	return r.Kind == reg.Kind && reg.Address >= r.Address && reg.Address+reg.Count() <= r.Address+r.Count
 }
 
-// Registers returns the registers a channel needs: its value and, with a
-// direction from a second register, that one.
+// Registers returns the registers a channel needs: its value and, where the
+// profile names them, the direction and the scale factor.
 func (c Channel) Registers() []modbusgeraet.Register {
-	if c.Direction == nil {
-		return []modbusgeraet.Register{c.Register}
+	out := []modbusgeraet.Register{c.Register}
+	if c.Direction != nil {
+		out = append(out, c.Direction.Register)
 	}
-	return []modbusgeraet.Register{c.Register, c.Direction.Register}
+	if c.ScaleRegister != nil {
+		out = append(out, *c.ScaleRegister)
+	}
+	return out
 }
 
 // Plan returns the requests that read the due channels: a declared block once,
@@ -112,6 +117,14 @@ func (c Channel) Value(a Answers) (float64, bool) {
 	v, ok := modbusgeraet.Decode(c.Register, regs, nil, scale, offset)
 	if !ok {
 		return 0, false
+	}
+	if r := c.ScaleRegister; r != nil {
+		sf, ok := a.words(*r)
+		// SunSpec: 0x8000 is "not implemented", a factor is -10..10.
+		if !ok || int16(sf[0]) < -10 || int16(sf[0]) > 10 {
+			return 0, false
+		}
+		v *= math.Pow10(int(int16(sf[0])))
 	}
 	if d := c.Direction; d != nil {
 		dir, ok := a.words(d.Register)

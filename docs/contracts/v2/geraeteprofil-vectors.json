@@ -4230,6 +4230,84 @@
    "codes": [
     "read_interval"
    ]
+  },
+  {
+   "name": "Skalierung aus einem Register",
+   "profile": {
+    "schema_version": "1.0",
+    "channels": [
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "import",
+      "register": {
+       "kind": "holding",
+       "address": 40072,
+       "data_type": "s16"
+      },
+      "scale_register": {
+       "kind": "holding",
+       "address": 40076,
+       "data_type": "s16"
+      }
+     }
+    ]
+   },
+   "codes": []
+  },
+  {
+   "name": "Skalierungsregister ist vorzeichenbehaftet",
+   "profile": {
+    "schema_version": "1.0",
+    "channels": [
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "import",
+      "register": {
+       "kind": "holding",
+       "address": 40072,
+       "data_type": "s16"
+      },
+      "scale_register": {
+       "kind": "holding",
+       "address": 40076,
+       "data_type": "u16"
+      }
+     }
+    ]
+   },
+   "codes": [
+    "scale"
+   ]
+  },
+  {
+   "name": "Anlagensumme gibt es nur für Solar",
+   "profile": {
+    "schema_version": "1.0",
+    "channels": [
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "import",
+      "register": {
+       "kind": "holding",
+       "address": 40072,
+       "data_type": "s16"
+      },
+      "site_total": true
+     }
+    ]
+   },
+   "codes": [
+    "site_total"
+   ]
   }
  ],
  "plan": [
@@ -4713,6 +4791,253 @@
    ],
    "setting": false,
    "expect": false
+  }
+ ],
+ "scaled": [
+  {
+   "name": "Faktor 10 aus dem Register",
+   "channel": {
+    "slug": "netz",
+    "label": "Netzleistung",
+    "unit": "W",
+    "meaning": "grid",
+    "positive": "import",
+    "register": {
+     "kind": "holding",
+     "address": 40072,
+     "data_type": "s16"
+    },
+    "scale_register": {
+     "kind": "holding",
+     "address": 40076,
+     "data_type": "s16"
+    }
+   },
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 40072,
+     "count": 1,
+     "words": [
+      65236
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 40076,
+     "count": 1,
+     "words": [
+      1
+     ]
+    }
+   ],
+   "value": -3
+  },
+  {
+   "name": "Gerät meldet keinen Faktor",
+   "channel": {
+    "slug": "netz",
+    "label": "Netzleistung",
+    "unit": "W",
+    "meaning": "grid",
+    "positive": "import",
+    "register": {
+     "kind": "holding",
+     "address": 40072,
+     "data_type": "s16"
+    },
+    "scale_register": {
+     "kind": "holding",
+     "address": 40076,
+     "data_type": "s16"
+    }
+   },
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 40072,
+     "count": 1,
+     "words": [
+      300
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 40076,
+     "count": 1,
+     "words": [
+      32768
+     ]
+    }
+   ],
+   "value": null
+  },
+  {
+   "name": "Faktor außerhalb von -10 bis 10",
+   "channel": {
+    "slug": "netz",
+    "label": "Netzleistung",
+    "unit": "W",
+    "meaning": "grid",
+    "positive": "import",
+    "register": {
+     "kind": "holding",
+     "address": 40072,
+     "data_type": "s16"
+    },
+    "scale_register": {
+     "kind": "holding",
+     "address": 40076,
+     "data_type": "s16"
+    }
+   },
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 40072,
+     "count": 1,
+     "words": [
+      300
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 40076,
+     "count": 1,
+     "words": [
+      11
+     ]
+    }
+   ],
+   "value": null
+  }
+ ],
+ "solar_sum": [
+  {
+   "name": "Anlagensumme allein",
+   "other_kw": 0,
+   "devices": [
+    {
+     "pv_site_kw": 12
+    }
+   ],
+   "adds": [
+    12
+   ],
+   "sum": 12
+  },
+  {
+   "name": "ein Wechselrichter von zweien wird zusätzlich direkt gelesen: die Summe bleibt vollständig",
+   "other_kw": 5,
+   "devices": [
+    {
+     "pv_site_kw": 12
+    }
+   ],
+   "adds": [
+    7
+   ],
+   "sum": 7
+  },
+  {
+   "name": "alle Wechselrichter werden direkt gelesen: nichts kommt dazu",
+   "other_kw": 12,
+   "devices": [
+    {
+     "pv_site_kw": 12
+    }
+   ],
+   "adds": [
+    0
+   ],
+   "sum": 0
+  },
+  {
+   "name": "direkt mehr als die Anlagensumme kennt: nichts kommt dazu",
+   "other_kw": 9,
+   "devices": [
+    {
+     "pv_site_kw": 4
+    }
+   ],
+   "adds": [
+    0
+   ],
+   "sum": 0
+  },
+  {
+   "name": "Hybrid mit eigener Erzeugung und fremden Wechselrichtern, einer davon direkt gelesen",
+   "other_kw": 3,
+   "devices": [
+    {
+     "pv_kw": 6,
+     "pv_site_kw": 11
+    }
+   ],
+   "adds": [
+    8
+   ],
+   "sum": 8
+  },
+  {
+   "name": "Hybrid ohne Anlagensumme behält seine eigene Erzeugung",
+   "other_kw": 3,
+   "devices": [
+    {
+     "pv_kw": 6
+    }
+   ],
+   "adds": [
+    6
+   ],
+   "sum": 6
+  },
+  {
+   "name": "eigene Erzeugung eines anderen Profil-Geräts steckt in der Anlagensumme",
+   "other_kw": 0,
+   "devices": [
+    {
+     "pv_kw": 6,
+     "pv_site_kw": 11
+    },
+    {
+     "pv_kw": 4
+    }
+   ],
+   "adds": [
+    7,
+    4
+   ],
+   "sum": 11
+  },
+  {
+   "name": "zwei Anlagensummen: nur eine zählt",
+   "other_kw": 0,
+   "devices": [
+    {
+     "pv_kw": 6,
+     "pv_site_kw": 11
+    },
+    {
+     "pv_site_kw": 11
+    }
+   ],
+   "adds": [
+    11,
+    null
+   ],
+   "sum": 11
+  },
+  {
+   "name": "Anlagensumme gerade unbekannt: nur die eigene Erzeugung",
+   "other_kw": 5,
+   "devices": [
+    {}
+   ],
+   "adds": [
+    null
+   ],
+   "sum": null
   }
  ]
 }

@@ -151,6 +151,7 @@ func hatSpeicher(p geraeteprofil.Profile) bool {
 // profilBilanz is what all profile devices together add to the site sample.
 type profilBilanz struct {
 	pv, battery, meterGrid, hybridGrid, soc *float64
+	pvAdds                                  map[string]float64 // entity -> its part of pv
 	pvMix, meterMix                         []string
 	meterAt                                 time.Time // of meterGrid
 	// storageUnknown: a battery of a profile device is not accounted for (no
@@ -169,19 +170,24 @@ func addKw(sum, v *float64) *float64 {
 	return &total
 }
 
-func (a *Agent) profilBeitrag(now time.Time) profilBilanz {
+// otherPvKw is what the inverter and the further sources deliver (see SolarSum).
+func (a *Agent) profilBeitrag(now time.Time, otherPvKw float64) profilBilanz {
 	var out profilBilanz
-	for _, g := range a.syncGeraeteprofile() {
+	var solar []geraeteprofil.Beitrag
+	var solarID []string
+	geraete := a.syncGeraeteprofile()
+	// The hybrid's own site total before a further logger's.
+	sort.SliceStable(geraete, func(i, j int) bool {
+		return geraete[i].entityType == entities.TypeBatteryHybrid && geraete[j].entityType != entities.TypeBatteryHybrid
+	})
+	for _, g := range geraete {
 		b := g.def.Balance(g.entityType, g.frisch(now))
 		if g.entityType == entities.TypeBatteryHybrid && hatSpeicher(g.def.Profile) &&
 			(!g.def.Counts() || !g.def.Profile.Has(geraeteprofil.Battery) || b.Missing[geraeteprofil.Battery]) {
 			out.storageUnknown = true
 		}
 		out.battery = addKw(out.battery, b.BatteryKw)
-		if b.PvKw != nil {
-			out.pv = addKw(out.pv, b.PvKw)
-			out.pvMix = append(out.pvMix, "gp:"+g.entityID)
-		}
+		solar, solarID = append(solar, b), append(solarID, g.entityID)
 		if out.soc == nil {
 			out.soc = b.SocPct
 		}
@@ -193,6 +199,15 @@ func (a *Agent) profilBeitrag(now time.Time) profilBilanz {
 			out.meterMix = []string{"gp:" + g.entityID}
 		case g.entityType == entities.TypeBatteryHybrid && out.hybridGrid == nil:
 			out.hybridGrid = b.GridKw
+		}
+	}
+	var adds []*float64
+	out.pv, adds = geraeteprofil.SolarSum(solar, otherPvKw)
+	out.pvAdds = map[string]float64{}
+	for i, v := range adds {
+		if v != nil {
+			out.pvAdds[solarID[i]] = *v
+			out.pvMix = append(out.pvMix, "gp:"+solarID[i])
 		}
 	}
 	return out
@@ -342,7 +357,14 @@ func (a *Agent) bilanzKanaele(g *profilGeraet, now time.Time, kanaele map[string
 	switch g.entityType {
 	case entities.TypeBatteryHybrid, entities.TypeGridMeter:
 	case entities.TypeProducer:
-		if v, _, known := g.def.Profile.Sum(geraeteprofil.Solar, fresh); known && a.producerEntityTelemetryEnabled(now) {
+		v, _, known := g.def.Profile.Sum(geraeteprofil.Solar, fresh)
+		// The cloud adds the components' PV, so a device with a site total
+		// reports only its part of the balance.
+		if g.def.Profile.HasSiteTotal() {
+			other, _ := a.aggregateSourcePv()
+			v, known = a.profilBeitrag(now, other).pvAdds[g.entityID]
+		}
+		if known && a.producerEntityTelemetryEnabled(now) {
 			kanaele["pv_power_kw"] = v
 		}
 	default:

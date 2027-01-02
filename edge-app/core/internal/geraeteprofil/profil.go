@@ -105,6 +105,12 @@ type Channel struct {
 	// device says "no reading"; such a value is absent, never 0.
 	NoValue   []int64   `json:"no_value,omitempty"`
 	Direction *Richtung `json:"direction,omitempty"`
+	// ScaleRegister holds the power of ten the value is multiplied with (a
+	// SunSpec scale factor); the device may change it with its software.
+	ScaleRegister *modbusgeraet.Register `json:"scale_register,omitempty"`
+	// SiteTotal marks the PV sum of the whole site: it contains inverters that
+	// may be read on their own as well, so it counts only while none delivers.
+	SiteTotal bool `json:"site_total,omitempty"`
 }
 
 // Block is a register range read with one request.
@@ -196,6 +202,7 @@ const (
 	ErrNoValue   = "no_value"
 	ErrDetect    = "detect"
 	ErrBench     = "bench"
+	ErrSiteTotal = "site_total"
 )
 
 // Lies reads and checks a profile.
@@ -308,6 +315,12 @@ func Pruefe(p Profile) []Fehler {
 		}
 		if c.Scale != nil && (*c.Scale == 0 || math.IsInf(*c.Scale, 0)) {
 			fehl(ErrScale, wo)
+		}
+		if r := c.ScaleRegister; r != nil && (!validRegister(*r) || r.DataType != "s16" || r.Bit != nil) {
+			fehl(ErrScale, wo)
+		}
+		if c.SiteTotal && c.Meaning != Solar {
+			fehl(ErrSiteTotal, wo)
 		}
 		if c.MinReadInterval != 0 && c.MinReadInterval < modbusgeraet.MinReadIntervalS ||
 			c.Meaning != "" && c.MinReadInterval > MaxMeaningIntervalS {

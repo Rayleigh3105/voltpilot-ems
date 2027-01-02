@@ -67,7 +67,8 @@ public final class Geraeteprofil {
 
     public record Channel(String slug, String label, String unit, Register register, Double scale, Double offset,
             @JsonProperty("min_read_interval_s") int minReadIntervalS, String meaning, String positive,
-            @JsonProperty("no_value") List<BigInteger> noValue, Direction direction) {
+            @JsonProperty("no_value") List<BigInteger> noValue, Direction direction,
+            @JsonProperty("scale_register") Register scaleRegister, @JsonProperty("site_total") boolean siteTotal) {
     }
 
     public record Block(String kind, int address, int count) {
@@ -187,6 +188,13 @@ public final class Geraeteprofil {
             }
             if (c.scale() != null && (c.scale() == 0 || c.scale().isInfinite())) {
                 out.add("scale");
+            }
+            Register sf = c.scaleRegister();
+            if (sf != null && (!validRegister(sf) || !"s16".equals(sf.dataType()) || sf.bit() != null)) {
+                out.add("scale");
+            }
+            if (c.siteTotal() && !"solar".equals(c.meaning())) {
+                out.add("site_total");
             }
             if (c.minReadIntervalS() != 0 && c.minReadIntervalS() < 5
                     || c.meaning() != null && !c.meaning().isEmpty() && c.minReadIntervalS() > MAX_MEANING_INTERVAL_S) {
