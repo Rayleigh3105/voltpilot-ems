@@ -96,21 +96,17 @@ ID=$(/opt/keycloak/bin/kcadm.sh get clients -r voltpilot -q clientId=voltpilot-f
 
 Zurück geht es mit `-s 'baseUrl=""'`.
 
-## Einladung der Installateure: Mailweg nachziehen (manueller Betriebsschritt)
+## Einladung der Installateure: Mailweg
 
 Gewährt ein Kunde einem Installateur Unterstützung, verschickt **Keycloak** die Einladung (Adresse bestätigen, Passwort setzen, Link 7 Tage).
-Ein bestehender Realm braucht dafür zwei Dinge, die `--import-realm` nicht nachzieht:
+Im Produktions-Realm sind E-Mail-Versand und `emailTheme=voltpilot` seit dem 2. Januar 2027 eingerichtet; dort ist nichts mehr von Hand zu tun.
+Ein anderer bestehender Realm braucht beides von Hand (Realm settings › Email bzw. › Themes), weil `--import-realm` es nicht nachzieht.
+Bis ein Keycloak-Image mit `themes/voltpilot/email` ausgerollt ist, verschickt Keycloak seinen deutschen Standardtext.
 
-1. E-Mail-Versand des Realms: Administration › Realm `voltpilot` › Realm settings › Email (Absender, SMTP-Server, Zugang), danach „Test connection“.
-   Das Passwort kommt aus der sops-Geheimnisdatei im gitops-Repo, nie aus einem Commit hier.
-2. E-Mail-Theme, nachdem das Keycloak-Image mit `themes/voltpilot/email` läuft.
-   Hat der Handgriff, der den Mailversand einrichtet, `emailTheme` schon mitgesetzt, entfällt dieser Punkt (prüfen: `kcadm.sh get realms/voltpilot --fields emailTheme`):
+Die Zustellung an eine Adresse außerhalb ist noch nicht belegt.
+Nach dem Rollout deshalb die erste echte Einladung prüfen: Sie kommt an, und ihr Link führt zum Passwort und zurück ins Portal.
 
-```sh
-kcadm.sh update realms/voltpilot -s emailTheme=voltpilot
-```
-
-Ohne Punkt 1 wird nichts gewährt, und der Dialog sagt, dass die Einladung nicht verschickt werden konnte.
+Ohne E-Mail-Versand wird nichts gewährt, und der Dialog sagt, dass die Einladung nicht verschickt werden konnte.
 Die API führt die Einladung auf das Portal zurück: `VOLTPILOT_PORTAL_URL`, sonst der erste Eintrag von `VOLTPILOT_CORS_ALLOWED_ORIGINS`.
 Diese Adresse plus `/` muss eine erlaubte Redirect-URI des Clients `voltpilot-frontend` sein.
 `resetPasswordAllowed` bleibt davon unberührt.
