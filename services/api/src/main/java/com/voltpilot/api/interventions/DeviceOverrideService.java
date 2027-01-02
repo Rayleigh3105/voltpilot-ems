@@ -239,7 +239,7 @@ public class DeviceOverrideService {
 
     private static void imHintergrund(ReplanClient client, UUID siteId) {
         Thread.ofVirtual().name("speicher-ziel-replan")
-                .start(() -> bisAngenommen(() -> client.replan(siteId), NEUPLAN_ABSTAND));
+                .start(() -> bisAngenommen(() -> client.angenommen(siteId), NEUPLAN_ABSTAND));
     }
 
     /**

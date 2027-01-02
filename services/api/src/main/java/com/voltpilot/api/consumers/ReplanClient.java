@@ -35,20 +35,33 @@ public class ReplanClient {
 
     /** Trigger one replan; true when the solve service accepted and ran it. */
     public boolean replan(UUID siteId) {
+        return anstossen(siteId) == 200;
+    }
+
+    /**
+     * Wie {@link #replan}, aber {@code false} nur bei „besetzt" (429): dann hat der Lauf nicht begonnen und lohnt
+     * eine Wiederholung. Bei abgelaufener Wartezeit rechnet der Dienst weiter.
+     */
+    public boolean angenommen(UUID siteId) {
+        return anstossen(siteId) != 429;
+    }
+
+    /** Der HTTP-Status, 0 wenn keine Antwort kam. */
+    private int anstossen(UUID siteId) {
         try {
             SimulationHttp.Response response = http.post(URI.create(baseUri + "/replan"),
                     "{\"site_id\":\"" + siteId + "\"}");
             if (response.status() == 200) {
                 log.info("event replan for site {} done: {}", siteId, response.body());
-                return true;
+            } else {
+                log.warn("event replan for site {} refused ({}): {}", siteId, response.status(),
+                        response.body());
             }
-            log.warn("event replan for site {} refused ({}): {}", siteId, response.status(),
-                    response.body());
-            return false;
+            return response.status();
         } catch (Exception e) {
             log.warn("event replan for site {} failed: {}",
                     siteId, e.getMessage());
-            return false;
+            return 0;
         }
     }
 }

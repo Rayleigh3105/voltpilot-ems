@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -22,6 +23,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
@@ -104,6 +106,12 @@ class SpeicherZielApiTest {
     @MockitoBean
     ReplanClient replan;
 
+    /** Ein Rechendienst, der frei ist; die Wiederholung bei „besetzt“ prüft SpeicherZielRegelTest. */
+    @BeforeEach
+    void rechendienstFrei() {
+        when(replan.angenommen(any())).thenReturn(true);
+    }
+
     @Test
     void dasZielWirdGesetztErsetztUndBeendetUndPlantSofortNeu() {
         String token = token();
@@ -141,7 +149,7 @@ class SpeicherZielApiTest {
         ResponseEntity<Map<String, Object>> gesetzt = post(token, ziel);
         assertThat(gesetzt.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(gesetzt.getBody().get("effectivePowerKw")).as("ein Ladestand ist kein kW-Sollwert").isNull();
-        verify(replan, timeout(5000)).replan(SITE);
+        verify(replan, timeout(5000)).angenommen(SITE);
         assertThat(zeile(token)).satisfies(row -> {
             assertThat(row.get("kind")).isEqualTo("speicher_ziel");
             assertThat(row.get("targetValueKw")).isNull();
@@ -172,14 +180,14 @@ class SpeicherZielApiTest {
         assertThat(post(token, Map.of("kind", "speicher_halten", "durationMinutes", 60)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(zeile(token).get("kind")).isEqualTo("speicher_halten");
-        verify(replan, timeout(5000)).replan(SITE);
+        verify(replan, timeout(5000)).angenommen(SITE);
 
         // „Smart“ beendet es sofort.
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.OK);
         clearInvocations(replan);
         delete(token, "/battery-override");
         assertThat((List<?>) eingriffe(token).get("interventions")).isEmpty();
-        verify(replan, timeout(5000)).replan(SITE);
+        verify(replan, timeout(5000)).angenommen(SITE);
 
         // Die Pause beendet es auch, und solange sie läuft, gibt es kein neues.
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -188,7 +196,7 @@ class SpeicherZielApiTest {
                 new HttpEntity<>(Map.of("kind", "pause", "durationMinutes", 60), bearer(token)),
                 new ParameterizedTypeReference<Map<String, Object>>() {}).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat((List<?>) eingriffe(token).get("interventions")).isEmpty();
-        verify(replan, timeout(5000)).replan(any());
+        verify(replan, timeout(5000)).angenommen(any());
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         delete(token, "/automation-pause");
     }
