@@ -532,12 +532,20 @@ function adresse(connection: Record<string, unknown> | null | undefined): string
   return port == null ? host : `${host} : ${port}`;
 }
 
-/** Der Zusatz hinter der Adresse: Logger-Nummer bzw. Modbus-Adresse. */
-function adressZusatz(connection: Record<string, unknown> | null | undefined): string | null {
+/** Eine Seriennummer gehört beim SMA-Zähler zum Zähler selbst, sonst zum Datenlogger davor. */
+function seriennummerText(serial: string, communication: string | null | undefined): string {
+  return communication === 'sma_emeter' ? `Seriennummer ${serial}` : `Logger-Nr. ${serial}`;
+}
+
+/** Der Zusatz hinter der Adresse: Seriennummer bzw. Modbus-Adresse. */
+function adressZusatz(
+  connection: Record<string, unknown> | null | undefined,
+  communication: string | null | undefined,
+): string | null {
   if (!connection) return null;
   const transport = (connection.transport as Record<string, unknown> | undefined) ?? connection;
   const serial = str(transport.serial);
-  if (serial) return `Logger-Nr. ${serial}`;
+  if (serial) return seriennummerText(serial, communication);
   const unit = num(transport.unit_id) ?? num(transport.mb_slave_id);
   return unit == null ? null : `Modbus-Adresse ${unit}`;
 }
@@ -579,7 +587,7 @@ function verbindungsWeg(
     return {
       anbindung: COMM_WORT[row?.communication ?? ''] ?? null,
       adresse: sollAdresse,
-      zusatz: adressZusatz(row?.connection),
+      zusatz: adressZusatz(row?.connection, row?.communication),
       takt: lesetakt(row?.connection),
     };
   }
@@ -592,7 +600,7 @@ function verbindungsWeg(
     anbindung: COMM_WORT[setup?.communication ?? ''] ?? null,
     adresse: host == null ? null : port == null ? host : `${host} : ${port}`,
     zusatz: serial
-      ? `Logger-Nr. ${serial}`
+      ? seriennummerText(serial, setup?.communication)
       : unit == null
         ? null
         : `Modbus-Adresse ${unit}`,

@@ -308,6 +308,14 @@ describe('geraetSeite · A Verbindung & Gesundheit', () => {
     expect(zeile(v.verbindung, 'Lesetakt')?.wert).toBe('alle 5\u00a0s');
   });
 
+  // VOE-609: die Nummer des SMA-Zählers ist seine eigene, kein Datenlogger.
+  it('nennt beim SMA-Zähler die Seriennummer des Zählers', () => {
+    const v = geraetSeite(input({ geraetId: 'src-7c1e9a2b', components: { ...COMPONENTS,
+      components: COMPONENTS.components.map((c) => ({ ...c, communication: 'sma_emeter',
+        connection: { ip: '192.168.178.40', serial: '3004912345' } })) } }));
+    expect(zeile(v.verbindung, 'Adresse')?.detail).toBe('Seriennummer 3004912345');
+  });
+
   it('lässt das gespeicherte SOLL führen, wo es vorliegt', () => {
     // Der Fronius meldet 192.168.210.40, gepflegt ist 192.168.254.30 - die
     // Seite zeigt die gepflegte Wahrheit, nicht zwei Adressen nebeneinander.
