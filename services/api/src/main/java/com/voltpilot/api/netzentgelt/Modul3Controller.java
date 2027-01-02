@@ -61,7 +61,7 @@ public class Modul3Controller {
         this.clock = clock;
     }
 
-    /** Recht: heute lesend — öffentliche Preisblätter, ohne Kundenbezug. */
+    /** Recht: heute lesend - öffentliche Preisblätter, ohne Kundenbezug. */
     @GetMapping("/api/v1/netzbetreiber/{id}/netzentgelt-modul3")
     public Modul3Dto.Vorschau vorschau(@PathVariable UUID id) {
         List<Modul3Repository.Quartal> quartale = repo.quartale(id, heute().getYear());
