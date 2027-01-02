@@ -389,6 +389,8 @@ func TestNeustartMeldetDenOffenenAuftragEinmal(t *testing.T) {
 		e.Netze[0].Netz != "10.77.0.0/24" {
 		t.Fatalf("after the restart: %+v", e)
 	}
+	// The report arrives before its file is removed; Senden holds its lock until both are done.
+	nachher.Senden()
 	if _, err := os.Stat(pfad); !os.IsNotExist(err) {
 		t.Fatal("the open order outlived its report")
 	}
