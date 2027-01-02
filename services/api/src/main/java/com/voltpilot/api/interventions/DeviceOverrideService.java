@@ -13,10 +13,12 @@ import com.voltpilot.api.repo.OptimizerDiagnosticsRepository;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +58,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class DeviceOverrideService {
 
     private static final Logger log = LoggerFactory.getLogger(DeviceOverrideService.class);
+
+    private static final int NEUPLAN_VERSUCHE = 6;
+    private static final Duration NEUPLAN_ABSTAND = Duration.ofSeconds(10);
 
     /** Was ein Aufruf bewirkt hat - die Fläche rendert es wörtlich. */
     public record Outcome(boolean applied, boolean pushed, String kind, Instant endsAt,
@@ -213,7 +218,7 @@ public class DeviceOverrideService {
 
     /**
      * Erst nach dem Commit: der Rechendienst liest das Ziel aus der Datenbank. Im Hintergrund, weil er bis zu 15 s
-     * braucht und Anfrage und Datenbankverbindung so lange nicht warten dürfen; eine Absage protokolliert der Client.
+     * braucht und Anfrage und Datenbankverbindung so lange nicht warten dürfen.
      */
     private void neuPlanen(UUID siteId) {
         ReplanClient client = replan.getIfAvailable();
@@ -233,7 +238,24 @@ public class DeviceOverrideService {
     }
 
     private static void imHintergrund(ReplanClient client, UUID siteId) {
-        Thread.ofVirtual().name("speicher-ziel-replan").start(() -> client.replan(siteId));
+        Thread.ofVirtual().name("speicher-ziel-replan")
+                .start(() -> bisAngenommen(() -> client.replan(siteId), NEUPLAN_ABSTAND));
+    }
+
+    /**
+     * Der Rechendienst plant immer nur eine Anlage zugleich neu und weist den Rest ab. Wer sein Ziel gleich nach dem
+     * Setzen ändert oder beendet, trifft auf den noch laufenden ersten Lauf; ohne Wiederholung gälte der alte
+     * Fahrplan bis zum nächsten 15-Minuten-Takt.
+     */
+    static void bisAngenommen(BooleanSupplier neuPlanen, Duration abstand) {
+        for (int versuch = 1; !neuPlanen.getAsBoolean() && versuch < NEUPLAN_VERSUCHE; versuch++) {
+            try {
+                Thread.sleep(abstand);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     // -- Anlage: „Automatik pausieren" ---------------------------------------
