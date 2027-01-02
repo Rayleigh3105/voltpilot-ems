@@ -1,7 +1,7 @@
 // vp-geraete-sim serves simulated devices for the device search on fixed
 // addresses: a Shelly Pro 3, a go-e charger, a Fronius Datamanager (Solar API),
-// a TP-Link access point (login page without a title) and a SunSpec inverter
-// (Modbus TCP). With vp-solarman-sim it gives a lab
+// a TP-Link access point (login page without a title), a SunSpec inverter
+// (Modbus TCP) and a KEBA P30 c wallbox (internal/wallbox/kebasim). With vp-solarman-sim it gives a lab
 // network to search (edge-light/docs/paritaet.md, Gerätesuche). Dev/test tool
 // - never part of a customer install; its answers are no hardware evidence.
 package main
@@ -13,8 +13,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche/geraetesim"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox/kebasim"
 )
 
 func main() {
@@ -23,6 +25,7 @@ func main() {
 	fronius := flag.String("fronius", "", "Listen-Adresse des Fronius Datamanager (HTTP), leer = aus")
 	tplink := flag.String("tplink", "", "Listen-Adresse des TP-Link TL-WR840N (HTTP, Anmeldeseite ohne Titel), leer = aus")
 	sunspec := flag.String("sunspec", "", "Listen-Adresse des SunSpec-Wechselrichters (Modbus TCP), leer = aus")
+	keba := flag.String("keba", "", "Listen-Adresse der KEBA KeContact P30 c (Modbus TCP, Unit 255), leer = aus; protokolliert jede Anfrage")
 	flag.Parse()
 
 	protokoll := &geraetesim.Protokoll{}
@@ -48,6 +51,31 @@ func main() {
 		}
 		m.SunSpec(1, 40000, "Fronius", "Symo GEN24 10.0 Plus", "1.30.7-1", "34112233")
 		log.Printf("vp-geraete-sim: SunSpec auf %s", m.Addr())
+	}
+
+	if *keba != "" {
+		// The distance between requests is part of what the log shows.
+		log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+		w, err := kebasim.Start(*keba, func(a kebasim.Anfrage) {
+			art := "liest"
+			if a.Schreiben {
+				art = "schreibt"
+			}
+			log.Printf("vp-geraete-sim: KEBA %s %d %d", art, a.Register, a.Wert)
+		})
+		if err != nil {
+			log.Fatalf("vp-geraete-sim: KEBA: %v", err)
+		}
+		log.Printf("vp-geraete-sim: KEBA auf %s", w.Addr())
+		go func() {
+			zuletzt := uint32(0)
+			for range time.Tick(time.Second) {
+				if ma := w.Ladestrom(); ma != zuletzt {
+					zuletzt = ma
+					log.Printf("vp-geraete-sim: KEBA Ladestrom %d mA", ma)
+				}
+			}
+		}()
 	}
 
 	sig := make(chan os.Signal, 1)

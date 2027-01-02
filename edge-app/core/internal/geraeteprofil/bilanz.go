@@ -66,3 +66,27 @@ func (d Definition) Balance(entityType string, values map[string]float64) Beitra
 	}
 	return out
 }
+
+// WallboxChannels adds the values of a charging point under the names the box
+// reports them as (charge_state, currents, energy counter, power_kw). A value
+// that is unknown stays absent.
+func (p Profile) WallboxChannels(into, values map[string]float64) {
+	for _, c := range p.Channels {
+		name := componentChannels[c.Meaning]
+		if c.Meaning == ChargingPower {
+			name = "power_kw"
+		}
+		if v, ok := values[c.Slug]; ok && name != "" {
+			into[name] = v
+		}
+	}
+}
+
+// StateWord is the word behind the number a state channel reports.
+func StateWord(meaning string, v float64) string {
+	words := stateWords[meaning]
+	if i := int(v); float64(i) == v && i >= 0 && i < len(words) {
+		return words[i]
+	}
+	return ""
+}

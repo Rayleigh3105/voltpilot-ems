@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
@@ -57,7 +58,34 @@ const (
 	Soc          = "soc"
 	HeatingPower = "heating_power"
 	Temperature  = "temperature"
+
+	// The wallbox meanings.
+	ChargeState   = "charge_state"
+	PlugState     = "plug_state"
+	ChargingPower = "charging_power"
+	CurrentL1     = "current_l1"
+	CurrentL2     = "current_l2"
+	CurrentL3     = "current_l3"
+	EnergyTotal   = "energy_total"
 )
+
+// stateWords are the words a state meaning maps raw register values onto. The
+// position in the list is the number the channel reports.
+var stateWords = map[string][]string{
+	ChargeState: {"starting", "not_ready", "waiting", "charging", "error", "paused"},
+	PlugState:   {"free", "cable", "vehicle"},
+}
+
+// componentChannels are the channel names the box itself reports a wallbox
+// value under, per meaning (charging_power becomes power_kw).
+var componentChannels = map[string]string{
+	ChargeState: "charge_state",
+	PlugState:   "plug_state",
+	CurrentL1:   "charge_current_l1_a",
+	CurrentL2:   "charge_current_l2_a",
+	CurrentL3:   "charge_current_l3_a",
+	EnergyTotal: "energy_kwh",
+}
 
 // The answers to "do the values match the device's own display?".
 const (
@@ -73,6 +101,35 @@ var directions = map[string][]string{
 	Grid:    {"import", "export"},
 }
 
+// once are the meanings a device carries at most one value of.
+var once = map[string]bool{Soc: true, Temperature: true, ChargeState: true, PlugState: true,
+	ChargingPower: true, CurrentL1: true, CurrentL2: true, CurrentL3: true, EnergyTotal: true}
+
+// validStates: a state meaning needs its map, every other value must not have
+// one; each word is known and no raw value means two of them.
+func validStates(c Channel) bool {
+	words := stateWords[c.Meaning]
+	if words == nil {
+		return c.States == nil
+	}
+	if len(c.States) == 0 || c.Register.DataType == "float32" || c.Scale != nil || c.Offset != nil {
+		return false
+	}
+	seen := map[int64]bool{}
+	for word, raws := range c.States {
+		if !slices.Contains(words, word) || len(raws) == 0 {
+			return false
+		}
+		for _, raw := range raws {
+			if seen[raw] {
+				return false
+			}
+			seen[raw] = true
+		}
+	}
+	return true
+}
+
 var (
 	slugRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -81,7 +138,9 @@ var (
 // reserved are the channel names of the site sample and its composed
 // components; a profile slug must not shadow them.
 var reserved = map[string]bool{"power_kw": true, "pv_power_kw": true, "battery_power_kw": true,
-	"soc_pct": true, "load_kw": true, "grid_limit_kw": true}
+	"soc_pct": true, "load_kw": true, "grid_limit_kw": true,
+	"charge_state": true, "plug_state": true, "energy_kwh": true,
+	"charge_current_l1_a": true, "charge_current_l2_a": true, "charge_current_l3_a": true}
 
 // Richtung is the direction of a value read from a second register.
 type Richtung struct {
@@ -105,6 +164,9 @@ type Channel struct {
 	// device says "no reading"; such a value is absent, never 0.
 	NoValue   []int64   `json:"no_value,omitempty"`
 	Direction *Richtung `json:"direction,omitempty"`
+	// States maps the words of a state meaning (stateWords) onto the raw
+	// register values that mean them.
+	States map[string][]int64 `json:"states,omitempty"`
 }
 
 // Block is a register range read with one request.
@@ -196,6 +258,7 @@ const (
 	ErrNoValue   = "no_value"
 	ErrDetect    = "detect"
 	ErrBench     = "bench"
+	ErrStates    = "states"
 )
 
 // Lies reads and checks a profile.
@@ -321,11 +384,30 @@ func Pruefe(p Profile) []Fehler {
 				fehl(ErrNoValue, wo)
 			}
 		}
+		if !validStates(c) {
+			fehl(ErrStates, wo)
+		}
 		words, directed := directions[c.Meaning]
 		switch c.Meaning {
 		case "":
 		case Solar, Consumption, HeatingPower, Battery, Grid:
 			if c.Unit != "W" && c.Unit != "kW" {
+				fehl(ErrUnit, wo)
+			}
+		case ChargingPower:
+			if c.Unit != "W" && c.Unit != "kW" {
+				fehl(ErrUnit, wo)
+			}
+		case CurrentL1, CurrentL2, CurrentL3:
+			if c.Unit != "A" {
+				fehl(ErrUnit, wo)
+			}
+		case EnergyTotal:
+			if c.Unit != "Wh" && c.Unit != "kWh" {
+				fehl(ErrUnit, wo)
+			}
+		case ChargeState, PlugState:
+			if c.Unit != "" {
 				fehl(ErrUnit, wo)
 			}
 		case Soc:
@@ -339,7 +421,7 @@ func Pruefe(p Profile) []Fehler {
 		default:
 			fehl(ErrMeaning, wo)
 		}
-		if (c.Meaning == Soc || c.Meaning == Temperature) && single[c.Meaning] {
+		if once[c.Meaning] && single[c.Meaning] {
 			fehl(ErrTwice, wo)
 		}
 		single[c.Meaning] = true

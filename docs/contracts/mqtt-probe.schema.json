@@ -827,7 +827,7 @@
           "required": [
             "written"
           ],
-          "description": "Nur bei op 'switch_test'/'switch_cancel'/'switch_set': was WIRKLICH geschrieben wurde und was danach im Register stand. Es ist ein EIGENER Block, weil ein Schalt-Ergebnis keinen Messwert traegt - `raw`/`value` sind fuer eine LESUNG reserviert, und ein Schreibvorgang, der sich als Messwert ausgibt, waere die Art von Doppeldeutigkeit, aus der falsche Bestaetigungen entstehen.",
+          "description": "Nur bei op 'switch_test'/'switch_cancel'/'switch_set': was WIRKLICH geschrieben wurde und was danach im Register stand. Es ist ein EIGENER Block, weil ein Schalt-Ergebnis keinen Messwert traegt - `raw`/`value` sind fuer eine LESUNG reserviert, und ein Schreibvorgang, der sich als Messwert ausgibt, waere die Art von Doppeldeutigkeit, aus der falsche Bestaetigungen entstehen. Ausserdem bei 'test_connection' einer Wallbox ohne OCPP mit control_test in der Verbindung, deren Modell zum Pruefen freigegeben ist: der unveraendert zurueckgeschriebene Ausfallstrom in mA, mit Ruecklesung, neben 'reading'.",
           "properties": {
             "written": {
               "type": "integer",

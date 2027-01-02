@@ -121,6 +121,18 @@ func (a *Agent) consumerControlLoop(ctx context.Context) {
 		a.runShellyControlPass(ctx, a.shellyDoerRef(), shellyFP, shellyAssert, time.Now())
 		a.runEbyteControlPass(ctx, time.Now())
 		a.runModbusGeraetControlPass(ctx, time.Now())
+		// Its own goroutine per wallbox: a silent one must not delay the others.
+		for _, g := range a.wallboxGeraete() {
+			if !g.steuert.CompareAndSwap(false, true) {
+				continue
+			}
+			a.done.Add(1)
+			go func() {
+				defer a.done.Done()
+				defer g.steuert.Store(false)
+				a.steuereWallbox(ctx, g, time.Now())
+			}()
+		}
 	}
 }
 
@@ -158,7 +170,7 @@ func (a *Agent) runGoeControlPass(ctx context.Context, doer goe.Doer,
 			continue // not a go-e-backed entity
 		}
 		seen[e.ID] = true
-		cmd := a.goeCommandFor(e.ID)
+		cmd := a.wallboxCommandFor(e.ID)
 		if cfg.PhaseSwitching {
 			sw := switchers[e.ID]
 			if sw == nil {
@@ -179,7 +191,11 @@ func (a *Agent) runGoeControlPass(ctx context.Context, doer goe.Doer,
 		if cmd.Phase != nil {
 			position = cmd.Phase.Active
 		}
-		a.noteGoeSetting(e.ID, cmd, plan, position)
+		amps := 0
+		if plan.Mode == "charge" && plan.Amp != nil {
+			amps = *plan.Amp
+		}
+		a.noteWallboxSetting(e.ID, cmd, amps, position)
 		fp := goePlanFingerprint(plan)
 		due := now.Sub(lastAssert[e.ID]) >= goeReassertInterval
 		if fp == lastFP[e.ID] && !due {
@@ -236,10 +252,11 @@ func (a *Agent) goeHoldFor(entityID string) string {
 	return a.goeHolds[entityID]
 }
 
-// goeCommandFor builds the go-e command from the arbiter's CLAMPED granted
-// command for one entity. No decision -> Stale (fail-safe neutral). The granted
+// wallboxCommandFor builds a wallbox's command (go-e and the wallboxes read by
+// a Geräteprofil) from the arbiter's CLAMPED granted command. No decision ->
+// Stale (fail-safe neutral). The granted
 // pointers are copied so the executor never aliases the arbiter's state.
-func (a *Agent) goeCommandFor(entityID string) goe.Command {
+func (a *Agent) wallboxCommandFor(entityID string) goe.Command {
 	cmd := goe.Command{ControlEnabled: a.Cfg.ControlEnabled}
 	if a.arb == nil {
 		cmd.Stale = true

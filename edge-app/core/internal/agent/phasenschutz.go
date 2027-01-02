@@ -274,6 +274,31 @@ func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, kw *float64, 
 	if entityID == "" {
 		return
 	}
+	a.notePhasen(entityID, current, kw, at)
+}
+
+// noteProfilPhasen takes the same from a wallbox read by a Geräteprofil.
+func (a *Agent) noteProfilPhasen(entityID string, kanaele map[string]float64, at time.Time) {
+	var i [3]*float64
+	for n, channel := range sources.CarCurrentChannels {
+		v, ok := kanaele[channel]
+		if !ok {
+			return
+		}
+		i[n] = &v
+	}
+	current, ok := sources.PhaseValues(i)
+	if !ok {
+		return
+	}
+	var kw *float64
+	if v, ok := kanaele["power_kw"]; ok {
+		kw = &v
+	}
+	a.notePhasen(entityID, current, kw, at)
+}
+
+func (a *Agent) notePhasen(entityID string, current [3]float64, kw *float64, at time.Time) {
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -581,6 +606,9 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		onOne := active[key] == 1
 		if entityID, ok := lastmgmt.WallboxEntityID(key); ok {
 			cfg := a.wallboxDriver(entityID)
+			if hoechst := a.profilWallboxMaxA(entityID); hoechst > 0 {
+				cfg.MaxCurrentA = hoechst
+			}
 			pl.switching = cfg.PhaseSwitching
 			// go-e converts kW at its configured phase count.
 			if cfg.Phases > 0 {
@@ -740,11 +768,8 @@ type goeSetting struct {
 	resumed time.Time
 }
 
-func (a *Agent) noteGoeSetting(entityID string, cmd goe.Command, plan goe.Plan, position int) {
-	g := goeSetting{cmd: cmd, position: position}
-	if plan.Mode == "charge" && plan.Amp != nil {
-		g.amps = *plan.Amp
-	}
+func (a *Agent) noteWallboxSetting(entityID string, cmd goe.Command, amps, position int) {
+	g := goeSetting{cmd: cmd, position: position, amps: amps}
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -851,6 +876,17 @@ func (a *Agent) wallboxDriver(entityID string) goe.Config {
 	}
 	cfg, _ := goe.ParseDriver(e.Driver)
 	return cfg
+}
+
+// profilWallboxMaxA is the highest current of a wallbox read by a Geräteprofil,
+// 0 for other ones.
+func (a *Agent) profilWallboxMaxA(entityID string) int {
+	a.gpMu.Lock()
+	defer a.gpMu.Unlock()
+	if g := a.gpGeraete[entityID]; g != nil && g.blatt != nil {
+		return g.blatt.Stromgrenze.MaxMa / 1000
+	}
+	return 0
 }
 
 // wallboxMaxA is the phase ceiling of a wallbox's current.

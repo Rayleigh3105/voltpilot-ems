@@ -23,6 +23,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbustcp"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox"
 )
 
 // gpReadInterval is the interval of a value that enters the balance and has
@@ -43,8 +44,15 @@ type profilGeraet struct {
 	zuletzt time.Time            // last request, for min_request_gap_ms
 	fehler  string
 
-	busy atomic.Bool
-	zu   atomic.Bool // left the registry or changed: never connect again
+	// blatt is the control sheet of a wallbox without OCPP (wallbox_treiber.go),
+	// nil for every other device.
+	blatt  *wallbox.Blatt
+	steuer wallboxSteuerung
+	// bereit: the wallbox holds the box's failsafe.
+	bereit atomic.Bool
+
+	busy, steuert atomic.Bool
+	zu            atomic.Bool // left the registry or changed: never connect again
 
 	wertMu sync.Mutex
 	werte  map[string]logikMesswert // channel slug -> value
@@ -119,7 +127,7 @@ func (a *Agent) syncGeraeteprofile() []*profilGeraet {
 		}
 		changed = true
 		a.gpGeraete[e.ID] = &profilGeraet{entityID: e.ID, entityType: e.Type, def: def, quelle: quelle,
-			gelesen: map[string]time.Time{}, werte: map[string]logikMesswert{}}
+			blatt: wallboxBlatt(e.Type, connection), gelesen: map[string]time.Time{}, werte: map[string]logikMesswert{}}
 		slog.Info("Geräteprofil: Gerät wird gelesen", "entity", e.ID,
 			"ziel", net.JoinHostPort(def.IP, strconv.Itoa(def.Port)), "zaehlt", def.Counts())
 	}
@@ -340,6 +348,9 @@ func (a *Agent) bilanzKanaele(g *profilGeraet, now time.Time, kanaele map[string
 	}
 	fresh := g.frisch(now)
 	switch g.entityType {
+	case entities.TypeWallbox:
+		g.def.Profile.WallboxChannels(kanaele, fresh)
+		a.noteProfilPhasen(g.entityID, kanaele, now)
 	case entities.TypeBatteryHybrid, entities.TypeGridMeter:
 	case entities.TypeProducer:
 		if v, _, known := g.def.Profile.Sum(geraeteprofil.Solar, fresh); known && a.producerEntityTelemetryEnabled(now) {
@@ -363,14 +374,9 @@ func (a *Agent) bilanzKanaele(g *profilGeraet, now time.Time, kanaele map[string
 func (a *Agent) frage(ctx context.Context, g *profilGeraet, plan []geraeteprofil.Request) (geraeteprofil.Answers, error) {
 	answers := geraeteprofil.Answers{}
 	var fehler error
-	gap := time.Duration(g.def.Profile.MinRequestGapMs) * time.Millisecond
 	for _, r := range plan {
-		if wait := gap - time.Since(g.zuletzt); wait > 0 {
-			select {
-			case <-ctx.Done():
-				return answers, ctx.Err()
-			case <-time.After(wait):
-			}
+		if err := a.warte(ctx, g); err != nil {
+			return answers, err
 		}
 		if g.client == nil {
 			c, err := a.verbindeProfil(ctx, g)
@@ -399,6 +405,25 @@ func (a *Agent) frage(ctx context.Context, g *profilGeraet, plan []geraeteprofil
 		answers[r] = regs
 	}
 	return answers, fehler
+}
+
+// warte keeps the profile's minimum distance to the last request; a wallbox
+// sheet's distance holds even where the component's profile names less.
+func (a *Agent) warte(ctx context.Context, g *profilGeraet) error {
+	gap := time.Duration(g.def.Profile.MinRequestGapMs) * time.Millisecond
+	if g.blatt != nil {
+		gap = max(gap, time.Duration(g.blatt.Anschluss.LeseAbstandMs)*time.Millisecond)
+	}
+	wait := gap - time.Since(g.zuletzt)
+	if wait <= 0 {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(wait):
+		return nil
+	}
 }
 
 // verbindeProfil re-checks the LAN rule at the one place that opens the socket.
@@ -496,10 +521,20 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	g := a.profilLeser(def)
 	eigen := g == nil
 	if eigen {
-		g = &profilGeraet{def: def}
+		g = &profilGeraet{def: def, blatt: wallboxBlatt(entities.TypeWallbox, string(op.Connection))}
 	}
 	g.mu.Lock()
 	answers, err := a.frage(ctx, g, def.Profile.Plan(def.Profile.Channels))
+	var geprueft *probe.Switched
+	var auftrag struct {
+		ControlTest bool `json:"control_test"`
+	}
+	if json.Unmarshal(op.Connection, &auftrag) == nil && auftrag.ControlTest && len(answers) > 0 {
+		var pruefErr error
+		if geprueft, pruefErr = a.pruefeSteuerung(ctx, g); pruefErr != nil {
+			slog.Warn("Wallbox: Prüfung der Steuerung fehlgeschlagen", "op", op.ID, "err", pruefErr)
+		}
+	}
 	if eigen && g.client != nil {
 		_ = g.client.Close()
 	}
@@ -523,7 +558,7 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 		geraeteprofil.Solar: &reading.PvKw, geraeteprofil.Consumption: &reading.LoadKw,
 		geraeteprofil.Grid: &reading.GridKw, geraeteprofil.Soc: &reading.SocPct,
 		geraeteprofil.Battery: &reading.BatteryKw, geraeteprofil.HeatingPower: &reading.HeatingKw,
-		geraeteprofil.Temperature: &reading.TemperatureC,
+		geraeteprofil.Temperature: &reading.TemperatureC, geraeteprofil.ChargingPower: &reading.LoadKw,
 	} {
 		if v, _, known := def.Profile.Sum(meaning, values); known {
 			*field = &v
@@ -532,5 +567,7 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	if soc := reading.SocPct; soc != nil && !guards.SocPlausible(*soc) {
 		return probe.FailedReading(op.ID, probe.ErrImplausible, probeTestMessage(probe.ErrImplausible), reading, nil), true
 	}
-	return probe.SucceededReading(op.ID, reading), true
+	out := probe.SucceededReading(op.ID, reading)
+	out.Switched = geprueft
+	return out, true
 }

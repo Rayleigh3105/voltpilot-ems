@@ -40,9 +40,19 @@ public final class Geraeteprofil {
     private static final Pattern SLUG = Pattern.compile("^[a-z][a-z0-9_]{0,63}$");
     private static final Pattern DATE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
     private static final Set<String> RESERVED = Set.of("power_kw", "pv_power_kw", "battery_power_kw", "soc_pct",
-            "load_kw", "grid_limit_kw");
+            "load_kw", "grid_limit_kw", "charge_state", "plug_state", "energy_kwh", "charge_current_l1_a",
+            "charge_current_l2_a", "charge_current_l3_a");
     private static final Set<String> DATA_TYPES = Set.of("u16", "s16", "u32", "s32", "float32");
-    private static final Set<String> POWER = Set.of("solar", "consumption", "heating_power", "battery", "grid");
+    private static final Set<String> POWER =
+            Set.of("solar", "consumption", "heating_power", "battery", "grid", "charging_power");
+    /** Bedeutungen, die ein Gerät höchstens einmal trägt. */
+    private static final Set<String> ONCE = Set.of("soc", "temperature", "charge_state", "plug_state",
+            "charging_power", "current_l1", "current_l2", "current_l3", "energy_total");
+    private static final Set<String> CURRENT = Set.of("current_l1", "current_l2", "current_l3");
+    /** Die Wörter, auf die ein Zustand seine Rohwerte abbildet. */
+    private static final Map<String, List<String>> STATES = Map.of(
+            "charge_state", List.of("starting", "not_ready", "waiting", "charging", "error", "paused"),
+            "plug_state", List.of("free", "cable", "vehicle"));
     private static final Map<String, List<String>> DIRECTIONS =
             Map.of("battery", List.of("charge", "discharge"), "grid", List.of("import", "export"));
 
@@ -67,7 +77,8 @@ public final class Geraeteprofil {
 
     public record Channel(String slug, String label, String unit, Register register, Double scale, Double offset,
             @JsonProperty("min_read_interval_s") int minReadIntervalS, String meaning, String positive,
-            @JsonProperty("no_value") List<BigInteger> noValue, Direction direction) {
+            @JsonProperty("no_value") List<BigInteger> noValue, Direction direction,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, List<Long>> states) {
     }
 
     public record Block(String kind, int address, int count) {
@@ -207,6 +218,18 @@ public final class Geraeteprofil {
                 if (!unit.equals("W") && !unit.equals("kW")) {
                     out.add("unit");
                 }
+            } else if (CURRENT.contains(meaning)) {
+                if (!unit.equals("A")) {
+                    out.add("unit");
+                }
+            } else if (meaning.equals("energy_total")) {
+                if (!unit.equals("Wh") && !unit.equals("kWh")) {
+                    out.add("unit");
+                }
+            } else if (STATES.containsKey(meaning)) {
+                if (!unit.isEmpty()) {
+                    out.add("unit");
+                }
             } else if (meaning.equals("soc")) {
                 if (!unit.equals("%")) {
                     out.add("unit");
@@ -218,7 +241,10 @@ public final class Geraeteprofil {
             } else if (!meaning.isEmpty()) {
                 out.add("meaning");
             }
-            if (!meanings.add(meaning) && (meaning.equals("soc") || meaning.equals("temperature"))) {
+            if (!validStates(c, meaning)) {
+                out.add("states");
+            }
+            if (!meanings.add(meaning) && ONCE.contains(meaning)) {
                 out.add("meaning_twice");
             }
             List<String> words = DIRECTIONS.get(meaning);
@@ -248,6 +274,30 @@ public final class Geraeteprofil {
             }
         }
         return List.copyOf(out);
+    }
+
+    private static boolean validStates(Channel c, String meaning) {
+        List<String> words = STATES.get(meaning);
+        if (words == null) {
+            return c.states() == null;
+        }
+        if (c.states() == null || c.states().isEmpty()
+                || c.register() != null && "float32".equals(c.register().dataType()) || c.scale() != null
+                || c.offset() != null) {
+            return false;
+        }
+        Set<Long> seen = new HashSet<>();
+        for (Map.Entry<String, List<Long>> e : c.states().entrySet()) {
+            if (!words.contains(e.getKey()) || list(e.getValue()).isEmpty()) {
+                return false;
+            }
+            for (Long raw : e.getValue()) {
+                if (raw == null || !seen.add(raw)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean validDetect(Detect d) {
