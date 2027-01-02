@@ -36,14 +36,15 @@ type Ist struct {
 	Ein     *bool
 	StromAm time.Time
 	EinAm   time.Time
-	// VorherMa is the current the wallbox had before the box first set one.
-	VorherMa *int
+	// Offen: the wallbox holds a failsafe from before this run, so an earlier
+	// one may have left it stopped or throttled.
+	Offen bool
 }
 
 // Ausfallwert is a failsafe setting.
 type Ausfallwert struct {
-	Ma int `json:"ma"`
-	S  int `json:"s"`
+	Ma int
+	S  int
 }
 
 // Auftrag is one register write.
@@ -62,13 +63,10 @@ const (
 	RolleFreigabe     = "freigabe"
 )
 
-const (
-	// A current is written again after this, so that it counts as a sign of
-	// life even where reading alone does not, and a restarted wallbox takes it
-	// up again. It stays well below the failsafe time of a sheet.
-	stromErneut = 20 * time.Second
-	einErneut   = 60 * time.Second
-)
+// The current and the enable state are written again after this, so that they
+// count as a sign of life even where reading alone does not, and a restarted
+// wallbox takes them up again. It stays well below the failsafe time of a sheet.
+const erneut = 20 * time.Second
 
 // Ampere maps a power limit onto the current per phase, floored so the charge
 // never exceeds it. Below the sheet's minimum it is 0: do not charge.
@@ -107,20 +105,32 @@ func (b Blatt) AusfallSteht(ist Ist, ma int) bool {
 // Naechster is the ONE write due now, nil when none is. The caller keeps the
 // sheet's distance between writes.
 //
-// The order is the safety argument: no current and no start goes out before the
-// wallbox holds the failsafe, and a stop goes before a current.
+// The order is the safety argument: the first current and start go out only
+// after the wallbox holds the failsafe. Stopping and lowering never make a
+// wallbox draw more, so on one that already runs a failsafe they do not wait
+// for a changed one.
 func (b Blatt) Naechster(ist Ist, soll Soll, now time.Time) *Auftrag {
 	if soll.Modus == Keiner {
-		if ist.StromMa == nil && ist.Ein == nil {
+		if ist.StromMa == nil && ist.Ein == nil && !ist.Offen {
 			return nil // never steered: nothing to give back
 		}
-		if ist.VorherMa != nil && (ist.StromMa == nil || *ist.StromMa != *ist.VorherMa) {
-			return b.strom(*ist.VorherMa)
+		// Given back is the sheet's highest current: the wallbox bounds it by its
+		// own setting and cable, and what stood before may be the box's own.
+		if ist.StromMa == nil || *ist.StromMa != b.Stromgrenze.MaxMa {
+			return b.strom(b.Stromgrenze.MaxMa)
 		}
-		if ist.Ein != nil && !*ist.Ein {
+		if ist.Ein == nil || !*ist.Ein {
 			return b.ein(true)
 		}
 		return nil
+	}
+	if ist.AusfallS != nil && *ist.AusfallS > 0 {
+		if soll.Modus == Aus && (ist.Ein == nil || *ist.Ein) {
+			return b.ein(false)
+		}
+		if soll.Modus == Laden && ist.StromMa != nil && soll.StromMa < *ist.StromMa {
+			return b.strom(soll.StromMa)
+		}
 	}
 	ausfall := b.AusfallAus(soll.AusfallMa)
 	switch {
@@ -132,15 +142,15 @@ func (b Blatt) Naechster(ist Ist, soll Soll, now time.Time) *Auftrag {
 		return &Auftrag{b.Ausfall.SpeichernRegister, 1, RolleSpeichern}
 	}
 	if soll.Modus == Aus {
-		if ist.Ein == nil || *ist.Ein || now.Sub(ist.EinAm) >= einErneut {
+		if ist.Ein == nil || *ist.Ein || now.Sub(ist.EinAm) >= erneut {
 			return b.ein(false)
 		}
 		return nil
 	}
-	if ist.StromMa == nil || *ist.StromMa != soll.StromMa || now.Sub(ist.StromAm) >= stromErneut {
+	if ist.StromMa == nil || *ist.StromMa != soll.StromMa || now.Sub(ist.StromAm) >= erneut {
 		return b.strom(soll.StromMa)
 	}
-	if ist.Ein == nil || !*ist.Ein || now.Sub(ist.EinAm) >= einErneut {
+	if ist.Ein == nil || !*ist.Ein || now.Sub(ist.EinAm) >= erneut {
 		return b.ein(true)
 	}
 	return nil

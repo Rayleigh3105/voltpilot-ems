@@ -16,6 +16,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/goe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox"
@@ -29,7 +30,9 @@ type wallboxSteuerung struct {
 	// geprueft is the connection on which model and firmware were confirmed; a
 	// new one may reach a restarted or exchanged wallbox.
 	geprueft any
-	hinweis  string
+	// nachgesehen: the failsafe the wallbox already held was read once.
+	nachgesehen bool
+	hinweis     string
 }
 
 // wallboxBlatt is the control sheet of a wallbox component, by its template.
@@ -114,8 +117,7 @@ func (a *Agent) wallboxSichererStromMa(b *wallbox.Blatt) (int, bool) {
 }
 
 // wallboxSoll turns the granted command into what this wallbox should do.
-func (a *Agent) wallboxSoll(g *profilGeraet) wallbox.Soll {
-	cmd := a.wallboxCommandFor(g.entityID)
+func (a *Agent) wallboxSoll(g *profilGeraet, cmd goe.Command) wallbox.Soll {
 	safe, ok := a.wallboxSichererStromMa(g.blatt)
 	if cmd.Stale || !ok {
 		return wallbox.Soll{Modus: wallbox.Keiner}
@@ -144,13 +146,6 @@ func (a *Agent) wallboxSoll(g *profilGeraet) wallbox.Soll {
 	return soll
 }
 
-// runWallboxTreiberPass steers every wallbox read by a Geräteprofil once.
-func (a *Agent) runWallboxTreiberPass(ctx context.Context, now time.Time) {
-	for _, g := range a.wallboxGeraete() {
-		a.steuereWallbox(ctx, g, now)
-	}
-}
-
 func (a *Agent) wallboxGeraete() []*profilGeraet {
 	a.gpMu.Lock()
 	defer a.gpMu.Unlock()
@@ -169,12 +164,17 @@ func (a *Agent) steuereWallbox(ctx context.Context, g *profilGeraet, now time.Ti
 		g.bereit.Store(false)
 		return
 	}
-	soll := a.wallboxSoll(g)
+	// now is when the pass was started; the reads before a write take seconds.
+	beginn := time.Now()
+	jetzt := func() time.Time { return now.Add(time.Since(beginn)) }
+	cmd := a.wallboxCommandFor(g.entityID)
+	soll := a.wallboxSoll(g, cmd)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := &g.steuer
-	// Never steered and nothing to do: not even a read beyond the profile's.
-	if soll.Modus == wallbox.Keiner && s.ist.StromMa == nil && s.ist.Ein == nil {
+	// Never steered and nothing to do: after the one look at the failsafe, not
+	// even a read beyond the profile's.
+	if s.nachgesehen && soll.Modus == wallbox.Keiner && s.ist.StromMa == nil && s.ist.Ein == nil && !s.ist.Offen {
 		g.bereit.Store(false)
 		return
 	}
@@ -189,49 +189,43 @@ func (a *Agent) steuereWallbox(ctx context.Context, g *profilGeraet, now time.Ti
 		return
 	}
 	notiereWallbox(g, "")
+	if !s.nachgesehen {
+		// A running failsafe was set by an earlier run of the box (a restart, a
+		// changed connection), which may have left the wallbox stopped.
+		s.nachgesehen, s.ist.Offen = true, *s.ist.AusfallS > 0
+	}
 	ausfall := b.AusfallAus(soll.AusfallMa)
 	if soll.Modus != wallbox.Keiner {
 		g.bereit.Store(b.AusfallSteht(s.ist, ausfall))
 	}
 	a.meldeRueckmeldung(ctx, g, soll, now)
-	if now.Sub(s.geschrieben) < time.Duration(b.Anschluss.SchreibAbstandS)*time.Second {
+	auftrag := b.Naechster(s.ist, soll, jetzt())
+	abstand := time.Duration(b.Anschluss.SchreibAbstandS) * time.Second
+	if auftrag == nil || jetzt().Sub(s.geschrieben) < abstand {
 		return
 	}
-	auftrag := b.Naechster(s.ist, soll, now)
-	if auftrag == nil {
-		return
-	}
-	if auftrag.Rolle == wallbox.RolleStrom && s.ist.VorherMa == nil {
-		v, err := a.liesU32(ctx, g, b.Stromgrenze.RueckRegister)
-		if err != nil {
-			notiereWallbox(g, err.Error())
-			return
-		}
-		if ma := int(v); ma >= b.Stromgrenze.MinMa && ma <= b.Stromgrenze.MaxMa {
-			s.ist.VorherMa = &ma
-		}
-	}
-	if err := a.schreibe(ctx, g, auftrag.Register, auftrag.Wert); err != nil {
+	err = a.schreibe(ctx, g, auftrag.Register, auftrag.Wert)
+	// Also after a failure: the wallbox may have received it.
+	am := jetzt()
+	s.geschrieben = am
+	if err != nil {
 		notiereWallbox(g, err.Error())
 		return
 	}
-	s.geschrieben = now
 	slog.Info("Wallbox: Register geschrieben", "entity", g.entityID, "rolle", auftrag.Rolle,
 		"register", auftrag.Register, "wert", auftrag.Wert)
 	switch auftrag.Rolle {
-	case wallbox.RolleAusfallStrom, wallbox.RolleAusfallZeit:
-		s.ist.Gespeichert = nil
 	case wallbox.RolleSpeichern:
 		s.ist.Gespeichert = &wallbox.Ausfallwert{Ma: ausfall, S: b.Ausfall.ZeitS}
 	case wallbox.RolleStrom:
 		v := int(auftrag.Wert)
-		s.ist.StromMa, s.ist.StromAm = &v, now
-		a.noteWallboxSetting(g.entityID, a.wallboxCommandFor(g.entityID), v/1000, 0)
+		s.ist.StromMa, s.ist.StromAm = &v, am
+		a.noteWallboxSetting(g.entityID, cmd, v/1000, 0)
 	case wallbox.RolleFreigabe:
 		on := int(auftrag.Wert) == b.FreigabeRegister.Ein
-		s.ist.Ein, s.ist.EinAm = &on, now
+		s.ist.Ein, s.ist.EinAm = &on, am
 		if !on {
-			a.noteWallboxSetting(g.entityID, a.wallboxCommandFor(g.entityID), 0, 0)
+			a.noteWallboxSetting(g.entityID, cmd, 0, 0)
 		}
 	}
 }
@@ -279,21 +273,30 @@ func (a *Agent) liesAusfall(ctx context.Context, g *profilGeraet) error {
 	return nil
 }
 
-// meldeRueckmeldung publishes whether the wallbox holds the written current.
+// meldeRueckmeldung publishes whether the wallbox does what is commanded. Not
+// yet written or not readable is false: an earlier confirmation must not stand
+// for a command nobody checked.
 func (a *Agent) meldeRueckmeldung(ctx context.Context, g *profilGeraet, soll wallbox.Soll, now time.Time) {
 	s := &g.steuer
-	if a.Bus == nil || soll.Modus != wallbox.Laden || s.ist.StromMa == nil || !g.bereit.Load() {
+	if a.Bus == nil || soll.Modus == wallbox.Keiner {
 		return
 	}
-	v, err := a.liesU32(ctx, g, g.blatt.Stromgrenze.RueckRegister)
-	if err != nil {
-		return
+	mode, match := "charge", false
+	switch {
+	case soll.Modus == wallbox.Aus:
+		mode = "pause"
+		if s.ist.Ein != nil && !*s.ist.Ein {
+			v, err := a.liesU32(ctx, g, g.blatt.Zustand.Register)
+			match = err == nil && int(v) != g.blatt.Zustand.Laedt
+		}
+	case g.bereit.Load() && s.ist.Ein != nil && *s.ist.Ein && s.ist.StromMa != nil && *s.ist.StromMa == soll.StromMa:
+		// The wallbox reports the lower of our figure and its own cable limit.
+		v, err := a.liesU32(ctx, g, g.blatt.Stromgrenze.RueckRegister)
+		match = err == nil && v > 0 && int(v) <= soll.StromMa
 	}
-	// The wallbox reports the lower of our figure and its own cable limit.
-	match := int(v) <= *s.ist.StromMa && v > 0
 	raw, _ := json.Marshal(map[string]any{
 		"schema_version": "1.0", "entity_id": g.entityID, "ts": now.UTC().Format(time.RFC3339),
-		"adapter": geraeteprofil.Communication, "mode": "charge", "control_enabled": true,
+		"adapter": geraeteprofil.Communication, "mode": mode, "control_enabled": true,
 		"all_match": match,
 	})
 	if err := a.Bus.Publish(entities.ReadbackTopic(g.entityID), raw, false); err != nil {
@@ -346,14 +349,18 @@ func notiereWallbox(g *profilGeraet, text string) {
 
 // pruefeSteuerung is the check stage of a connection test: it writes the active
 // failsafe current back unchanged, which starts no failsafe (the timeout does)
-// and changes nothing at the wallbox. nil = not run; caller holds g.mu.
+// and changes nothing at the wallbox. nil without error = the model is not
+// checked; caller holds g.mu.
 func (a *Agent) pruefeSteuerung(ctx context.Context, g *profilGeraet) (*probe.Switched, error) {
 	b := g.blatt
-	if b == nil || b.Kennung == nil || !a.Cfg.ControlEnabled || !a.Cfg.ConsumerControlEnabled {
+	if b == nil || b.Kennung == nil {
 		return nil, nil
 	}
 	if pruefen, _ := b.Darf(); !pruefen {
 		return nil, nil
+	}
+	if !a.Cfg.ControlEnabled || !a.Cfg.ConsumerControlEnabled {
+		return nil, fmt.Errorf("Die Steuerung ist an der Box ausgeschaltet")
 	}
 	if err := a.pruefeGeraet(ctx, g); err != nil {
 		return nil, err

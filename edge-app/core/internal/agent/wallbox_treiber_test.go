@@ -9,16 +9,19 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/desired"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox/kebasim"
 )
@@ -263,5 +266,147 @@ func TestAWallboxSharesTheLoadManagementWithStations(t *testing.T) {
 				t.Fatalf("writes = %v, want %v", w, tc.want)
 			}
 		})
+	}
+}
+
+// rueckmeldungen collects what the driver publishes about its commands, as
+// "mode=all_match".
+func rueckmeldungen(t *testing.T, a *Agent) func() []string {
+	t.Helper()
+	addr := fmt.Sprintf("127.0.0.1:%d", freePort(t))
+	bus, err := localbus.Start(addr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { bus.Close() })
+	a.Bus = bus
+	got, sub := busObserver(t, addr, "wallbox-rb", entities.ReadbackTopic(wbEntity))
+	t.Cleanup(func() { sub.Disconnect(0) })
+	return func() []string {
+		var out []string
+		for _, m := range got() {
+			out = append(out, fmt.Sprintf("%v=%v", m["mode"], m["all_match"]))
+		}
+		return out
+	}
+}
+
+func wunsch(a *Agent, id string, kw float64) {
+	a.arb.SubmitInternal(&desired.Desired{
+		EntityID: wbEntity, RequestID: id,
+		Source:   desired.Source{Kind: desired.SourceFlow, FlowID: "f1", NodeID: "n1"},
+		Priority: desired.ClassFlow, TTL: time.Hour, IssuedAt: time.Now().UTC(),
+		Commands: entities.Commands{SetpointKw: ptr(kw)}, RequestedType: entities.CmdSetpointKw,
+	})
+	a.arb.Tick()
+}
+
+// Stopping and lowering do not wait for a changed failsafe, a stop counts as
+// confirmed only once the wallbox shows it, and after a restart of the box a
+// wallbox it had stopped is given back.
+func TestAWallboxIsLoweredStoppedAndGivenBack(t *testing.T) {
+	sim := kebaSim(t)
+	a, g, set := kebaBox(t, sim)
+	gemeldet := rueckmeldungen(t, a)
+	g.blatt.Freigabe.Pruefen, g.blatt.Freigabe.Steuern = true, true
+	at := paesse(a, g, time.Now(), 7)
+	waitFor(t, 3*time.Second, "the charge is confirmed", func() bool {
+		return slices.Contains(gemeldet(), "charge=true")
+	})
+	seit := func(vorher int, n int) []string {
+		t.Helper()
+		at = paesse(a, g, at, n)
+		return geschrieben(sim)[vorher:]
+	}
+
+	vorher := len(geschrieben(sim))
+	wunsch(a, "lower", 7)
+	if w := seit(vorher, 1); !slices.Equal(w, []string{"5004=10000"}) {
+		t.Fatalf("lowering = %v", w)
+	}
+
+	// (25 - 10) kW for one charge point = 21 A: the failsafe changes with the stop.
+	set.GridLimitKw = 25
+	a.ocpp.mu.Lock()
+	a.ocpp.settings = set
+	a.ocpp.mu.Unlock()
+	vorher = len(geschrieben(sim))
+	wunsch(a, "stop", 0)
+	if w := seit(vorher, 3); !slices.Equal(w, []string{"5014=0", "5016=21000", "5020=1"}) {
+		t.Fatalf("stop = %v", w)
+	}
+	seit(len(geschrieben(sim)), 1)
+	waitFor(t, 3*time.Second, "the stop is confirmed", func() bool {
+		r := gemeldet()
+		return r[len(r)-1] == "pause=true"
+	})
+	if r := gemeldet(); r[slices.IndexFunc(r, func(s string) bool { return strings.HasPrefix(s, "pause") })] != "pause=false" {
+		t.Fatalf("unwritten stop counted as confirmed: %v", r)
+	}
+
+	vorher = len(geschrieben(sim))
+	wunsch(a, "again", 11)
+	if w := seit(vorher, 3); !slices.Contains(w, "5004=15000") || !slices.Contains(w, "5014=1") {
+		t.Fatalf("start again = %v", w)
+	}
+	wunsch(a, "stop2", 0)
+	seit(len(geschrieben(sim)), 2)
+
+	// A restarted box knows nothing and has no command.
+	g.steuer = wallboxSteuerung{}
+	a.arb.SetEntities(entities.Registry{})
+	vorher = len(geschrieben(sim))
+	if w := seit(vorher, 4); !slices.Equal(w, []string{"5004=32000", "5014=1"}) {
+		t.Fatalf("after a restart = %v", w)
+	}
+}
+
+// The distance between two writes holds where the wallbox sees them, however
+// long a pass reads before it writes.
+func TestWallboxWritesKeepTheirDistanceAtTheWallbox(t *testing.T) {
+	sim := kebaSim(t)
+	a, g, _ := kebaBox(t, sim)
+	g.blatt.Freigabe.Pruefen, g.blatt.Freigabe.Steuern = true, true
+	var am []time.Time
+	for ende := time.Now().Add(30 * time.Second); len(am) < 3 && time.Now().Before(ende); {
+		a.steuereWallbox(context.Background(), g, time.Now())
+		am = am[:0]
+		for _, r := range sim.Anfragen() {
+			if r.Schreiben {
+				am = append(am, r.Am)
+			}
+		}
+	}
+	if len(am) < 3 {
+		t.Fatalf("%d writes", len(am))
+	}
+	for i := 1; i < len(am); i++ {
+		// The sim stamps the arrival; allow for the scheduler between the two.
+		if d := am[i].Sub(am[i-1]); d < 4900*time.Millisecond {
+			t.Errorf("write %d arrived %v after the one before", i, d)
+		}
+	}
+}
+
+// The currents read from the wallbox reach the phase protection.
+func TestTheWallboxCurrentsReachThePhaseProtection(t *testing.T) {
+	sim := kebaSim(t)
+	a, _, _ := kebaBox(t, sim)
+	now := time.Now()
+	a.runGeraeteprofilPoll(context.Background(), now)
+	if kw, ok := a.wallboxPhaseKw(wbEntity, now); !ok || kw != 22.08 {
+		t.Fatalf("phases = %v %v", kw, ok)
+	}
+}
+
+// A control check that ran and failed says so beside the passed reading.
+func TestAFailedControlCheckNamesItsReason(t *testing.T) {
+	sim := kebaSim(t)
+	sim.Geraet(304211, 0x030A1000)
+	a, g, _ := kebaBox(t, sim)
+	g.blatt.Freigabe.Pruefen = true
+	res := testeKeba(t, a, sim)
+	if res.Switched != nil || !strings.Contains(res.Message, "nicht geprüft") || !strings.Contains(res.Message, "304211") {
+		t.Fatalf("check = %+v %q", res.Switched, res.Message)
 	}
 }

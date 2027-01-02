@@ -26,6 +26,10 @@
     "aus": 0,
     "ein": 1
   },
+  "zustand": {
+    "register": 1000,
+    "laedt": 3
+  },
   "ausfall": {
     "ohne_signal": "laedt_weiter",
     "strom_register": 5016,

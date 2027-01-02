@@ -98,7 +98,7 @@ type phaseRuntime struct {
 	since   time.Time
 	claimed map[string]time.Time
 	// given is the last setting each go-e was sent.
-	given map[string]goeSetting
+	given map[string]wallboxSetting
 	// late names the go-e the distribution holds at that setting.
 	late      map[string]bool
 	meterless bool
@@ -126,7 +126,7 @@ func (a *Agent) phaseProtection() *phaseRuntime {
 		p.peak, p.previous = stored.Peak, stored.Previous
 		p.wallbox = map[string]wallboxPhases{}
 		p.draws = map[string]phaseDraw{}
-		p.given = map[string]goeSetting{}
+		p.given = map[string]wallboxSetting{}
 		p.late = map[string]bool{}
 	})
 	return p
@@ -758,9 +758,10 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 	p.limiting = lastmgmt.LimitingPhase(free.A, held)
 }
 
-// goeSetting is what a go-e was last sent: the command, the whole amps it
-// came to (0 = off) and the phase position the go-e reports (0 = unknown).
-type goeSetting struct {
+// wallboxSetting is what a wallbox (go-e or read by a Geräteprofil) was last
+// sent: the command, the whole amps it came to (0 = off) and the phase position
+// a go-e reports (0 = unknown).
+type wallboxSetting struct {
 	cmd      goe.Command
 	amps     int
 	position int
@@ -769,7 +770,7 @@ type goeSetting struct {
 }
 
 func (a *Agent) noteWallboxSetting(entityID string, cmd goe.Command, amps, position int) {
-	g := goeSetting{cmd: cmd, position: position, amps: amps}
+	g := wallboxSetting{cmd: cmd, position: position, amps: amps}
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -781,8 +782,8 @@ func (a *Agent) noteWallboxSetting(entityID string, cmd goe.Command, amps, posit
 	p.given[entityID] = g
 }
 
-// holdLateWallboxes notes which go-e the coming step has no reading of, and
-// returns what the step calls once its caps and ceilings are noted. A go-e is
+// holdLateWallboxes notes which wallbox the coming step has no reading of, and
+// returns what the step calls once its caps and ceilings are noted. A wallbox is
 // held from before a step takes its limits away until after one has given it
 // new ones, so a reading that returns between two steps frees nothing.
 func (a *Agent) holdLateWallboxes(set lastmgmt.Settings, now time.Time) (noted func()) {
@@ -803,7 +804,7 @@ func (a *Agent) holdLateWallboxes(set lastmgmt.Settings, now time.Time) (noted f
 	}
 }
 
-// wallboxLate reports a go-e the distribution holds for a late reading.
+// wallboxLate reports a wallbox the distribution holds for a late reading.
 func (a *Agent) wallboxLate(entityID string) bool {
 	// Switching the protection off frees at once.
 	if a.mainFuse() <= 0 {
@@ -815,7 +816,7 @@ func (a *Agent) wallboxLate(entityID string) bool {
 	return p.late[entityID]
 }
 
-// holdLateSetting keeps a go-e at no more than it was last sent while its
+// holdLateSetting keeps a wallbox at no more than it was last sent while its
 // reading is late: the sum budget and the phase rule have no session for it
 // then, so their limits would otherwise fall away.
 func (a *Agent) holdLateSetting(entityID string, cmd goe.Command) goe.Command {
@@ -843,7 +844,7 @@ func lower[T int | float64](a, b *T) *T {
 	return a
 }
 
-// lateWallboxClaims keeps the phases of a late go-e that was drawing: it claims
+// lateWallboxClaims keeps the phases of a late wallbox that was drawing: it claims
 // what it was last sent, out of a free figure that ages like that of a silent
 // meter. The caller holds p.mu.
 func (a *Agent) lateWallboxClaims(set lastmgmt.Settings,

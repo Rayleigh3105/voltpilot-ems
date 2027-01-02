@@ -76,6 +76,12 @@ public class ProbeService {
     static final Duration TEST_TIMEOUT = Duration.ofSeconds(12);
 
     /**
+     * How long the portal waits for a connection test with {@code control_test}: a wallbox's control check may have to
+     * sit out the distance to its last write, and the box gives itself 18 s for it ({@code gpPruefTimeout}).
+     */
+    static final Duration CONTROL_TEST_TIMEOUT = Duration.ofSeconds(20);
+
+    /**
      * How long the portal waits for a Koppelbild switch test ({@code koppel_test}, PFC200 Stufe 4) - its own wait,
      * not {@link #TEST_TIMEOUT}. Typically 2-3 s on the box; the worst case is a 4 s wait for the controller's Modbus
      * lane plus two read/write sessions plus a 1.5 s pause between them, and the box agent gives up on Layer 1 after
@@ -153,7 +159,7 @@ public class ProbeService {
      *
      * <p>Identical machinery to {@link #probe}: same correlation, same honest
      * timeout outcome, nothing persisted. The op differs, and so does the wait
-     * ({@link #TEST_TIMEOUT}: as long as the box may take for one test).
+     * ({@link #TEST_TIMEOUT}: as long as the box may take for one test; {@link #CONTROL_TEST_TIMEOUT} with a control check).
      *
      * @param siteId the site, already proven to belong to the current tenant
      */
@@ -188,7 +194,9 @@ public class ProbeService {
                     "Die Anlage ist gerade nicht erreichbar. Bitte in einem Moment erneut versuchen.");
         }
         try {
-            ProbeResult result = registry.await(future, TEST_TIMEOUT);
+            Duration wartezeit = connection != null && Boolean.TRUE.equals(connection.get("control_test"))
+                    ? CONTROL_TEST_TIMEOUT : TEST_TIMEOUT;
+            ProbeResult result = registry.await(future, wartezeit);
             if (result != null) {
                 return result;
             }

@@ -81,12 +81,3 @@ func (p Profile) WallboxChannels(into, values map[string]float64) {
 		}
 	}
 }
-
-// StateWord is the word behind the number a state channel reports.
-func StateWord(meaning string, v float64) string {
-	words := stateWords[meaning]
-	if i := int(v); float64(i) == v && i >= 0 && i < len(words) {
-		return words[i]
-	}
-	return ""
-}
