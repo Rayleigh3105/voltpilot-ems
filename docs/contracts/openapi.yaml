@@ -42119,7 +42119,8 @@ components:
           example: Shelly Pro 3
           description: >
             Der Produktname zum gemeldeten Modellcode, wo der Hersteller ihn belegt (Shelly-Knowledge-Base,
-            Gen1-API-Doku); null = unbekannter Code, das Portal zeigt dann `modell`.
+            Gen1-API-Doku); null = unbekannter Code, das Portal zeigt dann `modell`. Bei einem
+            Geräteprofil-Fund der Markenname seiner Vorlage mit dem gemeldeten Modell.
         seriennummer: { type: string, nullable: true }
         firmware: { type: string, nullable: true }
         familie: { type: string, nullable: true, example: hybrid_3p }
@@ -42162,16 +42163,16 @@ components:
           type: string
           nullable: true
           description: Die an der Komponente gespeicherte Adresse, wenn sie von der gefundenen abweicht (adresse_geaendert).
-        vorlage:
-          type: string
-          nullable: true
-          description: "Only from the profile recogniser (geraeteprofil): the template the box matched."
         vorlagen:
           type: array
           items: { type: string, example: "builtin:go-e:goe_http_api" }
           description: >
             Die Vorlagen (`templateRef`), die zum Fund passen - bei Deye nur die Modelle der gemeldeten Bauart; leer,
             wenn der Fund sich nicht übernehmen lässt.
+        vorlage:
+          type: string
+          nullable: true
+          description: "Nur beim Geräteprofil (geraeteprofil): die Vorlage, die die Box erkannt hat."
     GeraetesucheWeitere:
       type: object
       description: >

@@ -5,3 +5,7 @@
 ALTER TABLE component_template
     ADD COLUMN profile             JSONB,
     ADD COLUMN customer_selectable BOOLEAN;
+
+-- Welche Baureihe die Box beim Suchen erkannt hat; nur bei Profil-Funden.
+ALTER TABLE geraetesuche_fund
+    ADD COLUMN vorlage TEXT;

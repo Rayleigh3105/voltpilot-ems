@@ -54,6 +54,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -423,6 +424,39 @@ class GeraetesucheApiTest {
         assertThat(verlauf.path("suchen")).hasSize(1);
         assertThat(verlauf.at("/suchen/0/zaehler/braucht_hilfe").asInt()).isEqualTo(2);
         assertThat(verlauf.at("/suchen/0/zaehler").toString()).doesNotContain("schluessel");
+    }
+
+    /** VOE-606: Ein Profil-Fund heißt nach der Marke seiner Vorlage, nicht nach ihrer Katalogkennung. */
+    @Test
+    void einProfilFundHeisstNachDerMarkeSeinerVorlage() throws Exception {
+        ObjectNode vorlage = MAPPER.createObjectNode().put("brand", "acmesuche").put("brandLabel", "ACME Prüfstand")
+                .put("model", "profil_a").put("modelLabel", "ACME Hybrid A").put("communication", "modbus_profil")
+                .put("communicationLabel", "Modbus TCP").put("certificationStatus", "certified")
+                .put("certificationNote", "Aus der Registerbeschreibung").put("customerSelectable", true);
+        vorlage.set("profile", MAPPER.readTree(Path.of("../../docs/contracts/v2/geraeteprofil-vectors.json").toFile())
+                .get("profile"));
+        Welt w = welt();
+        RequestPostProcessor betrieb = jwt()
+                .jwt(j -> j.subject("sub-betrieb").claim("preferred_username", "VoltPilot Betrieb"))
+                .authorities(new SimpleGrantedAuthority("ROLE_platform-admin"));
+        Antwort angelegt = ruf(post("/api/v1/admin/component-templates").content(vorlage.toString()).with(betrieb));
+        assertThat(angelegt.status()).as(angelegt.body().toString()).isEqualTo(201);
+        String ref = angelegt.body().path("templateRef").asText();
+        // Anlegen sperrt die Baureihe; freigegeben wird sie erst mit einer Fassung.
+        assertThat(ruf(post("/api/v1/admin/component-templates/" + ref + "/versions").content(vorlage.toString())
+                .with(betrieb)).status()).isEqualTo(201);
+        ObjectNode profil = fund("geraeteprofil:A2600012345", "geraeteprofil", "wechselrichter", "acmesuche",
+                "uebernehmen", "192.168.178.70", 502, "modbus_profil", "geraeteprofil");
+        profil.put("modell", "SH10RT").put("vorlage", ref);
+        ((ObjectNode) profil.path("verbindung")).put("unit_id", 1);
+        UUID suchId = gestartet(w);
+
+        assertThat(listener.handle(w.topic("geraetesuche-ergebnis"),
+                bytes(ergebnis(w, suchId, "fertig", null, List.of(profil))), Instant.now())).isTrue();
+
+        JsonNode gefunden = fund(kunde(w, get(w.pfad() + "/" + suchId)).body(), "geraeteprofil:A2600012345");
+        assertThat(gefunden.path("modellName").asText()).isEqualTo("ACME Prüfstand SH10RT");
+        assertThat(gefunden.path("vorlagen").toString()).contains(ref);
     }
 
     @Test

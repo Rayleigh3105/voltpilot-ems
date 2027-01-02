@@ -264,7 +264,7 @@ public class GeraetesucheDienst {
         for (GeraetesucheBericht.Fund f : funde) {
             GeraetesucheAbgleich.Ergebnis a = GeraetesucheAbgleich.abgleichen(f, komponenten);
             gruppen.get(GeraetesucheVertrag.gruppe(f.anbindung(), a.abgleich(), f.hindernis()))
-                    .add(fund(f, a, GeraetesucheAbgleich.vorlagen(f, katalog)));
+                    .add(fund(f, a, GeraetesucheAbgleich.vorlagen(f, katalog), produktName(f, katalog)));
         }
         List<GeraetesucheDto.Gruppe> liste = new ArrayList<>();
         gruppen.forEach((g, fs) -> liste.add(new GeraetesucheDto.Gruppe(g, List.copyOf(fs))));
@@ -303,8 +303,18 @@ public class GeraetesucheDienst {
         return z;
     }
 
+    /**
+     * Ein Profil-Fund trägt als Hersteller die Katalogkennung („acmetest“); den Markennamen kennt nur seine Vorlage,
+     * das Modell dagegen nur das Gerät (eine Baureihe deckt mehrere ab).
+     */
+    private static String produktName(GeraetesucheBericht.Fund f, List<ComponentTemplateDto> katalog) {
+        return katalog.stream().filter(t -> t.templateRef().equals(f.vorlage())).findFirst()
+                .map(t -> f.modell() == null ? t.modelLabel() : t.brandLabel() + " " + f.modell())
+                .orElseGet(() -> ShellyModellnamen.name(f));
+    }
+
     private static GeraetesucheDto.Fund fund(GeraetesucheBericht.Fund f, GeraetesucheAbgleich.Ergebnis a,
-            List<String> vorlagen) {
+            List<String> vorlagen, String modellName) {
         Map<String, Object> verbindung = new LinkedHashMap<>();
         GeraetesucheBericht.Verbindung v = f.verbindung();
         if (v.communication() != null) {
@@ -321,7 +331,7 @@ public class GeraetesucheDienst {
         GeraetesucheDto.Komponente komponente = a.komponente() == null ? null
                 : new GeraetesucheDto.Komponente(a.komponente().id(), a.komponente().name());
         return new GeraetesucheDto.Fund(f.schluessel(), f.erkenner(), f.art(), f.hersteller(), f.modell(),
-                ShellyModellnamen.name(f), f.seriennummer(), f.firmware(), f.familie(), f.spannung(), ShellyModellnamen.ausgaenge(f), f.erkennung(), f.merkmale(),
+                modellName, f.seriennummer(), f.firmware(), f.familie(), f.spannung(), ShellyModellnamen.ausgaenge(f), f.erkennung(), f.merkmale(),
                 f.anbindung(), f.hindernis(), verbindung, f.liestBoxSchon(), a.abgleich(), komponente,
                 a.bekannteAdresse(), vorlagen, f.vorlage());
     }

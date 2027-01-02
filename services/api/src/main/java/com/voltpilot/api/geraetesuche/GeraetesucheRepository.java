@@ -47,7 +47,7 @@ public class GeraetesucheRepository {
 
     private static final String FUND_SPALTEN = "schluessel, erkenner, art, hersteller, modell, seriennummer, firmware, "
             + "familie, spannung, kanaele, erkennung, merkmale, anbindung, hindernis, communication, ip, port, serial, "
-            + "unit_id, liest_box_schon";
+            + "unit_id, liest_box_schon, vorlage";
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -183,14 +183,14 @@ public class GeraetesucheRepository {
                         rs.getString("anbindung"), rs.getString("hindernis"),
                         new GeraetesucheBericht.Verbindung(rs.getString("communication"), rs.getString("ip"),
                                 rs.getInt("port"), (Long) rs.getObject("serial"), (Integer) rs.getObject("unit_id")),
-                        rs.getBoolean("liest_box_schon")), suchId);
+                        rs.getBoolean("liest_box_schon"), rs.getString("vorlage")), suchId);
     }
 
     private void fundSchreiben(UUID tenantId, UUID siteId, UUID suchId, GeraetesucheBericht.Fund f, Instant am,
             boolean ersetzen) {
         jdbc.update(con -> {
             var ps = con.prepareStatement("INSERT INTO geraetesuche_fund (such_id, tenant_id, site_id, " + FUND_SPALTEN
-                    + ", gemeldet_am) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    + ", gemeldet_am) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     + (ersetzen ? "" : "ON CONFLICT (such_id, schluessel) DO NOTHING"));
             int i = 1;
             ps.setObject(i++, suchId);
@@ -216,6 +216,7 @@ public class GeraetesucheRepository {
             ps.setObject(i++, f.verbindung().serial());
             ps.setObject(i++, f.verbindung().unitId());
             ps.setBoolean(i++, f.liestBoxSchon());
+            ps.setString(i++, f.vorlage());
             ps.setTimestamp(i, Timestamp.from(am));
             return ps;
         });
