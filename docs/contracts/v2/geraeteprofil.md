@@ -60,7 +60,7 @@ Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`
 Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
 Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` und `grid_limit_kw` sind für die Standortmessung vergeben.
 
-`detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count` und `text` als Anfang) und wahlweise `model` und `serial` als Textregister.
+`detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count`, `text` als Anfang und wahlweise `ends_with[]` mit höchstens 4 erlaubten Enden, Groß- und Kleinschreibung egal) und wahlweise `model` und `serial` als Textregister.
 Alle Bedingungen müssen zutreffen.
 Port und `unit_id` der Erkennung schlägt auch das Verbindungsformular vor.
 

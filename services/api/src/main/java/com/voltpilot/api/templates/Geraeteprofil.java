@@ -76,7 +76,8 @@ public final class Geraeteprofil {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Check(String kind, int address, @JsonProperty("data_type") String dataType, List<Long> equals,
-            @JsonInclude(JsonInclude.Include.NON_DEFAULT) int count, String text) {
+            @JsonInclude(JsonInclude.Include.NON_DEFAULT) int count, String text,
+            @JsonProperty("ends_with") List<String> endsWith) {
     }
 
     public record TextRegister(String kind, int address, int count) {
@@ -269,10 +270,11 @@ public final class Geraeteprofil {
             }
             if (!leer(c.text())) {
                 if (!list(c.equals()).isEmpty() || !leer(c.dataType()) || !text(c.kind(), c.address(), c.count())
-                        || c.text().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 2 * c.count()) {
+                        || bytes(c.text()) > 2 * c.count() || list(c.endsWith()).size() > 4
+                        || list(c.endsWith()).stream().anyMatch(end -> leer(end) || bytes(end) > 2 * c.count())) {
                     return false;
                 }
-            } else if (list(c.equals()).isEmpty() || c.count() != 0 || "float32".equals(c.dataType())
+            } else if (list(c.equals()).isEmpty() || c.count() != 0 || !list(c.endsWith()).isEmpty() || "float32".equals(c.dataType())
                     || !validRegister(new Register(c.kind(), c.address(), c.dataType(), null, null))) {
                 return false;
             }
@@ -283,6 +285,10 @@ public final class Geraeteprofil {
             }
         }
         return true;
+    }
+
+    private static int bytes(String s) {
+        return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
     }
 
     private static boolean text(String kind, int address, int count) {
