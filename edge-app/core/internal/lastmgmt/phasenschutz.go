@@ -34,6 +34,11 @@ const (
 	// start. A reading this close before the report may already hold the car, so
 	// it is no baseline. Above the 10 s meter value interval the box configures.
 	phaseBaselineLag = 15 * time.Second
+	// phaseHouseHeld is how long a house current must last to be remembered.
+	// The meter sees a car before its charge point reports it, and the
+	// remembered maximum never falls, so one such reading would count the car
+	// as house current for good.
+	phaseHouseHeld = 2 * phaseBaselineLag
 )
 
 // PhaseMask marks phases L1..L3.
@@ -297,10 +302,12 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 	g.last = grid.At
 	// The remembered maximum never falls again, so only a reading that shows
 	// every car may raise it.
+	held, lasted := g.heldHouse(grid.At)
+	complete = complete && lasted
 	for p := range house {
 		// Only a whole amp more is worth a write to the store.
-		if old := g.memory.HouseMax[p]; complete && (old == nil || math.Ceil(house[p]) > *old) {
-			v := math.Ceil(house[p])
+		if old := g.memory.HouseMax[p]; complete && (old == nil || math.Ceil(held[p]) > *old) {
+			v := math.Ceil(held[p])
 			g.memory.HouseMax[p] = &v
 			changed = true
 		}
@@ -460,6 +467,21 @@ func (g *PhaseGuard) trim(now time.Time) {
 		i++
 	}
 	g.window = g.window[i:]
+}
+
+// heldHouse is the house current every reading of the last phaseHouseHeld
+// reached, per phase; ok is false while the readings do not go back that far.
+func (g *PhaseGuard) heldHouse(now time.Time) (house [3]float64, ok bool) {
+	house = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	for i := len(g.window) - 1; i >= 0; i-- {
+		for p := range house {
+			house[p] = math.Min(house[p], g.window[i].house[p])
+		}
+		if now.Sub(g.window[i].at) >= phaseHouseHeld {
+			return house, true
+		}
+	}
+	return house, false
 }
 
 func (g *PhaseGuard) windowFree() (free [3]float64) {

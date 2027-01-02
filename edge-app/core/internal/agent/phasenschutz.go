@@ -301,6 +301,11 @@ func (a *Agent) wallboxPhaseKw(entityID string, now time.Time) (float64, bool) {
 // while it charges on three.
 type wallboxCeiling struct{ One, Three *int }
 
+// wallboxResumeUnseen: after the box lets a go-e start again, the grid meter
+// sees the car before the go-e's next reading does. Taken as 0 A, that car would
+// count as house current and pause the go-e again.
+const wallboxResumeUnseen = 15 * time.Second
+
 // wallboxRunOut is how long a go-e may still draw on our command after we
 // stopped commanding it, or before the first command after a restart.
 const wallboxRunOut = time.Minute
@@ -422,6 +427,9 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 		case claimed[w.EntityID] && fresh:
 			car.CurrentA, car.Known, car.Drawing = reading.currentA, reading.settled, !idle
 			car.Unsure = !reading.settled
+			if idle && at.Sub(p.given[w.EntityID].resumed) < wallboxResumeUnseen {
+				car.Known, car.Drawing, car.Unsure = false, true, true
+			}
 			if car.Known {
 				noteDraw(car.Key, 0, car.CurrentA)
 			}
@@ -726,6 +734,8 @@ type goeSetting struct {
 	cmd      goe.Command
 	amps     int
 	position int
+	// resumed is when it last went from off to charging.
+	resumed time.Time
 }
 
 func (a *Agent) noteGoeSetting(entityID string, cmd goe.Command, plan goe.Plan, position int) {
@@ -736,6 +746,11 @@ func (a *Agent) noteGoeSetting(entityID string, cmd goe.Command, plan goe.Plan, 
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	last := p.given[entityID]
+	g.resumed = last.resumed
+	if g.amps > 0 && last.amps == 0 {
+		g.resumed = time.Now()
+	}
 	p.given[entityID] = g
 }
 

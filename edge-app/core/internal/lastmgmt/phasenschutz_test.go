@@ -45,6 +45,8 @@ func proven(t *testing.T) *PhaseGuard {
 	if !g.Active() {
 		t.Fatalf("a start jump on all three phases did not prove the clamps: %+v", g.Memory())
 	}
+	// Long enough for the house current to be remembered.
+	feedGuard(g, 30*time.Second, idleHouse, plugged([3]float64{16, 16, 16}))
 	return g
 }
 
@@ -102,6 +104,7 @@ func TestSwitchingTheFuseOffEndsEveryLimit(t *testing.T) {
 func TestASilentMeterEndsAtNinetyPercentMinusTheHighestHouseCurrent(t *testing.T) {
 	g := proven(t)
 	feedGuard(g, 70*time.Second, [3]float64{24, 2, 4}, plugged([3]float64{7, 7, 7}))
+	feedGuard(g, 100*time.Second, [3]float64{24, 2, 4}, plugged([3]float64{7, 7, 7}))
 	feedGuard(g, 200*time.Second, idleHouse, plugged([3]float64{16, 16, 16}))
 	const last = 200 * time.Second
 	wantFree(t, g, last+30*time.Second, [3]float64{28, 29, 27}, PhaseMeasured)
@@ -289,6 +292,25 @@ func TestAnUnreachableStationNeverRaisesTheHouseMaximum(t *testing.T) {
 	}
 }
 
+// The meter reads a starting car before its charge point reports it. Those
+// readings must not stay in the house maximum, which never falls again.
+func TestACarTheMeterSeesFirstNeverEntersTheHouseMaximum(t *testing.T) {
+	g := proven(t)
+	idle := plugged([3]float64{})
+	for at := 70; at <= 100; at += 5 {
+		feedGuard(g, time.Duration(at)*time.Second, idleHouse, idle)
+	}
+	for at := 105; at <= 115; at += 5 {
+		g.Observe(GridPhases{At: phaseT0.Add(time.Duration(at) * time.Second),
+			CurrentA: [3]float64{19, 18, 20}}, []CarPhases{idle})
+	}
+	for p, want := range idleHouse {
+		if got := *g.Memory().HouseMax[p]; got != want {
+			t.Errorf("house maximum L%d = %v, want %v", p+1, got, want)
+		}
+	}
+}
+
 // A hob switching off as the car starts looks like a reversed clamp once.
 func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 	g := proven(t)
@@ -313,7 +335,8 @@ func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 // The doubt must still leave the 6 A the next start needs to settle it.
 func TestADoubtedClampStillLetsTheNextStartSettleIt(t *testing.T) {
 	g := proven(t)
-	feedGuard(g, 20*time.Second, [3]float64{28, 2, 4}, plugged([3]float64{}))
+	feedGuard(g, 40*time.Second, [3]float64{28, 2, 4}, plugged([3]float64{}))
+	feedGuard(g, 70*time.Second, [3]float64{28, 2, 4}, plugged([3]float64{}))
 	start := func(at time.Duration, amps float64, grid [3]float64) {
 		feedGuard(g, at, [3]float64{23, 2, 4}, plugged([3]float64{}))
 		g.Observe(GridPhases{At: phaseT0.Add(at + 20*time.Second), CurrentA: grid},

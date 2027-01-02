@@ -149,7 +149,10 @@ func TestTheCooktopOnL1LowersTheWallboxAndSwitchingOffRestoresIt(t *testing.T) {
 	if v := sum.Peak.ImportA[0]; v == nil || *v != 39.9 {
 		t.Errorf("day peak L1 = %v, want 39.9 A", v)
 	}
-	// The permanent profile a station keeps without the box: 31.5 - 24 A of house = 7 A.
+	// The permanent profile a station keeps without the box: 31.5 - 24 A of house = 7 A,
+	// once the house current has lasted.
+	reports(t, a, st, 4.83)
+	meterReadsAt(t, a, time.Now().Add(31*time.Second), 31, 9, 11)
 	waitUntil(t, "the fallback profile follows the house", func() bool {
 		a.ocppStep(context.Background())
 		return findProfileSoft(st, "TxDefaultProfile") == 4830
@@ -548,6 +551,39 @@ func TestALateGoeNeverSwitchesUp(t *testing.T) {
 				t.Errorf("switched to psm=%d while the reading was late", psm)
 			}
 		})
+	}
+}
+
+// The meter sees a resumed car before the go-e's next reading does; read as
+// 0 A it would count as house current and pause the go-e again.
+func TestAResumedGoeIsNotPausedForItsOwnCurrent(t *testing.T) {
+	a, wid, fake, reads, pass := switchingGoe(t, goe.PsmForce3)
+	control := func() {
+		a.ocppStep(context.Background())
+		pass(time.Now())
+	}
+	reads(0, 0, 0)
+	reads(0, 0, 0)
+	meterReadsIdle(t, a, 3, 2, 4)
+	control()
+	reads(16, 16, 16)
+	reads(16, 16, 16)
+	meterReads(t, a, 19, 18, 20)
+	control()
+	reads(0, 0, 0)
+	reads(0, 0, 0)
+	a.wallbox.mu.Lock()
+	a.wallbox.caps = map[string]float64{wid: 0}
+	a.wallbox.mu.Unlock()
+	pass(time.Now())
+	if frc, _, _ := fake.snapshot(); frc != goe.FrcOff {
+		t.Fatalf("frc=%d, want it paused first", frc)
+	}
+	control()
+	meterReads(t, a, 28, 28, 28) // the car again, on 12 A of house current
+	control()
+	if frc, _, _ := fake.snapshot(); frc != goe.FrcOn {
+		t.Errorf("frc=%d, want the resumed go-e left on", frc)
 	}
 }
 
