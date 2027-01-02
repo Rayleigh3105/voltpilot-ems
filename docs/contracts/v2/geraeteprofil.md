@@ -64,6 +64,13 @@ Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` un
 Alle Bedingungen müssen zutreffen.
 Port und `unit_id` der Erkennung schlägt auch das Verbindungsformular vor.
 
+## FOX ESS: H3 Smart, P3 Smart, H3-M
+
+Gelesen über Modbus TCP (Port 502, Unit-ID 247, hohes Wort zuerst).
+Die Register stammen aus Forenkopien der „Modbus definition“ V1.05.04.00, gegengeprüft mit V1.05.03.00; offen sind die offizielle Unterlage, die Nutzungserlaubnis, die Mindestfirmware und die Fassung V1.05.05.00.
+Erkannt werden nur Protokollfassungen V1.01 bis V1.05 (39000) mit passendem Modellnamen (39002); H1, H3 Pro, P3 Pro und ältere H3 bleiben außen vor.
+Die Entladerichtung der Batterie (39237) steht in der Unterlage für Batterie 1 und 2; Laden und alle Werte sind an keinem echten Gerät bestätigt.
+
 ## Wer eine Baureihe wählen darf
 
 Eine gesperrte Baureihe fehlt in der Geräteauswahl und in der Gerätesuche der Kunden, und die API legt damit keine Komponente an.
