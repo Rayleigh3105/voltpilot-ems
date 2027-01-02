@@ -13,7 +13,7 @@ import (
 //
 // Register 252 and the phases describe the house instead of the connection
 // point when the meter sits in "home consumption" (sensor position 1). No
-// register tells the position, so the caller decides (agent.primaryPhasesTrusted).
+// register tells the position, so the caller decides (agent.primaryPhasesAtGridPoint).
 const (
 	RegPowermeterCurrentL1 = 222
 	powermeterPhaseStride  = 10
