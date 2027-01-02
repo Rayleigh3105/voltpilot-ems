@@ -17911,6 +17911,148 @@
       "note": "Weiteres Powador-Altgerät mit KACOs seriellem ASCII-Protokoll (RS232/RS485, 9600 8N1), Nennleistung unbekannt KACO-Wechselrichter. Der Verbindungsweg ergibt sich aus dem Modell: bei den SunSpec-Modellen muss Modbus TCP am Gerät eingeschaltet sein („Netzwerk – Modbus TCP – Betriebsmodus\"), bei den Powador-Altgeräten wird ein zusätzlicher RS485-zu-Ethernet-Wandler benötigt."
     },
     {
+      "template_ref": "builtin:sma:sma-sunspec",
+      "kind": "builtin",
+      "version": 1,
+      "brand": "sma",
+      "brand_label": "SMA",
+      "model": "sma-sunspec",
+      "model_label": "Sunny Boy / Sunny Tripower (ohne Speicher)",
+      "device_type": "inverter",
+      "family": "sunspec_live",
+      "family_label": "SunSpec über Modbus",
+      "communication": "sunspec_tcp",
+      "communication_label": "SunSpec Modbus TCP",
+      "transport_schema": [
+        {
+          "key": "ip",
+          "label": "IP-Adresse des Wechselrichters",
+          "type": "text",
+          "required": true,
+          "help": "Die IP des Wechselrichters im lokalen Netz."
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "default": 502,
+          "help": "Modbus-TCP-Port, üblicherweise 502."
+        },
+        {
+          "key": "unit_id",
+          "label": "Modbus-Unit-ID",
+          "type": "number",
+          "default": 126,
+          "help": "SMA-Wechselrichter antworten unter SunSpec ab Werk auf 126 (SMA-Unit-ID plus 123)."
+        },
+        {
+          "key": "model_type",
+          "label": "SunSpec-Modelltyp",
+          "type": "select",
+          "default": "auto",
+          "help": "Wird normalerweise automatisch erkannt. Nur ändern, wenn das nicht greift.",
+          "options": [
+            {
+              "value": "auto",
+              "label": "Automatisch (empfohlen)"
+            },
+            {
+              "value": "float",
+              "label": "Float (111/112/113)"
+            },
+            {
+              "value": "int_sf",
+              "label": "Integer + Skalierung (101/102/103)"
+            }
+          ]
+        },
+        {
+          "key": "invert_grid_sign",
+          "label": "Netz-Vorzeichen invertieren",
+          "type": "checkbox",
+          "help": "Nur setzen, wenn Netzbezug und Einspeisung vertauscht angezeigt werden."
+        }
+      ],
+      "channels": null,
+      "writes": null,
+      "rated_kw": null,
+      "control_tier": 0,
+      "certification_status": "builtin",
+      "note": "Modbus ist ab Werk aus: im Installationsassistenten der Weboberfläche unter „Netzwerkkonfiguration“ im Reiter „Modbus“ einschalten. Nur Wechselrichter ohne Speicher. Neu bei VoltPilot: Vergleichen Sie beim Einrichten die Werte mit der Anzeige am Gerät.",
+      "customer_selectable": false
+    },
+    {
+      "template_ref": "builtin:solaredge:solaredge-sunspec",
+      "kind": "builtin",
+      "version": 1,
+      "brand": "solaredge",
+      "brand_label": "SolarEdge",
+      "model": "solaredge-sunspec",
+      "model_label": "Wechselrichter (ohne Speicher)",
+      "device_type": "inverter",
+      "family": "sunspec_live",
+      "family_label": "SunSpec über Modbus",
+      "communication": "sunspec_tcp",
+      "communication_label": "SunSpec Modbus TCP",
+      "transport_schema": [
+        {
+          "key": "ip",
+          "label": "IP-Adresse des Wechselrichters",
+          "type": "text",
+          "required": true,
+          "help": "Die IP des Wechselrichters im lokalen Netz."
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "default": 1502,
+          "help": "1502 bei Geräten mit SetApp, 502 bei Geräten mit Display."
+        },
+        {
+          "key": "unit_id",
+          "label": "Modbus-Unit-ID",
+          "type": "number",
+          "default": 1,
+          "help": "Die Modbus-Adresse des Geräts, ab Werk 1."
+        },
+        {
+          "key": "model_type",
+          "label": "SunSpec-Modelltyp",
+          "type": "select",
+          "default": "auto",
+          "help": "Wird normalerweise automatisch erkannt. Nur ändern, wenn das nicht greift.",
+          "options": [
+            {
+              "value": "auto",
+              "label": "Automatisch (empfohlen)"
+            },
+            {
+              "value": "float",
+              "label": "Float (111/112/113)"
+            },
+            {
+              "value": "int_sf",
+              "label": "Integer + Skalierung (101/102/103)"
+            }
+          ]
+        },
+        {
+          "key": "invert_grid_sign",
+          "label": "Netz-Vorzeichen invertieren",
+          "type": "checkbox",
+          "help": "Nur setzen, wenn Netzbezug und Einspeisung vertauscht angezeigt werden."
+        }
+      ],
+      "channels": null,
+      "writes": null,
+      "rated_kw": null,
+      "control_tier": 0,
+      "certification_status": "builtin",
+      "note": "Modbus TCP ist ab Werk aus: mit SetApp unter „Site Communication \u003e Modbus TCP“ einschalten (Port 1502), am Display unter „Communication \u003e LAN Conf \u003e Modbus TCP“ (Port 502). Nur Wechselrichter ohne Speicher. Es ist nur eine Modbus-Verbindung gleichzeitig möglich. Neu bei VoltPilot: Vergleichen Sie beim Einrichten die Werte mit der Anzeige am Gerät.",
+      "customer_selectable": false
+    },
+    {
       "template_ref": "builtin:huawei:sun2000-l1",
       "kind": "builtin",
       "version": 1,

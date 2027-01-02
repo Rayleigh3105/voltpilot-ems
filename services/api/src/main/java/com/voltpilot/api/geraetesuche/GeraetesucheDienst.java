@@ -159,10 +159,13 @@ public class GeraetesucheDienst {
         return antwort(suchen.finden(siteId, suchId).orElseThrow(), jetzt);
     }
 
+    private List<ComponentTemplateDto> alleVorlagen() {
+        return vorlagen.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS);
+    }
+
     /** Gesperrte Modelle fehlen auch in der Suche ({@link VorlagenFreigabe}). */
     private List<ComponentTemplateDto> waehlbareVorlagen() {
-        return vorlagen.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS).stream()
-                .filter(VorlagenFreigabe::darfWaehlen).toList();
+        return alleVorlagen().stream().filter(VorlagenFreigabe::darfWaehlen).toList();
     }
 
     /** Die Erkennung der Geräteprofile, die eine Box mit der Fähigkeit mitsuchen soll. */
@@ -208,10 +211,12 @@ public class GeraetesucheDienst {
         Instant jetzt = uhr.instant();
         List<GeraetesucheAbgleich.Komponente> komponenten = suchen.komponenten(siteId);
         List<GeraetesucheDto.VerlaufEintrag> eintraege = new ArrayList<>();
+        List<ComponentTemplateDto> alle = alleVorlagen();
+        List<ComponentTemplateDto> waehlbar = alle.stream().filter(VorlagenFreigabe::darfWaehlen).toList();
         for (Zeile z : suchen.verlauf(siteId, deviceId, jetzt.minus(VERLAUF), VERLAUF_HOECHSTENS)) {
             eintraege.add(new GeraetesucheDto.VerlaufEintrag(z.id(), z.deviceId(), zustand(z, jetzt), z.grund(),
                     z.ausgeloestAm(), urheber(z.akteur()), z.dauerMs(),
-                    zaehler(suchen.funde(z.id()), komponenten)));
+                    zaehler(fuerBetrachter(suchen.funde(z.id()), alle, waehlbar), komponenten)));
         }
         return new GeraetesucheDto.Verlauf(List.copyOf(eintraege));
     }
@@ -246,6 +251,22 @@ public class GeraetesucheDienst {
         if (!"wallbox".equals(f.art()) || !GeraetesucheVertrag.UEBERNEHMEN.equals(f.anbindung())) {
             return f;
         }
+        return ohneLeseweg(f);
+    }
+
+    /**
+     * Ein Fund, dessen passende Vorlagen alle gesperrt sind, ist für diesen Betrachter nicht lesbar - sonst stünde er
+     * ohne Knopf unter „bereit“.
+     */
+    static List<GeraetesucheBericht.Fund> fuerBetrachter(List<GeraetesucheBericht.Fund> funde,
+            List<ComponentTemplateDto> alle, List<ComponentTemplateDto> waehlbar) {
+        return funde.stream().map(GeraetesucheDienst::fuerPortal)
+                .map(f -> GeraetesucheAbgleich.vorlagen(f, waehlbar).isEmpty()
+                        && !GeraetesucheAbgleich.vorlagen(f, alle).isEmpty() ? ohneLeseweg(f) : f)
+                .toList();
+    }
+
+    private static GeraetesucheBericht.Fund ohneLeseweg(GeraetesucheBericht.Fund f) {
         return new GeraetesucheBericht.Fund(f.schluessel(), f.erkenner(), f.art(), f.hersteller(), f.modell(),
                 f.seriennummer(), f.firmware(), f.familie(), f.spannung(), f.kanaele(), f.erkennung(),
                 f.merkmale(), GeraetesucheVertrag.KEIN_LESEWEG, f.hindernis(), f.verbindung(), f.liestBoxSchon(),
@@ -253,12 +274,13 @@ public class GeraetesucheDienst {
     }
 
     private GeraetesucheDto.Suche antwort(Zeile z, Instant jetzt) {
-        List<GeraetesucheBericht.Fund> funde = suchen.funde(z.id()).stream()
-                .map(GeraetesucheDienst::fuerPortal).toList();
+        List<GeraetesucheBericht.Fund> gemeldet = suchen.funde(z.id());
         List<GeraetesucheAbgleich.Komponente> komponenten = suchen.komponenten(z.siteId());
-        List<ComponentTemplateDto> katalog = funde.stream()
+        List<ComponentTemplateDto> alle = gemeldet.stream()
                 .anyMatch(f -> GeraetesucheVertrag.UEBERNEHMEN.equals(f.anbindung()))
-                ? waehlbareVorlagen() : List.of();
+                ? alleVorlagen() : List.of();
+        List<ComponentTemplateDto> katalog = alle.stream().filter(VorlagenFreigabe::darfWaehlen).toList();
+        List<GeraetesucheBericht.Fund> funde = fuerBetrachter(gemeldet, alle, katalog);
         Map<String, List<GeraetesucheDto.Fund>> gruppen = new LinkedHashMap<>();
         GeraetesucheVertrag.GRUPPEN.forEach(g -> gruppen.put(g, new ArrayList<>()));
         for (GeraetesucheBericht.Fund f : funde) {
@@ -367,7 +389,11 @@ public class GeraetesucheDienst {
         if (!suchen.ergebnisSchreiben(e, empfangenUm)) {
             return false;
         }
-        suchen.protokollBeendet(e, zaehler(e.funde(), suchen.komponenten(e.siteId())), empfangenUm);
+        // Ohne Anmeldung gilt die Kundensicht, dieselbe wie in Ergebnis und Verlauf.
+        List<ComponentTemplateDto> alle = alleVorlagen();
+        List<ComponentTemplateDto> waehlbar = alle.stream().filter(VorlagenFreigabe::darfWaehlen).toList();
+        suchen.protokollBeendet(e, zaehler(fuerBetrachter(e.funde(), alle, waehlbar),
+                suchen.komponenten(e.siteId())), empfangenUm);
         return true;
     }
 

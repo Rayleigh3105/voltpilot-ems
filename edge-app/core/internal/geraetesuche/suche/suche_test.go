@@ -160,6 +160,8 @@ func TestDockerBoxSuchtDurchNATNurMitTCP(t *testing.T) {
 	sunspec := n.modbus(t, "10.77.0.70:502")
 	sunspec.SunSpec(1, 40000, "Fronius", "Symo GEN24 10.0 Plus", "1.30.7-1", "34112233")
 	offen := n.modbus(t, "10.77.0.71:502")
+	// VOE-595: an SMA that answers SunSpec on unit 126 is adopted there.
+	n.modbus(t, "10.77.0.46:502").SunSpec(126, 40000, "SMA", "STP 10.0-3AV-40", "4.01.15.R", "3006012345")
 	sma := n.modbus(t, "10.77.0.45:502")
 	sma.Setze(3, 30051, 0, 8001, 0, 9346, 0, 461, 0xB31F, 0x5A39)
 	n.antwortet["10.77.0.99"] = true
@@ -234,6 +236,10 @@ func TestDockerBoxSuchtDurchNATNurMitTCP(t *testing.T) {
 	}
 	if s := fundVon(t, aus.Funde, "sma:3005176377"); s.Anbindung != "kein_leseweg" || s.Verbindung.Communication != "" {
 		t.Fatalf("sma: %+v", s)
+	}
+	if s := fundVon(t, aus.Funde, "sma:3006012345"); s.Anbindung != "uebernehmen" || s.Verbindung.Communication != "sunspec_tcp" ||
+		*s.Verbindung.UnitID != 126 || s.Hersteller != "sma" {
+		t.Fatalf("sma sunspec: %+v", s)
 	}
 	if dtu := fundVon(t, aus.Funde, "opendtu_ahoy:10.77.0.80:80"); dtu.Anbindung != "kein_leseweg" || dtu.Hersteller != "opendtu" {
 		t.Fatalf("opendtu: %+v", dtu)

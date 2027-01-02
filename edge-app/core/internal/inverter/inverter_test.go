@@ -424,6 +424,9 @@ func TestControlTierPerBrand(t *testing.T) {
 		// KOSTAL. Der Adapter ist vorbereitet und HART gesperrt (writes bleibt
 		// immer leer): kein Huawei-Geraet wurde je gemessen.
 		BrandHuawei: ControlTierVendorEMS,
+		// Read over SunSpec only, no write way (VOE-595).
+		BrandSMA:       ControlTierReadOnly,
+		BrandSolarEdge: ControlTierReadOnly,
 	}
 	for _, b := range cat.Brands {
 		w, ok := want[b.ID]

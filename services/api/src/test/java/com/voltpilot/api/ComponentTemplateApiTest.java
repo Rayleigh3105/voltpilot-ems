@@ -149,9 +149,11 @@ class ComponentTemplateApiTest {
         // ⚠ GENAU die exportierten Vorlagen OHNE die abgelösten: die
         // Katalog-Neustruktur hat den zweiten Fronius-Eintrag zu einer
         // Alias-Zeile gemacht - sie bleibt auflösbar, wird aber nicht mehr
-        // angeboten (der eigene Test dazu ist unten).
+        // angeboten (der eigene Test dazu ist unten). Gesperrte Vorlagen sieht
+        // ein Kunde ebenfalls nicht (VOE-595: „Ja, gesperrt bis zur Prüfung.“).
         List<String> expected = builtin.all().stream()
                 .filter(t -> t.supersededBy() == null)
+                .filter(t -> !Boolean.FALSE.equals(t.customerSelectable()))
                 .map(BuiltinTemplate::templateRef).toList();
         assertThat(served)
                 .as("die Lese-Route liefert GENAU die geltenden exportierten Vorlagen")
@@ -340,10 +342,15 @@ class ComponentTemplateApiTest {
                 HttpMethod.GET, new HttpEntity<>(bearer(customer)), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
 
-        // Ein Portal-Admin sieht dieselbe öffentliche Menge (keine Sonderrolle),
-        // anonym bekommt 401.
-        JsonNode adminList = getJson("/api/v1/component-templates", token("admin", "admin"));
-        assertThat(adminList.size()).isEqualTo(list.size());
+        // Der VoltPilot-Betrieb sieht dazu nur die gesperrten Vorlagen, die er
+        // prüfen soll (VOE-595), nie die private; anonym bekommt 401.
+        List<String> adminRefs = new ArrayList<>();
+        getJson("/api/v1/component-templates", token("admin", "admin"))
+                .forEach(t -> adminRefs.add(t.get("templateRef").asText()));
+        List<String> mitGesperrten = new ArrayList<>(refs);
+        mitGesperrten.add("builtin:sma:sma-sunspec");
+        mitGesperrten.add("builtin:solaredge:solaredge-sunspec");
+        assertThat(adminRefs).containsExactlyInAnyOrderElementsOf(mitGesperrten);
         assertThat(rest.exchange(url("/api/v1/component-templates"), HttpMethod.GET,
                 HttpEntity.EMPTY, String.class).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);

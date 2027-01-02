@@ -192,10 +192,10 @@
       "erkenner": "sma",
       "art": "wechselrichter",
       "schnitt": 2,
-      "communication": null,
-      "docker": "kein_leseweg",
-      "go_kern": "kein_leseweg",
-      "wie": "SMA: TCP 502, SunSpec Unit 126 bzw. SMA-Profil Unit 3; nur erkennen."
+      "communication": "sunspec_tcp",
+      "docker": "uebernehmen",
+      "go_kern": "uebernehmen",
+      "wie": "SMA: TCP 502, SunSpec Unit 126. Antwortet nur das SMA-Profil auf Unit 3, meldet die Box den Fund ohne communication als kein_leseweg."
     },
     {
       "erkenner": "sma",

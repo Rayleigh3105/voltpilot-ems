@@ -142,7 +142,11 @@ Die Box meldet die Wallbox (`goe`/`wallbox`) wie im Katalog als `uebernehmen`. D
 Katalog legt je Paar und Box-Art fest, welches Wort die Box meldet: Fronius (Solar API), KACO/AISWEI, KOSTAL und
 das WAGO-Registerbild liest heute nur die Docker-Box (Huawei seit 04.11.2026 und SunSpec seit 06.11.2026 lesen beide
 Box-Arten); die Shelly-Zähler (Pro 3EM, Profil dreiphasig, `shelly_em_http`) liest seit 06.11.2026 nur Edge Light – die
-Docker-Box meldet sie weiter als `kein_leseweg` (Folgepaket); SMA, Victron und OpenDTU/Ahoy liest keine.
+Docker-Box meldet sie weiter als `kein_leseweg` (Folgepaket); Victron und OpenDTU/Ahoy liest keine.
+
+**SMA** (`sma`/`wechselrichter`) ist über SunSpec (Unit 126) übernehmbar. Antwortet nur SMAs eigenes Profil auf Unit 3, meldet die Box den Fund ohne `communication` als `kein_leseweg`, der einzige Fund, der vom Wort seines Paars abweicht.
+
+**Gesperrte Vorlagen.** Passen zu einem Fund nur Vorlagen, die der Betrachter nicht wählen darf ([Geräteprofil](geraeteprofil.md#wer-eine-baureihe-wählen-darf)), gibt die Cloud ihn dem Portal als `kein_leseweg` weiter, auch in den Zählern des Protokolls. Gespeichert bleibt, was die Box gemeldet hat.
 
 **Deye-Logger ohne Solarman V5** (`deye_logger`/`wechselrichter`, additiv seit 25.11.2026). Neuere Deye-Logger-Sticks
 (Feld: DYDA_WiBLE, WLAN-Modul MXCHIP) bieten 8899 nicht an; ihr Modbus TCP (Port 502, Geräteadresse 1, reine

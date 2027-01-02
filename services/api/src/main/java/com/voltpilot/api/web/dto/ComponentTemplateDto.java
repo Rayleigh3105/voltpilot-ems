@@ -85,11 +85,12 @@ public record ComponentTemplateDto(
                 null, null);
     }
 
-    /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
+    /** Neu bei VoltPilot: noch an keinem echten Gerät geprüft - eine Profil-Baureihe ohne bestandenen Prüfstand
+     * oder eine gesperrte eingebaute Vorlage. */
     @JsonProperty("neu")
     public boolean neu() {
         if (!Geraeteprofil.COMMUNICATION.equals(communication)) {
-            return false;
+            return Boolean.FALSE.equals(customerSelectable);
         }
         Geraeteprofil.Profile p = Geraeteprofil.gespeichert(profile);
         return p == null || !p.proven();

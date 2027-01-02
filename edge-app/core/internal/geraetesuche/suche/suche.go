@@ -276,8 +276,8 @@ func (l *Lauf) lief(name string) {
 // melde adds a find - checked against the contract first: the box never
 // sends what the schema refuses, and a schluessel stays unique.
 func (l *Lauf) melde(f geraetesuche.Fund) bool {
-	if row, ok := geraetesuche.KatalogPaar(f.Erkenner, f.Art); ok {
-		f.Anbindung = row.Anbindung(l.u.BoxArt)
+	if _, ok := geraetesuche.KatalogPaar(f.Erkenner, f.Art); ok {
+		f.Anbindung = geraetesuche.AnbindungFuer(f, l.u.BoxArt)
 		if f.Erkennung == geraetesuche.ErkennungUnbekannt {
 			f.Anbindung = geraetesuche.AnbindungSelbstBeschreiben
 		}

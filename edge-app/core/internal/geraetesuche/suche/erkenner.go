@@ -133,9 +133,9 @@ func (l *Lauf) modbusAus(g *geraet) (geraetesuche.Fund, bool) {
 		return geraetesuche.Fund{}, false
 	}
 	// SolarEdge has no recogniser of its own: it is a SunSpec device.
-	erk, port, comm := "sma", 502, ""
+	erk, port, comm := "sma", 502, "sunspec_tcp"
 	if marke == "solaredge" {
-		erk, port, comm = "sunspec", 1502, "sunspec_tcp"
+		erk, port = "sunspec", 1502
 	}
 	if !l.erkenner[erk] {
 		return geraetesuche.Fund{}, false
@@ -488,13 +488,11 @@ func erkenneKostal(ctx context.Context, g *geraet, port int, mb *modbus) (geraet
 }
 
 // erkenneSMA: SunSpec on unit 126, else the SMA profile on unit 3 (device
-// class, type, serial 30057). Recognised only.
+// class, type, serial 30057), which the box recognises but cannot read.
 func erkenneSMA(ctx context.Context, g *geraet, port int, mb *modbus) (geraetesuche.Fund, bool) {
 	b := g.budget()
 	if k, ok := sunspec(ctx, mb, b, 126, 40000); ok && strings.Contains(strings.ToLower(k.hersteller), "sma") {
-		f := sunspecFund("sma", k, g, port, 126, "sma_sunspec_unit_126")
-		f.Verbindung.Communication = ""
-		return f, true
+		return sunspecFund("sma", k, g, port, 126, "sma_sunspec_unit_126"), true
 	}
 	regs, err := mb.lies(ctx, b, 3, 30051, 8)
 	if err != nil {

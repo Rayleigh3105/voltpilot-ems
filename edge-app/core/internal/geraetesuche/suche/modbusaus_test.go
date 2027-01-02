@@ -44,7 +44,7 @@ func TestSMAUndSolarEdgeMitAusgeschaltetemModbus(t *testing.T) {
 		t.Fatalf("the box would send a result the contract refuses: %v", err)
 	}
 	sma := fundVon(t, aus.Funde, "sma:192.168.178.70:502")
-	if sma.Hersteller != "sma" || sma.Hindernis != "lokale_api_aus" || sma.Anbindung != "kein_leseweg" ||
+	if sma.Hersteller != "sma" || sma.Hindernis != "lokale_api_aus" || sma.Anbindung != "uebernehmen" || sma.Verbindung.Communication != "sunspec_tcp" ||
 		!slices.Equal(sma.Merkmale, []string{"netzkarte_sma", "modbus_ports_zu"}) {
 		t.Fatalf("SMA: %+v", sma)
 	}

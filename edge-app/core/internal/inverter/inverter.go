@@ -222,6 +222,10 @@ const (
 	// on BrandFronius) so the per-brand-fixed-communication model stays unchanged:
 	// "Fronius" = Solar API (HTTP), "Fronius (Modbus / SunSpec)" = SunSpec Modbus.
 	BrandFroniusSunSpec = "fronius_sunspec"
+	// BrandSMA and BrandSolarEdge are read over SunSpec only, and only as PV
+	// inverters without a battery.
+	BrandSMA       = "sma"
+	BrandSolarEdge = "solaredge"
 	// BrandGoe is the go-e Charger wallbox (a read-only CONSUMER measurement
 	// point). Added as a source in the "Weitere Energiequellen" flow, not as a
 	// primary inverter.
@@ -280,6 +284,8 @@ const (
 	defaultKostalPort         = 1502 // KOSTAL PLENTICORE Modbus-TCP server
 	defaultKostalUnitID       = 71   // KOSTAL default Modbus Unit-ID (changeable on the device)
 	defaultSunSpecTCPPort     = 502  // neutral SunSpec Modbus TCP (KACO and every later SunSpec brand)
+	defaultSMAUnitID          = 126  // SMA answers SunSpec at its SMA unit id plus 123
+	defaultSolarEdgePort      = 1502 // SolarEdge with SetApp; devices with a display use 502
 	defaultKacoHTTPPort       = 8484 // KACO/AISWEI communication unit, local HTTP-JSON API
 	defaultKacoNH3Port        = 502  // KACO hybrid NH3, own Ethernet port (AISWEI register map)
 	defaultKacoNH3UnitID      = 1    // evcc `solplanet-modbus` reads the NH3 at unit 1
@@ -364,6 +370,17 @@ type Transport struct {
 	// Verdeckt: no model lists this way, so no form offers it; a stored
 	// request that names it still resolves.
 	Verdeckt bool `json:"-"`
+}
+
+// numberDefault is the default the form shows for a number field, so that a
+// request leaving it out means the same as the form.
+func (t Transport) numberDefault(key string, fallback int) int {
+	for _, f := range t.Fields {
+		if v, ok := f.Default.(int); ok && f.Key == key {
+			return v
+		}
+	}
+	return fallback
 }
 
 // ValidationError carries a customer-facing German message; the web layer maps
@@ -1354,13 +1371,16 @@ func huaweiModels() []Model {
 
 // sunspecFields is the brand-neutral SunSpec connection form.
 func sunspecFields() []Field {
+	return sunspecFieldsFor(defaultSunSpecTCPPort, "Modbus-TCP-Port, üblicherweise 502.",
+		1, "Die Modbus-Adresse des Geräts, meist 1.")
+}
+
+func sunspecFieldsFor(port int, portHelp string, unitID int, unitHelp string) []Field {
 	return []Field{
 		{Key: "ip", Label: "IP-Adresse des Wechselrichters", Type: "text", Required: true,
 			Help: "Die IP des Wechselrichters im lokalen Netz."},
-		{Key: "port", Label: "Port", Type: "number", Default: defaultSunSpecTCPPort,
-			Help: "Modbus-TCP-Port, üblicherweise 502."},
-		{Key: "unit_id", Label: "Modbus-Unit-ID", Type: "number", Default: 1,
-			Help: "Die Modbus-Adresse des Geräts, meist 1."},
+		{Key: "port", Label: "Port", Type: "number", Default: port, Help: portHelp},
+		{Key: "unit_id", Label: "Modbus-Unit-ID", Type: "number", Default: unitID, Help: unitHelp},
 		{Key: "model_type", Label: "SunSpec-Modelltyp", Type: "select", Default: "auto",
 			Help: "Wird normalerweise automatisch erkannt. Nur ändern, wenn das nicht greift.",
 			Options: []Opt{
@@ -1829,6 +1849,18 @@ func DefaultCatalog() Catalog {
 				// nach einem Bench-Lauf am echten Geraet (CONTROL-BENCH.md).
 				ControlTier: ControlTierSunSpec,
 			},
+			sunspecPVBrand(BrandSMA, "SMA",
+				"Nur Wechselrichter ohne Speicher. "+neuBeiVoltPilot,
+				Model{ID: "sma-sunspec", Label: "Sunny Boy / Sunny Tripower (ohne Speicher)",
+					Note: "Modbus ist ab Werk aus: im Installationsassistenten der Weboberfläche unter „Netzwerkkonfiguration“ im Reiter „Modbus“ einschalten."},
+				sunspecFieldsFor(defaultSunSpecTCPPort, "Modbus-TCP-Port, üblicherweise 502.",
+					defaultSMAUnitID, "SMA-Wechselrichter antworten unter SunSpec ab Werk auf 126 (SMA-Unit-ID plus 123).")),
+			sunspecPVBrand(BrandSolarEdge, "SolarEdge",
+				"Nur Wechselrichter ohne Speicher. Es ist nur eine Modbus-Verbindung gleichzeitig möglich. "+neuBeiVoltPilot,
+				Model{ID: "solaredge-sunspec", Label: "Wechselrichter (ohne Speicher)",
+					Note: "Modbus TCP ist ab Werk aus: mit SetApp unter „Site Communication > Modbus TCP“ einschalten (Port 1502), am Display unter „Communication > LAN Conf > Modbus TCP“ (Port 502)."},
+				sunspecFieldsFor(defaultSolarEdgePort, "1502 bei Geräten mit SetApp, 502 bei Geräten mit Display.",
+					1, "Die Modbus-Adresse des Geräts, ab Werk 1.")),
 			{
 				ID:         BrandHuawei,
 				Label:      "Huawei",
@@ -1910,6 +1942,32 @@ func DefaultCatalog() Catalog {
 		},
 	}
 	return resolveCatalog(cat)
+}
+
+const neuBeiVoltPilot = "Neu bei VoltPilot: Vergleichen Sie beim Einrichten die Werte mit der Anzeige am Gerät."
+
+// sunspecPVBrand is a maker whose PV inverters the box reads over SunSpec and
+// that stays locked for customers until one was checked on real hardware.
+func sunspecPVBrand(id, label, note string, m Model, fields []Field) Brand {
+	locked := false
+	m.Family, m.CustomerSelectable = FamSunSpecLive, &locked
+	return Brand{
+		ID:         id,
+		Label:      label,
+		DeviceType: DeviceTypeInverter,
+		Note:       note,
+		Models:     []Model{m},
+		Families: []Family{{ID: FamSunSpecLive, Label: "SunSpec über Modbus",
+			Note: "Dynamische SunSpec-Modellerkennung über Modbus TCP"}},
+		Transports: []Transport{{
+			Communication: CommSunSpecTCP,
+			Label:         "SunSpec Modbus TCP",
+			Family:        FamSunSpecLive,
+			Fields:        fields,
+			ReadOnly:      true,
+		}},
+		ControlTier: ControlTierReadOnly,
+	}
 }
 
 // resolveCatalog fuellt die ABGELEITETEN Felder des Baums, damit jeder Abnehmer
@@ -2609,10 +2667,10 @@ func (c Catalog) Normalize(req SelectionRequest, now time.Time) (Selection, erro
 		// sunspec_live family (discovery is dynamic). model_type "auto" (default)
 		// lets the walker classify float vs int+SF.
 		if conn.Port == 0 {
-			conn.Port = defaultFroniusSunSpecPort
+			conn.Port = transport.numberDefault("port", defaultSunSpecTCPPort)
 		}
 		if conn.UnitID == 0 {
-			conn.UnitID = 1
+			conn.UnitID = transport.numberDefault("unit_id", 1)
 		}
 		if conn.UnitID < 1 || conn.UnitID > 247 {
 			return Selection{}, invalid("Die Modbus-Unit-ID muss zwischen 1 und 247 liegen.")

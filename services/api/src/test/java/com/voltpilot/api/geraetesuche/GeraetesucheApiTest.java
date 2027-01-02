@@ -426,6 +426,45 @@ class GeraetesucheApiTest {
         assertThat(verlauf.at("/suchen/0/zaehler").toString()).doesNotContain("schluessel");
     }
 
+    /**
+     * VOE-595, Antwort des Captains zu neuen Marken: „Ja, gesperrt bis zur Prüfung.“ Kunden sehen SMA und SolarEdge
+     * als nicht anbindbar, auch in Protokoll und Verlauf; der VoltPilot-Betrieb kann sie zur Prüfung übernehmen.
+     */
+    @Test
+    void gesperrteMarkenSindFuerKundenNichtAnbindbarUndFuerDenBetriebUebernehmbar() throws Exception {
+        Welt w = welt();
+        ObjectNode sma = fund("sma:3006012345", "sma", "wechselrichter", "sma", "uebernehmen", "192.168.178.45",
+                502, "sunspec_tcp", "sunspec_kennung");
+        ((ObjectNode) sma.path("verbindung")).put("unit_id", 126);
+        ObjectNode solaredge = fund("solaredge:7E1A2B3C", "sunspec", "wechselrichter", "solaredge", "uebernehmen",
+                "192.168.178.46", 1502, "sunspec_tcp", "sunspec_kennung");
+        ((ObjectNode) solaredge.path("verbindung")).put("unit_id", 1);
+        UUID suchId = gestartet(w);
+
+        assertThat(listener.handle(w.topic("geraetesuche-ergebnis"),
+                bytes(ergebnis(w, suchId, "fertig", null, List.of(sma, solaredge))), Instant.now())).isTrue();
+
+        JsonNode kunde = kunde(w, get(w.pfad() + "/" + suchId)).body();
+        assertThat(gruppe(kunde, "bereit")).isEmpty();
+        assertThat(gruppe(kunde, "nicht_anbindbar")).hasSize(2);
+        for (JsonNode f : gruppe(kunde, "nicht_anbindbar")) {
+            assertThat(f.path("anbindung").asText()).isEqualTo("kein_leseweg");
+            assertThat(f.path("vorlagen")).isEmpty();
+        }
+        assertThat(kunde(w, get(w.pfad()).param("deviceId", w.box().toString())).body()
+                .at("/suchen/0/zaehler/nicht_anbindbar").asInt()).isEqualTo(2);
+        assertThat(MAPPER.readTree(root.queryForObject("SELECT zaehler::text FROM geraetesuche_protokoll "
+                + "WHERE such_id = ? AND art = 'beendet'", String.class, suchId)).path("nicht_anbindbar").asInt())
+                .isEqualTo(2);
+
+        JsonNode betrieb = plattform(w, get(w.pfad() + "/" + suchId)).body();
+        assertThat(gruppe(betrieb, "bereit")).hasSize(2);
+        assertThat(fund(betrieb, "sma:3006012345").path("vorlagen").toString())
+                .contains("builtin:sma:sma-sunspec");
+        assertThat(fund(betrieb, "solaredge:7E1A2B3C").path("vorlagen").toString())
+                .contains("builtin:solaredge:solaredge-sunspec");
+    }
+
     /** VOE-606: Ein Profil-Fund heißt nach der Marke seiner Vorlage, nicht nach ihrer Katalogkennung. */
     @Test
     void einProfilFundHeisstNachDerMarkeSeinerVorlage() throws Exception {

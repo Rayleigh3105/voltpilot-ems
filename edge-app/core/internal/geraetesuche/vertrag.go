@@ -134,7 +134,7 @@ var Katalog = []KatalogZeile{
 	{"kaco_aiswei", "wechselrichter", 2, "kaco_http", AnbindungUebernehmen, AnbindungNichtMitDieserBox},
 	{"kostal", "wechselrichter", 2, "kostal_modbus", AnbindungUebernehmen, AnbindungNichtMitDieserBox},
 	{"huawei", "wechselrichter", 2, "huawei_modbus", AnbindungUebernehmen, AnbindungUebernehmen},
-	{"sma", "wechselrichter", 2, "", AnbindungKeinLeseweg, AnbindungKeinLeseweg},
+	{"sma", "wechselrichter", 2, "sunspec_tcp", AnbindungUebernehmen, AnbindungUebernehmen},
 	{"sma", "zaehler", 2, "", "", AnbindungKeinLeseweg},
 	{"victron", "wechselrichter", 2, "", AnbindungKeinLeseweg, AnbindungKeinLeseweg},
 	{"opendtu_ahoy", "dtu", 2, "", AnbindungKeinLeseweg, AnbindungKeinLeseweg},
@@ -552,8 +552,8 @@ func pruefeNetzeUndFunde(netze []Netz, funde []Fund, boxArt string) error {
 		if err := PruefeFund(f, bereiche); err != nil {
 			return fmt.Errorf("fund %d: %w", i, err)
 		}
-		if row, _ := KatalogPaar(f.Erkenner, f.Art); row.Anbindung(boxArt) != f.Anbindung {
-			return fmt.Errorf("fund %d: %s on %s reports %q, not %q", i, f.Erkenner, boxArt, row.Anbindung(boxArt), f.Anbindung)
+		if wort := AnbindungFuer(f, boxArt); wort != f.Anbindung {
+			return fmt.Errorf("fund %d: %s on %s reports %q, not %q", i, f.Erkenner, boxArt, wort, f.Anbindung)
 		}
 		for _, g := range funde[:i] {
 			if g.Schluessel == f.Schluessel {
@@ -562,6 +562,17 @@ func pruefeNetzeUndFunde(netze []Netz, funde []Fund, boxArt string) error {
 		}
 	}
 	return nil
+}
+
+// AnbindungFuer is what a box of this kind says about the find: its pair's
+// word, except that an SMA inverter which answers only SMA's own profile on
+// unit 3 (no communication) has no read way.
+func AnbindungFuer(f Fund, boxArt string) string {
+	if f.Erkenner == "sma" && f.Art == "wechselrichter" && f.Verbindung.Communication == "" {
+		return AnbindungKeinLeseweg
+	}
+	row, _ := KatalogPaar(f.Erkenner, f.Art)
+	return row.Anbindung(boxArt)
 }
 
 // PruefeFund checks one find against the rules of the contract (the reader
