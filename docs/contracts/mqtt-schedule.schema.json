@@ -133,7 +133,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["target_soc_pct", "until", "reachable_soc_pct"],
-      "description": "OPTIONAL (added 2027-01-01, Speicher-Ziel bis Uhrzeit, ADDITIVE). The customer's one-off goal 'target_soc_pct at until'; present only while such a goal is running and the run dispatches the battery. It is also the HOLD REASON of the plan: before 'until' the storage gives the house only the energy it holds ABOVE target_soc_pct; the peak target and § 14a stay above this hold. From 'until' on there is no floor from the goal. A box advertises 'speicher_ziel' (edge-supports) once it obeys this hold; the portal offers a goal only for such a box. Absent = no goal, today's rules unchanged.",
+      "description": "OPTIONAL (added 2027-01-01, Speicher-Ziel bis Uhrzeit, ADDITIVE). The customer's one-off goal 'target_soc_pct at until'; present only while such a goal is running and the run dispatches the battery. It is also the HOLD REASON of the plan: before 'until' the storage gives the house only the energy it holds ABOVE target_soc_pct; the peak target, the import limit of the peak windows (grid_import_windows) and § 14a stay above this hold: the storage discharges for them also below target_soc_pct. From 'until' on there is no floor from the goal. A box advertises 'speicher_ziel' (edge-supports) once it obeys this hold; the portal offers a goal only for such a box. Absent = no goal, today's rules unchanged.",
       "properties": {
         "target_soc_pct": { "type": "integer", "minimum": 15, "maximum": 95, "multipleOf": 5 },
         "until": { "type": "string", "format": "date-time" },

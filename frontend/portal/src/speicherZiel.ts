@@ -61,7 +61,7 @@ export function zielSocSchritt(soc: number, richtung: 1 | -1, band: ZielBand): n
 const GRUND: Record<ZielGrund, string> = {
   nur_sonnenstrom: 'Ihr Speicher lädt nur mit Sonnenstrom, und bis dahin reicht die Sonne nicht.',
   grenze_14a: '§\u00a014a begrenzt den Bezug aus dem Netz.',
-  lastspitze: 'Schneller zu laden würde Ihr Lastspitzenziel anheben.',
+  lastspitze: 'Mehr Netzstrom würde Ihre Grenze für Lastspitzen oder Hochlastzeiten überschreiten.',
   leistung: 'Dafür reicht die Zeit nicht: der Speicher lädt nicht schneller.',
 };
 

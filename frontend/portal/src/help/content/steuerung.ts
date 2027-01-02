@@ -14,7 +14,7 @@ export const controlArticles: HelpArticle[] = [
       ] },
       { id: 'speicher-ziel', title: 'Den Speicher auf einen Ladestand bis zu einer Uhrzeit laden', paragraphs: [
         "Im Blatt des Speichers wählen Sie unter „Laden“ statt „Für eine Zeit“ den Punkt „Auf einen Ladestand“: den Ladestand und bis wann, 30 Minuten bis 24 Stunden voraus. Vorher sehen Sie, wann er lädt, was es gegenüber Smart kostet und ob es erreichbar ist. Bis zur Uhrzeit gibt er nichts von dem ab, was er für das Ziel braucht; danach läuft er wieder Smart. „Smart“ beendet das Ziel sofort, „Halten“ oder ein neues Ziel ersetzen es.",
-        "Schutzgrenzen, die Steuerung nach § 14a, die Einspeisegrenze, ein Lastspitzenziel und „nur mit Sonnenstrom laden“ gehen vor. Die Auswahl erscheint nur, wenn VoltPilot den Speicher steuert und die VoltPilot-Box das Ziel beherrscht.",
+        "Schutzgrenzen, die Steuerung nach § 14a, die Einspeisegrenze, ein Lastspitzenziel, die Bezugsgrenze in Hochlastzeiten und „nur mit Sonnenstrom laden“ gehen vor. Die Auswahl erscheint nur, wenn VoltPilot den Speicher steuert und die VoltPilot-Box das Ziel beherrscht.",
       ] },
       { id: 'reihenfolge', title: 'Wer bekommt den eigenen Strom zuerst?', paragraphs: [
         "Die Liste der Geräte ist die Reihenfolge für den eigenen Strom, samt Speicher. Ihr Titel folgt der Ausstattung: mit Solar „Wer bekommt Sonnenstrom zuerst?“, mit einem anderen Erzeuger „Wer bekommt den eigenen Strom zuerst?“, sonst „Wer bekommt Strom zuerst?“. Mit „Ändern“ verschieben Sie Einträge; die neue Reihenfolge gilt ab dem Speichern. Geräte mit fester Zeit oder Frist stehen darunter, weil sie nicht auf Überschuss warten.",
