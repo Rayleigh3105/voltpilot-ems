@@ -15,8 +15,8 @@ public final class EdgeSupports {
             "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen",
             "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln",
             "steuerlogik_steuerarten",
-            "bezugsgrenze_zeitfenster", "geraeteprofil", "koppelbild", "koppel_hand", "deye_modbus_tcp", "direktvermarktung",
-            "biogas_bild", "phasenschutz", "fern_neustart", "sunspec_modellbeginn");
+            "bezugsgrenze_zeitfenster", "geraeteprofil", "wallbox_treiber", "koppelbild", "koppel_hand", "deye_modbus_tcp",
+            "direktvermarktung", "biogas_bild", "phasenschutz", "fern_neustart", "sunspec_modellbeginn");
     private EdgeSupports() {}
 
     public static List<String> parse(JsonNode block, Consumer<String> unknown) {

@@ -84,6 +84,10 @@ func (a *Agent) wallboxClaims(set lastmgmt.Settings, now time.Time) ([]wallboxCl
 			notes[w.EntityID] = "ohne Leistungsmessung — sie zählt als Gebäudelast und wird vom Verteiler nicht gedeckelt"
 			continue
 		}
+		if a.wallboxNurGemessen(w.EntityID) {
+			notes[w.EntityID] = "sie wird nur gemessen und zählt als Gebäudelast"
+			continue
+		}
 		if !a.wallboxCommanded(w.EntityID) {
 			notes[w.EntityID] = "läuft gerade nach ihrer eigenen Steuerart — VoltPilot gibt ihr keinen Sollwert"
 			continue

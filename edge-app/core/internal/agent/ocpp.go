@@ -360,14 +360,14 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	// the box would leave a station permanently throttled by a limit that
 	// expired hours ago - besides re-commissioning every station on every
 	// envelope change. §14a binds the LIVE allocation, where it belongs.
-	safe := lastmgmt.DeriveSafeDefault(set.GridLimitKw, effectiveMaxHouseLoad(set), snap.ConnectorCount())
+	safe := lastmgmt.DeriveSafeDefault(set.GridLimitKw, effectiveMaxHouseLoad(set), a.safeConnectors(snap))
 	planable := set.GridLimitKw * (1 - set.MarginPct/100)
 
 	for _, c := range snap.Chargers {
 		if !c.Connected {
 			continue
 		}
-		a.ocppCommission(ctx, c, planable, a.phaseSafeDefault(c.ID, safe, snap.ConnectorCount()), now)
+		a.ocppCommission(ctx, c, planable, a.phaseSafeDefault(c.ID, safe, a.safeConnectors(snap)), now)
 	}
 
 	// THE BUDGET (see ocppBudget: one derivation, shared with the surface).
@@ -1124,7 +1124,7 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 	set := rt.currentSettings()
 	plan := rt.previousPlan()
 	allowed, note := a.ocppControlAllowed()
-	safe := lastmgmt.DeriveSafeDefault(set.GridLimitKw, effectiveMaxHouseLoad(set), snap.ConnectorCount())
+	safe := lastmgmt.DeriveSafeDefault(set.GridLimitKw, effectiveMaxHouseLoad(set), a.safeConnectors(snap))
 	now := time.Now().UTC()
 	verdict, reserved := a.ocppBudget(now, set, snap, safe)
 	// The SAME derivation the executor ran above (ocppSurplus): the heartbeat

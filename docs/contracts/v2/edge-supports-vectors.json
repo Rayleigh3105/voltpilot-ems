@@ -134,6 +134,12 @@
       "evidence": "edge-app/core/internal/agent/geraeteprofil_test.go"
     },
     {
+      "name": "wallbox_treiber",
+      "meaning": "Die Box liest eine Wallbox ohne OCPP als Geräteprofil mit den Bedeutungen charge_state, plug_state, charging_power, current_l1 bis current_l3 und energy_total und kennt je Modell ein gesperrtes Steuer-Datenblatt (catalog/wallboxes), auf beiden Box-Arten. Erst dann schickt die Cloud eine solche Wallbox-Komponente; eine ältere Box lehnte die neuen Bedeutungen ab. Das Wort sagt nichts über die Freigabe eines Modells zum Steuern.",
+      "advertised": true,
+      "evidence": "edge-app/core/internal/agent/wallbox_treiber_test.go"
+    },
+    {
       "name": "koppelbild",
       "meaning": "Die Box führt das VoltPilot-Koppelbild v1 einer Anlagensteuerung (koppelbild.md §15): sie liest die Quittung und schreibt das Telegramm in der Sitzung ihres Erzeuger-Bilds, nimmt die freigegebenen Stellplätze der Anlagensteuerung als Fähigkeiten (actuate mit platz), beantwortet die Probe-Art koppel_test und meldet den Herzschlag-Block koppel. Erst dann schickt die Cloud Stellplatz-Fähigkeiten und Schalt-Tests an diese Box (PFC200 Stufe 4).",
       "advertised": true,

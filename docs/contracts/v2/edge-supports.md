@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung`, `biogas_bild` und `phasenschutz`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten", "bezugsgrenze_zeitfenster", "geraeteprofil", "wallbox_treiber", "sunspec_modellbeginn"]` (Docker-Box; Edge Light und Edge Industrie mit zusätzlich `koppelbild`, `koppel_hand`, `deye_modbus_tcp`, `direktvermarktung`, `biogas_bild` und `phasenschutz`, Edge Light dazu `fern_neustart`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -129,6 +129,10 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
 - `geraeteprofil`: die Box liest ein als [Geräteprofil](geraeteprofil.md) beschriebenes Gerät selbst im Core und
   erkennt seine Baureihe in der Gerätesuche, nur lesend (Beleg `agent/geraeteprofil_test.go`). Beide Box-Arten melden
   es. Die Cloud legt eine solche Komponente nur für eine Box mit diesem Wort an.
+- `wallbox_treiber`: die Box liest eine Wallbox ohne OCPP als Geräteprofil mit den Wallbox-Bedeutungen und hat je
+  Modell ein gesperrtes Steuer-Datenblatt ([Wallboxen](../../../catalog/wallboxes/README.md), Beleg
+  `agent/wallbox_treiber_test.go`). Das Wort sagt nichts über die Freigabe eines Modells. Keine Zeile in
+  `edge-capabilities.json` (Begründung wie `plan_quittung`).
 - `steuerlogik_scharf` (Steuerlogik Stufe 3, 14.11.2026): die Box nimmt auch eine scharf geschaltete Logik an
   (`bundle.armed`, gestellte Werte in `bundle.settings`; [Flow-Artefakt](flow-artifact.md#steuerlogik),
   [Steuerlogik](steuerlogik.md#scharf)) und gibt ihre Wünsche an den Schiedsrichter: Klasse `flow` (Rang 40), 45 s

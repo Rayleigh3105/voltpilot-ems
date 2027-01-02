@@ -19,6 +19,7 @@ Mandantenfähiges EMS für PV, Speicher und Verbraucher. Einstieg: [Dokumentatio
 | `frontend/speicher-rechner` | Speicher-Rechner für voltpilot.de: Oberfläche, Rechenkern und Lastgang-Dateien ohne Laufzeitbibliotheken; der Bau liefert genau ein Skript und eine Datendatei, Daten verlassen den Browser nur über `window.VoltPilotSpeicherRechner.sende`; Vergleichswerte nur über `pruefung/` neu schreiben; [README](frontend/speicher-rechner/README.md) |
 | `catalog/measurement-points` | Geprüfte Herstellerquellen und generierte Messpunkte |
 | `catalog/control-profiles` | Steuerprofile je Wechselrichter-Familie: Wissen mit Quellen, keine Freigabe; Adapter-Folgen per Test an den Code gebunden; [README](catalog/control-profiles/README.md) |
+| `catalog/wallboxes` | Wallboxen ohne OCPP: je Modell Leseprofil und gesperrtes Steuer-Datenblatt (Kopie im Box-Programm); ein Modell gibt nur die Person frei, die das Produkt verantwortet; Änderungen mit `edge-light/test/wallbox-probe.sh` belegen; [README](catalog/wallboxes/README.md) |
 | `edge/` | Lokaler Node-RED-/SunSpec-Testpfad |
 
 ## Arbeiten und prüfen

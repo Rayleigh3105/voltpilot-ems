@@ -107,6 +107,14 @@ func (c Channel) Value(a Answers) (float64, bool) {
 			return 0, false
 		}
 	}
+	if words := stateWords[c.Meaning]; words != nil {
+		for i, name := range words {
+			if contains(c.States[name], int64(word)) {
+				return float64(i), true
+			}
+		}
+		return 0, false
+	}
 	scale, offset := 1.0, 0.0
 	if c.Scale != nil {
 		scale = *c.Scale
@@ -150,7 +158,7 @@ func (c Channel) Value(a Answers) (float64, bool) {
 			return 0, false
 		}
 	}
-	if c.Meaning != "" && c.Unit == "W" {
+	if c.Meaning != "" && (c.Unit == "W" || c.Unit == "Wh") {
 		v /= 1000
 	}
 	if words, directed := directions[c.Meaning]; directed && c.Positive == words[1] {

@@ -112,7 +112,7 @@ func (a *Agent) shellyForgetIdentity(cfg shelly.Config) {
 }
 
 // shellyCommandFor builds the shelly command from the arbiter's CLAMPED
-// granted command (the goeCommandFor twin). No decision -> Stale, which the
+// granted command (the wallboxCommandFor twin). No decision -> Stale, which the
 // driver maps to the §4.2 fail-safe OFF.
 func (a *Agent) shellyCommandFor(entityID string) shelly.Command {
 	cmd := shelly.Command{ControlEnabled: a.Cfg.ControlEnabled}

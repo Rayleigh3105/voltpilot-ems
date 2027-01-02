@@ -10,6 +10,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox"
 )
 
 // StatusExtension keeps independent additive heartbeat blocks beside the legacy fields.
@@ -204,7 +205,7 @@ func BuiltSupports(boxArt string) []string {
 	out = append(out, "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf",
 		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten",
 		"bezugsgrenze_zeitfenster",
-		geraeteprofil.Capability)
+		geraeteprofil.Capability, wallbox.Capability)
 	if geraetesuche.GoKern(boxArt) {
 		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit,
 			"phasenschutz")
