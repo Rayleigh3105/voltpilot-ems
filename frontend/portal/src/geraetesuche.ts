@@ -115,9 +115,9 @@ export interface GeraetesucheFund {
   abgleich: GeraetesucheAbgleich;
   komponente: { id: string; name: string } | null;
   bekannteAdresse: string | null;
-  /** Passende `templateRef`; leer, wenn sich der Fund nicht übernehmen lässt. */
   /** Nur beim Erkenner „geraeteprofil“: die Vorlage, deren Erkennung die Box traf. */
   vorlage?: string | null;
+  /** Passende `templateRef`; leer, wenn sich der Fund nicht übernehmen lässt. */
   vorlagen: string[];
 }
 

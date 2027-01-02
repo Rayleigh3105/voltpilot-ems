@@ -77,6 +77,16 @@ func raw(reg modbusgeraet.Register, regs []uint16) int64 {
 	return int64(hi)<<16 | int64(lo)
 }
 
+// Answered reports whether the device returned every register of the channel.
+func (c Channel) Answered(a Answers) bool {
+	for _, reg := range c.Registers() {
+		if _, ok := a.words(reg); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // Value decodes one channel from the answers. A value with a meaning comes in
 // the box's units and signs (kW, battery + charge, grid + import). ok=false
 // when the device gave no reading, says so with a no-value word, or names a

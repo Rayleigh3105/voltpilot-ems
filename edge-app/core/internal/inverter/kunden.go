@@ -14,7 +14,7 @@ func (c Catalog) ForCustomers() Catalog {
 		brands[i].Models = slices.DeleteFunc(slices.Clone(brands[i].Models), Model.locked)
 	}
 	c.Brands = slices.DeleteFunc(brands, func(b Brand) bool {
-		return len(b.Models) == 0 && len(c.Brands) > 0
+		return len(b.Models) == 0
 	})
 	return c
 }

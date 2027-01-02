@@ -183,6 +183,13 @@ class ComponentTemplateAdminApiTest {
             }
             assertThat(zeile).isNotNull();
             assertThat(zeile.path("connection").path("vergleich").asText()).isEqualTo("nein");
+            // Daran nennt die Box in der Gerätesuche das Gerät, das sie schon liest.
+            assertThat(zeile.path("connection").path("vorlage").asText()).isEqualTo(ref);
+
+            // Ein Verbindungstest ohne Verbindungsdaten ist eine Ablehnung oder ein Fehlschlag, nie ein Serverfehler.
+            ResponseEntity<String> ohne = post("/api/v1/sites/" + site + "/component-test", customer,
+                    Map.of("templateRef", ref, "role", "inverter"));
+            assertThat(ohne.getStatusCode().value()).as(ohne.getBody()).isNotEqualTo(500);
         } finally {
             deleteSite(site);
             if (ref != null) {

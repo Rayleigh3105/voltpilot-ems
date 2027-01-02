@@ -94,6 +94,10 @@ type Bekannt struct {
 	Familie    string
 	Hersteller string
 	Modell     string
+	// Vorlage names the Geräteprofil of a device read by one ("" otherwise),
+	// Zaehler that it is read as a meter.
+	Vorlage string
+	Zaehler bool
 	// Rolle is the source role (plant-controller marks a WAGO controller).
 	Rolle string
 	// MAC is the identity the box pinned for this device ("00:54:2c:84:9b:90",

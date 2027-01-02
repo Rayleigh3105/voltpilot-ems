@@ -16,6 +16,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbusgeraet/geraetsim"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 )
@@ -189,5 +190,95 @@ func TestTheConnectionTestReadsAnUnsavedProfileDevice(t *testing.T) {
 	want := `{"pv_kw":6.4,"load_kw":1.1,"grid_kw":-3.2,"soc_pct":64,"battery_kw":2.1,"temperature_c":21.5}`
 	if string(got) != want {
 		t.Errorf("reading = %s, want %s", got, want)
+	}
+}
+
+// The inverter the box already holds (chosen on its setup page) is changed to a
+// profile device in the portal: the profile counts, without manual work.
+func TestAProfileInverterReplacesTheStoredSelection(t *testing.T) {
+	sim, profil := gpSim(t)
+	a := newGateTestAgent(t)
+	a.Cfg.BoxArt = geraetesuche.BoxArtEdgeLight
+	if _, err := a.SetInverter(inverter.SelectionRequest{Brand: "generic_modbus", Model: "sunspec",
+		Connection: inverter.Connection{IP: "192.168.178.40", Port: 502}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.applyEntityRegistry(gpPush(t, sim, profil, "ja"))
+	a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+	if sel, ok := a.GetInverter(); ok {
+		t.Fatalf("the replaced selection is still held: %+v", sel)
+	}
+	if _, ok, err := a.invStore.Load(); ok || err != nil {
+		t.Errorf("a restart would bring the replaced selection back: ok=%v err=%v", ok, err)
+	}
+	if m := entnimm(t, a); !nahe(m["pv_power_kw"], 6.4) {
+		t.Errorf("sample = %v", m)
+	}
+}
+
+// "No reading" ends the last value even when another register of the same round
+// failed.
+func TestNoReadingEndsTheValueThoughAnotherRequestFailed(t *testing.T) {
+	sim, profil := gpSim(t)
+	a := gpBox(t, geraetesuche.BoxArtEdgeLight, gpPush(t, sim, profil, "ja"))
+	now := time.Now()
+	a.runGeraeteprofilPoll(context.Background(), now)
+	g := a.syncGeraeteprofile()[0]
+
+	sim.Input(13021, 0xFFFF)
+	// The block is answered, the request after it is not: the round ends while
+	// waiting for the minimum distance.
+	g.def.Profile.MinRequestGapMs, g.zuletzt = 10000, time.Time{}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	a.leseProfil(ctx, g, now.Add(11*time.Second))
+
+	if g.fehler == "" {
+		t.Fatal("precondition: a request of this round failed")
+	}
+	if v, has := g.frisch(time.Now())["batterie"]; has {
+		t.Errorf("batterie = %v after the device said it has no reading", v)
+	}
+}
+
+// A named state of charge is a battery: without a power value it is unknown.
+func TestAProfileWithOnlyTheStateOfChargeLeavesTheHouseUnknown(t *testing.T) {
+	sim, profil := gpSim(t)
+	channels := profil["channels"].([]any)
+	var ohne []any
+	for _, c := range channels {
+		if c.(map[string]any)["meaning"] != "battery" {
+			ohne = append(ohne, c)
+		}
+	}
+	profil["channels"] = ohne
+	a := gpBox(t, geraetesuche.BoxArtEdgeLight, gpPush(t, sim, profil, "ja"))
+
+	a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+	m := entnimm(t, a)
+	if load, has := m["load_kw"]; has {
+		t.Errorf("load_kw = %v although the battery power is unknown", load)
+	}
+	if !nahe(m["soc_pct"], 64) {
+		t.Errorf("sample = %v", m)
+	}
+}
+
+// The device search must not connect a second time to what the box reads.
+func TestTheSearchKnowsAProfileDeviceTheBoxReads(t *testing.T) {
+	sim, profil := gpSim(t)
+	reg := gpPush(t, sim, profil, "ja")
+	reg.Entities[0].Driver = json.RawMessage(`{"communication":"modbus_profil","brand":"sungrow","model":"SH10RT",` +
+		`"connection":{"ip":"192.168.178.70","port":502,"unit_id":1,"vorlage":"sungrow-sh-rt"}}`)
+	a := newGateTestAgent(t)
+	a.entRegistry = reg
+
+	b := a.geraetesucheBekannt()
+
+	if len(b) != 1 || b[0].Vorlage != "sungrow-sh-rt" || b[0].Zaehler || b[0].Modell != "SH10RT" {
+		t.Fatalf("known: %+v", b)
 	}
 }

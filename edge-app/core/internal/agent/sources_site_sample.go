@@ -177,7 +177,7 @@ func (a *Agent) registryHasOtherStorage() bool {
 		}
 		if e.Type == entities.TypeBatteryHybrid {
 			if def, _, _, ok := geraeteprofil.AusEntity(e); ok &&
-				(def.Counts() || !def.Profile.Has(geraeteprofil.Battery)) {
+				(def.Counts() || !hatSpeicher(def.Profile)) {
 				continue
 			}
 		}

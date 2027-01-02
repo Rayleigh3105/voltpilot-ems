@@ -35,14 +35,17 @@ const Capability = "geraeteprofil"
 
 // Limits of one profile.
 const (
-	MaxChannels   = 64
-	MaxBlocks     = 16
-	MaxBlockCount = 125 // one Modbus read request
-	MaxGapMs      = 10000
-	MaxNoValues   = 8
-	MaxChecks     = 4
-	MaxTextCount  = 32
-	MaxBench      = 100
+	MaxChannels = 64
+	MaxBlocks   = 16
+	// MaxMeaningIntervalS: a value in the balance is read often enough to stay
+	// fresh (the box counts a reading for 60 s only).
+	MaxMeaningIntervalS = 30
+	MaxBlockCount       = 125 // one Modbus read request
+	MaxGapMs            = 10000
+	MaxNoValues         = 8
+	MaxChecks           = 4
+	MaxTextCount        = 32
+	MaxBench            = 100
 )
 
 // The meanings a value may carry.
@@ -306,7 +309,8 @@ func Pruefe(p Profile) []Fehler {
 		if c.Scale != nil && (*c.Scale == 0 || math.IsInf(*c.Scale, 0)) {
 			fehl(ErrScale, wo)
 		}
-		if c.MinReadInterval != 0 && c.MinReadInterval < modbusgeraet.MinReadIntervalS {
+		if c.MinReadInterval != 0 && c.MinReadInterval < modbusgeraet.MinReadIntervalS ||
+			c.Meaning != "" && c.MinReadInterval > MaxMeaningIntervalS {
 			fehl(ErrInterval, wo)
 		}
 		if len(c.NoValue) > MaxNoValues {

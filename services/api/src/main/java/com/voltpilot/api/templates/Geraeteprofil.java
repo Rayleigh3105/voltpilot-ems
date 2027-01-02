@@ -34,6 +34,8 @@ public final class Geraeteprofil {
 
     public static final String JA = "ja";
     public static final String NEIN = "nein";
+    /** Längster Leseabstand eines Werts, der in die Bilanz zählt; die Box wertet ihn nur 60 s lang. */
+    private static final int MAX_MEANING_INTERVAL_S = 30;
 
     private static final Pattern SLUG = Pattern.compile("^[a-z][a-z0-9_]{0,63}$");
     private static final Pattern DATE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
@@ -186,7 +188,8 @@ public final class Geraeteprofil {
             if (c.scale() != null && (c.scale() == 0 || c.scale().isInfinite())) {
                 out.add("scale");
             }
-            if (c.minReadIntervalS() != 0 && c.minReadIntervalS() < 5) {
+            if (c.minReadIntervalS() != 0 && c.minReadIntervalS() < 5
+                    || c.meaning() != null && !c.meaning().isEmpty() && c.minReadIntervalS() > MAX_MEANING_INTERVAL_S) {
                 out.add("read_interval");
             }
             if (list(c.noValue()).size() > 8) {

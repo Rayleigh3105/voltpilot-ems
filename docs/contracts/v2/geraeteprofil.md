@@ -14,10 +14,10 @@ Eine neue oder zurückgezogene Baureihe ist eine neue Fassung der Vorlage und br
 Beim Anlegen einer Komponente schreibt die API eine Kopie des Profils in `driver.connection`:
 
 ```json
-{ "ip": "192.168.1.30", "port": 502, "unit_id": 1, "vergleich": "ja", "profil": { "schema_version": "1.0", "channels": [] } }
+{ "ip": "192.168.1.30", "port": 502, "unit_id": 1, "vergleich": "ja", "vorlage": "certified:hersteller:modell", "profil": { "schema_version": "1.0", "channels": [] } }
 ```
 
-`profil` setzt allein der Server. `vergleich` (`ja`, `nein`) ist die Antwort des Kunden; bei einer neuen Baureihe verlangt die API sie beim Anlegen, und sie lässt sich ohne neuen Verbindungstest ändern.
+`profil` und `vorlage` (die `templateRef` der Vorlage, daran nennt die Box in der Gerätesuche ein Gerät, das sie schon liest) setzt allein der Server. `vergleich` (`ja`, `nein`) ist die Antwort des Kunden; bei einer neuen Baureihe verlangt die API sie beim Anlegen, und sie lässt sich ohne neuen Verbindungstest ändern.
 Die Box meldet die Fähigkeit `geraeteprofil` ([edge-supports.md](edge-supports.md)); ohne sie legt die API keine Profilkomponente an.
 
 ## Felder
@@ -31,7 +31,7 @@ Die Box meldet die Fähigkeit `geraeteprofil` ([edge-supports.md](edge-supports.
 | `detect` | Erkennung für die Gerätesuche |
 | `bench[]` | Prüfstand: `model`, `firmware`, `date` (JJJJ-MM-TT), `result` (`passed`, `failed`); keine Kundendaten |
 
-Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5) und:
+Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5; mit `meaning` höchstens 30, denn die Box wertet einen Wert nur 60 Sekunden lang) und:
 
 - `meaning`: `solar`, `consumption`, `heating_power`, `battery`, `grid` (alle in `W` oder `kW`), `soc` (`%`), `temperature` (`°C`). `soc` und `temperature` kommen höchstens einmal vor, Leistungen mehrerer Werte werden addiert.
 - `positive`: Pflicht bei `battery` (`charge` oder `discharge`) und `grid` (`import` oder `export`), sonst verboten. Es sagt, was ein positiver Wert am Gerät bedeutet.

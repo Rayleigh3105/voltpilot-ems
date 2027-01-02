@@ -377,8 +377,10 @@ public class SiteComponentController {
         requireSite(siteId);
         ComponentTemplateDto template = components.templateForTest(siteId, request.entityId(),
                 request.templateRef(), request.templateVersion());
-        Map<String, Object> connection =
-                request.connection() == null ? Map.of() : new LinkedHashMap<>(request.connection());
+        Map<String, Object> connection = new LinkedHashMap<>();
+        if (request.connection() != null) {
+            connection.putAll(request.connection());
+        }
         if (request.entityId() != null) {
             connection = components.connectionForTest(siteId, request.entityId(), template,
                     connection);

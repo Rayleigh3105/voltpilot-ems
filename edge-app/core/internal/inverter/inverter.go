@@ -3134,6 +3134,14 @@ func (s *Store) Save(sel Selection) error {
 	return os.Rename(tmp, s.path)
 }
 
+// Delete forgets the selection; none stored is not an error.
+func (s *Store) Delete() error {
+	if err := os.Remove(s.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Load returns the persisted selection, ok=false if none exists yet.
 func (s *Store) Load() (Selection, bool, error) {
 	raw, err := os.ReadFile(s.path)

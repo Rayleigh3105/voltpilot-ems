@@ -857,9 +857,12 @@ public class ComponentService {
                     "Bitte beantworten Sie zuerst, ob die Werte mit der Anzeige am Gerät übereinstimmen.");
         }
         connection.put(PROFIL, ComponentSecrets.parse(template.profile()));
+        // Die Box nennt daran in der Gerätesuche das Gerät, das sie schon liest.
+        connection.put(VORLAGE, template.templateRef());
     }
 
     private static final String PROFIL = "profil";
+    private static final String VORLAGE = "vorlage";
 
     private static String requireVergleich(Object vergleich) {
         if (Geraeteprofil.JA.equals(vergleich) || Geraeteprofil.NEIN.equals(vergleich)) {
@@ -880,6 +883,7 @@ public class ComponentService {
         requireBoxKannWeg(siteId, template);
         connection.remove(VERGLEICH);
         connection.remove(PROFIL);
+        connection.remove(VORLAGE);
         Map<String, Object> out = new LinkedHashMap<>(connection);
         out.put(PROFIL, ComponentSecrets.parse(template.profile()));
         return out;
@@ -929,7 +933,7 @@ public class ComponentService {
      * Eine Änderung nur an Name oder Rolle lässt sie stehen (Fingerabdruck ohne sie).
      */
     private static final List<String> SERVER_OWNED_CONNECTION_KEYS =
-            List.of("allow_missing_soc", "reading_override", "mac", "profil", "vergleich");
+            List.of("allow_missing_soc", "reading_override", "mac", "profil", "vergleich", "vorlage");
 
     /** Der Kanal in Kundensprache. Ein unbekannter Kanal wird NIE erfunden. */
     private static String channelLabel(String channel) {

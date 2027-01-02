@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche/suche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
@@ -144,6 +145,8 @@ func (a *Agent) geraetesucheBekannt() []suche.Bekannt {
 	a.entMu.Unlock()
 	for _, e := range reg.Entities {
 		var d struct {
+			Brand         string          `json:"brand"`
+			Model         string          `json:"model"`
 			Communication string          `json:"communication"`
 			Connection    json.RawMessage `json:"connection"`
 		}
@@ -156,12 +159,16 @@ func (a *Agent) geraetesucheBekannt() []suche.Bekannt {
 			Serial json.RawMessage `json:"serial"`
 			UnitID json.RawMessage `json:"unit_id"`
 			MAC    string          `json:"mac"`
+			// Of a Geräteprofil device only (connection.vorlage).
+			Vorlage string `json:"vorlage"`
 		}
 		if json.Unmarshal(d.Connection, &c) != nil || c.IP == "" {
 			continue
 		}
 		out = append(out, suche.Bekannt{Communication: d.Communication, IP: c.IP, Port: zahlAus(c.Port),
-			Serial: textAus(c.Serial), UnitID: zahlAus(c.UnitID), MAC: c.MAC})
+			Serial: textAus(c.Serial), UnitID: zahlAus(c.UnitID), MAC: c.MAC,
+			Hersteller: d.Brand, Modell: d.Model, Vorlage: c.Vorlage,
+			Zaehler: e.Type == entities.TypeGridMeter || e.Type == entities.TypeSubMeter})
 	}
 	return out
 }

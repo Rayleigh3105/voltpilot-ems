@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 )
@@ -16,6 +17,14 @@ import (
 // pair and default port; ok=false for a way the catalog does not know.
 func bekanntPaar(b Bekannt) (erk, art string, ok bool) {
 	switch b.Communication {
+	case geraeteprofil.Communication:
+		if b.Vorlage == "" {
+			return "", "", false
+		}
+		if b.Zaehler {
+			return geraetesuche.ErkennerProfil, "zaehler", true
+		}
+		return geraetesuche.ErkennerProfil, "wechselrichter", true
 	case "solarman_v5":
 		return "solarman", "wechselrichter", true
 	case "shelly_http":
@@ -76,6 +85,7 @@ func bekanntFund(b Bekannt) (geraetesuche.Fund, bool) {
 	}
 	f := geraetesuche.Fund{Erkenner: erk, Art: art, Hersteller: hersteller(b.Hersteller),
 		Erkennung: geraetesuche.ErkennungSicher, Merkmale: []string{"laufender_leser"}, LiestBoxSchon: true,
+		Vorlage:    b.Vorlage,
 		Verbindung: geraetesuche.Verbindung{Communication: row.Communication, IP: b.IP, Port: port}}
 	if erk == "modbus_offen" {
 		f.Erkennung = geraetesuche.ErkennungUnbekannt

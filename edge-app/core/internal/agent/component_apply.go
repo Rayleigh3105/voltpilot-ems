@@ -32,6 +32,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/componentapply"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/state"
 )
@@ -175,8 +176,9 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 	currentSources := append([]sources.Source(nil), a.srcs...)
 	a.srcMu.Unlock()
 
-	if plan.SameAs(current, currentSources) ||
-		(plan.Inverter == nil && len(plan.Sources) == 0 && len(currentSources) == 0) {
+	dropInverter := current != nil && plan.Inverter == nil && profilErsetztWechselrichter(reg)
+	if !dropInverter && (plan.SameAs(current, currentSources) ||
+		(plan.Inverter == nil && len(plan.Sources) == 0 && len(currentSources) == 0)) {
 		// The Übernahme-is-a-no-op property, made observable: an unchanged plan
 		// writes no file and republishes no retained topic.
 		a.markComponentsApplied(plan.Revision, plan.Rejected)
@@ -185,7 +187,7 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 		return
 	}
 
-	if err := a.writeComponentPlan(plan); err != nil {
+	if err := a.writeComponentPlan(plan, dropInverter); err != nil {
 		a.recordComponentRefusal(reg.Revision, err.Error())
 		slog.Error("Geräte-Konfiguration aus dem Portal konnte nicht gespeichert werden",
 			"revision", reg.Revision, "err", err)
@@ -203,7 +205,7 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 // A failed write therefore leaves disk and the local bus consistent with the
 // previous state (the AddSource/DeleteSource rollback discipline), instead of a
 // Node-RED that self-wires to a configuration the box forgets on reboot.
-func (a *Agent) writeComponentPlan(plan componentapply.Plan) error {
+func (a *Agent) writeComponentPlan(plan componentapply.Plan, dropInverter bool) error {
 	if plan.Inverter != nil {
 		if err := a.withdrawUnprovenFirstLight(*plan.Inverter); err != nil {
 			return fmt.Errorf("Steuerungs-Freigabe nicht zurückgenommen: %w", err)
@@ -212,6 +214,11 @@ func (a *Agent) writeComponentPlan(plan componentapply.Plan) error {
 	if plan.Inverter != nil && a.invStore != nil {
 		if err := a.invStore.Save(*plan.Inverter); err != nil {
 			return fmt.Errorf("Wechselrichter-Auswahl nicht gespeichert: %w", err)
+		}
+	}
+	if dropInverter {
+		if err := a.removeInverterSelection(); err != nil {
+			return fmt.Errorf("Wechselrichter-Auswahl nicht entfernt: %w", err)
 		}
 	}
 	if a.srcStore != nil {
@@ -350,4 +357,40 @@ func (a *Agent) persistComponentRecord(rec componentapply.Record) {
 	if err := a.compStore.Save(rec); err != nil {
 		slog.Error("Anwende-Stand der Komponenten nicht gespeichert", "err", err)
 	}
+}
+
+// removeInverterSelection ends the read and control path of the primary
+// inverter: as long as one is selected the box forms no sample from the devices
+// the Core reads itself (sourcesOnlyPlant).
+func (a *Agent) removeInverterSelection() error {
+	prev, ok := a.GetInverter()
+	if !ok {
+		return nil
+	}
+	// Before the selection goes: a restart must not find a grant without it.
+	withdrawn, err := a.withdrawFirstLight("selection removed", prev.Family)
+	if err != nil {
+		return err
+	}
+	if a.invStore != nil {
+		if err := a.invStore.Delete(); err != nil {
+			return err
+		}
+	}
+	a.invMu.Lock()
+	a.inv = nil
+	a.invMu.Unlock()
+	a.State.Update(func(s *state.Snapshot) { s.Inverter = nil })
+	if a.Bus != nil {
+		// An empty retained payload is "no selection" for both Layer 1.
+		if err := a.Bus.Publish(localbus.TopicInverterConfig, []byte{}, true); err != nil {
+			slog.Error("inverter config clear failed", "err", err)
+		}
+	}
+	a.applyMirrorNativeUnit()
+	a.refreshPlatformCertAfterSelectionChange()
+	if withdrawn {
+		a.nudgeSetpoint()
+	}
+	return nil
 }

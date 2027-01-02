@@ -734,7 +734,6 @@ export function AnlegenFlow({
     }, 0);
   }
 
-  /** Der Inline-Speicherweg erklärt jede Sperre an der betroffenen Stelle. */
   const vergleichFrage = vergleichFragen && template ? (
     <div className="vp-assist-vergleich" role="group" aria-label={VERGLEICH_FRAGE}>
       <strong>{VERGLEICH_FRAGE}</strong>
@@ -758,6 +757,7 @@ export function AnlegenFlow({
     </div>
   ) : null;
 
+  /** Der Inline-Speicherweg erklärt jede Sperre an der betroffenen Stelle. */
   function inlineSpeichern() {
     if (speichern) return;
     setFehler(null);

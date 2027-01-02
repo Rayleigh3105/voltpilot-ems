@@ -130,6 +130,12 @@ func (a *Agent) syncGeraeteprofile() []*profilGeraet {
 	return out
 }
 
+// hatSpeicher: a state of charge proves a battery even where the profile names
+// no power for it, and that power is then unknown, not 0.
+func hatSpeicher(p geraeteprofil.Profile) bool {
+	return p.Has(geraeteprofil.Battery) || p.Has(geraeteprofil.Soc)
+}
+
 // profilBilanz is what all profile devices together add to the site sample.
 type profilBilanz struct {
 	pv, battery, meterGrid, hybridGrid, soc *float64
@@ -154,8 +160,8 @@ func (a *Agent) profilBeitrag(now time.Time) profilBilanz {
 	var out profilBilanz
 	for _, g := range a.syncGeraeteprofile() {
 		b := g.def.Balance(g.entityType, g.frisch(now))
-		if g.entityType == entities.TypeBatteryHybrid && g.def.Profile.Has(geraeteprofil.Battery) &&
-			(!g.def.Counts() || b.Missing[geraeteprofil.Battery]) {
+		if g.entityType == entities.TypeBatteryHybrid && hatSpeicher(g.def.Profile) &&
+			(!g.def.Counts() || !g.def.Profile.Has(geraeteprofil.Battery) || b.Missing[geraeteprofil.Battery]) {
 			out.storageUnknown = true
 		}
 		out.battery = addKw(out.battery, b.BatteryKw)
@@ -190,7 +196,7 @@ func (a *Agent) profilEnergie() (pv, storage bool) {
 		switch g.entityType {
 		case entities.TypeBatteryHybrid:
 			pv = pv || g.def.Profile.Has(geraeteprofil.Solar)
-			storage = storage || g.def.Profile.Has(geraeteprofil.Battery)
+			storage = storage || hatSpeicher(g.def.Profile)
 		case entities.TypeProducer:
 			pv = pv || g.def.Profile.Has(geraeteprofil.Solar)
 		}
@@ -289,7 +295,7 @@ func (a *Agent) liesKanaele(ctx context.Context, g *profilGeraet, now time.Time)
 		case ok:
 			g.werte[c.Slug] = logikMesswert{v: v, at: now}
 			kanaele[c.Slug] = v
-		case fehler == nil:
+		case c.Answered(answers):
 			// The device answered "no reading": the last value is over.
 			delete(g.werte, c.Slug)
 		}
@@ -411,6 +417,22 @@ func nenntProfilgeraet(reg entities.Registry) bool {
 		}
 	}
 	return false
+}
+
+// profilErsetztWechselrichter: the push's only battery-hybrids are profile
+// devices, so a selection the box still holds is the device they replaced.
+func profilErsetztWechselrichter(reg entities.Registry) bool {
+	profile := false
+	for _, e := range reg.Entities {
+		if e.Type != entities.TypeBatteryHybrid {
+			continue
+		}
+		if _, _, _, ok := geraeteprofil.AusEntity(e); !ok {
+			return false
+		}
+		profile = true
+	}
+	return profile
 }
 
 // gpTestTimeout bounds the portal's one-off read below its own wait.
