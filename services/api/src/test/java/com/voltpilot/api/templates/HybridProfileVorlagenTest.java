@@ -29,15 +29,15 @@ class HybridProfileVorlagenTest {
         }
 
         ComponentTemplateDefinition.Result r = ComponentTemplateDefinition.validate(
-                new ComponentTemplateDefinition.Input(text(d, "brand"), text(d, "brandLabel"), text(d, "model"),
-                        text(d, "modelLabel"), text(d, "family"), text(d, "familyLabel"), text(d, "communication"),
-                        text(d, "communicationLabel"), null, null, null, null, null,
-                        text(d, "certificationStatus"), text(d, "certificationNote"), text(d, "note"),
+                new ComponentTemplateDefinition.Input(text(d, "brand"), text(d, "brand_label"), text(d, "model"),
+                        text(d, "model_label"), text(d, "family"), text(d, "family_label"), "modbus_profil",
+                        text(d, "communication_label"), null, null, null, null, null,
+                        text(d, "certification_status"), text(d, "certification_note"), text(d, "note"),
                         d.get("profile"), null));
 
         assertThat(r.errors()).isEmpty();
-        assertThat(d.has("customerSelectable")).isFalse();
-        assertThat(Geraeteprofil.waehlbar(null, text(d, "communication"), r.profileJson())).isFalse();
+        assertThat(d.has("customer_selectable")).isFalse();
+        assertThat(Geraeteprofil.waehlbar(null, "modbus_profil", r.profileJson())).isFalse();
         JsonNode unit = M.readTree(r.transportSchemaJson()).get(2);
         assertThat(unit.get("key").asText()).isEqualTo("unit_id");
         assertThat(unit.get("default").asInt()).isEqualTo(unitId);
