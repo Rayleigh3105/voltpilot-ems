@@ -11,8 +11,18 @@
 #      bereithalten, Bezug unter der Grenze, Warnung "knapp", danach
 #      Eigenverbrauch.
 #
+# VP_PROBE_FALL waehlt, was belegt wird:
+#   halten        (Vorgabe) der Ablauf oben
+#   ohne-fenster  Gegenprobe: derselbe Lastgang ohne Fenster reisst die Grenze
+#   herzschlag    die Cloud bleibt erreichbar (der eigene Bus): der Block
+#                 "hochlast" im Herzschlag meldet "knapp", ohne dass sie reisst
+#   vertrag       nur der Plan und der Herzschlag: nimmt die Box ihn an, nennt
+#                 sie das Merkmal? Mit VP_PROBE_STAND=<git-ref> wird die Box aus
+#                 diesem Stand gebaut und darf es NICHT nennen.
+#
 # Nicht belegt: ein echtes Geraet, ein echter Wechselrichter und die volle Dauer
-# einer Hochlastzeit (das Fenster dauert hier FENSTER_SEKUNDEN).
+# einer Hochlastzeit (das Fenster dauert hier FENSTER_SEKUNDEN; ab 2700 enthaelt
+# es volle Viertelstunden).
 # Braucht Docker (mit Netz fuer die Pakete im Container) und Go laut go.mod.
 #
 #   edge-light/test/hochlast-probe.sh
@@ -28,6 +38,12 @@ case "${VP_PROBE_BOX:-light}" in
   *) echo "FEHLER: VP_PROBE_BOX ist light oder industrie" >&2; exit 2 ;;
 esac
 
+fall="${VP_PROBE_FALL:-halten}"
+case "$fall" in
+  halten | ohne-fenster | herzschlag | vertrag) ;;
+  *) echo "FEHLER: VP_PROBE_FALL ist halten, ohne-fenster, herzschlag oder vertrag" >&2; exit 2 ;;
+esac
+
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vp-hochlast-probe.XXXXXX")"
 trap 'if [ "${KEEP_WORK:-}" = 1 ]; then echo "    Arbeitsordner: $WORK"; else rm -rf "$WORK"; fi' EXIT
 
@@ -41,14 +57,24 @@ esac
 # sie dort nicht, darum erst unter dist/ bauen.
 DIST="$LIGHT_DIR/dist/hochlast-probe"
 mkdir -p "$DIST"
+merkmal=ja
+quelle="$CORE_DIR"
+if [ -n "${VP_PROBE_STAND:-}" ]; then
+  merkmal=nein
+  mkdir -p "$DIST/stand"
+  git -C "$REPO_ROOT" archive "$VP_PROBE_STAND" edge-app | tar -x -C "$DIST/stand"
+  quelle="$DIST/stand/edge-app/core"
+  echo "--- Box aus dem Stand $VP_PROBE_STAND"
+fi
 echo "--- baue $programm (${arch[*]}) und das Bus-Werkzeug"
-go_run GOOS=linux CGO_ENABLED=0 "${arch[@]}" -- build -o "$(core_rel "$DIST/box")" "./cmd/$programm"
+VP_GO_DIR="$quelle" go_run GOOS=linux CGO_ENABLED=0 "${arch[@]}" -- build -o "$(core_rel "$DIST/box")" "./cmd/$programm"
 go_run GOOS=linux CGO_ENABLED=0 "GOARCH=$simarch" -- build -o "$(core_rel "$DIST/vp-mqtt-pub")" ./cmd/vp-mqtt-pub
 cp "$DIST/box" "$DIST/vp-mqtt-pub" "$LIGHT_DIR/test/hochlast-anlage.py" "$WORK/"
 rm -rf "$DIST"
 
 echo "--- starte $programm unter $qemu"
-docker run --rm -v "$WORK":/probe:ro -e QEMU="$qemu" -e FENSTER="${FENSTER_SEKUNDEN:-300}" debian:trixie-slim sh -euc '
+docker run --rm -v "$WORK":/probe:ro -e QEMU="$qemu" -e FENSTER="${FENSTER_SEKUNDEN:-300}" \
+  -e FALL="$fall" -e MERKMAL="$merkmal" debian:trixie-slim sh -euc '
   apt-get update -qq >/dev/null
   apt-get install -y -qq qemu-user curl python3-paho-mqtt >/dev/null 2>&1
   export VP_DATA_DIR=/tmp/vp VP_HTTP_ADDR=127.0.0.1:8484 VP_LOCAL_MQTT_ADDR=127.0.0.1:1883 \
@@ -69,20 +95,31 @@ docker run --rm -v "$WORK":/probe:ro -e QEMU="$qemu" -e FENSTER="${FENSTER_SEKUN
 
   starte tcp://127.0.0.1:1883
   jetzt=$(date +%s)
-  python3 /probe/hochlast-anlage.py plan /tmp/plan.json $((jetzt + 90)) $((jetzt + 90 + FENSTER))
+  zusatz=
+  [ "$FALL" = ohne-fenster ] && zusatz=ohne-fenster
+  python3 /probe/hochlast-anlage.py plan /tmp/plan.json $((jetzt + 90)) $((jetzt + 90 + FENSTER)) $zusatz
   topic="ems/$VP_DEV_TENANT_ID/$VP_DEV_SITE_ID/$VP_DEV_DEVICE_ID/schedule"
   for i in $(seq 1 30); do
     /probe/vp-mqtt-pub -broker tcp://127.0.0.1:1883 -topic "$topic" -file /tmp/plan.json -retain >/dev/null
-    grep -q "\"windows\"" "$VP_DATA_DIR/plan.json" 2>/dev/null && break
+    grep -q "a81bc81b-dead-4e5d-abff-90865d1e13b1" "$VP_DATA_DIR/plan.json" 2>/dev/null && break
     sleep 1
   done
-  grep -q "\"windows\"" "$VP_DATA_DIR/plan.json" || fail "der Plan mit Bezugsgrenze kam nicht an"
-  echo "    ok: Plan mit Bezugsgrenze gespeichert"
+  grep -q "a81bc81b-dead-4e5d-abff-90865d1e13b1" "$VP_DATA_DIR/plan.json" || fail "der Plan kam nicht an"
+  echo "    ok: Plan angenommen und gespeichert"
 
-  kill "$BOX_PID"; wait "$BOX_PID" 2>/dev/null || true
-  starte tcp://127.0.0.1:9
-  echo "    ok: Box neu gestartet, Cloud nicht erreichbar"
-  python3 /probe/hochlast-anlage.py lauf /tmp/plan.json 1883 8484 || fail "die Hochlastzeit wurde nicht gehalten"
+  if [ "$FALL" = vertrag ]; then
+    python3 /probe/hochlast-anlage.py vertrag 1883 "$MERKMAL" || fail "Merkmal im Herzschlag falsch"
+  else
+    kill "$BOX_PID"; wait "$BOX_PID" 2>/dev/null || true
+    if [ "$FALL" = herzschlag ]; then
+      starte tcp://127.0.0.1:1883
+      echo "    ok: Box neu gestartet, der eigene Bus ist die Cloud"
+    else
+      starte tcp://127.0.0.1:9
+      echo "    ok: Box neu gestartet, Cloud nicht erreichbar"
+    fi
+    python3 /probe/hochlast-anlage.py lauf /tmp/plan.json 1883 8484 "$FALL" || fail "Fall $FALL nicht belegt"
+  fi
   kill -0 "$BOX_PID" 2>/dev/null || fail "die Box ist abgestuerzt"
   if grep -E "panic|fatal error|SIGBUS" /tmp/box.log; then fail "Laufzeitfehler im Protokoll"; fi
   echo "--- Probe bestanden"
