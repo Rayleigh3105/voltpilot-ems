@@ -313,8 +313,8 @@ const weitere = {
   /** „Speicher jetzt laden" / „Ladestand halten" - Dauer ist PFLICHT. */
   startBatteryOverride: (
     siteId: string,
-    body: { kind: 'speicher_laden' | 'speicher_halten'; durationMinutes?: number;
-      endsAt?: string; setpointKw?: number },
+    body: { kind: 'speicher_laden' | 'speicher_halten' | 'speicher_ziel'; durationMinutes?: number;
+      endsAt?: string; setpointKw?: number; socPct?: number },
   ) => request<InterventionOutcome>(`/api/v1/sites/${siteId}/battery-override`, {
     method: 'POST', body: JSON.stringify(body),
   }),

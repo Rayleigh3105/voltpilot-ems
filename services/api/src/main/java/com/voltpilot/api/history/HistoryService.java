@@ -1,6 +1,8 @@
 package com.voltpilot.api.history;
 
+import com.voltpilot.api.consumers.ConsumerAuditRepository;
 import com.voltpilot.api.erzeuger.VorgabenRepository;
+import com.voltpilot.api.interventions.Handeingriff;
 import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.optimizer.OptimizerDiagnosticsService;
 import com.voltpilot.api.optimizer.SlotEconomics;
@@ -80,6 +82,14 @@ public class HistoryService {
         this.earnings = earnings;
         this.vorgaben = vorgaben;
         this.ungeklemmteQuoten = ungeklemmteQuoten;
+    }
+
+    /** {@code null} = ohne Protokoll der Eingriffe (Unit-Tests der Bilanz). */
+    private ConsumerAuditRepository eingriffe;
+
+    @Autowired(required = false)
+    void setEingriffe(ConsumerAuditRepository eingriffe) {
+        this.eingriffe = eingriffe;
     }
 
     @Autowired(required = false)
@@ -229,6 +239,13 @@ public class HistoryService {
                 repo.gridChargeSlots(siteId, window.from(), window.to()),
                 repo.dataGaps(siteId, window.from(), window.to()),
                 coverageRow, coverage));
+        if (eingriffe != null) {
+            // Ein Ziel wird bis zu 24 h vor seiner Uhrzeit gesetzt.
+            events.addAll(SpeicherZielVerlauf.ereignisse(
+                    eingriffe.handeingriffe(siteId, window.from().minus(Handeingriff.MAX_DAUER), window.to()),
+                    window.from(), window.to(), Instant.now(), zeit -> repo.ladestandUm(siteId, zeit)));
+            events.sort(java.util.Comparator.comparing(HistoryEventDto::start));
+        }
         if (range == HistoryRange.DAY) {
             HistoryEventDto abendverkauf = abendverkauf(siteId, biddingZone, at, cutover);
             if (abendverkauf != null) {

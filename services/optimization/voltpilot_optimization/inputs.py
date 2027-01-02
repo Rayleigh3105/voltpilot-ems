@@ -76,6 +76,7 @@ from voltpilot_optimization.domain import (
     SLOTS_24H,
     SOC_SOURCE_GEMESSEN,
     SOC_SOURCE_UNBEKANNT,
+    SpeicherZiel,
     VorsprungStand,
     ensure_utc,
     floor_to_slot,
@@ -1087,6 +1088,34 @@ def _soc_band(
     return max(soc_min, gelesen), soc_max
 
 
+def load_speicher_ziele(dsn: str, now: datetime) -> dict[str, SpeicherZiel]:
+    """Die laufenden Kundenziele je Anlage (api ``device_override``, Art
+    ``speicher_ziel``; :mod:`voltpilot_optimization.speicherziel`).
+
+    Einmal je Takt gelesen wie die Regel-Ansprueche. Wirft nie: Ein nicht
+    lesbares Ziel kostet den Lauf das Ziel, nie den Plan."""
+    import psycopg  # lazy: optional [db] extra
+
+    ziele: dict[str, SpeicherZiel] = {}
+    try:
+        with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT site_id::text, target_value, ends_at
+                FROM device_override
+                WHERE kind = 'speicher_ziel' AND ends_at > %s
+                ORDER BY created_at
+                """,
+                (now,),
+            )
+            for site_id, soc_pct, ends_at in cur.fetchall():
+                ziele[site_id] = SpeicherZiel(float(soc_pct), ends_at)
+    except Exception as exc:
+        print(f"[optimizer] speicher_ziel not readable ({exc}); planning without goals")
+        return {}
+    return ziele
+
+
 def gather_inputs(
     dsn: str,
     site: BatterySite,
@@ -1095,6 +1124,7 @@ def gather_inputs(
     model_choices=None,
     battery_claims=None,
     battery_controls=None,
+    speicher_ziele=None,
 ) -> OptimizationInput:
     """Assemble the slot-aligned :class:`OptimizationInput` for one site.
 
@@ -1135,6 +1165,8 @@ def gather_inputs(
     site_choices = site_model_choices(model_choices, site.site_id)
     now = ensure_utc(now)
     observed = battery_observed(battery_controls, site.device_id, now)
+    if speicher_ziele is None:
+        speicher_ziele = load_speicher_ziele(dsn, now)
     slot_starts = horizon_slot_starts(now, horizon_slots)
     prices = _load_prices(dsn, site.bidding_zone, slot_starts)
 
@@ -1362,6 +1394,7 @@ def gather_inputs(
         # Steuerstand: VoltPilot steuert diesen Speicher nicht (beobachtet oder
         # Not-Aus) - der Plan folgt seiner Eigenverbrauchsregelung.
         battery_observed=observed,
+        speicher_ziel=speicher_ziele.get(str(site.site_id)),
         # P3: the site's own night-error distribution (None = no term).
         night_error_quantiles=night_errors,
         # P7: WOHER der Start-Ladestand kam. `unbekannt` ist der Ruhe-Plan.

@@ -2,14 +2,19 @@ package com.voltpilot.api.interventions;
 
 import com.voltpilot.api.consumers.ConsumerAuditRepository;
 import com.voltpilot.api.consumers.ConsumerOverridePublisher;
+import com.voltpilot.api.consumers.ReplanClient;
 import com.voltpilot.api.entities.EntityRegistryRepository;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.interventions.Handeingriff.Abgelehnt;
+import com.voltpilot.api.repo.BatteryControlRepository;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
+import com.voltpilot.api.repo.OptimizerDiagnosticsRepository;
 import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.uems.BoxFaehigkeiten;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -18,6 +23,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -59,11 +66,21 @@ public class DeviceOverrideService {
     private final ConsumerAuditRepository audit;
     private final ObjectProvider<ConsumerOverridePublisher> publisher;
     private final ObjectProvider<EntityRegistryService> registry;
+    private final BatteryControlRepository batteryControl;
+    private final BoxFaehigkeiten faehigkeiten;
+    private final OptimizerDiagnosticsRepository anlagen;
+    private final ObjectProvider<ReplanClient> replan;
 
     public DeviceOverrideService(DeviceOverrideRepository overrides,
             EntityRegistryRepository entities, ConsumerAuditRepository audit,
             ObjectProvider<ConsumerOverridePublisher> publisher,
-            ObjectProvider<EntityRegistryService> registry, com.voltpilot.api.entities.EinmalAuftragZiel ziel) {
+            ObjectProvider<EntityRegistryService> registry, com.voltpilot.api.entities.EinmalAuftragZiel ziel,
+            BatteryControlRepository batteryControl, BoxFaehigkeiten faehigkeiten,
+            OptimizerDiagnosticsRepository anlagen, ObjectProvider<ReplanClient> replan) {
+        this.batteryControl = batteryControl;
+        this.faehigkeiten = faehigkeiten;
+        this.anlagen = anlagen;
+        this.replan = replan;
         this.overrides = overrides;
         this.entities = entities;
         this.ziel = ziel;
@@ -77,6 +94,9 @@ public class DeviceOverrideService {
     @Transactional
     public Outcome startBattery(UUID siteId, Handeingriff.Anfrage req, String actor) {
         String kind = req == null ? null : req.kind();
+        if (Handeingriff.ZIEL.equals(kind)) {
+            return startGoal(siteId, req, actor);
+        }
         if (!Handeingriff.istSpeicher(kind)) {
             throw badRequest("Unbekannter Eingriff. Erlaubt sind \"" + Handeingriff.HALTEN
                     + "\" und \"" + Handeingriff.LADEN + "\".");
@@ -89,10 +109,14 @@ public class DeviceOverrideService {
                 asset == null ? null : asset.maxChargeKw()));
 
         UUID device = ziel.komponente(siteId, battery.id()).id();
+        boolean zielErsetzt = laeuftZiel(siteId, battery.id());
         overrides.putForEntity(siteId, battery.id(), kind, value, endsAt, actor);
         audit.append(siteId, battery.id(), "device_override_started", null, null, actor,
                 kind + " bis " + endsAt);
 
+        if (zielErsetzt) {
+            neuPlanen(siteId);
+        }
         String reason = publishBattery(siteId, battery.id(), device, value,
                 Handeingriff.ttlSekunden(endsAt, now), now);
         boolean pushed = reason == null;
@@ -105,13 +129,97 @@ public class DeviceOverrideService {
     public Outcome clearBattery(UUID siteId, String actor) {
         EntityRegistryRepository.EntityRow battery = batteryEntity(siteId);
         UUID device = ziel.komponente(siteId, battery.id()).id();
+        boolean warZiel = laeuftZiel(siteId, battery.id());
         overrides.clearEntity(siteId, battery.id());
         audit.append(siteId, battery.id(), "device_override_cleared", null, null, actor, null);
+        if (warZiel) {
+            neuPlanen(siteId);
+        }
         String reason = withdraw(siteId, battery.id(), device);
         boolean pushed = reason == null;
         return new Outcome(true, pushed, "resume", null, null, false,
                 pushed ? "Der Eingriff ist beendet. Fahrplan und Regeln übernehmen wieder."
                         : "Das Beenden ist notiert." + deliveryMessage(reason), reason);
+    }
+
+    // -- Speicher: „Ladestand bis Uhrzeit“ -------------------------------------
+
+    /**
+     * Das Ziel sendet nichts an die Box: es steht in {@code device_override}, und der Optimierer plant danach. Ein
+     * laufender Wunsch „Halten“/„Laden“ wird zurückgenommen, sonst übersteuerte er den neuen Plan bis zu seinem Ende.
+     */
+    private Outcome startGoal(UUID siteId, Handeingriff.Anfrage req, String actor) {
+        Handeingriff.ZielBand band = zielAngebot(siteId).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.CONFLICT, "Ein Ziel ist an diesem Speicher nicht möglich: VoltPilot muss ihn steuern "
+                        + "und die Box muss das Ziel beherrschen."));
+        if (paused(siteId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Steuerung ist angehalten. Bitte zuerst fortsetzen.");
+        }
+        Instant now = Instant.now();
+        Instant endsAt = refuseTo(() -> Handeingriff.zielEnde(req.endsAt(), now));
+        int soc = refuseTo(() -> Handeingriff.zielSoc(req.socPct(), band));
+        EntityRegistryRepository.EntityRow battery = batteryEntity(siteId);
+        UUID device = ziel.komponente(siteId, battery.id()).id();
+        boolean wunschLaeuft = overrides.activeForEntity(siteId, battery.id())
+                .filter(row -> Handeingriff.istSpeicher(row.kind())).isPresent();
+
+        overrides.putForEntity(siteId, battery.id(), Handeingriff.ZIEL, BigDecimal.valueOf(soc), endsAt, actor);
+        audit.append(siteId, battery.id(), "device_override_started", null, null, actor,
+                Handeingriff.ZIEL + " " + soc + " % bis " + endsAt);
+        String reason = wunschLaeuft ? withdraw(siteId, battery.id(), device) : null;
+        neuPlanen(siteId);
+        return new Outcome(true, reason == null, Handeingriff.ZIEL, endsAt, null, false,
+                "Das Ziel ist gesetzt. VoltPilot plant den Speicher jetzt neu." + deliveryMessage(reason), reason);
+    }
+
+    /**
+     * Wählbar nur, wenn VoltPilot den Speicher steuert und seine Box das Ziel beherrscht; sonst leer. Messkunden und
+     * gesperrte Speicher melden nie {@code gesteuert}.
+     */
+    public Optional<Handeingriff.ZielBand> zielAngebot(UUID siteId) {
+        EntityRegistryRepository.EntityRow battery = findeSpeicher(siteId).orElse(null);
+        EntityRegistryRepository.BatteryAsset asset = entities.batteryAsset(siteId);
+        if (battery == null || asset == null || asset.deviceId() == null
+                || !faehigkeiten.kann(asset.deviceId(), Handeingriff.ZIEL)
+                || !batteryControl.state(asset.deviceId())
+                        .filter(BatteryControlRepository.State.GESTEUERT::equals).isPresent()) {
+            return Optional.empty();
+        }
+        OptimizerDiagnosticsRepository.SiteContext anlage = anlagen.siteContext(siteId);
+        return Handeingriff.zielBand(asset.socMinPct(), anlage == null ? null : anlage.backupReserveSocPct(),
+                asset.socMaxPct());
+    }
+
+    private boolean laeuftZiel(UUID siteId, UUID entityId) {
+        return overrides.activeForEntity(siteId, entityId)
+                .filter(row -> Handeingriff.ZIEL.equals(row.kind())).isPresent();
+    }
+
+    private void beendeZiel(UUID siteId, String actor) {
+        findeSpeicher(siteId).filter(battery -> laeuftZiel(siteId, battery.id())).ifPresent(battery -> {
+            overrides.clearEntity(siteId, battery.id());
+            audit.append(siteId, battery.id(), "device_override_cleared", null, null, actor, null);
+            neuPlanen(siteId);
+        });
+    }
+
+    /** Erst nach dem Commit: der Rechendienst liest das Ziel aus der Datenbank. */
+    private void neuPlanen(UUID siteId) {
+        ReplanClient client = replan.getIfAvailable();
+        if (client == null) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            client.replan(siteId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                client.replan(siteId);
+            }
+        });
     }
 
     // -- Anlage: „Automatik pausieren" ---------------------------------------
@@ -145,6 +253,7 @@ public class DeviceOverrideService {
             throw inRuhe();
         }
         audit.append(siteId, null, "automation_paused", null, null, actor, "bis " + endsAt);
+        beendeZiel(siteId, actor);
         String reason = pushRegistry(siteId);
         boolean pushed = reason == null;
         return new Outcome(true, pushed, Handeingriff.PAUSE, endsAt, null, false,
@@ -193,14 +302,14 @@ public class DeviceOverrideService {
                 "Diese Anlage ist in Ruhe, bis ihre Steuerung gestartet wird.");
     }
 
+    private Optional<EntityRegistryRepository.EntityRow> findeSpeicher(UUID siteId) {
+        return entities.entitiesForSite(siteId).stream()
+                .filter(row -> "battery-hybrid".equals(row.entityType())).findFirst();
+    }
+
     private EntityRegistryRepository.EntityRow batteryEntity(UUID siteId) {
-        for (EntityRegistryRepository.EntityRow row : entities.entitiesForSite(siteId)) {
-            if ("battery-hybrid".equals(row.entityType())) {
-                return row;
-            }
-        }
-        throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Diese Anlage hat keinen steuerbaren Speicher.");
+        return findeSpeicher(siteId).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                "Diese Anlage hat keinen steuerbaren Speicher."));
     }
 
     private String publishBattery(UUID siteId, UUID entityId, UUID device,

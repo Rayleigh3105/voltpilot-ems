@@ -11,6 +11,7 @@ import { anschlussKw, jetztIndex, ladeArt, ladeWahl, lage, summe, tagesgang, typ
 import { standorte, type Welt } from '../welten';
 import { heute, plusTage, vorMinuten } from '../zeit';
 import { boxId, meldung, standortVon, still } from './anlagen';
+import { laufendeZiele, registriereSpeicherZiel, zielBand } from './speicherZiel';
 
 const layouts = new Map<string, CockpitLayoutResponse>();
 
@@ -109,7 +110,10 @@ export function registriereBedienung(w: Welt): void {
     get(`/sites/:site${pfad}`, ({ teile: t, suche }) => { const a = eine(t.site); return a && antwort(a, suche); });
 
   je('/chargers', ladepunkte);
-  je('/interventions', (): SiteInterventions => ({ automationPaused: false, pausedUntil: null, interventions: [] }));
+  je('/interventions', (a): SiteInterventions => ({
+    automationPaused: false, pausedUntil: null, interventions: laufendeZiele(a), zielBand: zielBand(a),
+  }));
+  registriereSpeicherZiel(eine);
   je('/entity-strategies', () => ({}));
   je('/consumer-status', () => []);
   je('/flows', () => []);

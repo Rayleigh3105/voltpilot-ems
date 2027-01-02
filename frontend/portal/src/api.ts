@@ -508,6 +508,23 @@ export interface Intervention {
    * bis zu seinem Ende; ein Entzug schaltet nie. null ohne bekannten Urheber.
    */
   etikett?: string | null;
+  /** Nur bei `speicher_ziel`: das Ziel und was der jüngste Fahrplan davon erreicht. */
+  ziel?: ZielStand | null;
+}
+
+export type ZielGrund = 'nur_sonnenstrom' | 'grenze_14a' | 'lastspitze' | 'leistung';
+
+export interface ZielStand {
+  socPct: number;
+  /** null = noch kein Fahrplan für dieses Ziel. */
+  erreichbarSocPct: number | null;
+  begrenztDurch: ZielGrund | null;
+}
+
+/** Die Spanne, in der ein Ziel wählbar ist (Reserve und Höchststand). */
+export interface ZielBand {
+  minSocPct: number;
+  maxSocPct: number;
 }
 
 /**
@@ -522,6 +539,23 @@ export interface SteuerungVorschau {
   horizonSlots: number | null;
   naeherung: boolean;
   grund: string | null;
+  speicherZiel?: ZielVorschau | null;
+}
+
+export interface ZielVorschau {
+  reachableSocPct: number | null;
+  limitedBy: ZielGrund | null;
+  chargeFrom: string | null;
+  chargeTo: string | null;
+  slots: ZielSlot[];
+}
+
+export interface ZielSlot {
+  time: string;
+  batteryKw: number | null;
+  socPct: number | null;
+  priceEurMwh: number | null;
+  pvKw: number | null;
 }
 
 /** Die drei Knöpfe, die ein Kunde treffen kann - mehr kennt die Route nicht. */
@@ -531,6 +565,7 @@ export interface VorschauKnoepfe {
   verbraucherAbSlot?: number;
   verbraucherSlots?: number;
   verbraucherKw?: number;
+  speicherZiel?: { socPct: number; endsAt: string };
 }
 
 /** Eine server-seitig gemerkte Haltung zu einem abgeleiteten Vorschlag. */
@@ -569,6 +604,8 @@ export interface SiteInterventions {
   /** Bis wann die Pause läuft; null = keine Pause. */
   pausedUntil: string | null;
   interventions: Intervention[];
+  /** Gesetzt nur, wenn die Anlage ein Speicher-Ziel anbieten kann. */
+  zielBand?: ZielBand | null;
 }
 
 /** Was ein Eingriffs-Aufruf bewirkt hat. */
@@ -980,6 +1017,7 @@ export type HistoryEventType =
   | 'netzgrenze'
   | 'netzladen'
   | 'abendverkauf'
+  | 'speicher-ziel'
   | 'datenluecke'
   | 'geraet-still'
   | 'netzbetreiber'

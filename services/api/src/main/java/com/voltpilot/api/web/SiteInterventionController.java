@@ -7,6 +7,7 @@ import com.voltpilot.api.interventions.DeviceOverrideService;
 import com.voltpilot.api.interventions.DeviceOverrideService.Outcome;
 import com.voltpilot.api.interventions.Handeingriff;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
+import com.voltpilot.api.repo.ScheduleRepository;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
@@ -52,7 +53,7 @@ public class SiteInterventionController {
 
     /** Was der Kunde gewählt hat. {@code kind} entscheidet, was passiert. */
     public record InterventionRequest(String kind, Integer durationMinutes, Instant endsAt,
-            BigDecimal setpointKw) {}
+            BigDecimal setpointKw, Integer socPct) {}
 
     /** Eine laufende Handlung, wie die Jetzt-Zone sie rendert. */
     /**
@@ -63,18 +64,27 @@ public class SiteInterventionController {
      * bleibt davon unberührt und wirkt bis zu seinem Ende; ein Entzug schaltet nie.
      */
     public record InterventionDto(String kind, UUID entityId, BigDecimal targetValueKw,
-            Instant endsAt, String createdBy, Instant createdAt, ProtokollDto.Urheber urheber, String etikett) {}
+            Instant endsAt, String createdBy, Instant createdAt, ProtokollDto.Urheber urheber, String etikett,
+            ZielStand ziel) {}
+
+    /**
+     * Ein laufendes Speicher-Ziel. {@code erreichbarSocPct}/{@code begrenztDurch} kommen aus dem Fahrplan; solange er
+     * das Ziel noch nicht kennt, sind beide {@code null}.
+     */
+    public record ZielStand(BigDecimal socPct, BigDecimal erreichbarSocPct, String begrenztDurch) {}
 
     /** Alles, was gerade von Hand gesetzt ist. */
     public record InterventionsDto(boolean automationPaused, Instant pausedUntil,
-            List<InterventionDto> interventions) {}
+            List<InterventionDto> interventions, Handeingriff.ZielBand zielBand) {}
 
     private final Geltungsbereich geltungsbereich;
     private final DeviceOverrideService service;
     private final ZugriffEtikett etiketten;
+    private final ScheduleRepository fahrplaene;
 
     public SiteInterventionController(Geltungsbereich geltungsbereich, DeviceOverrideService service,
-            ZugriffEtikett etiketten) {
+            ZugriffEtikett etiketten, ScheduleRepository fahrplaene) {
+        this.fahrplaene = fahrplaene;
         this.geltungsbereich = geltungsbereich;
         this.service = service;
         this.etiketten = etiketten;
@@ -107,13 +117,22 @@ public class SiteInterventionController {
                 pausedUntil = row.endsAt();
                 continue;
             }
-            rows.add(new InterventionDto(row.kind(), row.entityId(), row.targetValue(),
+            boolean istZiel = Handeingriff.ZIEL.equals(row.kind());
+            rows.add(new InterventionDto(row.kind(), row.entityId(), istZiel ? null : row.targetValue(),
                     row.endsAt(), row.createdBy(), row.createdAt(), row.actorArt() == null ? null
                             : new ProtokollDto.Urheber(row.actorName(), row.actorRolle(), row.actorArt()),
                     row.actorArt() == null ? null
-                            : etiketten.etikett(anlage, row.createdBy(), row.actorName(), row.endsAt())));
+                            : etiketten.etikett(anlage, row.createdBy(), row.actorName(), row.endsAt()),
+                    istZiel ? zielStand(siteId, row) : null));
         }
-        return new InterventionsDto(pausedUntil != null, pausedUntil, rows);
+        return new InterventionsDto(pausedUntil != null, pausedUntil, rows,
+                service.zielAngebot(siteId).orElse(null));
+    }
+
+    private ZielStand zielStand(UUID siteId, DeviceOverrideRepository.Row row) {
+        return fahrplaene.zielImPlan(siteId, row.endsAt(), row.createdAt())
+                .map(plan -> new ZielStand(row.targetValue(), plan.erreichbarSocPct(), plan.grund()))
+                .orElseGet(() -> new ZielStand(row.targetValue(), null, null));
     }
 
     /**
@@ -165,7 +184,7 @@ public class SiteInterventionController {
     private static Handeingriff.Anfrage anfrage(InterventionRequest r) {
         return r == null ? new Handeingriff.Anfrage(null, null, null, null)
                 : new Handeingriff.Anfrage(r.kind(), r.durationMinutes(), r.endsAt(),
-                        r.setpointKw());
+                        r.setpointKw(), r.socPct());
     }
 
     private static String actor(Jwt jwt) {

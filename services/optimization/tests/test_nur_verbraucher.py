@@ -117,7 +117,7 @@ def verdrahtet(monkeypatch):
     monkeypatch.setattr(
         engine, "gather_inputs",
         lambda dsn, site, now, horizon_slots, model_choices=None,
-        battery_claims=None, battery_controls=None: _inputs(site, now),
+        battery_claims=None, battery_controls=None, speicher_ziele=None: _inputs(site, now),
     )
     monkeypatch.setattr(engine, "load_consumer_entities", _wallbox("guenstig"))
     monkeypatch.setattr(engine, "load_model_choices", lambda dsn: None)
@@ -225,7 +225,7 @@ def test_ein_nicht_gefahrener_speicher_kostet_den_verbraucher_nicht_den_plan(
     monkeypatch.setattr(
         engine, "gather_inputs",
         lambda dsn, site, now, horizon_slots, model_choices=None,
-        battery_claims=None, battery_controls=None: _inputs(
+        battery_claims=None, battery_controls=None, speicher_ziele=None: _inputs(
             site, now, observed=zustand == "beobachtet",
             soc_unbekannt=zustand == "ohne_ladestand",
         ),
@@ -243,7 +243,7 @@ def test_ein_nicht_gefahrener_speicher_ohne_verbraucher_bleibt_ohne_v2_plan(
     monkeypatch.setattr(
         engine, "gather_inputs",
         lambda dsn, site, now, horizon_slots, model_choices=None,
-        battery_claims=None, battery_controls=None: _inputs(site, now, observed=True),
+        battery_claims=None, battery_controls=None, speicher_ziele=None: _inputs(site, now, observed=True),
     )
     monkeypatch.setenv("VOLTPILOT_V2_PLAN_SITES", str(mit_modul.site_id))
     _, _, _, v2, _ = _lauf()

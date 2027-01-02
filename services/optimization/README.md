@@ -98,6 +98,23 @@ Captain-Entscheid vom 15.10.2026, Bauplan NS-P3b. An Anlagen in `OPTIMIZER_UEBER
 - **Replay** der Oktober-Läufe 1.–13.10. (gleich großer Vergleich, mit Bestand): +39,01 € statt +32,90 € heute (Variante g: +39,20 €). 13.10. +1,57 € statt −2,00 € (Portal-Messlatte), Ladestand Ende 13.10. 49 statt 5 %, schlechtester Tag −0,37 €. Kein Tag liegt mehr als 0,01 € unter heute. Zusammen mit NS-5 B: 3,63 € weniger.
 - **Nachweis:** `tests/test_ueberschuss_verbraucher.py`, `tests/test_contract.py`; Box: `guards/chargehold_test.go`, `agent/surplus_short_consumer_scenario_test.go` (`TestSurplusConsumer*`).
 
+## Speicher-Ziel bis Uhrzeit
+
+Der Kunde setzt einmalig „80 % bis 17:00“ (api `device_override`, Art `speicher_ziel`); `inputs.load_speicher_ziele` liest
+es in jedem Takt, die api stößt beim Setzen, Ersetzen und Beenden sofort einen Lauf an. Regeln in `speicherziel.py`,
+dieselben im v1- und im Mehrgeräte-Löser:
+
+- **Stand zur Uhrzeit, weich in zwei Stufen:** zuerst der höchste erreichbare Ladestand, dann das Kostenziel mit
+  `Stand >= min(Ziel, erreichbar)`. Es gibt keinen Strafterm, deshalb bleiben `stored_value_ct_kwh` und die Slot-Kennzeichen
+  unverfälscht.
+- **Vorrang:** § 14a, Einspeisegrenze, Lastspitzenziel (vorher ohne Ziel gerechnet) und „nur Sonnenstrom“. Was davon
+  fehlt, steht als Grund im Plan (`nur_sonnenstrom`, `grenze_14a`, `lastspitze`, `leistung`).
+- **Haltegrund bis zur Uhrzeit:** dem Haus gibt der Speicher nur, was über dem Ziel liegt. Danach gibt es keine
+  Untergrenze mehr. Das Vorsprung-Budget ruht solange.
+- Ohne gesteuerten Speicher oder ohne bekannten Ladestand verfolgt der Lauf kein Ziel.
+
+Nachweis: `tests/test_speicherziel.py` (Beispieltag 15.12.2026 in `tests/speicherziel_beispieltag.py`).
+
 ## Garantie: Vorsprung-Budget (NS-2 A)
 
 **Monat und letzte 7 Tage mit Bestand nie tiefer als das Budget unter dem sturen Speicher** (Captain-Entscheid 15.10.2026,

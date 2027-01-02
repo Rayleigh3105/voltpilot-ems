@@ -58,6 +58,8 @@ export interface ZeitbandProps {
   tage?: boolean;
   padT?: number;
   label: string;
+  /** Die Marke eines Speicher-Ziels im Ladestand: Viertelstunde und Prozent. */
+  ziel?: { t: number; socPct: number } | null;
   /** Namen neben den Zeilen (ab 520 px Breite von selbst). */
   namen?: boolean;
   onRow?: (id: string) => void;
@@ -254,6 +256,10 @@ export function zeitband(W: number, o: ZeitbandProps): { svg: ReactNode; geo: Ge
           offen = true;
         }
         add(<path key={key()} d={d} fill="none" stroke="var(--batt)" strokeWidth={1.6} />);
+        if (b.art === 'soc' && o.ziel && o.ziel.t >= t0 && o.ziel.t <= t1) {
+          const zy = y + h - 1 - (o.ziel.socPct / 100) * (h - 2);
+          add(<circle key={key()} className="zb-ziel" cx={x(o.ziel.t)} cy={zy} r={3.5} fill="var(--st-hand)" stroke="#fff" strokeWidth={1.2} />);
+        }
         if (b.grenze) {
           let g = '';
           let auf = false;

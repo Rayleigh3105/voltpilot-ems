@@ -3,6 +3,8 @@
  * Die Reiter lesen nur daraus; keiner leitet etwas zweites Mal ab.
  */
 import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
+import { laufendesZiel, type ZielLauf } from '../speicherZiel';
+import type { ZielBand } from '../api';
 import { liste } from './liste';
 import type { SiteProfile } from '../profiles';
 import {
@@ -44,6 +46,9 @@ export interface SeitenBild {
   pausiertBisMs: number | null;
   /** Ein laufender Speicher-Eingriff: Laden (an) oder Halten (aus). */
   speicherEingriff: { art: 'aus' | 'an'; bisMs: number | null } | null;
+  /** Das laufende Speicher-Ziel; `zielBand` steht nur, wo die Anlage eines anbieten kann. */
+  speicherZiel: ZielLauf | null;
+  zielBand: ZielBand | null;
   /** Das laufende Betriebsmodell des Speichers (Name), sonst Eigenverbrauch. */
   betriebsmodell: string;
   ladepunkte: GeraetBild[];
@@ -127,13 +132,21 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung:
     rest,
     einordnung,
     pausiertBisMs: d.interventions?.automationPaused ? (Number.isFinite(bis) ? bis : r.nowMs) : null,
-    speicherEingriff: iv ? { art: iv.kind === 'speicher_laden' ? 'an' : 'aus', bisMs: Date.parse(iv.endsAt) } : null,
+    speicherEingriff: iv ? { art: iv.kind === 'speicher_halten' ? 'aus' : 'an', bisMs: Date.parse(iv.endsAt) } : null,
+    speicherZiel: laufendesZiel(d.interventions?.interventions, r.nowMs),
+    zielBand: d.interventions?.zielBand ?? null,
     betriebsmodell: modell?.label ?? 'Eigenverbrauch',
     ladepunkte: gs.filter((g) => g.eintrag.ladepunkt),
     szene,
     funktion,
     jetztGemessen: jetztWerte(d.live, r.nowMs),
   };
+}
+
+/** Wo die Zielmarke im Tagesband sitzt. */
+export function zielMarke(bild: SeitenBild): { t: number; socPct: number } | null {
+  const z = bild.speicherZiel;
+  return z ? { t: (z.endsMs - bild.raster.start) / (15 * 60_000), socPct: z.socPct } : null;
 }
 
 /** Welches Blatt gerade offen ist. */

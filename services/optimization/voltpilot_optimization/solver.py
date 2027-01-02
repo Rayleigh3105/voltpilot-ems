@@ -344,9 +344,10 @@ from voltpilot_optimization.config import (
     night_reserve_enabled,
     peak_ratchet_eur_per_kw,
 )
-from voltpilot_optimization import defizitdeckung, hochlast
+from voltpilot_optimization import defizitdeckung, hochlast, speicherziel
 from voltpilot_optimization.domain import (
     OptimizationInput,
+    ZielErgebnis,
     PlanSlot,
     SchedulePlan,
 )
@@ -492,11 +493,18 @@ MIP_ABS_GAP = 1e-9
 LP_DUAL_FEASIBILITY_TOLERANCE = 1e-9
 
 
-def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> ConcreteModel:
+def build_model(
+    inp: OptimizationInput,
+    enforce_grid_limit: bool = True,
+    ziel_spitze_kw: float | None = None,
+) -> ConcreteModel:
     """Build the dispatch MILP for one site over the horizon.
 
     Kept separate from solving so the formulation is testable without the
     HiGHS wheel installed.
+
+    ``ziel_spitze_kw`` is the billing-period peak of the run WITHOUT the
+    customer's storage goal; the goal must not raise it (peak sites only).
     """
     p = inp.battery
     n = inp.slots
@@ -672,12 +680,42 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
     # reasons in that module); a horizon without a deficit adds nothing. With
     # the hard §14a cap below the rule gets a priced gap, so the two can never
     # make a run infeasible together.
+    halten = None
+    if inp.speicher_ziel is not None and not battery_ruht and eigen is None:
+        halten = (
+            speicherziel.ziel_slots(
+                inp.slot_starts, inp.slot_minutes, inp.speicher_ziel.ends_at
+            ),
+            speicherziel.ziel_kwh(inp.speicher_ziel, p),
+        )
+        deckel = [
+            kw
+            for kw in (
+                ziel_spitze_kw,
+                inp.grid_limit_kw if enforce_grid_limit else None,
+            )
+            if kw is not None
+        ]
+        speicherziel.baue_halten(
+            m,
+            slots=halten[0],
+            ziel=halten[1],
+            untergrenze_kwh=soc_floor,
+            load_kw=inp.load_kw,
+            pv_kw=inp.pv_kw,
+            max_discharge_kw=p.max_discharge_kw,
+            netz_deckel_kw=min(deckel, default=None),
+            fenster_grenzen_kw=inp.hochlast_grenzen_kw if inp.hochlast_fenster else (),
+            discharge=lambda t: m.discharge[t],
+            soc_ende=lambda t: m.soc[t + 1],
+        )
     deckung_cost = 0.0
     if not battery_ruht and eigen is None and not inp.verbund:
         deckung_cost = _add_defizitdeckung(
             m,
             inp,
             mit_luecke=enforce_grid_limit and inp.grid_limit_kw is not None,
+            halten=halten,
         )
     netz_grenze = inp.grid_limit_kw if enforce_grid_limit else None
     if inp.zaehlt_nur_hochlast:
@@ -760,6 +798,8 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
             m.T, rule=lambda model, t: model.peak >= model.grid_import[t]
         )
         m.peak_anchor = Constraint(expr=m.peak >= inp.peak_so_far_kw)
+        if ziel_spitze_kw is not None:
+            m.ziel_spitze = Constraint(expr=m.peak <= ziel_spitze_kw + 1e-6)
         m.peak_below = Var(domain=NonNegativeReals)
         m.peak_below_epigraph = Constraint(
             m.T, rule=lambda model, t: model.peak_below >= model.grid_import[t]
@@ -818,7 +858,10 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
 
 
 def _add_defizitdeckung(
-    m: ConcreteModel, inp: OptimizationInput, mit_luecke: bool
+    m: ConcreteModel,
+    inp: OptimizationInput,
+    mit_luecke: bool,
+    halten: tuple[int, float] | None = None,
 ):
     """Die Defizitdeckung der Box als Nebenbedingung (PH-1 A); Regel, Lesart
     und Grenzen stehen in :mod:`voltpilot_optimization.defizitdeckung`. Ohne
@@ -842,6 +885,7 @@ def _add_defizitdeckung(
         discharge=lambda t: m.discharge[t],
         is_charging=lambda t: m.is_charging[t],
         soc_ende=lambda t: m.soc[t + 1],
+        halten=halten,
     )
 
 
@@ -1078,11 +1122,10 @@ def optimize(
     checks the FINISHED plan - after every rule that stamped it - and is a
     no-op (the same object) unless the site is switched on.
     """
-    model = build_model(inp)
-    _solve(model)
+    model, ziel = _build_and_solve(inp, enforce_grid_limit=True)
     _melde_deckungsluecke(model, inp)
     _melde_hochlast(model, inp)
-    plan = _extract_plan(model, inp, plan_id, generated_at)
+    plan = replace(_extract_plan(model, inp, plan_id, generated_at), ziel=ziel)
     if explain_plan:
         plan = _with_explanation(plan, model, inp, fallback_14a=False)
     return _vorsprung_budget(plan, inp)
@@ -1095,12 +1138,45 @@ def optimize_ignoring_grid_limit(
     explain_plan: bool = True,
 ) -> SchedulePlan:
     """Fallback solve with the §14a cap dropped (see :func:`optimize`)."""
-    model = build_model(inp, enforce_grid_limit=False)
-    _solve(model)
-    plan = _extract_plan(model, inp, plan_id, generated_at)
+    model, ziel = _build_and_solve(inp, enforce_grid_limit=False)
+    plan = replace(_extract_plan(model, inp, plan_id, generated_at), ziel=ziel)
     if explain_plan:
         plan = _with_explanation(plan, model, inp, fallback_14a=True)
     return _vorsprung_budget(plan, inp)
+
+
+def _build_and_solve(
+    inp: OptimizationInput, enforce_grid_limit: bool
+) -> tuple[ConcreteModel, ZielErgebnis | None]:
+    """The solved model, and what it says about the customer's storage goal."""
+    ziel = inp.speicher_ziel
+    gefuehrt = not (inp.battery_held or inp.soc_unbekannt or inp.battery_observed)
+    if ziel is None or not gefuehrt:
+        model = build_model(inp, enforce_grid_limit)
+        _solve(model)
+        return model, None
+    spitze = ohne = None
+    if inp.leistungspreis_eur_kw is not None or inp.hochlast_fenster:
+        ohne = build_model(replace(inp, speicher_ziel=None), enforce_grid_limit)
+        _solve(ohne)
+        # An Anlagen mit Fenstern gibt es keine Spitzenvariable, nur die Grenzen.
+        if not inp.hochlast_fenster:
+            spitze = float(value(ohne.peak))
+    model = build_model(inp, enforce_grid_limit, ziel_spitze_kw=spitze)
+    if ohne is not None:
+        speicherziel.deckle_fenster(model, ohne)
+    ergebnis = speicherziel.verlange(
+        model,
+        ziel=ziel,
+        params=inp.battery,
+        slots=speicherziel.ziel_slots(
+            inp.slot_starts, inp.slot_minutes, ziel.ends_at
+        ),
+        soc_knoten=lambda k: model.soc[k],
+        loese=_solve,
+    )
+    _solve(model)
+    return model, ergebnis
 
 
 def _vorsprung_budget(plan: SchedulePlan, inp: OptimizationInput) -> SchedulePlan:
@@ -1148,7 +1224,7 @@ def _with_explanation(
 
         if not explain_enabled():
             return plan
-        from voltpilot_optimization.explain import explain
+        from voltpilot_optimization.explain import SLOT_DEADBAND_KW, explain
 
         whys = explain(model, inp, fallback_14a=fallback_14a)
         trim = slot_trim_enabled()
@@ -1184,6 +1260,13 @@ def _with_explanation(
             _morgen_ueberschuss(inp, plan.slots)
             if absorb and inp.morgen_ueberschuss and not inp.battery_held
             else [False] * len(plan.slots)
+        )
+        halte_slots = (
+            0
+            if plan.ziel is None
+            else speicherziel.ziel_slots(
+                inp.slot_starts, inp.slot_minutes, plan.ziel.ends_at
+            )
         )
         slots = [
             replace(
@@ -1254,6 +1337,29 @@ def _with_explanation(
             )
             for t, (slot, why) in enumerate(zip(plan.slots, whys))
         ]
+        # Vor der Uhrzeit eines Speicher-Ziels: keine Vollmacht zum Entladen
+        # ueber den Sollwert hinaus, und eine geplante Netzladung wird nicht auf
+        # den PV-Ueberschuss gekappt - beides verfehlte das Ziel des Kunden.
+        for t in range(halte_slots):
+            slot = slots[t]
+            netzladung = slot.battery_kw > 0.0 and slot.grid_kw > SLOT_DEADBAND_KW
+            slots[t] = replace(
+                slot,
+                charge_from_surplus_only=(
+                    False
+                    if netzladung and slot.charge_from_surplus_only
+                    else slot.charge_from_surplus_only
+                ),
+                charge_hold_base_load_kw=(
+                    None if netzladung else slot.charge_hold_base_load_kw
+                ),
+                cover_load_from_battery=(
+                    None if slot.cover_load_from_battery is None else False
+                ),
+                unplanned_load_discharge=(
+                    None if slot.unplanned_load_discharge is None else False
+                ),
+            )
         # Erklaerbarkeit Stufe 1 (§4.2 A/B): the run-level origin of the
         # stored-energy value. It comes from the SAME derivation the objective
         # credited above (effective_terminal_value), so the explanation can

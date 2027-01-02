@@ -70,10 +70,11 @@ INSERT INTO schedule
      why_next_best, why_next_best_margin_ct,
      pv_anchor_ratio,
      why_night_reserve_kwh, why_night_reserve_q,
-     ev_release_floor_soc_pct, soc_source)
+     ev_release_floor_soc_pct, soc_source,
+     ziel_bis, ziel_erreichbar_soc_pct, ziel_grund)
 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-        %s, %s)
+        %s, %s, %s, %s, %s)
 ON CONFLICT (site_id, generated_at, time)
 DO UPDATE SET
     device_id         = EXCLUDED.device_id,
@@ -109,7 +110,10 @@ DO UPDATE SET
     why_night_reserve_kwh = EXCLUDED.why_night_reserve_kwh,
     why_night_reserve_q = EXCLUDED.why_night_reserve_q,
     ev_release_floor_soc_pct = EXCLUDED.ev_release_floor_soc_pct,
-    soc_source        = EXCLUDED.soc_source;
+    soc_source        = EXCLUDED.soc_source,
+    ziel_bis          = EXCLUDED.ziel_bis,
+    ziel_erreichbar_soc_pct = EXCLUDED.ziel_erreichbar_soc_pct,
+    ziel_grund        = EXCLUDED.ziel_grund;
 """
 
 
@@ -245,9 +249,19 @@ def plan_rows(plan: SchedulePlan) -> list[tuple]:
             # P7: der RUN-Fakt, je Zeile wiederholt wie
             # terminal_value_eur_per_kwh - eine Zeile antwortet fuer den Lauf.
             plan.soc_source,
+            *_ziel_columns(plan),
         )
         for i, slot in enumerate(plan.slots)
     ]
+
+
+def _ziel_columns(plan: SchedulePlan):
+    """``(Uhrzeit, erreichbarer Stand, Grund)`` des Speicher-Ziels, je Zeile
+    wiederholt; ``NULL`` ohne Ziel."""
+    ziel = plan.ziel
+    if ziel is None:
+        return (None, None, None)
+    return (ziel.ends_at, ziel.erreichbar_soc_pct, ziel.begrenzt_durch)
 
 
 class TimescaleScheduleRepository:

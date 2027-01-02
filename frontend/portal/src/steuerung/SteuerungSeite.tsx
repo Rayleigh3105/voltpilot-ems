@@ -19,6 +19,7 @@
  * fortsetze“), das Band „Steuerung angehalten seit …“ trägt „Fortsetzen“. Eine
  * Anlage ohne Teilnahme hat keine Plakette (SZ-1 A, Messen-Ansicht).
  */
+import { ZIEL_ART, zielSatz, zielUhr } from '../speicherZiel';
 import { reihenfolgeTitel, type AusstattungStand } from '../ausstattungFlaechen';
 import { erzeugungWorte } from '../erzeugungsart';
 import { liste } from './liste';
@@ -92,7 +93,7 @@ import { RegelBlatt, RegelnReiter } from './RegelnReiter';
 import { bezugAus, greift, neuerEntwurf, regelKarten, regelnReiterSichtbar, regelZiele, VORLAGEN, zuGuided, type RegelEntwurf, type RegelKarte } from './regeln';
 import { seitenBild, type BlattZustand } from './seite';
 import { useSteuerungDaten } from './useSteuerungDaten';
-import { spannen, uhrTag, uhrVon } from './zeit';
+import { fPct, spannen, uhrTag, uhrVon } from './zeit';
 import './steuerung.css';
 
 export type SteuerungReiter = 'steuerung' | 'laden' | 'regeln';
@@ -277,6 +278,26 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
     return ok;
   };
 
+  const speicherZiel: Aktionen['speicherZiel'] = async (socPct, endsMs) => {
+    if (gesperrt('an')) return false;
+    let ok = false;
+    await lauf(SPEICHER, async () => {
+      try {
+        const res = await api.startBatteryOverride(site.id, { kind: ZIEL_ART, socPct, endsAt: new Date(endsMs).toISOString() });
+        const satz = `Ihr Ziel: ${fPct(socPct)} bis ${zielUhr(endsMs, Date.now())}.`;
+        // Gespeichert heißt nicht, dass die Box den neuen Fahrplan schon hat.
+        meldung(res.pushed ? satz : `${satz} ${res.message}`, !res.pushed);
+        ok = true;
+        neuLaden();
+      } catch (e) {
+        meldung(fehlerText(e, 'Das Ziel konnte nicht gesendet werden.'), true);
+      }
+    });
+    return ok;
+  };
+  const zielVorschau: Aktionen['zielVorschau'] = (socPct, endsMs) =>
+    api.steuerungVorschau(site.id, { speicherZiel: { socPct, endsAt: new Date(endsMs).toISOString() } });
+
   const steuerart: Aktionen['steuerart'] = async (g, w) => {
     let ok = false;
     await lauf(g.id, async () => {
@@ -345,6 +366,8 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
     szeneAn,
     eingriff,
     speicherEingriff,
+    speicherZiel,
+    zielVorschau,
     steuerart,
     speicherHilft: async (g, an) => {
       if (!g.consumer) return;
@@ -692,7 +715,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
   }
 
   const pausiert = bild.pausiertBisMs != null;
-  const baender = pausiert || bild.szene || funktion.satz || funktion.ruheHinweis || funktion.einstieg;
+  const baender = bild.speicherZiel || pausiert || bild.szene || funktion.satz || funktion.ruheHinweis || funktion.einstieg;
   // Der Automatik-Knopf zeigt zugleich den Zustand: ohne Recht bleibt er sichtbar, aber gesperrt.
   // Sein Blatt trägt zwei Rechte (SZ-2 A): die Dauern `handeingriff.setzen`, „Bis ich fortsetze“
   // `steuerung.anhalten_fortsetzen` - offen ist es, wenn eines davon reicht.
@@ -780,6 +803,15 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
               <span>
                 <b>Automatik pausiert bis {uhrVon(bild.raster, bild.pausiertBisMs ?? 0)}.</b> Geräte sind im sicheren Zustand; Schutzgrenzen gelten weiter.{' '}
                 <Recht aktion="handeingriff.setzen"><button type="button" className="lnk" onClick={() => void automatik()}>Fortsetzen</button></Recht>
+              </span>
+            </div>
+          )}
+          {bild.speicherZiel && (
+            <div className="stn-band" data-testid="speicher-ziel-band">
+              <Ic n="target" s={18} />
+              <span>
+                <b>{zielSatz(bild.speicherZiel, bild.raster.nowMs)}</b>{' '}
+                <button type="button" className="lnk" onClick={(e) => { e.currentTarget.focus(); setBlatt({ art: 'speicher' }); }}>Ansehen</button>
               </span>
             </div>
           )}

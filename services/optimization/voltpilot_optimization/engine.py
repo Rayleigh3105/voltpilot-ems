@@ -39,6 +39,7 @@ from voltpilot_optimization.inputs import (
     load_battery_controls,
     load_battery_sites,
     load_battery_claims,
+    load_speicher_ziele,
     load_verbraucher_sites,
     load_model_choices,
     site_model_choices,
@@ -121,6 +122,7 @@ def plan_site(
     battery_claims=None,
     release_settings=None,
     battery_controls=None,
+    speicher_ziele=None,
 ):
     """Plan one site end to end (a ``SchedulePlan``; the v2 ``SitePlan`` or
     ``None`` for a site whose storage is not planned). Raises :class:`SkipSite` when un-plannable.
@@ -166,7 +168,8 @@ def plan_site(
         )
         return None
     inp = gather_inputs(dsn, site, now, horizon_slots, model_choices=model_choices,
-                        battery_claims=battery_claims, battery_controls=battery_controls)
+                        battery_claims=battery_claims, battery_controls=battery_controls,
+                        speicher_ziele=speicher_ziele)
     if not site.speicher_geplant:
         # Kein Speicher-Fahrplan: weder Anlage ohne Speicher noch ein Mandant
         # ohne das Modul bekommt einen v1-Plan. Nur die Verbraucher werden
@@ -570,6 +573,7 @@ def run_cycle(
     # ONE read of the reported steering states (07.10.2026), fail-soft: without
     # the table every battery is planned as commanded, as before.
     battery_controls = load_battery_controls(dsn)
+    speicher_ziele = load_speicher_ziele(dsn, now)
     for site in sites:
         try:
             plan = plan_site(
@@ -586,6 +590,7 @@ def run_cycle(
                 battery_claims=battery_claims,
                 release_settings=release_settings,
                 battery_controls=battery_controls,
+                speicher_ziele=speicher_ziele,
             )
             if isinstance(plan, SchedulePlan):
                 summary.planned.append(plan)

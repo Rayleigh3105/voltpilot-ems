@@ -51,6 +51,9 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   (Bilanz, Formel, Kennzahl, sichtbar im Portal) gebaut waren; Beleg
   `cloud/geteilter_punkt_gemeldet_test.go`. Eine Box ohne das Wort bekommt weiter den
   zusammengelegten Plan. Keine Zeile in `edge-capabilities.json` (Begründung wie `plan_quittung`).
+- `speicher_ziel`: die Box hält das Speicher-Ziel bis Uhrzeit aus dem Fahrplan
+  ([`mqtt-schedule`](../mqtt-schedule.schema.json) `storage_goal`). Die API nimmt ein Ziel nur für eine Box an, die das
+  Wort meldet. Noch nicht gebaut (`advertised: false`), keine Zeile in `edge-capabilities.json`.
 - `erzeuger_registerbild` (UEMS EZ-6): die Box liest das VoltPilot-Registerbild Erzeuger v1
   (Katalogfamilie `voltpilot.erzeuger_registerbild_v1`) mit den Parametern aus
   [`mqtt-measurement-config`](mqtt-measurement-config.schema.json) `erzeuger_registerbilder`

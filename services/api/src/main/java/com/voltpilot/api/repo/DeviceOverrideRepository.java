@@ -40,6 +40,7 @@ public class DeviceOverrideRepository {
     public static final String KIND_CHARGE = "speicher_laden";
     /** „Automatik pausieren" - plant-wide, no entity. */
     public static final String KIND_PAUSE = "pause";
+    public static final String KIND_ZIEL = com.voltpilot.api.interventions.Handeingriff.ZIEL;
     /** „Leistung begrenzen" an einer Anlagensteuerung - die einzige Art von Hand, deren Ende fehlen darf. */
     public static final String KIND_GRENZE = GrenzeRegel.ART;
 
@@ -192,7 +193,7 @@ public class DeviceOverrideRepository {
                 "SELECT id, tenant_id, site_id, kind, entity_id, target_value, ends_at, "
                         + "renewed_at FROM device_override "
                         + "WHERE ends_at > now() AND (renewed_at IS NULL OR renewed_at < ?) "
-                        + "AND kind <> '" + KIND_GRENZE + "' "
+                        + "AND kind NOT IN ('" + KIND_GRENZE + "', '" + KIND_ZIEL + "') "
                         + "ORDER BY id",
                 (rs, i) -> new Renewal(rs.getLong("id"), rs.getObject("tenant_id", UUID.class),
                         rs.getObject("site_id", UUID.class), rs.getString("kind"),

@@ -59,7 +59,9 @@ from voltpilot_optimization.domain import (
     BatteryParams,
     OptimizationInput,
     SLOT_MINUTES,
+    SpeicherZiel,
     TerminalValue,
+    ZielErgebnis,
     derive_terminal_value,
 )
 from voltpilot_optimization.hochlast import grenzen_je_slot
@@ -461,6 +463,10 @@ class CoOptimizationInput:
             self.hochlast_fenster, self.slot_starts, self.slot_minutes
         )
 
+    #: Das Kundenziel des Speichers ``storages[0]`` (die Anlagenbatterie),
+    #: siehe :mod:`voltpilot_optimization.speicherziel`. ``None`` = keins.
+    speicher_ziel: SpeicherZiel | None = None
+
     def __post_init__(self) -> None:
         n = len(self.slot_starts)
         if n == 0:
@@ -675,6 +681,7 @@ def from_v1_input(
         grid_limit_kw=inp.grid_limit_kw,
         max_feed_in_kw=inp.max_feed_in_kw,
         slot_minutes=inp.slot_minutes,
+        speicher_ziel=inp.speicher_ziel,
         import_price_eur_mwh=inp.import_price_eur_mwh,
         export_value_eur_mwh=inp.export_value_eur_mwh,
         terminal_value_eur_per_kwh=inp.terminal_value_eur_per_kwh,
@@ -837,6 +844,7 @@ class SitePlan:
     peak_target_kw: float | None = None
     hochlast_fenster: tuple = ()
     objective_eur: float = 0.0
+    ziel: ZielErgebnis | None = None
 
     @property
     def cost_eur(self) -> float:

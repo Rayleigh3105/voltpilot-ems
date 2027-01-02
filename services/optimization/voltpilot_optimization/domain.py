@@ -507,6 +507,33 @@ class VorsprungStand:
 
 
 @dataclass(frozen=True)
+class SpeicherZiel:
+    """Das einmalige Kundenziel (api ``device_override``, Art ``speicher_ziel``):
+    ``soc_pct`` Prozent Ladestand bis ``ends_at``."""
+
+    soc_pct: float
+    ends_at: datetime
+
+    def __post_init__(self) -> None:
+        if not (math.isfinite(self.soc_pct) and 0.0 < self.soc_pct <= 100.0):
+            raise ValueError("soc_pct must be within (0, 100]")
+        if self.ends_at.tzinfo is None:
+            raise ValueError("ends_at must be timezone-aware")
+
+
+@dataclass(frozen=True)
+class ZielErgebnis:
+    """Was ein Lauf zum Kundenziel sagt. ``begrenzt_durch`` ist ``None``, wenn
+    das Ziel erreichbar ist, sonst eines der Woerter aus
+    :data:`voltpilot_optimization.speicherziel.GRUENDE`."""
+
+    soc_pct: float
+    ends_at: datetime
+    erreichbar_soc_pct: float
+    begrenzt_durch: str | None = None
+
+
+@dataclass(frozen=True)
 class OptimizationInput:
     """Everything one solver run needs, slot-aligned over the horizon.
 
@@ -704,6 +731,10 @@ class OptimizationInput:
     #: = nicht lesbar, zu alt oder Regel aus - dann gibt es kein Budget und der
     #: Plan bleibt, wie er ist.
     vorsprung: VorsprungStand | None = None
+    #: Das laufende Kundenziel (:mod:`voltpilot_optimization.speicherziel`).
+    #: ``None`` = keins, byte-identisch zu vorher. Ein Speicher, den der Plan
+    #: nicht fuehrt, verfolgt kein Ziel.
+    speicher_ziel: SpeicherZiel | None = None
     #: Die Hochlastzeitfenster der naechsten 14 Tage
     #: (:mod:`voltpilot_optimization.hochlast`). ``()`` = keine, der Plan ist
     #: byte-identisch zu einem ohne die Regel.
@@ -1116,6 +1147,9 @@ class SchedulePlan:
     # Ueberschuss-Slot nach der Nacht, Flag aus, Explain aus) - die Flaechen
     # sagen dann nichts, nie eine erfundene 0.
     why_night_reserve: dict | None = None
+    #: Das Kundenziel, das dieser Plan verfolgt (Persistenz und Fahrplan-
+    #: Vertrag ``storage_goal``). ``None`` = keins.
+    ziel: ZielErgebnis | None = None
     # P7 (Scout vp-deye-diybms-luecke-l5 §3.3 / Paket P7): WOHER der
     # Anfangs-Ladestand dieses Laufs kam - ``gemessen`` | ``berechnet`` |
     # ``unbekannt`` (siehe SOC_SOURCES). Ein RUN-Fakt wie

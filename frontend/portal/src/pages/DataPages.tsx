@@ -16,7 +16,9 @@ import {
   type TelemetryPoint,
   type WeatherForecast,
   type ForecastQuality,
+  type SiteInterventions,
 } from '../api';
+import { laufendesZiel, zielSatz } from '../speicherZiel';
 import { api } from '../apiVoll';
 import { mittlereMae } from '../prognose';
 import { showTechnicalLayer, useRollen } from '../rollen';
@@ -360,6 +362,7 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
   // Drosselung überhaupt um? Ein eigener Abruf, weil der Herzschlag-Block
   // unabhängig vom Rücklese-Block kommt; 204/Fehler => null => Plan-Wortlaut.
   const [curtailStatus, setCurtailStatus] = useState<CurtailmentStatus | null>(null);
+  const [eingriffe, setEingriffe] = useState<SiteInterventions | null>(null);
   const [points, setPoints] = useState<TelemetryPoint[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
   const [mehrOpen, setMehrOpen] = useState<boolean>(false);
@@ -405,12 +408,17 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
       .telemetry(siteId, new Date(Date.now() - LIVE_WINDOW_MS).toISOString())
       .then((p) => setPoints(p))
       .catch(() => undefined);
+    api
+      .siteInterventions(siteId)
+      .then((i) => setEingriffe(i))
+      .catch(() => undefined);
   }, [siteId]);
 
   useEffect(() => {
     setControl(null);
     setCurtailStatus(null);
     setPoints([]);
+    setEingriffe(null);
     loadLive();
   }, [loadLive]);
   useFreshnessPoll(loadLive, LIVE_POLL_MS);
@@ -1202,8 +1210,15 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
     </Card>
   ) : null;
 
+  const ziel = laufendesZiel(eingriffe?.interventions, now.getTime());
+
   return (
     <>
+      {ziel && (
+        <div className="vp-alert vp-alert-info" role="status" data-testid="fahrplan-ziel" style={{ margin: '0 0 var(--vp-space-4)' }}>
+          {zielSatz(ziel, now.getTime())}
+        </div>
+      )}
       {/* ---- Block 1: die Status-Zeile (kompakt) ---- Mit Tagesbild steht sie
           unter den Antworten, sobald der Zeiger auf „jetzt" steht (E1/E9: die
           Uhr ganz oben, alle Antworten im ersten Bildschirm). */}

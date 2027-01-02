@@ -10,6 +10,7 @@ import { netzanschlussSatz } from '../phasenschutz';
 import { liste } from './liste';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { hochlastzeitenApi, laufendesFenster, modellHinweis, modellSatz, uhr, type Betrieb } from '../hochlastzeiten';
+import type { SteuerungVorschau } from '../api';
 import { Recht } from '../components/Recht';
 import { HeizstabKarteGeladen } from '../components/HeizstabKarte';
 import { quelleChip } from '../verbraucherZone';
@@ -33,7 +34,8 @@ import {
   type Reihen,
 } from './bild';
 import { Ic } from './Ic';
-import type { BlattZustand, SeitenBild } from './seite';
+import { ZielAuswahl, ZielLaufBlock, type ZielPunkt } from './SpeicherZiel';
+import { zielMarke, type BlattZustand, type SeitenBild } from './seite';
 import { Zeitband } from './Zeitband';
 import { regelSatzAusFlow } from './regeln';
 import { szeneDef, szenenGeraete, szenenWirkung } from './szenen';
@@ -57,6 +59,8 @@ import {
 export interface Aktionen {
   eingriff: (g: GeraetBild, art: 'aus' | 'an' | 'smart', minuten: number | null) => Promise<boolean>;
   speicherEingriff: (art: 'aus' | 'an' | 'smart', minuten: number | null) => Promise<boolean>;
+  speicherZiel: (socPct: number, endsMs: number) => Promise<boolean>;
+  zielVorschau: (socPct: number, endsMs: number) => Promise<SteuerungVorschau>;
   steuerart: (g: GeraetBild, w: SteuerartWunsch) => Promise<boolean>;
   speicherHilft: (g: GeraetBild, an: boolean) => Promise<void>;
   pause: (minuten: number) => Promise<boolean>;
@@ -102,7 +106,7 @@ export function dreiWorte(g: GeraetBild | null): [string, string, string] {
 
 const DAUERN: [number, string][] = [[30, '30 Min'], [60, '1 Std'], [120, '2 Std'], [240, '4 Std']];
 
-function DreiSchalter({ g, bild, eingriff, busy, start, onWahl, folge }: {
+function DreiSchalter({ g, bild, eingriff, busy, start, onWahl, folge, ziel }: {
   g: GeraetBild | null;
   bild: SeitenBild;
   eingriff: { art: 'aus' | 'an'; bisMs: number | null } | null;
@@ -110,7 +114,10 @@ function DreiSchalter({ g, bild, eingriff, busy, start, onWahl, folge }: {
   start?: 'aus' | 'an';
   onWahl: (art: Art3, minuten: number | null) => void;
   folge: (art: 'aus' | 'an', minuten: number | null) => string;
+  /** „Laden“ auf einen Ladestand statt für eine Zeit (nur am Speicher, der das kann). */
+  ziel?: ReactNode;
 }) {
+  const [nachZiel, setNachZiel] = useState(false);
   const [a, b, c] = dreiWorte(g);
   const cur: Art3 = eingriff ? eingriff.art : 'smart';
   // In Ruhe (UEMS R0) gibt es keinen Eingriff - nur „Smart“ beendet einen laufenden.
@@ -162,6 +169,13 @@ function DreiSchalter({ g, bild, eingriff, busy, start, onWahl, folge }: {
         {schnellSperre && schnellSperre.art !== 'funktion' && <p className="leise" role="note">{schnellSperre.satz}</p>}
         {wahl !== 'smart' && wahl !== cur && !sperre && !lpSperre(wahl) && (
           <div className="param">
+            {wahl === 'an' && ziel && (
+              <div className="dauer zwei" role="group" aria-label="Wie laden?">
+                <button type="button" aria-pressed={!nachZiel} onClick={() => setNachZiel(false)}>Für eine Zeit</button>
+                <button type="button" aria-pressed={nachZiel} onClick={() => setNachZiel(true)}>Auf einen Ladestand</button>
+              </div>
+            )}
+            {wahl === 'an' && ziel && nachZiel ? ziel : (<>
             <div className="blk">
               <h3>Wie lange?</h3>
               <div className="dauer">
@@ -179,9 +193,10 @@ function DreiSchalter({ g, bild, eingriff, busy, start, onWahl, folge }: {
               <Ic n="check" s={18} />
               {busy ? 'Wird gesendet …' : `${wahl === 'aus' ? a : c} bis ${bisText}`}
             </button>
+            </>)}
           </div>
         )}
-        {eingriff && wahl === cur && (
+        {eingriff && wahl === cur && !(g == null && bild.speicherZiel) && (
           <p className="leise">
             Ihr Eingriff läuft{eingriff.bisMs != null ? ` bis ${uhrVon(bild.raster, eingriff.bisMs)}` : ''}. „{b}“ beendet ihn sofort.
           </p>
@@ -870,11 +885,17 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
     hochlastzeitenApi.betrieb(k.siteId).then((x) => { if (active) setMeiden(x ?? null); }, () => {});
     return () => { active = false; };
   }, [k.siteId, laufend]);
+  const [aendern, setAendern] = useState(false);
   if (!sp) return null;
   const fensterJetzt = laufend === 'atypische-netznutzung' && meiden ? laufendesFenster(meiden, new Date()) : null;
   const r = bild.raster;
   const eingriff = speicherEingriff(bild);
   const busy = k.busy === SPEICHER;
+  const lauf = bild.speicherZiel;
+  const auswahl = bild.zielBand && (
+    <ZielAuswahl band={bild.zielBand} nowMs={r.nowMs} busy={busy} vorschau={a.zielVorschau}
+      onSetzen={(soc, endsMs) => void a.speicherZiel(soc, endsMs).then((ok) => { if (ok) setAendern(false); })} />
+  );
   const geaendert = wahl !== laufend;
   const modelle: { id: string | null; t: string; s: string; ok: boolean; grund: string | null }[] = [
     { id: null, t: 'Eigenverbrauch', s: 'Möglichst viel eigener Strom im Haus – die Grundform, wenn kein anderes Modell gewählt ist.', ok: true, grund: null },
@@ -915,14 +936,26 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
         ) : null
       }
     >
-      <DreiSchalter g={null} bild={bild} eingriff={eingriff} busy={busy} folge={folge} onWahl={(art, minuten) => void a.speicherEingriff(art, minuten)} />
+      <DreiSchalter g={null} bild={bild} eingriff={eingriff} busy={busy} folge={folge} onWahl={(art, minuten) => void a.speicherEingriff(art, minuten)} ziel={auswahl} />
+      {lauf && (
+        <>
+          <ZielLaufBlock lauf={lauf} nowMs={r.nowMs} socJetzt={sp.soc} punkte={ausReihen(bild)} />
+          {auswahl && !bild.funktion.sperre && (
+            <Recht aktion="handeingriff.setzen">
+              {aendern
+                ? <div className="param">{auswahl}</div>
+                : <button type="button" className="lnk" onClick={() => setAendern(true)}>Ziel ändern <Ic n="chevR" s={16} /></button>}
+            </Recht>
+          )}
+        </>
+      )}
       <div className="blk">
         <h3>Jetzt <span className={`pill ${sp.pill[0]}`}><i />{sp.pill[1]}</span></h3>
         <div className="warum">{fensterJetzt ? `Hochlastzeit bis ${uhr(fensterJetzt.ende)}. ` : ''}{sp.warum}{bild.rang.includes(SPEICHER) ? `. Er steht in der Reihenfolge auf Platz ${bild.rang.indexOf(SPEICHER) + 1}.` : ''}</div>
       </div>
       <div className="blk">
         <h3>Heute</h3>
-        <Zeitband id="soc" t0={0} t1={TAG} reihen={bild.reihen} erzeugung={bild.erzeugung} jetzt={r.jetzt} padT={16} label="Ladestand heute" bands={[{ art: 'pv', h: 18, gap: 4 }, { art: 'soc', h: 30, gap: 6 }]} namen={false} />
+        <Zeitband id="soc" t0={0} t1={TAG} reihen={bild.reihen} erzeugung={bild.erzeugung} jetzt={r.jetzt} ziel={zielMarke(bild)} padT={16} label="Ladestand heute" bands={[{ art: 'pv', h: 18, gap: 4 }, { art: 'soc', h: 30, gap: 6 }]} namen={false} />
       </div>
       <div className="blk">
         <h3>Betriebsmodell</h3>
@@ -961,6 +994,17 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
       )}
     </Blatt>
   );
+}
+
+function ausReihen(bild: SeitenBild): ZielPunkt[] {
+  const rh = bild.reihen;
+  return rh.soc.map((soc, t) => ({
+    ms: bild.raster.start + t * 15 * 60_000,
+    preis: rh.bezug[t] ?? rh.preis[t],
+    pvKw: rh.pv[t],
+    ladeKw: rh.bat[t],
+    socPct: soc,
+  }));
 }
 
 export function speicherEingriff(bild: SeitenBild): { art: 'aus' | 'an'; bisMs: number | null } | null {

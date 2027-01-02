@@ -128,6 +128,11 @@ def mit_budget(plan, inp: OptimizationInput):
         return plan, Bericht(ohne_budget="fehler")
 
 
+def plan_ziel_aktiv(inp: OptimizationInput) -> bool:
+    ziel = inp.speicher_ziel
+    return ziel is not None and ziel.ends_at > inp.slot_starts[0]
+
+
 def _ohne_budget(inp: OptimizationInput) -> str | None:
     """Warum dieser Lauf kein Budget hat, oder ``None``."""
     stand = inp.vorsprung
@@ -142,6 +147,9 @@ def _ohne_budget(inp: OptimizationInput) -> str | None:
         return "nicht_gesteuert"
     if inp.verbund:
         return "verbund"
+    # Ein sturer Slot braeche den Haltegrund des Kundenziels.
+    if plan_ziel_aktiv(inp):
+        return "speicher_ziel"
     if stand.monat_eur is None and stand.sieben_tage_eur is None:
         return "luecke"
     if not (stand.kapazitaet_kwh > 0.0 and math.isfinite(stand.vorsprung_kwh)):

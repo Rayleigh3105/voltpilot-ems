@@ -34,7 +34,7 @@ from dataclasses import dataclass
 
 from pyomo.environ import ConcreteModel, Constraint, NonNegativeReals, Var
 
-from voltpilot_optimization import defizitdeckung, hochlast
+from voltpilot_optimization import defizitdeckung, hochlast, speicherziel
 from voltpilot_optimization.config import peak_ratchet_eur_per_kw
 from voltpilot_optimization.entities import CoOptimizationInput, StorageEntity
 from voltpilot_optimization.verbund import erzeuger_id
@@ -152,6 +152,7 @@ class DefizitDeckungModule(SolverModule):
                 inp.slot_minutes,
                 inp.grid_charge_allowed(storage),
             ),
+            halten=speicherziel.halten_von(inp, storage.params),
             charge=lambda t: m.charge[0, t],
             discharge=lambda t: m.discharge[0, t],
             is_charging=lambda t: m.is_charging[0, t],

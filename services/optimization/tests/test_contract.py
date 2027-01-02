@@ -236,6 +236,7 @@ def test_committed_fixtures_match_the_schema_both_ways():
         "mqtt-schedule.valid.ev-release-none.json",
         "mqtt-schedule.valid.charge-hold.json",
         "mqtt-schedule.valid.import-windows.json",
+        "mqtt-schedule.valid.storage-goal.json",
     ):
         payload = json.loads((EXAMPLES / name).read_text())
         errors = list(validator.iter_errors(payload))
@@ -262,6 +263,10 @@ def test_committed_fixtures_match_the_schema_both_ways():
             "charge_hold_base_load_kw",
         ),
         ("mqtt-schedule.invalid.import-window-limit-negative.json", "limit_kw"),
+        (
+            "mqtt-schedule.invalid.storage-goal-out-of-range.json",
+            "storage_goal",
+        ),
     ):
         bad = json.loads((EXAMPLES / name).read_text())
         messages = [e.message for e in validator.iter_errors(bad)]

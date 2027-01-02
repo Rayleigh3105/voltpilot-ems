@@ -193,6 +193,12 @@
       "meaning": "Die Box liest SunSpec-Katalogpunkte ab dem ID-Register des Modells, wie die SunSpec-Modelldefinitionen zaehlen; ein aelterer Stand liest zwei Register zu weit. Ohne dieses Wort nimmt die Cloud von der Box keine Netzspannung aus SunSpec-Punkten (netzspannung-v1). Beide Box-Arten und die Docker-Box (Go-Kern und Palette, derselbe Release).",
       "advertised": true,
       "evidence": "edge-app/core/internal/messwerte/sunspec_modellbeginn_test.go"
+    },
+    {
+      "name": "speicher_ziel",
+      "meaning": "Die Box hält ein Speicher-Ziel aus dem Fahrplan (mqtt-schedule storage_goal): vor der Uhrzeit gibt der Speicher dem Haus nur, was über dem Ziel liegt. Erst dann bietet das Portal das Ziel an.",
+      "advertised": false,
+      "evidence": "docs/contracts/mqtt-schedule.schema.json (Planer, API und Portal; die Box hält das Ziel noch nicht)"
     }
   ],
   "cases": [
@@ -380,6 +386,12 @@
         "data_sources",
         "biogas_bild"
       ]
+    },
+    {
+      "name": "reported_speicher_ziel_is_recognized",
+      "supports": ["data_sources", "speicher_ziel"],
+      "table": [],
+      "expected": ["data_sources", "speicher_ziel"]
     }
   ]
 }

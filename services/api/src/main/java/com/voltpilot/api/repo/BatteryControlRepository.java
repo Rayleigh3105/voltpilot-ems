@@ -67,6 +67,12 @@ public class BatteryControlRepository {
      * stehen, solange das Wort gleich bleibt. RLS' WITH CHECK legt die Zeile in
      * den Mandanten der Sitzung (der Listener setzt ihn aus dem Topic).
      */
+    /** Der zuletzt gemeldete Steuerstand der Box; leer, solange sie nie einen gemeldet hat. */
+    public Optional<String> state(UUID deviceId) {
+        return jdbc.queryForList("SELECT state FROM device_battery_control WHERE device_id = ?", String.class, deviceId)
+                .stream().findFirst();
+    }
+
     public void upsert(UUID deviceId, UUID siteId, State state) {
         jdbc.update(
                 "INSERT INTO device_battery_control (device_id, tenant_id, site_id, state, "

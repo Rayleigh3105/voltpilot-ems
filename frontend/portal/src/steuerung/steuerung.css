@@ -115,7 +115,7 @@
 /* Hinweisbänder (Pause, Szene) stehen VOR dem Raster - sonst verdrängt ein
    Band über die volle Breite die rechte Spalte, die in Zeile 1 beginnt. */
 .stn-baender { display: grid; gap: 8px; padding-top: 14px; }
-.stn-band { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--st-hand-soft); font: 600 13.5px/1.4 var(--font); color: #4c1d95; }
+.stn-band { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--st-hand-soft); font: 600 13.5px/1.4 var(--font); color: #4c1d95; }
 .stn-band svg { width: 18px; height: 18px; color: var(--st-hand); }
 .stn-band .lnk { min-height: 28px; }
 /* Sachlicher Hinweis (Einstieg, Ruhe-Satz der älteren Box): kein Handeingriff, darum ohne Violett. */
@@ -815,3 +815,19 @@
 :is(.stn, .stn-blatt) .lq-phasen-legende .p-auto::before{background:var(--c-primary)}
 :is(.stn, .stn-blatt) .lq-phasen-legende .p-netz::before{background:var(--grid)}
 :is(.stn, .stn-blatt) .lq-technik small.lq-zuordnung{color:var(--c-fg)}
+/* Speicher-Ziel bis Uhrzeit */
+:is(.stn, .stn-blatt) .dauer.zwei{grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(.stn, .stn-blatt) .warn-note{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:12px;background:var(--st-wait-soft);font:600 13.5px/1.4 var(--font);color:var(--st-wait-ink)}
+:is(.stn, .stn-blatt) .warn-note svg{width:18px;height:18px}
+:is(.stn, .stn-blatt) .zielzahl{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0}
+:is(.stn, .stn-blatt) .zielzahl b{font:800 28px/1.1 var(--font);font-variant-numeric:tabular-nums}
+:is(.stn, .stn-blatt) .zielzahl span{font:600 14px var(--font);color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt) .zielbild{display:block;width:100%;overflow:visible}
+:is(.stn, .stn-blatt) .zielbild .preis{fill:#cbd5e1}
+:is(.stn, .stn-blatt) .zielbild .sonne{fill:var(--pv-fill,#fbbf24)}
+:is(.stn, .stn-blatt) .zielbild .laedt{fill:var(--action)}
+:is(.stn, .stn-blatt) .zielbild .soc{fill:none;stroke:var(--st-on);stroke-width:2;stroke-linejoin:round}
+:is(.stn, .stn-blatt) .zielbild .marke{stroke:var(--st-hand);stroke-width:1.5;stroke-dasharray:3 3}
+:is(.stn, .stn-blatt) .zielbild .marke-punkt{fill:var(--st-hand)}
+:is(.stn, .stn-blatt) .zielbild text{font:600 11px var(--font);fill:var(--c-muted-fg)}
+:is(.stn, .stn-blatt) .zielbild .marke-text{font-weight:800;fill:var(--st-hand)}

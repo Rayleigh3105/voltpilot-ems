@@ -127,6 +127,14 @@ KNOWN_CONSTRAINTS: frozenset[str] = frozenset(
         "hochlast_bezug",
         "hochlast_halten",
         "hochlast_bereit",
+        # Das Speicher-Ziel des Kunden (voltpilot_optimization.speicherziel):
+        # Haltegrund, Spitzendeckel und der Stand zur Uhrzeit. Keine eigenen
+        # Flags - wo sie binden, laedt oder ruht der Slot, und die Texte lesen
+        # den Plan, wie er ist.
+        "ziel_halten",
+        "ziel_boden",
+        "ziel_spitze",
+        "ziel_stand",
     }
 )
 
@@ -358,6 +366,8 @@ def resolve_lp_duals(model: ConcreteModel):
     # PH-1 A: one more binary per deficit slot, present only when it is built.
     if hasattr(model, "boden_erreicht"):
         binaries += list(model.boden_erreicht.values())
+    if hasattr(model, "ziel_frei"):
+        binaries += list(model.ziel_frei.values())
     for var in binaries:
         var.fix(round(value(var)))
         var.domain = Reals

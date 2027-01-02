@@ -318,6 +318,8 @@ describe('Bereiche — vier Farben statt sieben, das Symbol unterscheidet', () =
       'nicht-bereit': 'daten',
       datenluecke: 'daten',
       'geraet-still': 'daten',
+      // Das Ergebnis eines Speicher-Ziels steht im Verlauf in der Speicherfarbe.
+      'speicher-ziel': 'pv',
     });
   });
 });

@@ -61,6 +61,7 @@ export type EreignisArt =
   | 'netzgrenze'
   | 'netzladen'
   | 'abendverkauf'
+  | 'speicher-ziel'
   | 'datenluecke'
   | 'geraet-still'
   | 'netzbetreiber'
@@ -107,6 +108,7 @@ export const ART_ORDER: readonly EreignisArt[] = [
   'netzgrenze',
   'netzladen',
   'abendverkauf',
+  'speicher-ziel',
   'netzbetreiber',
   'direktvermarkter',
   'nicht-bereit',
@@ -153,6 +155,11 @@ export const EREIGNIS_ARTEN: Record<EreignisArt, EreignisArtInfo> = {
     farbe: 'markt',
     erklaerung:
       'Der Fahrplan hat abends Energie verkauft. Der Text nennt die Menge, den Preis und die Nacht, die darauf folgte.',
+  },
+  'speicher-ziel': {
+    label: 'Speicher-Ziel',
+    farbe: 'pv',
+    erklaerung: 'Ihr Ziel „Ladestand bis Uhrzeit“ und welchen Ladestand der Speicher zu dieser Uhrzeit hatte.',
   },
   datenluecke: {
     label: 'Datenlücke',

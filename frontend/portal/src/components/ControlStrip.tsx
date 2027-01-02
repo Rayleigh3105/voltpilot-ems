@@ -106,8 +106,11 @@ export function ControlStrip({
   onOpenSub,
   erzeuger = null,
   anliegenBezug = null,
+  ziel = null,
 }: {
   view: ControlStripView | null;
+  /** `zeile`: das laufende Speicher-Ziel als eigenes Glied. */
+  ziel?: string | null;
   variant?: ControlStripVariant;
   guard?: ExportGuardView | null;
   /**
@@ -126,7 +129,7 @@ export function ControlStrip({
 }) {
   if (!view && !guard && !(variant === 'zeile' && erzeuger)) return null;
   if (variant === 'zeile') {
-    return <Steuerzeile view={view} guard={guard} spalten={spalten} isPhone={isPhone} onOpenSub={onOpenSub} erzeuger={erzeuger} anliegenBezug={anliegenBezug} />;
+    return <Steuerzeile ziel={ziel} view={view} guard={guard} spalten={spalten} isPhone={isPhone} onOpenSub={onOpenSub} erzeuger={erzeuger} anliegenBezug={anliegenBezug} />;
   }
   return (
     <section className="vp-section" aria-label="Steuerung">
@@ -192,7 +195,9 @@ function Steuerzeile({
   onOpenSub,
   erzeuger,
   anliegenBezug,
+  ziel,
 }: {
+  ziel: string | null;
   view: ControlStripView | null;
   guard: ExportGuardView | null;
   spalten: SteuerSpalte[] | null;
@@ -207,7 +212,10 @@ function Steuerzeile({
   // Der Regler öffnet sich anstelle des Blatts „Warum?“, nie darüber.
   const [regler, setRegler] = useState(false);
   const grenze = erzeuger?.grenze ?? null;
-  const kette = glieder(view, guard, spalten, erzeuger);
+  const kette: Glied[] = [
+    ...glieder(view, guard, spalten, erzeuger),
+    ...(ziel ? [{ key: 'ziel', titel: null, text: ziel, ton: 'ruhig' as const }] : []),
+  ];
   // Was eine Prüfung verdient, zählt die Zeile nur - lesen lässt es sich im Blatt (und als Befund im Zustand).
   const hinweise = (guard?.deviceLimitLine ? 1 : 0) + (guard?.tone === 'warn' ? 1 : 0);
   // Beim Erzeuger sagt die Pille, wer strenger ist - oder sie zählt die Hinweise der Kette.

@@ -29,8 +29,10 @@ import {
   type Site,
   type StandortAusfall,
   type SiteEarnings,
+  type SiteInterventions,
   type SiteSource,
 } from '../api';
+import { laufendesZiel, zielKurz, zielStandWort } from '../speicherZiel';
 import { BATTERY_NO_DEVICE_WARNING, composeSiteSentence, siteLiveFresh, siteSnapshot } from '../fleet';
 import { plantKindLabel } from '../format';
 import { anwendungLabel } from '../anwendungen';
@@ -1464,6 +1466,20 @@ export function AnlageSeite({
     };
   }, [site.id, reloadKey]);
 
+  // Das laufende Speicher-Ziel steht in der Steuerzeile; es entsteht und endet mit dem Fahrplan-Takt.
+  const [eingriffe, setEingriffe] = useTaktZustand<SiteInterventions | null>(null);
+  useEffect(() => {
+    let active = true;
+    setEingriffe(null);
+    api.siteInterventions(site.id).then(
+      (i) => { if (active) setEingriffe(i); },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [site.id, reloadKey]);
+
   // Freshness tick (5 s) + silent 30 s background poll.
   const rangeRef = useRef(range);
   rangeRef.current = range;
@@ -1487,6 +1503,10 @@ export function AnlageSeite({
   useFreshnessPoll(() => {
     api.schedule(site.id).then(
       (p) => setPlan(p),
+      () => {},
+    );
+    api.siteInterventions(site.id).then(
+      (i) => setEingriffe(i),
       () => {},
     );
   }, LIST_POLL_MS);
@@ -2732,6 +2752,10 @@ export function AnlageSeite({
           gemessenKw: jetztAnzeige?.batt ?? null,
         })
       : null;
+  const zielLauf = laufendesZiel(eingriffe?.interventions, now.getTime());
+  const zielZeile = zielLauf
+    ? `Ihr Ziel ${zielKurz(zielLauf, now.getTime())}${zielLauf.stand === 'knapp' ? ` (${zielStandWort(zielLauf)})` : ''}`
+    : null;
   const steuerzeileSichtbar = zeigt('steuerung') && (controlView != null || guardView != null || erzZeile != null);
   // Der Zustand nennt nur, was nicht schon an seinem eigenen Ort steht: die
   // Steuerung steht in der Steuerzeile, der Plan in der Fahrplan-Kachel.
@@ -2833,6 +2857,7 @@ export function AnlageSeite({
             steuerzeileSichtbar ? (
               <ControlStrip
                 view={controlView}
+                ziel={zielZeile}
                 variant="zeile"
                 guard={guardView}
                 spalten={steuerSpaltenView}

@@ -1,5 +1,9 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.interventions.DeviceOverrideService;
+import com.voltpilot.api.interventions.Handeingriff;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import com.voltpilot.api.optimizer.WhatIfClient;
 import com.voltpilot.api.repo.OptimizerDiagnosticsRepository;
 import com.voltpilot.api.repo.OptimizerDiagnosticsRepository.SiteContext;
@@ -83,11 +87,15 @@ public class SiteVorschauController {
             @Min(1) @Max(192) Integer forcedChargeSlots,
             @Min(0) @Max(191) Integer verbraucherAbSlot,
             @Min(1) @Max(192) Integer verbraucherSlots,
-            @DecimalMin("0.1") BigDecimal verbraucherKw) {}
+            @DecimalMin("0.1") BigDecimal verbraucherKw,
+            @Valid SpeicherZielWunsch speicherZiel) {}
+
+    /** Das Speicher-Ziel, wie es vorgerechnet werden soll. */
+    public record SpeicherZielWunsch(@NotNull Integer socPct, @NotNull Instant endsAt) {}
 
     /** Die Vorschau, wie die Folgen-Karte sie liest. */
     public record VorschauDto(BigDecimal deltaEur, BigDecimal basisEur, BigDecimal varianteEur,
-            Integer horizonSlots, boolean naeherung, String grund) {}
+            Integer horizonSlots, boolean naeherung, String grund, Vorschau.ZielVorschau speicherZiel) {}
 
     static final String ZU_VIELE =
             "Sie haben gerade viele Vorschauen angefordert - bitte einen Moment warten. "
@@ -96,9 +104,11 @@ public class SiteVorschauController {
     private final OptimizerDiagnosticsRepository sites;
     private final WhatIfClient whatIf;
     private final VorschauRateLimiter limiter;
+    private final DeviceOverrideService eingriffe;
 
     public SiteVorschauController(OptimizerDiagnosticsRepository sites, WhatIfClient whatIf,
-            VorschauRateLimiter limiter) {
+            VorschauRateLimiter limiter, DeviceOverrideService eingriffe) {
+        this.eingriffe = eingriffe;
         this.sites = sites;
         this.whatIf = whatIf;
         this.limiter = limiter;
@@ -125,18 +135,38 @@ public class SiteVorschauController {
                             + "Fahrplan, den eine Entscheidung ändern könnte.");
         }
         VorschauRequest r = request != null
-                ? request : new VorschauRequest(null, null, null, null, null);
+                ? request : new VorschauRequest(null, null, null, null, null, null);
         requireVollstaendigesFenster(r);
+        if (r.speicherZiel() != null) {
+            requireZiel(siteId, r.speicherZiel());
+        }
         if (!limiter.tryAcquire(limiter.clientKey(http))) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, ZU_VIELE);
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("siteId", siteId.toString());
-        payload.put("overrides", Vorschau.knoepfe(r.socFloorNow(), r.forcedChargeSlots(),
-                r.verbraucherAbSlot(), r.verbraucherSlots(), r.verbraucherKw()));
+        Map<String, Object> knoepfe = Vorschau.knoepfe(r.socFloorNow(), r.forcedChargeSlots(),
+                r.verbraucherAbSlot(), r.verbraucherSlots(), r.verbraucherKw());
+        if (r.speicherZiel() != null) {
+            knoepfe.put("speicherZiel", Map.of("socPct", r.speicherZiel().socPct(),
+                    "endsAt", r.speicherZiel().endsAt().toString()));
+        }
+        payload.put("overrides", knoepfe);
         Vorschau.Ergebnis e = Vorschau.ausAntwort(whatIf.reoptimize(payload));
         return new VorschauDto(e.deltaEur(), e.basisEur(), e.varianteEur(), e.horizonSlots(),
-                e.naeherung(), e.grund());
+                e.naeherung(), e.grund(), e.speicherZiel());
+    }
+
+    /** Vorgerechnet wird nur ein Ziel, das man auch setzen könnte. */
+    private void requireZiel(UUID siteId, SpeicherZielWunsch wunsch) {
+        Handeingriff.ZielBand band = eingriffe.zielAngebot(siteId).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.CONFLICT, "Ein Ziel ist an diesem Speicher nicht möglich."));
+        try {
+            Handeingriff.zielEnde(wunsch.endsAt(), Instant.now());
+            Handeingriff.zielSoc(wunsch.socPct(), band);
+        } catch (Handeingriff.Abgelehnt e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     /**

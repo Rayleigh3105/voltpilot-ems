@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Optional;
 
 /**
  * Die REINEN Regeln des Handeingriffs (Steuerung Stufe 4, Konzept
@@ -37,6 +38,16 @@ public final class Handeingriff {
     public static final String HALTEN = "speicher_halten";
     public static final String LADEN = "speicher_laden";
     public static final String PAUSE = "pause";
+    /**
+     * „80 % bis 17:00“. Anders als Halten und Laden ist es KEIN Wunsch an die Box: der Optimierer plant danach, und
+     * der Wert ist ein Ladestand in Prozent, nie ein Sollwert in kW.
+     */
+    public static final String ZIEL = "speicher_ziel";
+
+    public static final int ZIEL_MIN_SOC_PCT = 15;
+    public static final int ZIEL_MAX_SOC_PCT = 95;
+    public static final int ZIEL_SCHRITT_PCT = 5;
+    public static final Duration ZIEL_MIN_VORLAUF = Duration.ofMinutes(30);
 
     /**
      * Die kürzeste Dauer, die angeboten wird (§3.2). Kürzer ist kein Eingriff,
@@ -67,7 +78,15 @@ public final class Handeingriff {
 
     /** Was der Kunde gewählt hat, roh aus dem Rumpf. */
     public record Anfrage(String kind, Integer durationMinutes, Instant endsAt,
-            BigDecimal setpointKw) {}
+            BigDecimal setpointKw, Integer socPct) {
+
+        public Anfrage(String kind, Integer durationMinutes, Instant endsAt, BigDecimal setpointKw) {
+            this(kind, durationMinutes, endsAt, setpointKw, null);
+        }
+    }
+
+    /** Welche Ziele an diesem Speicher wählbar sind: Fünferschritte zwischen Reserve und Höchststand. */
+    public record ZielBand(int minSocPct, int maxSocPct) {}
 
     /** Warum eine Anfrage nicht ausgeführt wird - IMMER mit deutschem Grund. */
     public static final class Abgelehnt extends RuntimeException {
@@ -78,7 +97,7 @@ public final class Handeingriff {
 
     /** Kennt dieses Haus die Art? */
     public static boolean bekannt(String kind) {
-        return HALTEN.equals(kind) || LADEN.equals(kind) || PAUSE.equals(kind);
+        return HALTEN.equals(kind) || LADEN.equals(kind) || PAUSE.equals(kind) || ZIEL.equals(kind);
     }
 
     /** Betrifft die Art den Speicher (statt der ganzen Anlage)? */
@@ -114,6 +133,44 @@ public final class Handeingriff {
                     + MAX_DAUER.toHours() + " Stunden. Für länger: bitte eine Regel anlegen.");
         }
         return ende;
+    }
+
+    /** Leer, wenn zwischen Reserve und Höchststand kein Fünferschritt liegt. */
+    public static Optional<ZielBand> zielBand(BigDecimal socMinPct, BigDecimal reservePct, BigDecimal socMaxPct) {
+        double unten = Math.max(ZIEL_MIN_SOC_PCT, Math.max(zahl(socMinPct, 0), zahl(reservePct, 0)));
+        double oben = Math.min(ZIEL_MAX_SOC_PCT, zahl(socMaxPct, 100));
+        int min = (int) Math.ceil(unten / ZIEL_SCHRITT_PCT) * ZIEL_SCHRITT_PCT;
+        int max = (int) Math.floor(oben / ZIEL_SCHRITT_PCT) * ZIEL_SCHRITT_PCT;
+        return min <= max ? Optional.of(new ZielBand(min, max)) : Optional.empty();
+    }
+
+    private static double zahl(BigDecimal wert, double sonst) {
+        return wert == null ? sonst : wert.doubleValue();
+    }
+
+    /** Die Uhrzeit eines Ziels: 30 Minuten bis 24 Stunden voraus. */
+    public static Instant zielEnde(Instant endsAt, Instant now) {
+        if (endsAt == null) {
+            throw new Abgelehnt("Bitte eine Uhrzeit angeben.");
+        }
+        Duration vorlauf = Duration.between(now, endsAt);
+        if (vorlauf.compareTo(ZIEL_MIN_VORLAUF) < 0) {
+            throw new Abgelehnt("Die Uhrzeit muss mindestens " + ZIEL_MIN_VORLAUF.toMinutes()
+                    + " Minuten voraus liegen.");
+        }
+        if (vorlauf.compareTo(MAX_DAUER) > 0) {
+            throw new Abgelehnt("Die Uhrzeit darf höchstens " + MAX_DAUER.toHours() + " Stunden voraus liegen.");
+        }
+        return endsAt;
+    }
+
+    public static int zielSoc(Integer socPct, ZielBand band) {
+        if (socPct == null || socPct % ZIEL_SCHRITT_PCT != 0 || socPct < band.minSocPct()
+                || socPct > band.maxSocPct()) {
+            throw new Abgelehnt("Der Ladestand muss zwischen " + band.minSocPct() + " und " + band.maxSocPct()
+                    + " % liegen, in " + ZIEL_SCHRITT_PCT + "er-Schritten.");
+        }
+        return socPct;
     }
 
     /**

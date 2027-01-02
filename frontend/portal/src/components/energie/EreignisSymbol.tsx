@@ -56,6 +56,14 @@ const PFADE: Record<EreignisArt, ReactElement> = {
       <path d="M2 18h2M20 18h2M22 22H2M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41" />
     </>
   ),
+  // Zielscheibe: der Ladestand, den der Kunde zu einer Uhrzeit wollte.
+  'speicher-ziel': (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="2" />
+    </>
+  ),
   // Unterbrochene Messkurve: hier fehlen Werte.
   datenluecke: (
     <>

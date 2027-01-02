@@ -44,11 +44,16 @@ Push, kein anderer Wunsch, kein anderer Text.
   keinen „jetzt entladen"-Eingriff, und aus einer Zahl mit falschem Vorzeichen eine andere Handlung
   zu machen wäre geraten. Die Ablehnung nennt den Weg („Ladestand halten stoppt den Speicher").
 - **`device_override`** (Migration `V20260845000000`, mandantengebunden mit RLS + FORCE):
-  `speicher_halten` · `speicher_laden` · `pause`. **Höchstens EIN lebender Eingriff je Komponente
+  `speicher_halten` · `speicher_laden` · `speicher_ziel` · `pause`. **Höchstens EIN lebender Eingriff je Komponente
   und EINE Pause je Anlage** — zwei partielle Unique-Indizes, kein Anwendungscode. Eine abgelaufene
   Zeile liest als ABWESEND (§16); ⚠ das BIGSERIAL braucht sein eigenes
   `GRANT USAGE ON SEQUENCE` (die dokumentierte `rollout_event`-Falle). `consumer_override` bleibt
   UNANGETASTET — es ist der Verbraucher-Eingriff mit eigenem Vokabular und eigenem Lesepfad.
+- **`speicher_ziel` („80 % bis 17:00“) ist KEIN Wunsch an die Box** und wird nie gesendet oder erneuert: `target_value`
+  ist ein Ladestand in Prozent, kein kW-Sollwert. Der Optimierer plant danach
+  ([Regeln](../../../services/optimization/README.md#speicher-ziel-bis-uhrzeit)), die api stößt den Lauf erst NACH dem
+  Commit an. Angenommen wird es nur, wenn die Box `gesteuert` meldet und `speicher_ziel` kann. Laden, Halten, Pause und
+  „Smart“ ersetzen es; der Verlauf liest das Ergebnis aus dem Eingriffs-Protokoll (`SpeicherZielVerlauf`).
 - **⚠ EIN CHECK WIRD GEWEITET, INDEM MAN DEN AKTUELLEN STAND ABSCHREIBT — nie den der
   Tabellen-Migration (eigener Defekt dieser Stufe, behoben).** Das Audit-Vokabular von
   `consumer_audit_event` wird seit je durch DROP + ADD ersetzt (eine angewandte Migration ist

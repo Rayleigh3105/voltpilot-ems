@@ -41,7 +41,7 @@ import { AnlagensteuerungKarten, AnlagensteuerungListe } from './Anlagensteuerun
 import { LogikKarte } from './LogikKarte';
 import type { SteuerlogikKarte } from '../api';
 import { vorschlag } from './neu';
-import type { BlattZustand, SeitenBild } from './seite';
+import { zielMarke, type BlattZustand, type SeitenBild } from './seite';
 import { useBreite, zeitband } from './Zeitband';
 import {
   TAG,
@@ -560,6 +560,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
   const momentT = sel ?? bild.raster.jetzt;
   const { svg, geo } = zeitband(w, {
     id: 'tl',
+    ziel: zielMarke(bild),
     t0,
     t1: t0 + TAG,
     reihen: bild.reihen,

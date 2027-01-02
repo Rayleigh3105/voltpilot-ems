@@ -415,7 +415,7 @@ def test_the_cycle_reads_the_states_once_and_releases_at_the_observed_site(monke
         return {str(DEVICE): BatteryControl(state="beobachtet", reported_at=NOW)}
 
     def gather(dsn, s, now, horizon_slots, model_choices=None, battery_claims=None,
-               battery_controls=None):
+               battery_controls=None, speicher_ziele=None):
         return night_input(battery_observed=battery_observed(battery_controls, s.device_id, now))
 
     monkeypatch.setattr(engine, "load_battery_sites", lambda dsn: [site])

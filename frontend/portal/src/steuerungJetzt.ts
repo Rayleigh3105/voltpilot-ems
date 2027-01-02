@@ -58,6 +58,7 @@ import {
   speicherKeinEingriff,
   type HandeingriffAktion,
 } from './handeingriff';
+import { ZIEL_ART, laufendesZiel, zielSatz } from './speicherZiel';
 import type { Consumer } from './consumers/types';
 import {
   aktuelleLeistung,
@@ -348,7 +349,7 @@ export function speicherZeile(input: SpeicherInput): JetztZeile | null {
     grund: traegt ? why : (strip.reason ?? why),
     quelle: eingriff ? 'handeingriff' : quelle,
     quelleText: eingriff
-      ? `Handeingriff${bis ? ` bis ${bis} Uhr` : ''}`
+      ? `${eingriff.kind === ZIEL_ART ? 'Ihr Ziel' : 'Handeingriff'}${bis ? ` bis ${bis} Uhr` : ''}`
       : quelleText,
     bis: rest,
     ton: strip.tone,
@@ -640,8 +641,11 @@ export function jetztBanner(
     const rest = restZeit(o.endsAt, now);
     if (!bis) continue;
     const was = o.kind === 'speicher_laden' ? 'lädt' : 'hält seinen Ladestand';
+    const ziel = laufendesZiel([o], now.getTime());
     return {
-      text: `Handeingriff läuft: Speicher ${was} bis ${bis} Uhr${rest ? ` (${rest})` : ''}`,
+      text: ziel
+        ? zielSatz(ziel, now.getTime())
+        : `Handeingriff läuft: Speicher ${was} bis ${bis} Uhr${rest ? ` (${rest})` : ''}`,
       aktion: BANNER_AKTION,
       entityId: o.entityId,
     };

@@ -103,6 +103,7 @@ byte-identical pre-consumer model (the golden suite is the proof):
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
@@ -134,8 +135,9 @@ from voltpilot_optimization.entities import (
     StorageSlot,
     UnservedRequirement,
 )
-from voltpilot_optimization import hochlast
+from voltpilot_optimization import hochlast, speicherziel
 from voltpilot_optimization.config import night_reserve_enabled
+from voltpilot_optimization.domain import ZielErgebnis
 from voltpilot_optimization.modules import SolverModule, select_modules
 from voltpilot_optimization.night_reserve import (
     night_reserve_terms,
@@ -206,6 +208,7 @@ def build_co_model(
     inp: CoOptimizationInput,
     enforce_grid_limit: bool = True,
     modules: tuple[SolverModule, ...] | None = None,
+    ziel_spitze_kw: float | None = None,
 ) -> ConcreteModel:
     """Build the multi-entity dispatch MILP for one site.
 
@@ -362,6 +365,8 @@ def build_co_model(
     for mod in modules:
         mod.constrain(m, inp)
     module_cost = sum(mod.objective(m, inp) for mod in modules)
+    if inp.speicher_ziel is not None and storages:
+        _add_speicher_ziel(m, inp, floors[0], enforce_grid_limit, ziel_spitze_kw)
 
     # The bilanztreue source/sink allocation matrix (§6/D2) - built ONLY when
     # a consumer actually restricts or prefers a source; otherwise the model
@@ -427,6 +432,73 @@ def build_co_model(
     )
     _add_night_reserve(m, inp, storages, producers, floors)
     return m
+
+
+def _add_speicher_ziel(
+    m, inp, untergrenze_kwh: float, enforce_grid_limit: bool, spitze_kw: float | None
+) -> None:
+    """Haltegrund und Spitzendeckel des Kundenziels (v1: ``solver.build_model``)."""
+    speicher = inp.storages[0].params
+    slots, ziel = speicherziel.halten_von(inp, speicher)
+    deckel = [
+        kw
+        for kw in (spitze_kw, inp.grid_limit_kw if enforce_grid_limit else None)
+        if kw is not None
+    ]
+    speicherziel.baue_halten(
+        m,
+        slots=slots,
+        ziel=ziel,
+        untergrenze_kwh=untergrenze_kwh,
+        load_kw=inp.base_load_kw,
+        pv_kw=[inp.total_pv_kw(t) for t in range(inp.slots)],
+        max_discharge_kw=speicher.max_discharge_kw,
+        netz_deckel_kw=min(deckel, default=None),
+        fenster_grenzen_kw=inp.hochlast_grenzen_kw if inp.hochlast_fenster else (),
+        discharge=lambda t: m.discharge[0, t],
+        soc_ende=lambda t: m.soc[0, t + 1],
+    )
+    if spitze_kw is not None and hasattr(m, "peak"):
+        m.ziel_spitze = Constraint(expr=m.peak <= spitze_kw + 1e-6)
+
+
+def _solve_site_model(
+    inp, enforce_grid_limit: bool
+) -> tuple[ConcreteModel, ZielErgebnis | None]:
+    """The solved model, and what it says about the customer's storage goal
+    (consumer stages first, then the goal, then cost)."""
+    ziel = inp.speicher_ziel if inp.storages else None
+    if ziel is None:
+        model = build_co_model(inp, enforce_grid_limit)
+        _lexicographic_solve(model)
+        return model, None
+    spitze = ohne = None
+    if inp.leistungspreis_eur_kw is not None or inp.hochlast_fenster:
+        ohne = build_co_model(replace(inp, speicher_ziel=None), enforce_grid_limit)
+        _lexicographic_solve(ohne)
+        # An Anlagen mit Fenstern gibt es keine Spitzenvariable, nur die Grenzen.
+        if not inp.hochlast_fenster:
+            spitze = float(value(ohne.peak))
+    model = build_co_model(inp, enforce_grid_limit, ziel_spitze_kw=spitze)
+    if ohne is not None:
+        speicherziel.deckle_fenster(model, ohne)
+    ergebnisse: list[ZielErgebnis] = []
+
+    def _verlange(m) -> None:
+        speicher = inp.storages[0].params
+        ergebnisse.append(
+            speicherziel.verlange(
+                m,
+                ziel=ziel,
+                params=speicher,
+                slots=speicherziel.halten_von(inp, speicher)[0],
+                soc_knoten=lambda k: m.soc[0, k],
+                loese=_solve,
+            )
+        )
+
+    _lexicographic_solve(model, vor_kosten=_verlange)
+    return model, ergebnisse[0]
 
 
 def _add_night_reserve(m, inp, storages, producers, floors) -> None:
@@ -1007,7 +1079,7 @@ def _add_allocation_matrix(m: ConcreteModel, inp: CoOptimizationInput) -> None:
         m._vp_pref_expr = CONSUMER_PREFERENCE_TIEBREAK_EUR_PER_KW * sum(pref_terms)
 
 
-def _lexicographic_solve(model: ConcreteModel) -> None:
+def _lexicographic_solve(model: ConcreteModel, vor_kosten=None) -> None:
     """The (up to) three-stage lexicographic driver (D2, §12.4).
 
     Without consumer slacks and without an avoid-consumer this is a SINGLE
@@ -1020,6 +1092,8 @@ def _lexicographic_solve(model: ConcreteModel) -> None:
     stage1 = getattr(model, "_vp_stage1_expr", None)
     stage2 = getattr(model, "_vp_stage2_expr", None)
     if stage1 is None and stage2 is None:
+        if vor_kosten is not None:
+            vor_kosten(model)
         _solve(model)
         return
     model.total_cost.deactivate()
@@ -1042,6 +1116,8 @@ def _lexicographic_solve(model: ConcreteModel) -> None:
             )
     finally:
         model.total_cost.activate()
+    if vor_kosten is not None:
+        vor_kosten(model)
     _solve(model)
 
 
@@ -1056,9 +1132,8 @@ def co_optimize(
     feasible dispatch exists; callers retry via
     :func:`co_optimize_ignoring_grid_limit` (the v1 §14a fallback semantics).
     """
-    model = build_co_model(inp)
-    _lexicographic_solve(model)
-    return _extract_site_plan(model, inp, plan_id, generated_at)
+    model, ziel = _solve_site_model(inp, enforce_grid_limit=True)
+    return replace(_extract_site_plan(model, inp, plan_id, generated_at), ziel=ziel)
 
 
 def co_optimize_ignoring_grid_limit(
@@ -1067,9 +1142,8 @@ def co_optimize_ignoring_grid_limit(
     generated_at: datetime,
 ) -> SitePlan:
     """Fallback solve with the §14a module deselected (see :func:`co_optimize`)."""
-    model = build_co_model(inp, enforce_grid_limit=False)
-    _lexicographic_solve(model)
-    return _extract_site_plan(model, inp, plan_id, generated_at)
+    model, ziel = _solve_site_model(inp, enforce_grid_limit=False)
+    return replace(_extract_site_plan(model, inp, plan_id, generated_at), ziel=ziel)
 
 
 def _extract_loads(

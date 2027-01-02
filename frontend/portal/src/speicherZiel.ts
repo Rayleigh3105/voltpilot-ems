@@ -1,0 +1,161 @@
+/**
+ * Das Speicher-Ziel „Ladestand bis Uhrzeit“ im Wort des Kunden (reine Ableitungen).
+ * Ladestand und Erreichbarkeit rechnet nur der Server; hier wird nichts nachgerechnet.
+ */
+import type { Intervention, SteuerungVorschau, ZielBand, ZielGrund } from './api';
+
+export const ZIEL_ART = 'speicher_ziel';
+export const ZIEL_STUFE_PCT = 5;
+const RASTER_MS = 30 * 60_000;
+// Der Server verlangt 30 Minuten Vorlauf; die Reserve deckt die Zeit bis zum Absenden.
+const FRUEHESTENS_MS = 35 * 60_000;
+const SPAETESTENS_MS = 24 * 3_600_000;
+const STANDARD_UHR = 17;
+const STANDARD_SOC_PCT = 80;
+
+const ZEIT = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+const PCT = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+const EUR = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const pct = (v: number) => `${PCT.format(v)}\u00a0%`;
+
+/** „17:00“ oder „morgen 07:30“. */
+export function zielUhr(ms: number, nowMs: number): string {
+  const morgen = new Date(ms).toDateString() !== new Date(nowMs).toDateString();
+  return `${morgen ? 'morgen ' : ''}${ZEIT.format(ms)}`;
+}
+
+export function zielZeitGrenzen(nowMs: number): { min: number; max: number } {
+  return {
+    min: Math.ceil((nowMs + FRUEHESTENS_MS) / RASTER_MS) * RASTER_MS,
+    max: Math.floor((nowMs + SPAETESTENS_MS) / RASTER_MS) * RASTER_MS,
+  };
+}
+
+/** 17:00 heute oder morgen, wenn bis dahin mindestens zwei Stunden bleiben; sonst in sechs Stunden. */
+export function zielZeitStandard(nowMs: number): number {
+  const { min, max } = zielZeitGrenzen(nowMs);
+  for (const tage of [0, 1]) {
+    const d = new Date(nowMs);
+    d.setDate(d.getDate() + tage);
+    d.setHours(STANDARD_UHR, 0, 0, 0);
+    const ms = d.getTime();
+    if (ms - nowMs >= 2 * 3_600_000 && ms <= max) return ms;
+  }
+  return Math.min(max, Math.max(min, Math.ceil((nowMs + 6 * 3_600_000) / RASTER_MS) * RASTER_MS));
+}
+
+export function zielZeitSchritt(ms: number, richtung: 1 | -1, nowMs: number): number {
+  const { min, max } = zielZeitGrenzen(nowMs);
+  return Math.min(max, Math.max(min, ms + richtung * RASTER_MS));
+}
+
+export function zielSocStandard(band: ZielBand): number {
+  return Math.min(band.maxSocPct, Math.max(band.minSocPct, STANDARD_SOC_PCT));
+}
+
+export function zielSocSchritt(soc: number, richtung: 1 | -1, band: ZielBand): number {
+  return Math.min(band.maxSocPct, Math.max(band.minSocPct, soc + richtung * ZIEL_STUFE_PCT));
+}
+
+const GRUND: Record<ZielGrund, string> = {
+  nur_sonnenstrom: 'Ihr Speicher lädt nur mit Sonnenstrom, und bis dahin reicht die Sonne nicht.',
+  grenze_14a: '§\u00a014a begrenzt den Bezug aus dem Netz.',
+  lastspitze: 'Schneller zu laden würde Ihr Lastspitzenziel anheben.',
+  leistung: 'Dafür reicht die Zeit nicht: der Speicher lädt nicht schneller.',
+};
+
+export function zielGrundSatz(grund: string | null | undefined): string | null {
+  return grund != null && grund in GRUND ? GRUND[grund as ZielGrund] : null;
+}
+
+const erreicht = (ziel: number, erreichbar: number) => erreichbar >= ziel - 0.5;
+
+export interface ZielLauf {
+  socPct: number;
+  endsMs: number;
+  /** `offen`: der nächste Fahrplan steht noch aus. */
+  stand: 'offen' | 'im_plan' | 'knapp';
+  erreichbarSocPct: number | null;
+  grund: string | null;
+}
+
+export function laufendesZiel(
+  interventions: Intervention[] | null | undefined,
+  nowMs: number,
+): ZielLauf | null {
+  const iv = (interventions ?? []).find((x) => x.kind === ZIEL_ART && Date.parse(x.endsAt) > nowMs);
+  if (!iv?.ziel) return null;
+  const { socPct, erreichbarSocPct, begrenztDurch } = iv.ziel;
+  const stand = erreichbarSocPct == null ? 'offen' : erreicht(socPct, erreichbarSocPct) ? 'im_plan' : 'knapp';
+  return {
+    socPct,
+    endsMs: Date.parse(iv.endsAt),
+    stand,
+    erreichbarSocPct,
+    grund: stand === 'knapp' ? zielGrundSatz(begrenztDurch) : null,
+  };
+}
+
+/** „80 % bis 17:00“. */
+export function zielKurz(l: ZielLauf, nowMs: number): string {
+  return `${pct(l.socPct)} bis ${zielUhr(l.endsMs, nowMs)}`;
+}
+
+export function zielStandWort(l: ZielLauf): string {
+  if (l.stand === 'offen') return 'wird geplant';
+  if (l.stand === 'im_plan') return 'im Plan';
+  return `etwa ${pct(l.erreichbarSocPct ?? 0)}`;
+}
+
+export function zielSatz(l: ZielLauf, nowMs: number): string {
+  const kopf = `Ihr Ziel: ${zielKurz(l, nowMs)}`;
+  if (l.stand !== 'knapp') return `${kopf}, ${zielStandWort(l)}.`;
+  return `${kopf}, erreichbar sind ${zielStandWort(l)}.${l.grund ? ` ${l.grund}` : ''}`;
+}
+
+export interface ZielFolge {
+  /** Der Hinweis „nicht erreichbar“ mit Zahl und Grund; `null`, wenn das Ziel erreichbar ist. */
+  hinweis: string | null;
+  satz: string;
+  knopf: string;
+}
+
+/** Was vor dem Absenden unter der Auswahl steht - nur aus der Vorschau des Servers. */
+export function zielFolge(
+  v: SteuerungVorschau,
+  socPct: number,
+  endsMs: number,
+  nowMs: number,
+): ZielFolge | null {
+  const z = v.speicherZiel;
+  if (!z || z.reachableSocPct == null) return null;
+  const uhr = zielUhr(endsMs, nowMs);
+  const ganz = erreicht(socPct, z.reachableSocPct);
+  const satz: string[] = [];
+  if (ganz) {
+    satz.push(`Um ${uhr} hat der Speicher ${pct(socPct)}.`);
+    if (z.chargeFrom && z.chargeTo) {
+      const von = Date.parse(z.chargeFrom);
+      const tag = new Date(von).toDateString() === new Date(nowMs).toDateString() ? 'heute ' : '';
+      satz.push(`Er lädt zur günstigsten Zeit, ${tag}${zielUhr(von, nowMs)} bis ${ZEIT.format(Date.parse(z.chargeTo))}.`);
+    } else {
+      satz.push('Extra laden muss er dafür nicht.');
+    }
+  } else {
+    satz.push('Bis dahin hält er, was er hat. Das Haus nimmt so lange Netzstrom.');
+  }
+  const d = v.deltaEur;
+  if (d != null) {
+    if (d <= -0.005) satz.push(`Das kostet rund ${EUR.format(-d)}\u00a0€ mehr als Smart.`);
+    else if (d >= 0.005) satz.push(`Das bringt rund ${EUR.format(d)}\u00a0€ mehr als Smart.`);
+    else satz.push('Das kostet etwa so viel wie Smart.');
+  }
+  satz.push(ganz ? 'Danach wieder Smart. Schutzgrenzen gelten weiter.' : 'Danach wieder Smart.');
+  const grund = zielGrundSatz(z.limitedBy);
+  return {
+    hinweis: ganz ? null : `Bis ${uhr} sind etwa ${pct(z.reachableSocPct)} möglich.${grund ? ` ${grund}` : ''}`,
+    satz: satz.join(' '),
+    knopf: ganz ? `Bis ${uhr} auf ${pct(socPct)} laden` : 'So weit wie möglich laden',
+  };
+}

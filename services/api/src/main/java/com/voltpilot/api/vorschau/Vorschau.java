@@ -1,5 +1,7 @@
 package com.voltpilot.api.vorschau;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
@@ -60,7 +62,14 @@ public final class Vorschau {
      *                     {@code deltaEur} null ist.
      */
     public record Ergebnis(BigDecimal deltaEur, BigDecimal basisEur, BigDecimal varianteEur,
-            Integer horizonSlots, boolean naeherung, String grund) {}
+            Integer horizonSlots, boolean naeherung, String grund, ZielVorschau speicherZiel) {}
+
+    /** Was der Rechendienst zum Ziel sagt, samt der Viertelstunden für das Bild der Vorschau. */
+    public record ZielVorschau(BigDecimal reachableSocPct, String limitedBy, String chargeFrom, String chargeTo,
+            List<ZielSlot> slots) {}
+
+    public record ZielSlot(String time, BigDecimal batteryKw, BigDecimal socPct, BigDecimal priceEurMwh,
+            BigDecimal pvKw) {}
 
     /** Der Grund, wenn der Rechendienst keine vergleichbaren Zahlen lieferte. */
     public static final String KEINE_ZAHL =
@@ -82,17 +91,43 @@ public final class Vorschau {
         BigDecimal basis = zahl(block(antwort, "baseline"), "netSavingsEur");
         BigDecimal variante = zahl(block(antwort, "variant"), "netSavingsEur");
         Integer slots = ganzzahl(antwort, "horizonSlots");
+        ZielVorschau ziel = ziel(block(antwort, "variant"));
         if (basis == null || variante == null) {
-            return new Ergebnis(null, basis, variante, slots, true, KEINE_ZAHL);
+            return new Ergebnis(null, basis, variante, slots, true, KEINE_ZAHL, ziel);
         }
         BigDecimal delta = variante.subtract(basis).setScale(2, RoundingMode.HALF_UP);
         if (delta.abs().compareTo(SICHTBAR_AB) < 0) {
             // ⚠ KEINE Zahl, aber ein ANDERER Grund als „nicht berechenbar": es
             // IST berechnet, und das Ergebnis ist „macht nichts aus". Die zwei
             // zu verwechseln hiesse, eine Auskunft als Fehlen auszugeben.
-            return new Ergebnis(null, basis, variante, slots, true, KEIN_UNTERSCHIED);
+            return new Ergebnis(null, basis, variante, slots, true, KEIN_UNTERSCHIED, ziel);
         }
-        return new Ergebnis(delta, basis, variante, slots, true, null);
+        return new Ergebnis(delta, basis, variante, slots, true, null, ziel);
+    }
+
+    /** {@code null}, wenn die Vorschau kein Ziel gerechnet hat. */
+    private static ZielVorschau ziel(Map<String, Object> variante) {
+        Map<String, Object> doc = block(variante, "speicherZiel");
+        if (doc.isEmpty()) {
+            return null;
+        }
+        List<ZielSlot> reihe = new ArrayList<>();
+        if (variante.get("slots") instanceof List<?> liste) {
+            for (Object eintrag : liste) {
+                if (eintrag instanceof Map<?, ?>) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> s = (Map<String, Object>) eintrag;
+                    reihe.add(new ZielSlot(text(s, "time"), zahl(s, "batteryKw"), zahl(s, "socPct"),
+                            zahl(s, "priceEurMwh"), zahl(s, "pvKw")));
+                }
+            }
+        }
+        return new ZielVorschau(zahl(doc, "reachableSocPct"), text(doc, "limitedBy"), text(doc, "chargeFrom"),
+                text(doc, "chargeTo"), reihe);
+    }
+
+    private static String text(Map<String, Object> doc, String key) {
+        return doc.get(key) instanceof String s ? s : null;
     }
 
     @SuppressWarnings("unchecked")

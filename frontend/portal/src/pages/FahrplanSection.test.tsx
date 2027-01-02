@@ -39,6 +39,8 @@ vi.mock('../api', async (importOriginal) => {
       controlStatus: (...a: unknown[]) => controlStatus(...a),
       curtailmentStatus: (...a: unknown[]) => curtailmentStatus(...a),
       telemetry: (...a: unknown[]) => telemetry(...a),
+      // Speicher-Ziel: die Zeile darüber liest die Eingriffe FAIL-SOFT; hier läuft keiner.
+      siteInterventions: () => Promise.resolve({ automationPaused: false, pausedUntil: null, interventions: [] }),
       // Verbrauchssteuerung §14.11: the SHADOW empty document - the section
       // must render byte-identical without consumer slots.
       consumerSchedule: () =>

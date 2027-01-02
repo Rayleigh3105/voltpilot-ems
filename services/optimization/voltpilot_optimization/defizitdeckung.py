@@ -158,6 +158,7 @@ def baue(
     is_charging: Callable[[int], Any],
     soc_ende: Callable[[int], Any],
     ausgenommen: Collection[int] = (),
+    halten: tuple[int, float] | None = None,
 ):
     """Die Regel ins Modell ``m`` bauen - EINE Umsetzung fuer
     ``solver.build_model`` und ``modules.DefizitDeckungModule``; die Zugriffe
@@ -166,7 +167,10 @@ def baue(
     (``0.0`` ohne Luecke). Ohne Slot mit Hausdefizit kommt nichts ins Modell.
 
     ``ausgenommen``: Slots rund um ein Hochlastfenster, in denen die Box nicht
-    so deckt (:func:`voltpilot_optimization.hochlast.ohne_deckung`)."""
+    so deckt (:func:`voltpilot_optimization.hochlast.ohne_deckung`).
+
+    ``halten`` ``(slots, kwh)``: Vor der Uhrzeit eines Speicher-Ziels liegt die
+    Untergrenze bei diesem Stand (:mod:`voltpilot_optimization.speicherziel`)."""
     deckung = deckung_kw(load_kw, pv_kw, params.max_discharge_kw)
     for t in ausgenommen:
         deckung.pop(t, None)
@@ -174,7 +178,8 @@ def baue(
         return 0.0
     slots = sorted(deckung)
     boden = boden_kwh(params)
-    spanne = params.soc_max_kwh - boden
+    bis, halte_kwh = halten if halten is not None else (0, 0.0)
+    boeden = {t: max(boden, halte_kwh) if t < bis else boden for t in slots}
     m.boden_erreicht = Var(slots, domain=Binary)
     if mit_luecke:
         m.deckung_luecke = Var(
@@ -195,7 +200,8 @@ def baue(
     m.defizit_boden = Constraint(
         slots,
         rule=lambda model, t: soc_ende(t)
-        <= boden + spanne * (1 - model.boden_erreicht[t]),
+        <= boeden[t]
+        + (params.soc_max_kwh - boeden[t]) * (1 - model.boden_erreicht[t]),
     )
     m.defizit_laden = Constraint(
         slots, rule=lambda model, t: charge(t) >= LADEN_AB_KW * is_charging(t)

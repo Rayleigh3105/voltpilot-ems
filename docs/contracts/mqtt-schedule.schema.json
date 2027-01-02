@@ -129,6 +129,27 @@
       "minimum": 0,
       "description": "OPTIONAL (added 2026-10-06, „Sonne + Speicher“; ADDITIVE - schema_version stays 1.0 and an edge that ignores unknown optional fields keeps working exactly as before). Present ONLY at a site where at least one charge point runs the source „Sonne + Speicher“ (charging-config charge_points[].storage_release = true): it says the run COMPUTED the battery floor for that source, and it is the battery's rated discharge power in kW (asset master data). The edge never releases more battery power to vehicles than this, its own rated band and the BMS envelope allow, minus the house deficit the battery already covers. The floor itself rides per slot as ev_release_floor_soc_pct. Absent = the site does not run the source; the edge then releases no battery energy to any vehicle."
     },
+    "storage_goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_soc_pct", "until", "reachable_soc_pct"],
+      "description": "OPTIONAL (added 2027-01-01, Speicher-Ziel bis Uhrzeit, ADDITIVE). The customer's one-off goal 'target_soc_pct at until'; present only while such a goal is running and the run dispatches the battery. It is also the HOLD REASON of the plan: before 'until' the storage gives the house only the energy it holds ABOVE target_soc_pct; the peak target and § 14a stay above this hold. From 'until' on there is no floor from the goal. A box advertises 'speicher_ziel' (edge-supports) once it obeys this hold; the portal offers a goal only for such a box. Absent = no goal, today's rules unchanged.",
+      "properties": {
+        "target_soc_pct": { "type": "integer", "minimum": 15, "maximum": 95, "multipleOf": 5 },
+        "until": { "type": "string", "format": "date-time" },
+        "reachable_soc_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "The state of charge the plan expects at 'until'; below target_soc_pct only together with limited_by."
+        },
+        "limited_by": {
+          "type": "string",
+          "enum": ["nur_sonnenstrom", "grenze_14a", "lastspitze", "leistung"],
+          "description": "Why the goal cannot be reached. Absent when it is reached."
+        }
+      }
+    },
     "ev_release_reason": {
       "type": "string",
       "enum": [

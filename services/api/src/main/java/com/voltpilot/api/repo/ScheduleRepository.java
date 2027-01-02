@@ -1,5 +1,6 @@
 package com.voltpilot.api.repo;
 
+import java.util.Optional;
 import com.voltpilot.api.web.dto.SchedulePlanDto;
 import com.voltpilot.api.web.dto.ScheduleSlotDto;
 import java.math.BigDecimal;
@@ -474,5 +475,19 @@ public class ScheduleRepository {
         return priced.stream()
                 .map(s -> s.baselineCostEur().subtract(s.costEur()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Was der Plan zum laufenden Speicher-Ziel weiß. */
+    public record ZielImPlan(BigDecimal erreichbarSocPct, String grund) {}
+
+    /**
+     * Aus dem jüngsten Lauf, der das Ziel mit dieser Uhrzeit gerechnet hat. {@code seit} schließt Läufe aus, die noch
+     * ein früheres Ziel mit derselben Uhrzeit kannten.
+     */
+    public Optional<ZielImPlan> zielImPlan(UUID siteId, Instant bis, Instant seit) {
+        return jdbc.query("SELECT ziel_erreichbar_soc_pct, ziel_grund FROM schedule WHERE site_id = ? AND ziel_bis = ? "
+                        + "AND generated_at >= ? ORDER BY generated_at DESC LIMIT 1",
+                (rs, n) -> new ZielImPlan(rs.getBigDecimal("ziel_erreichbar_soc_pct"), rs.getString("ziel_grund")),
+                siteId, Timestamp.from(bis), Timestamp.from(seit)).stream().findFirst();
     }
 }

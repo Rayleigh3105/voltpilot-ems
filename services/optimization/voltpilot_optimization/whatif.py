@@ -36,11 +36,16 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 from uuid import UUID, uuid4
 
-from voltpilot_optimization.domain import SLOTS_24H, OptimizationInput, SchedulePlan
+from voltpilot_optimization.domain import (
+    SLOTS_24H,
+    OptimizationInput,
+    SchedulePlan,
+    SpeicherZiel,
+)
 from voltpilot_optimization.inputs import BatterySite, SkipSite
 from voltpilot_optimization.solver import (
     InfeasiblePlanError,
@@ -114,6 +119,8 @@ class WhatIfOverrides:
     soc_floor_now: bool | None = None
     forced_charge_slots: int | None = None
     consumer_load_shift: LoadShift | None = None
+    #: „Auf <Stand> bis <Uhrzeit>" - das Speicher-Ziel, verglichen mit Smart.
+    speicher_ziel: SpeicherZiel | None = None
 
     def is_empty(self) -> bool:
         return all(
@@ -127,6 +134,7 @@ class WhatIfOverrides:
                 "soc_floor_now",
                 "forced_charge_slots",
                 "consumer_load_shift",
+                "speicher_ziel",
             )
         )
 
@@ -152,6 +160,11 @@ class WhatIfOverrides:
                 "fromSlot": self.consumer_load_shift.from_slot,
                 "slots": self.consumer_load_shift.slots,
                 "kw": self.consumer_load_shift.kw,
+            }
+        if self.speicher_ziel is not None:
+            doc["speicherZiel"] = {
+                "socPct": self.speicher_ziel.soc_pct,
+                "endsAt": _rfc3339(self.speicher_ziel.ends_at),
             }
         return doc
 
@@ -212,6 +225,7 @@ def parse_request(doc: dict) -> WhatIfRequest:
         soc_floor_now=_bool(raw_overrides, "socFloorNow"),
         forced_charge_slots=_slots(raw_overrides, "forcedChargeSlots", horizon_slots),
         consumer_load_shift=_load_shift(raw_overrides, horizon_slots),
+        speicher_ziel=_speicher_ziel(raw_overrides),
     )
     _require_valid_band(overrides.soc_min_pct, overrides.soc_max_pct)
     return WhatIfRequest(site_id=site_id, overrides=overrides, horizon_slots=horizon_slots)
@@ -284,6 +298,19 @@ def _load_shift(doc: dict, horizon: int) -> LoadShift | None:
     return LoadShift(from_slot=from_slot, slots=slots, kw=kw)
 
 
+def _speicher_ziel(doc: dict) -> SpeicherZiel | None:
+    raw = doc.get("speicherZiel")
+    if raw is None:
+        return None
+    try:
+        ends_at = datetime.fromisoformat(str(raw["endsAt"]).replace("Z", "+00:00"))
+        return SpeicherZiel(float(raw["socPct"]), ends_at)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise InvalidWhatIfRequest(
+            "Ungültiges Speicher-Ziel: Ladestand und Uhrzeit gehören zusammen."
+        ) from exc
+
+
 def _require_valid_band(soc_min_pct: float | None, soc_max_pct: float | None) -> None:
     """Only checkable here when BOTH sides are overridden; a one-sided override
     is validated in :func:`apply_overrides` against the site's own other side."""
@@ -308,6 +335,9 @@ def apply_overrides(inp: OptimizationInput, overrides: WhatIfOverrides) -> Optim
     """
     if overrides.is_empty():
         return inp
+    # Jede Vorschau steht fuer eine neue Handlung, und die ersetzt ein
+    # laufendes Ziel.
+    inp = replace(inp, speicher_ziel=overrides.speicher_ziel)
     battery = inp.battery
     changes: dict = {}
     if overrides.wear_cost_ct_per_kwh is not None:
@@ -403,6 +433,10 @@ def solve_ephemeral(inp: OptimizationInput, now: datetime) -> tuple[SchedulePlan
         return optimize_ignoring_grid_limit(inp, plan_id, now), True
 
 
+def _rfc3339(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def _round(value: float | None, digits: int = 3) -> float | None:
     if value is None or not math.isfinite(value):
         return None
@@ -464,6 +498,7 @@ def plan_document(plan: SchedulePlan, inp: OptimizationInput, fallback_14a: bool
         "peakTargetKw": _round(plan.peak_target_kw),
         "fallback14a": fallback_14a,
         "knobs": knob_document(inp),
+        "speicherZiel": _ziel_document(plan),
         "slots": [
             {
                 "time": s.start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -485,6 +520,27 @@ def plan_document(plan: SchedulePlan, inp: OptimizationInput, fallback_14a: bool
             }
             for s in plan.slots
         ],
+    }
+
+
+def _ziel_document(plan: SchedulePlan) -> dict | None:
+    """Was der Plan zum Ziel sagt, samt Ladefenster bis zur Uhrzeit."""
+    ziel = plan.ziel
+    if ziel is None:
+        return None
+    dauer = timedelta(minutes=plan.slot_minutes)
+    laden = [
+        s.start
+        for s in plan.slots
+        if s.start + dauer <= ziel.ends_at and s.battery_kw > 0.05
+    ]
+    return {
+        "socPct": ziel.soc_pct,
+        "endsAt": _rfc3339(ziel.ends_at),
+        "reachableSocPct": ziel.erreichbar_soc_pct,
+        "limitedBy": ziel.begrenzt_durch,
+        "chargeFrom": _rfc3339(laden[0]) if laden else None,
+        "chargeTo": _rfc3339(laden[-1] + dauer) if laden else None,
     }
 
 
@@ -551,6 +607,9 @@ def run_what_if(request: WhatIfRequest, deps: WhatIfDeps,
         ) from exc
 
     variant_input = apply_overrides(inp, request.overrides)
+    if request.overrides.speicher_ziel is not None:
+        # Der Aufpreis eines Ziels steht gegen Smart, auch wenn schon eines laeuft.
+        inp = replace(inp, speicher_ziel=None)
     baseline_plan, baseline_fallback = solve_ephemeral(inp, now)
     variant_plan, variant_fallback = solve_ephemeral(variant_input, now)
 

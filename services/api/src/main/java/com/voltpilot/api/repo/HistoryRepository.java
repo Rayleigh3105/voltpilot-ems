@@ -103,6 +103,15 @@ public class HistoryRepository {
                 Timestamp.from(from), Timestamp.from(to), siteId, siteId);
     }
 
+    /** Der gemessene Ladestand am Ende der Viertelstunde vor {@code zeit}; {@code null}, wenn nichts gemessen ist. */
+    public BigDecimal ladestandUm(UUID siteId, Instant zeit) {
+        return jdbc.query("SELECT soc_last_pct FROM telemetry_anlage_15m(?, ?, ?) "
+                        + "WHERE soc_last_pct IS NOT NULL ORDER BY bucket DESC LIMIT 1",
+                (rs, n) -> rs.getBigDecimal("soc_last_pct"),
+                Timestamp.from(zeit.minus(java.time.Duration.ofMinutes(15))), Timestamp.from(zeit), siteId)
+                .stream().findFirst().orElse(null);
+    }
+
     /**
      * Week/month/year buckets from the precomputed rollups: hourly buckets from
      * {@code telemetry_rollup_1h}, daily (Europe/Berlin days) from
