@@ -97,7 +97,7 @@ export function ZielBild({ punkte, nowMs, endsMs, socPct, sonne }: {
       <polyline className="soc" points={linie} />
       <line className="marke" x1={zx} x2={zx} y1={4} y2={H - 14} />
       <circle className="marke-punkt" cx={zx} cy={y(socPct)} r={4} />
-      <text className="marke-text" x={zx} y={y(socPct) - 7} textAnchor={anker}>{fPct(socPct)}</text>
+      <text className="marke-text" x={zx - 6} y={y(socPct) - 7} textAnchor="end">{fPct(socPct)}</text>
       <text x={0} y={H - 2}>jetzt</text>
       <text x={zx} y={H - 2} textAnchor={anker}>{zielUhr(endsMs, nowMs)}</text>
     </svg>
