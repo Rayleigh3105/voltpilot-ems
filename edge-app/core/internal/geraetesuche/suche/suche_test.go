@@ -419,8 +419,10 @@ func TestEdgeLightSiehtBeideNetzeUndDieWege(t *testing.T) {
 		ap.Modell != "TL-WR840N" || ap.Hersteller != "tp-link" || len(ap.Merkmale) != 1 || ap.Merkmale[0] != "seitenmodell" {
 		t.Fatalf("access point: %+v", ap)
 	}
-	if z := fundVon(t, aus.Funde, "sma:3006054321"); z.Art != "zaehler" || z.Anbindung != "kein_leseweg" ||
-		z.Verbindung.Port != 9522 {
+	// VOE-609: the box listens to an SMA meter, so a found one can be taken over.
+	if z := fundVon(t, aus.Funde, "sma:3006054321"); z.Art != "zaehler" || z.Anbindung != "uebernehmen" ||
+		z.Verbindung.Communication != "sma_emeter" || z.Verbindung.Port != 9522 ||
+		z.Verbindung.Serial == nil || *z.Verbindung.Serial != 3006054321 {
 		t.Fatalf("sma meter: %+v", z)
 	}
 	if e := fundVon(t, aus.Funde, "ebyte:192.168.2.40:502"); e.Anbindung != "uebernehmen" || e.Kanaele != 4 ||
