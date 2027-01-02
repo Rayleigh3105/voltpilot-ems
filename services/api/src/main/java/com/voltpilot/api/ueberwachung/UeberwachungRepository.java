@@ -95,11 +95,12 @@ public class UeberwachungRepository {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM grenze_von_hand", UUID.class);
     }
 
-    /** Anlagen mit einem Direktvermarktungs-Anschluss über den Entwurf hinaus (Aussaat der §6-Alarme). */
+    /** Anlagen mit laufenden oder kommenden Hochlastzeitfenstern (Aussaat von {@code hochlast.grenze}). */
     public List<UUID> anlagenMitHochlastFenster() {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM site_hochlast_fenster WHERE ende > now()", UUID.class);
     }
 
+    /** Anlagen mit einem Direktvermarktungs-Anschluss über den Entwurf hinaus (Aussaat der §6-Alarme). */
     public List<UUID> anlagenMitDirektvermarktung() {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM direktvermarktung "
                 + "WHERE zustand NOT IN ('entwurf', 'beendet')", UUID.class);
