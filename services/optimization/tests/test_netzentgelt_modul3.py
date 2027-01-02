@@ -69,6 +69,13 @@ def test_dynamischer_preis_bekommt_die_stufe_dazu():
     assert preise == pytest.approx([270.0, 334.141])
 
 
+def test_ohne_hinterlegten_preis_kommt_die_stufe_dazu():
+    # (9 ct Börse + 15,686 ct Standardbestandteile) x 1,19 = 29,37634 ct; ab 17:00 35,79044 ct.
+    preise = import_prices(_tarif("ohne", None, (NERGIE,)), [90.0, 90.0], slot_starts=SLOTS)
+
+    assert preise == pytest.approx([293.7634, 357.9044])
+
+
 def test_ohne_wahl_bleibt_jede_zahl_gleich():
     assert import_prices(_tarif("fest", 32.0), [90.0, 90.0], slot_starts=SLOTS) == pytest.approx([320.0, 320.0])
     assert import_prices(_tarif("dynamisch", 18.0), [90.0, 90.0]) == pytest.approx([270.0, 270.0])

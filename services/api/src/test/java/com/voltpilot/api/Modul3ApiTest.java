@@ -183,6 +183,44 @@ class Modul3ApiTest {
         assertThat(stromkosten(demo, site, danach)).isCloseTo(0.984514, EPS);
     }
 
+    /** Auftrag VOE-635: die Stufe kommt auch auf einen Tarif ohne hinterlegten Preis. */
+    @Test
+    void ohneHinterlegtenPreisKommtDieStufeDazu() {
+        String demo = token("demo", "demo");
+        LocalDate heute = LocalDate.now(BERLIN);
+        LocalDate tag = heute.minusDays(5);
+        String site = createSite(demo, "Modul 3 ohne Preis", "32");
+        exec("UPDATE site SET tarif_art = 'ohne', tarif_param_ct_kwh = NULL WHERE id = '" + site + "'");
+        UUID netz = nergie("Modul3 Netz ohne Preis", tag.getYear(), heute.getYear());
+        exec("UPDATE site SET netzbetreiber_id = '" + netz + "' WHERE id = '" + site + "'");
+        for (int stunde : new int[] {9, 12, 17}) {
+            bezug(site, tag, stunde);
+        }
+        assertThat(setzen(demo, site, true, null, tag.toString()).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Je (10 ct Börse + 15,686 ct Standardbestandteile) x 1,19 = 30,56634 ct, dazu -3,9627 und +6,4141 ct.
+        assertThat(stromkosten(demo, site, tag)).isCloseTo(0.9415042, EPS);
+    }
+
+    /** Auftrag VOE-635: die Wahl gehört zur Anlage ihres Kundenbereichs; ein anderer sieht und ändert sie nicht. */
+    @Test
+    void einFremderKundenbereichSiehtUndAendertDieWahlNicht() {
+        String demo = token("demo", "demo");
+        String fremd = token("demo2", "demo2");
+        String site = createSite(demo, "Modul 3 fremd", "32");
+        assertThat(setzen(demo, site, true, EIGEN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<Map<String, Object>> gelesenFremd = rest.exchange(
+                url("/api/v1/sites/" + site + "/netzentgelt-modul3"), HttpMethod.GET, new HttpEntity<>(bearer(fremd)),
+                new ParameterizedTypeReference<>() {});
+        assertThat(gelesenFremd.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(setzen(fremd, site, false, null, "beginn").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        assertThat(gelesen(demo, site)).containsEntry("gewaehlt", true);
+        assertThat(setzen(demo, site, false, null, "beginn").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(gelesen(demo, site)).containsEntry("gewaehlt", false);
+    }
+
     @Test
     void einKuenftigerTagStelltDerLaeuferZuUndLeistungsmessungBeendetDieWahl() {
         String demo = token("demo", "demo");
