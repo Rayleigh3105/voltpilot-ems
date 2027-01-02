@@ -161,7 +161,7 @@ import {
   type MenueEintrag,
   type TechnikTeil,
 } from '../components/GeraetRahmen';
-import { useSpeicherBilanzBaustein } from '../components/SpeicherBilanzKarte';
+import { useSpeicherBilanzBausteine } from '../components/SpeicherBilanzKarte';
 import { GeraetSpeicherKarte } from '../components/GeraetSpeicherKarte';
 import { GeraetVerbindungPruefen } from '../components/GeraetVerbindungPruefen';
 import { GeraetBuehne, grosseZahl, nebenKacheln, type BuehneGrafik } from '../components/GeraetBuehne';
@@ -856,8 +856,8 @@ function GeraetSeiteKern({
   }, [view, data, sources, charging, control, curtailment, strategies, topology, fulfilment,
     eigenerVerbraucher, geraetId, geraeteRef, box?.id, now, setupHier, kommunikation,
     eigeneKomponenten, ioAusgangAn, anlagensteuerungWerte, consumerStatus]);
-  // Die Speicher-Bilanz (Anlagen-Check, BK-7 = A) steht auf der Seite des Speichers - dem Hybrid-Wechselrichter.
-  const speicherBilanzBaustein = useSpeicherBilanzBaustein(site.id, gesichtView?.gattung === 'wechselrichter-speicher');
+  // Speicher-Bilanz (Anlagen-Check, BK-7 = A) und Gesundheit stehen auf der Seite des Speichers - dem Hybrid-Wechselrichter.
+  const speicherAuswertung = useSpeicherBilanzBausteine(site.id, gesichtView?.gattung === 'wechselrichter-speicher');
 
   /**
    * Die Katalog-Familien DIESES Geräts - der Filter der Messbibliothek.
@@ -2050,7 +2050,8 @@ function GeraetSeiteKern({
               buehne,
               steuerung: steuerungBaustein,
               heute,
-              bilanz: speicherBilanzBaustein,
+              gesundheit: speicherAuswertung.gesundheit,
+              bilanz: speicherAuswertung.bilanz,
               modul: zaehlerBaustein,
               speicher: speicherBaustein,
               biogas: biogasBaustein,

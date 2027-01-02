@@ -1,7 +1,9 @@
 package com.voltpilot.api.anlagencheck;
 
 import java.math.BigDecimal;
+import com.voltpilot.api.repo.StandardSpeicher;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -144,6 +146,91 @@ public class AnlagenCheckRepository {
                         + "WHERE r.site_id = ? AND r.bucket < ?",
                 BigDecimal.class, siteId, Timestamp.from(vor));
         return v == null ? 0 : v.doubleValue();
+    }
+
+    // ---- Gesundheit des Speichers ---------------------------------------------------------------------
+
+    /**
+     * Der Speicher der Anlage, wenn es genau einer ist.
+     *
+     * @param kommunikation der Leseweg der gültigen Komponentenfassung, {@code null} ohne Fassung
+     * @param ausSpannung der Ladestand ist aus der Spannung geschätzt ({@code soc_from_voltage})
+     * @param nennKwh die eingetragene Größe, {@code null} ohne Eintrag
+     */
+    public record Speicher(UUID geraetId, String kommunikation, boolean ausSpannung, Double nennKwh,
+            boolean umgezogenAufV2) {}
+
+    public Speicher einzigerSpeicher(UUID siteId) {
+        List<Speicher> rows = jdbc.query(
+                "SELECT mp.device_id, cd.communication, "
+                        + "coalesce(jsonb_exists(cd.connection_json, 'soc_from_voltage'), false) AS aus_spannung, "
+                        + "(SELECT a.capacity_kwh FROM asset a WHERE a.site_id = s.id AND a.type = 'battery' "
+                        + "  AND a.is_primary ORDER BY a.created_at DESC LIMIT 1) AS nenn, "
+                        + "s.v2_history_cutover_at IS NOT NULL AS v2, "
+                        + "(SELECT count(*) FROM asset a WHERE a.site_id = s.id AND a.type = 'battery') AS anlagen "
+                        + "FROM measurement_point mp JOIN site s ON s.id = mp.site_id "
+                        + "LEFT JOIN LATERAL (SELECT c.communication, c.connection_json FROM component_definition c "
+                        + "  WHERE c.entity_id = mp.id ORDER BY c.version DESC LIMIT 1) cd ON TRUE "
+                        + "WHERE mp.site_id = ? AND mp.entity_type = 'battery-hybrid'",
+                (rs, i) -> rs.getInt("anlagen") > 1 ? null : new Speicher(rs.getObject("device_id", UUID.class),
+                        rs.getString("communication"), rs.getBoolean("aus_spannung"), dbl(rs.getBigDecimal("nenn")),
+                        rs.getBoolean("v2")),
+                siteId);
+        return rows.size() == 1 ? rows.get(0) : null;
+    }
+
+    /** Je Box der Berliner Tag ihres ersten Messwerts an dieser Anlage - auch der ausgebauten. */
+    public List<LocalDate> ersteDatentage(UUID siteId) {
+        return jdbc.query(
+                "SELECT (e.time AT TIME ZONE 'Europe/Berlin')::date AS tag FROM device d "
+                        + "JOIN site s ON s.id = ? "
+                        + "CROSS JOIN LATERAL (SELECT t.time FROM telemetry t WHERE t.device_id = d.id "
+                        + "  AND t.site_id = s.id ORDER BY t.time LIMIT 1) e",
+                (rs, i) -> rs.getObject("tag", LocalDate.class), siteId);
+    }
+
+    /**
+     * Die arbeitenden Viertelstunden je Berliner Tag, Laden und Entladen getrennt. Dieselbe Messabfrage wie der
+     * Erlösvergleich ({@link StandardSpeicher#viertelstundenSql}), hier mit der Schwelle der Anlagengröße. Ein
+     * Sprung ist eine Viertelstunde, in der sich der Ladestand um 10 Punkte oder mehr bewegt, ohne dass dafür
+     * auch nur ein Viertel der Energie geflossen ist.
+     */
+    public List<SpeicherGesundheitRegel.Tag> ladestandsTage(UUID siteId, Instant von, Instant bis,
+            double schwelleKwh, double nennKwh) {
+        String arbeitet = "abs(q.laden - q.entladen) >= ?";
+        String laedt = arbeitet + " AND q.richtung > 0";
+        String entlaedt = arbeitet + " AND q.richtung < 0";
+        return jdbc.query(
+                "SELECT (q.bucket AT TIME ZONE 'Europe/Berlin')::date AS tag,"
+                        + " coalesce(sum(q.laden) FILTER (WHERE " + laedt + "), 0) AS l_laden,"
+                        + " coalesce(sum(q.entladen) FILTER (WHERE " + laedt + "), 0) AS l_entladen,"
+                        + " coalesce(sum(q.prozent) FILTER (WHERE " + laedt + "), 0) AS l_prozent,"
+                        + " coalesce(sum(q.laden) FILTER (WHERE " + entlaedt + "), 0) AS e_laden,"
+                        + " coalesce(sum(q.entladen) FILTER (WHERE " + entlaedt + "), 0) AS e_entladen,"
+                        + " coalesce(-sum(q.prozent) FILTER (WHERE " + entlaedt + "), 0) AS e_prozent,"
+                        + " count(*) FILTER (WHERE abs(q.prozent) >= 10"
+                        + "   AND abs(q.laden - q.entladen) < 0.25 * abs(q.prozent) / 100 * ?) AS spruenge "
+                        + "FROM (" + StandardSpeicher.viertelstundenSql(" AND r.site_id = ?") + ") q "
+                        + "WHERE q.bucket >= ? AND q.abstand = interval '15 minutes' AND q.prozent IS NOT NULL "
+                        + "GROUP BY 1 ORDER BY 1",
+                (rs, i) -> new SpeicherGesundheitRegel.Tag(rs.getObject("tag", LocalDate.class),
+                        rs.getDouble("l_laden"), rs.getDouble("l_entladen"), rs.getDouble("l_prozent"),
+                        rs.getDouble("e_laden"), rs.getDouble("e_entladen"), rs.getDouble("e_prozent"),
+                        rs.getInt("spruenge")),
+                schwelleKwh, schwelleKwh, schwelleKwh, schwelleKwh, schwelleKwh, schwelleKwh, nennKwh,
+                Timestamp.from(von.minus(Duration.ofMinutes(15))), Timestamp.from(bis), siteId,
+                Timestamp.from(von));
+    }
+
+    /** Der jüngste Wert, den der Speicher selbst als Gesundheit meldet (Anteil), nicht älter als {@code seit}. */
+    public Double vomGeraet(UUID siteId, UUID geraetId, Instant seit) {
+        List<BigDecimal> rows = jdbc.query(
+                "SELECT r.last_numeric FROM device_measurement_rollup_15m r JOIN site s ON s.id = r.site_id "
+                        + "WHERE r.site_id = ? AND r.device_id = ? AND r.bucket >= ? AND r.last_numeric > 0 "
+                        + "AND r.last_numeric <= 100 AND r.point_key ~ '[.]battery(-1)?-soh$' "
+                        + "ORDER BY r.bucket DESC LIMIT 1",
+                (rs, i) -> rs.getBigDecimal(1), siteId, geraetId, Timestamp.from(seit));
+        return rows.isEmpty() ? null : rows.get(0).doubleValue() / 100.0;
     }
 
     public static List<String> entityIds(List<Zuordnung> z) {

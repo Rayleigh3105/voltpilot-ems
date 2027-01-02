@@ -189,3 +189,34 @@ test.describe('Speicher-Bilanz auf der Geräteseite', () => {
     await expect(page.locator('[data-baustein="bilanz"]')).toHaveCount(0);
   });
 });
+
+// Auftrag »Gesundheit des Speichers«, gewählte Ansicht: eigene Karte, am Telefon zwischen „Heute“ und
+// „Speicher-Bilanz“, am Rechner rechts unter der Steuerung.
+test.describe('Gesundheit auf der Geräteseite', () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop-chromium', 'Breiten werden hier selbst gesetzt'));
+  const GERAET = '/e2e/unterverteilung.html?bilanz=normal&gesundheit=sicher#/anlage/help-site/geraet/VP-DEMO-0001/inverter';
+
+  for (const breite of BREITEN) {
+    test(`Ort, Zahl und „12 Monate ›“ (${breite} px)`, async ({ page }) => {
+      const fehler = await oeffnen(page, breite, GERAET, '2026-09-07T09:00:00Z', '[data-baustein="gesundheit"]');
+      const karte = page.locator('[data-baustein="gesundheit"]');
+      await expect(karte.locator('h2')).toHaveText('Gesundheit');
+      expect(await text(page, '.vp-gs-kopf')).toBe('93 %18,6 kWh von 20 kWh');
+      const ort = (name: string) => page.locator(`[data-baustein="${name}"]`).boundingBox();
+      const [heute, steuerung, gesundheit, bilanz] = await Promise.all(
+        ['heute', 'steuerung', 'gesundheit', 'bilanz'].map(async (n) => (await ort(n))!),
+      );
+      if (breite === 375) {
+        expect(gesundheit.y).toBeGreaterThan(heute.y);
+        expect(bilanz.y).toBeGreaterThan(gesundheit.y);
+      } else {
+        expect(gesundheit.x).toBe(steuerung.x);
+        expect(gesundheit.y).toBeGreaterThan(steuerung.y);
+      }
+      await karte.locator('.vp-sb-umschalter').click();
+      await expect(karte.locator('.vp-gs-kurve')).toBeVisible();
+      expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+      expect(fehler).toEqual([]);
+    });
+  }
+});

@@ -9,7 +9,7 @@
  * `?quoten=1` (Erwartungsquoten der Übersicht). `?bilanz=` normal | wenig | ohnekap | schlecht | aus.
  * `?befund=` nichts | weniger | nichts-gestern (PV-Befund der Kachel; `nichts-gestern` begann gestern 14:00 Uhr).
  */
-import type { AnlagenCheck, AnlagenCheckQuote, AnlagenCheckVergleichEinheit, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz } from '../src/api';
+import type { AnlagenCheck, AnlagenCheckQuote, AnlagenCheckVergleichEinheit, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz, SpeicherGesundheit } from '../src/api';
 import { anlagenCheckApi } from '../src/anlagenCheckApi';
 import { pvBefundApi } from '../src/pvBefundApi';
 
@@ -185,6 +185,32 @@ export function anlagenCheckFixture(fall: Fall, namen: 'wr' | 'daecher', z: Anla
   };
 }
 
+export type Gesundheit = 'sicher' | 'unsicher' | 'abfall' | 'wenig' | 'pruefen' | 'alt';
+
+/** Die Karte „Gesundheit“ für einen Fall, 20 kWh eingetragen (Zahlen aus den Bildern des Konzepts). */
+export function gesundheitFixture(fall: Gesundheit, jetzt: Date): SpeicherGesundheit {
+  const heute = berlinTag(jetzt);
+  const reihe = fall === 'abfall'
+    ? [0.93, 0.93, 0.92, 0.92, 0.91, 0.9, 0.88, 0.86, 0.83, 0.81, 0.8, 0.79]
+    : fall === 'wenig' ? Array<null>(12).fill(null)
+      : [0.94, null, 0.95, 0.94, 0.95, 0.94, 0.94, 0.93, 0.94, 0.93, 0.93, 0.93];
+  const verlauf = reihe.map((anteil, i) => {
+    const d = new Date(`${heute.slice(0, 7)}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 12 + i);
+    return { monat: ISO(d).slice(0, 7), anteil };
+  });
+  const basis: SpeicherGesundheit = {
+    zustand: 'sicher', anteil: 0.93, kwh: 18.6, nennKwh: 20, plusMinus: 2, zyklen: 19, stand: plus(heute, -1),
+    springt: false, vergleich: null, vorJahr: false, stabilSeit: verlauf[2].monat, vomGeraet: 0.97, verlauf,
+  };
+  if (fall === 'wenig') return { ...basis, zustand: 'wenig', anteil: null, kwh: null, plusMinus: null, zyklen: 3, stabilSeit: null, vomGeraet: null };
+  if (fall === 'abfall') return { ...basis, zustand: 'abfall', anteil: 0.79, kwh: 15.8, zyklen: 23, vergleich: 0.93, vorJahr: true, stabilSeit: null };
+  if (fall === 'unsicher') return { ...basis, zustand: 'unsicher', anteil: 0.88, kwh: 17.6, plusMinus: 8, springt: true, stabilSeit: null, vomGeraet: null };
+  if (fall === 'pruefen') return { ...basis, zustand: 'pruefen', anteil: null, kwh: 22.6, stabilSeit: null };
+  if (fall === 'alt') return { ...basis, stand: plus(heute, -40), stabilSeit: null };
+  return basis;
+}
+
 /** Die Speicher-Bilanz für einen Fall (Zahlen aus den Bildern des Konzepts). */
 export function speicherBilanzFixture(fall: Bilanz, jetzt: Date): SpeicherBilanz {
   const heute = berlinTag(jetzt);
@@ -198,7 +224,7 @@ export function speicherBilanzFixture(fall: Bilanz, jetzt: Date): SpeicherBilanz
     zustand: 'normal', von: plus(heute, -30), bis: plus(heute, -1), fensterTage: 30, tageMitDaten: 30,
     hineinKwh: 212.4, herausKwh: 193.1, ausgleichKwh: 0.4, wirkungsgrad: 0.911, verlustKwh: 18.9,
     vollzyklen: 19.3, vollzyklenSeitBeginn: 412.2, kapazitaetKwh: 10, vergleichMin: 0.9, vergleichMax: 0.92,
-    vergleichMonate: 12, satz: 'unauffaellig', monate,
+    vergleichMonate: 12, satz: 'unauffaellig', monate, gesundheit: null,
   };
   if (fall === 'wenig') {
     return { ...basis, zustand: 'wenig', hineinKwh: 14.2, herausKwh: 9.8, wirkungsgrad: null, verlustKwh: null, vollzyklen: 1, vollzyklenSeitBeginn: 1, satz: null, vergleichMin: null, vergleichMax: null, vergleichMonate: 0, monate: [] };
@@ -302,6 +328,10 @@ export function installAnlagenCheck(): void {
   }
   const bilanz = q.get('bilanz');
   if (bilanz && ['normal', 'wenig', 'ohnekap', 'schlecht'].includes(bilanz)) {
-    api.speicherBilanz = async () => speicherBilanzFixture(bilanz as Bilanz, new Date());
+    api.speicherBilanz = async () => {
+      const b = speicherBilanzFixture(bilanz as Bilanz, new Date());
+      const fall = q.get('gesundheit') as Gesundheit | null;
+      return fall ? { ...b, kapazitaetKwh: 20, gesundheit: gesundheitFixture(fall, new Date()) } : b;
+    };
   }
 }

@@ -314,3 +314,91 @@ export function speicherBilanz(b: SpeicherBilanz | null): SpeicherBilanzModell |
     })),
   };
 }
+
+export interface GesundheitModell {
+  /** Die große Zahl: Prozent, oder bei `pruefen` die gemessenen kWh; `null`, solange gesammelt wird. */
+  zahl: { vor: string; wert: string; einheit: string; neben: string } | null;
+  leer: string | null;
+  balken: { art: 'sicher' | 'unsicher' | 'abfall' | 'sammeln'; fuell: number; band: { links: number; breite: number } | null; label: string } | null;
+  sub: string | null;
+  satz: { text: string; ton: 'ok' | 'warn' | 'ohne' } | null;
+  /** Wenn die letzten Messwerte älter als eine Woche sind. */
+  stand: string | null;
+  /** „12 Monate“: je Monat ein Anteil oder eine Lücke; `null` = nichts aufzuklappen. */
+  verlauf: { punkte: { monat: string; kurz: string; v: number | null }[]; label: string; vomGeraet: string | null } | null;
+}
+
+const MONAT_LANG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const prozent = (v: number) => Math.round(v * 100);
+const kwhZahl = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+
+/** Das Modell der Karte „Gesundheit"; `null`, wo VoltPilot nichts messen kann - dann gibt es keine Karte. */
+export function speicherGesundheit(b: SpeicherBilanz | null, heute: Date): GesundheitModell | null {
+  const g = b?.gesundheit;
+  if (!g) return null;
+  const alter = g.stand == null ? 0 : Math.floor((heute.getTime() - new Date(`${g.stand}T00:00:00`).getTime()) / 86_400_000);
+  const stand = g.stand != null && alter > 7
+    ? `Letzte Messwerte am ${new Date(`${g.stand}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+    : null;
+  const punkte = g.verlauf.map((m) => ({ monat: m.monat, kurz: MONAT[Number(m.monat.slice(5)) - 1].replace('.', ''), v: m.anteil }));
+  const werte = punkte.filter((p) => p.v != null);
+  const verlauf = werte.length === 0 && g.vomGeraet == null ? null : {
+    punkte,
+    label: werte.length === 0
+      ? 'Noch kein Monatswert'
+      : `Gesundheit je Monat: ${werte.map((p) => `${monatWort(p.monat)} ${prozent(p.v!)} Prozent`).join(', ')}`,
+    vomGeraet: g.vomGeraet == null ? null : `Der Speicher selbst meldet ${prozent(g.vomGeraet)}${NBSP}%.`,
+  };
+  const leer: GesundheitModell = { zahl: null, leer: null, balken: null, sub: null, satz: null, stand, verlauf: null };
+
+  if (g.zustand === 'wenig' || g.kwh == null) {
+    if (g.stand == null) return { ...leer, leer: 'Seit über 90 Tagen keine Messwerte.', verlauf };
+    const n = Math.min(g.zyklen, 10);
+    return {
+      ...leer,
+      leer: 'Noch zu wenig geladen für einen Messwert.',
+      balken: { art: 'sammeln', fuell: n * 10, band: null, label: `${n} von etwa 10 Vollzyklen` },
+      sub: `${n} von etwa 10 Vollzyklen gesammelt`,
+      verlauf,
+    };
+  }
+  if (g.zustand === 'pruefen' || g.anteil == null) {
+    return {
+      ...leer,
+      zahl: { vor: '', wert: kwhZahl(g.kwh), einheit: 'kWh', neben: 'gemessen nutzbar' },
+      satz: { text: `Größe prüfen: eingetragen sind ${kwhZahl(g.nennKwh)}${NBSP}kWh.`, ton: 'warn' },
+    };
+  }
+  const p = prozent(g.anteil);
+  const pm = g.plusMinus ?? 0;
+  const unsicher = g.zustand === 'unsicher';
+  let satz: GesundheitModell['satz'] = null;
+  if (g.zustand === 'abfall' && g.vergleich != null) {
+    satz = {
+      text: `Deutlich weniger als ${g.vorJahr ? 'vor einem Jahr' : 'in den letzten Monaten'} (${prozent(g.vergleich)}${NBSP}%). Lassen Sie den Speicher von Ihrem Installateur prüfen.`,
+      ton: 'warn',
+    };
+  } else if (unsicher) {
+    satz = { text: g.springt ? 'Der Ladestand dieses Speichers springt. VoltPilot misst weiter.' : 'Die Messwerte schwanken noch. VoltPilot misst weiter.', ton: 'ohne' };
+  } else if (g.stabilSeit) {
+    const [y, m] = g.stabilSeit.split('-').map(Number);
+    satz = { text: `Stabil seit ${MONAT_LANG[m - 1]} ${y}.`, ton: 'ok' };
+  }
+  const links = Math.max(0, p - pm);
+  return {
+    ...leer,
+    zahl: { vor: unsicher ? 'etwa' : '', wert: String(p), einheit: '%', neben: `${kwhZahl(g.kwh)}${NBSP}kWh von ${kwhZahl(g.nennKwh)}${NBSP}kWh` },
+    balken: {
+      art: g.zustand === 'abfall' ? 'abfall' : unsicher ? 'unsicher' : 'sicher',
+      fuell: p,
+      band: pm > 0 ? { links, breite: Math.min(100, p + pm) - links } : null,
+      label: `${p} Prozent, plus oder minus ${pm}`,
+    },
+    // Springt der Ladestand, ist eine kleine Streuung kein Maß für die Sicherheit - dann ohne ±.
+    sub: unsicher && g.springt && pm <= 3
+      ? `Noch unsicher, aus ${g.zyklen} Vollzyklen`
+      : `${unsicher ? 'Noch unsicher' : 'Ziemlich sicher'}: ±${pm}${NBSP}%, aus ${g.zyklen} Vollzyklen`,
+    satz,
+    verlauf,
+  };
+}

@@ -130,6 +130,24 @@ public final class StandardSpeicher {
     }
 
     /**
+     * Die eine Messabfrage „Ladestandsänderung je Viertelstunde“ hinter der Kapazität der Messlatte und der Karte
+     * „Gesundheit“: je Viertelstunde {@code laden}, {@code entladen}, {@code richtung} (Vorzeichen von laden −
+     * entladen), {@code prozent} (Änderung gegen den Vorgänger) und {@code abstand} zu ihm. Parameter: von (ein
+     * Eimer früher als gebraucht, als Vorgänger), bis (ausschließlich), danach die des {@code siteFilter}.
+     */
+    public static String viertelstundenSql(String siteFilter) {
+        return "SELECT r.site_id, r.bucket,"
+                + "   r.battery_charge_kwh AS laden, r.battery_discharge_kwh AS entladen,"
+                + "   sign(r.battery_charge_kwh - r.battery_discharge_kwh) AS richtung,"
+                + "   r.soc_last_pct - lag(r.soc_last_pct) OVER w AS prozent,"
+                + "   r.bucket - lag(r.bucket) OVER w AS abstand"
+                + "   FROM telemetry_rollup_15m r"
+                + "   JOIN site s ON s.id = r.site_id"
+                + "   WHERE r.bucket >= ? AND r.bucket < ?" + siteFilter
+                + "   WINDOW w AS (PARTITION BY r.site_id ORDER BY r.bucket)";
+    }
+
+    /**
      * Was die Messung über die Größe des echten Speichers sagt: gerichtete
      * Summen über die arbeitenden Viertelstunden (Lade-Viertelstunden zählen
      * positiv, Entlade-Viertelstunden negativ - so heben sich Laden und

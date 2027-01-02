@@ -242,11 +242,13 @@
 /* Die Speicher-Bilanz folgt „Heute“ (gleiche Ordnung, die Quellreihenfolge entscheidet); die
    Speicher-Angaben („Größe", „So nutzt VoltPilot ihn", „Aus dem Netz laden") ebenso - der
    Bericht liest sie nach „Heute", vor „Steuerung" (§6.4). */
-.vp-kern-karte.is-bilanz { order: 4; }
-.vp-kern-karte.is-speicher { order: 4; }
-.vp-kern-karte.is-aktivitaet { order: 5; }
-.vp-kern-zeile.is-details { order: 6; }
-.vp-kern-zeile.is-knopf { order: 7; }
+/* „Gesundheit“ steht in der rechten Spalte, also im Quelltext hinter der Bilanz: die eigene Stufe davor. */
+.vp-kern-karte.is-gesundheit { order: 4; }
+.vp-kern-karte.is-bilanz { order: 5; }
+.vp-kern-karte.is-speicher { order: 5; }
+.vp-kern-karte.is-aktivitaet { order: 6; }
+.vp-kern-zeile.is-details { order: 7; }
+.vp-kern-zeile.is-knopf { order: 8; }
 
 @container geraet-kern (min-width: 860px) {
   .vp-kern-kopf {

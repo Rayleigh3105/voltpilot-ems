@@ -1563,15 +1563,7 @@ public class EarningsRepository {
                         + " sum(q.richtung * q.laden) AS laden_kwh,"
                         + " sum(q.richtung * q.entladen) AS entladen_kwh,"
                         + " sum(q.richtung * q.prozent) AS prozentpunkte "
-                        + "FROM (SELECT r.site_id, r.bucket,"
-                        + "   r.battery_charge_kwh AS laden, r.battery_discharge_kwh AS entladen,"
-                        + "   sign(r.battery_charge_kwh - r.battery_discharge_kwh) AS richtung,"
-                        + "   r.soc_last_pct - lag(r.soc_last_pct) OVER w AS prozent,"
-                        + "   r.bucket - lag(r.bucket) OVER w AS abstand"
-                        + "   FROM telemetry_rollup_15m r"
-                        + "   JOIN site s ON s.id = r.site_id"
-                        + "   WHERE r.bucket >= ? AND r.bucket < ?" + siteFilter(site)
-                        + "   WINDOW w AS (PARTITION BY r.site_id ORDER BY r.bucket)) q "
+                        + "FROM (" + StandardSpeicher.viertelstundenSql(siteFilter(site)) + ") q "
                         + "WHERE q.bucket >= ? AND q.abstand = interval '15 minutes'"
                         + " AND q.prozent IS NOT NULL"
                         + " AND abs(q.laden - q.entladen) >= " + StandardSpeicher.ARBEITET_AB_KWH

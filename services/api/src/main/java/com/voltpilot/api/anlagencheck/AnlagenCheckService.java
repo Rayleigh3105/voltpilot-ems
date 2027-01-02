@@ -451,7 +451,38 @@ public class AnlagenCheckService {
                 b.vollzyklenSeitBeginn(), b.kapazitaetKwh(), b.vergleichMin(), b.vergleichMax(), b.vergleichMonate(),
                 b.satz() == null ? null : wort(b.satz()),
                 b.monate().stream().map(m -> new SpeicherBilanzDto.MonatDto(m.monat().toString(), m.hineinKwh(),
-                        m.herausKwh(), m.wirkungsgrad(), m.vollzyklen())).toList());
+                        m.herausKwh(), m.wirkungsgrad(), m.vollzyklen())).toList(),
+                gesundheit(siteId, heute));
+    }
+
+    /** Lesewege, an denen die Box die Speicherleistung am Gerät liest; nur dort stimmt die Rechnung. */
+    static final Set<String> SPEICHERLEISTUNG_GEMESSEN = Set.of("solarman_v5", "deye_modbus_tcp", "huawei_modbus",
+            "kaco_http", "kaco_modbus", "kostal_modbus");
+
+    /** Verlauf 24 Monate (Abfall gegen das Vorjahr) plus das längste Fenster vor dem ältesten Monat. */
+    private SpeicherBilanzDto.GesundheitDto gesundheit(UUID siteId, LocalDate heute) {
+        AnlagenCheckRepository.Speicher s = repo.einzigerSpeicher(siteId);
+        if (s == null || s.kommunikation() == null || !SPEICHERLEISTUNG_GEMESSEN.contains(s.kommunikation())
+                || s.ausSpannung() || s.umgezogenAufV2() || s.nennKwh() == null || !(s.nennKwh() > 0)) {
+            return null;
+        }
+        LocalDate von = YearMonth.from(heute).minusMonths(24).atDay(1)
+                .minusDays(SpeicherGesundheitRegel.FENSTER_MAX_TAGE);
+        List<SpeicherGesundheitRegel.Tag> tage = repo.ladestandsTage(siteId,
+                von.atStartOfDay(HistoryRange.ZONE).toInstant(), heute.atStartOfDay(HistoryRange.ZONE).toInstant(),
+                SpeicherGesundheitRegel.SCHWELLE_ANTEIL * s.nennKwh(), s.nennKwh());
+        if (tage.isEmpty()) {
+            return null;
+        }
+        SpeicherGesundheitRegel.Gesundheit g = SpeicherGesundheitRegel.gesundheit(tage,
+                new HashSet<>(repo.ersteDatentage(siteId)), s.nennKwh(), heute);
+        Double vomGeraet = s.geraetId() == null ? null : repo.vomGeraet(siteId, s.geraetId(),
+                heute.minusDays(30).atStartOfDay(HistoryRange.ZONE).toInstant());
+        return new SpeicherBilanzDto.GesundheitDto(wort(g.zustand()), g.anteil(), g.kwh(), g.nennKwh(),
+                g.plusMinus(), g.zyklen(), g.stand(), g.springt(), g.vergleich(), g.vorJahr(),
+                g.stabilSeit() == null ? null : g.stabilSeit().toString(), vomGeraet,
+                g.verlauf().stream().map(m -> new SpeicherBilanzDto.GesundheitMonatDto(m.monat().toString(),
+                        m.anteil())).toList());
     }
 
     private static Double dbl(BigDecimal v) {

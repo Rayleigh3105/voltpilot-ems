@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AnlagenCheck, AnlagenCheckEinheit, AnlagenCheckUrteil, SpeicherBilanz } from './api';
-import { aufzaehlung, kachelFuss, seitKurz, seitLang, solarKachel, solarKarte, speicherBilanz } from './anlagenCheck';
+import type { AnlagenCheck, AnlagenCheckEinheit, AnlagenCheckUrteil, SpeicherBilanz, SpeicherGesundheit } from './api';
+import { aufzaehlung, kachelFuss, seitKurz, seitLang, solarKachel, solarKarte, speicherBilanz, speicherGesundheit } from './anlagenCheck';
 
 const NB = ' ';
 
@@ -154,7 +154,7 @@ describe('Speicher-Bilanz (§6.5)', () => {
     zustand: 'normal', von: '2026-10-14', bis: '2026-11-12', fensterTage: 30, tageMitDaten: 30,
     hineinKwh: 212.2, herausKwh: 193.4, ausgleichKwh: 0, wirkungsgrad: 0.9114, verlustKwh: 18.8,
     vollzyklen: 19.34, vollzyklenSeitBeginn: 412.4, kapazitaetKwh: 10, vergleichMin: 0.904, vergleichMax: 0.921,
-    vergleichMonate: 12, satz: 'unauffaellig',
+    vergleichMonate: 12, satz: 'unauffaellig', gesundheit: null,
     monate: [{ monat: '2026-10', hineinKwh: 220, herausKwh: 200, wirkungsgrad: 0.91, vollzyklen: 20 }],
   };
 
@@ -191,5 +191,58 @@ describe('Speicher-Bilanz (§6.5)', () => {
   it('ohne Daten keine Karte', () => {
     expect(speicherBilanz({ ...basis, zustand: 'ohne_daten' })).toBeNull();
     expect(speicherBilanz(null)).toBeNull();
+  });
+
+  // Auftrag »Gesundheit des Speichers«: Zustände des freigegebenen Konzepts, »Größe prüfen« laut Entscheid.
+  describe('Gesundheit', () => {
+    const heute = new Date('2026-09-29T09:00:00Z');
+    const g: SpeicherGesundheit = {
+      zustand: 'sicher', anteil: 0.9165, kwh: 59.57, nennKwh: 65, plusMinus: 1, zyklen: 24, stand: '2026-09-28',
+      springt: false, vergleich: null, vorJahr: false, stabilSeit: '2026-06', vomGeraet: 0.97,
+      verlauf: [{ monat: '2026-07', anteil: null }, { monat: '2026-08', anteil: 0.92 }],
+    };
+    const modell = (aender: Partial<SpeicherGesundheit>) =>
+      speicherGesundheit({ ...basis, gesundheit: { ...g, ...aender } }, heute)!;
+
+    it('ziemlich sicher: Prozent, kWh, Band und seit wann stabil', () => {
+      const m = modell({});
+      expect(m.zahl).toEqual({ vor: '', wert: '92', einheit: '%', neben: `59,6${NB}kWh von 65${NB}kWh` });
+      expect(m.balken).toMatchObject({ art: 'sicher', fuell: 92, band: { links: 91, breite: 2 } });
+      expect(m.sub).toBe(`Ziemlich sicher: ±1${NB}%, aus 24 Vollzyklen`);
+      expect(m.satz).toEqual({ text: 'Stabil seit Juni 2026.', ton: 'ok' });
+      expect(m.stand).toBeNull();
+      expect(m.verlauf!.vomGeraet).toBe(`Der Speicher selbst meldet 97${NB}%.`);
+    });
+
+    it('noch unsicher und starker Abfall', () => {
+      const u = modell({ zustand: 'unsicher', springt: true, plusMinus: 8 });
+      expect(u.zahl!.vor).toBe('etwa');
+      expect(u.sub).toBe(`Noch unsicher: ±8${NB}%, aus 24 Vollzyklen`);
+      expect(u.satz!.text).toBe('Der Ladestand dieses Speichers springt. VoltPilot misst weiter.');
+      const a = modell({ zustand: 'abfall', anteil: 0.79, vergleich: 0.93, vorJahr: true });
+      expect(a.satz).toEqual({
+        text: `Deutlich weniger als vor einem Jahr (93${NB}%). Lassen Sie den Speicher von Ihrem Installateur prüfen.`,
+        ton: 'warn',
+      });
+      expect(a.balken!.art).toBe('abfall');
+    });
+
+    it('über 100 %: nur die kWh und »Größe prüfen«, ohne Prozent und Verlauf', () => {
+      const m = modell({ zustand: 'pruefen', anteil: null, kwh: 11.44, nennKwh: 10 });
+      expect(m.zahl).toEqual({ vor: '', wert: '11,4', einheit: 'kWh', neben: 'gemessen nutzbar' });
+      expect(m.satz).toEqual({ text: `Größe prüfen: eingetragen sind 10${NB}kWh.`, ton: 'warn' });
+      expect([m.balken, m.sub, m.verlauf]).toEqual([null, null, null]);
+    });
+
+    it('zu wenig geladen, alte Werte, nichts zu messen', () => {
+      const w = modell({ zustand: 'wenig', anteil: null, kwh: null, plusMinus: null, zyklen: 3, vomGeraet: null, verlauf: [] });
+      expect(w.leer).toBe('Noch zu wenig geladen für einen Messwert.');
+      expect(w.sub).toBe('3 von etwa 10 Vollzyklen gesammelt');
+      expect(w.balken!.fuell).toBe(30);
+      expect(w.verlauf).toBeNull();
+      expect(modell({ zustand: 'wenig', kwh: null, anteil: null, stand: null }).leer).toBe('Seit über 90 Tagen keine Messwerte.');
+      expect(modell({ stand: '2026-08-20' }).stand).toBe('Letzte Messwerte am 20. August 2026.');
+      expect(speicherGesundheit(basis, heute)).toBeNull();
+    });
   });
 });

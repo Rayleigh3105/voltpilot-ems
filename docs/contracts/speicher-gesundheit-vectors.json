@@ -1,0 +1,333 @@
+{
+ "$comment": "Die Gesundheit des Speichers, Regel: speicher-gesundheit.md. je_tag ist, was ein Berliner Tag aus der Messabfrage trägt (kWh AC und Prozentpunkte je Richtung); die Energien aller Fälle stammen aus dem September 2026 der Referenzanlage, geteilt und mit 'faktor' skaliert.",
+ "faelle": [
+  {
+   "name": "referenz_september",
+   "why": "Echte Summen der Referenzanlage, 1.-28.9.2026: 59,6 von 65 kWh.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-29",
+   "zeitraeume": [
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-28",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "sicher",
+    "kwh": 59.57,
+    "anteil": 0.9165,
+    "plus_minus": 1,
+    "zyklen": 24,
+    "stand": "2026-09-28"
+   }
+  },
+  {
+   "name": "erster_datentag_zaehlt_nicht",
+   "why": "Einbautag, an dem Entladung und Ladestand nicht zusammenpassen.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-29",
+   "erste_tage": [
+    "2026-08-31"
+   ],
+   "zeitraeume": [
+    {
+     "von": "2026-08-31",
+     "bis": "2026-08-31",
+     "je_tag": {
+      "lade_laden": 3.3,
+      "lade_entladen": 0,
+      "lade_punkte": 0,
+      "entlade_laden": 0,
+      "entlade_entladen": 167,
+      "entlade_punkte": 90
+     }
+    },
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-28",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "sicher",
+    "kwh": 59.57
+   }
+  },
+  {
+   "name": "zu_wenig",
+   "why": "Unter 1.000 Punkten je Richtung steht nur der Stand der Sammlung da.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-09",
+   "zeitraeume": [
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-08",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "wenig",
+    "kwh": null,
+    "anteil": null,
+    "zyklen": 7
+   }
+  },
+  {
+   "name": "fenster_waechst",
+   "why": "Bei wenig Bewegung reicht das Fenster weiter als 30 Tage zurück.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-01",
+   "zeitraeume": [
+    {
+     "von": "2026-07-01",
+     "bis": "2026-08-31",
+     "je_tag": {
+      "lade_laden": 14.385496,
+      "lade_entladen": 0.186989,
+      "lade_punkte": 23.446429,
+      "entlade_laden": 0.031648,
+      "entlade_entladen": 13.089287,
+      "entlade_punkte": 22.258929
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "sicher",
+    "kwh": 59.57,
+    "zyklen": 10
+   }
+  },
+  {
+   "name": "fenster_endet_nach_90_tagen",
+   "why": "Was älter als 90 Tage ist, füllt die Mindestmenge nicht auf.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-01",
+   "zeitraeume": [
+    {
+     "von": "2026-04-01",
+     "bis": "2026-08-31",
+     "je_tag": {
+      "lade_laden": 6.196829,
+      "lade_entladen": 0.080549,
+      "lade_punkte": 10.1,
+      "entlade_laden": 0.013633,
+      "entlade_entladen": 5.638462,
+      "entlade_punkte": 9.588462
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "wenig",
+    "zyklen": 8
+   }
+  },
+  {
+   "name": "mehr_als_eingetragen",
+   "why": "Über 100 % gibt es nur kWh und die Bitte, die Größe zu prüfen.",
+   "nenn_kwh": 55,
+   "heute": "2026-09-29",
+   "zeitraeume": [
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-28",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "pruefen",
+    "kwh": 59.57,
+    "anteil": null
+   }
+  },
+  {
+   "name": "ladestand_springt",
+   "why": "Sprünge ohne Energie machen den Wert unsicher.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-29",
+   "zeitraeume": [
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-28",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     },
+     "spruenge": 1
+    }
+   ],
+   "erwartet": {
+    "zustand": "unsicher",
+    "springt": true,
+    "kwh": 59.57
+   }
+  },
+  {
+   "name": "werte_streuen",
+   "why": "Passen die Tagesblöcke nicht zusammen, ist der Wert noch unsicher.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-29",
+   "zeitraeume": [
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-14",
+     "je_tag": {
+      "lade_laden": 46.033586,
+      "lade_entladen": 0.598364,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.101275,
+      "entlade_entladen": 41.885718,
+      "entlade_punkte": 89.035714
+     }
+    },
+    {
+     "von": "2026-09-15",
+     "bis": "2026-09-28",
+     "je_tag": {
+      "lade_laden": 63.296181,
+      "lade_entladen": 0.82275,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.139252,
+      "entlade_entladen": 57.592863,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "unsicher",
+    "springt": false
+   }
+  },
+  {
+   "name": "stabil_seit",
+   "why": "Drei Monate auf demselben Stand.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-01",
+   "zeitraeume": [
+    {
+     "von": "2026-06-01",
+     "bis": "2026-08-31",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "sicher",
+    "stabil_seit": "2026-06"
+   }
+  },
+  {
+   "name": "abfall_zum_vorjahr",
+   "why": "Zwei Monate mindestens 8 Punkte unter denselben Monaten des Vorjahres.",
+   "nenn_kwh": 65,
+   "heute": "2027-10-01",
+   "zeitraeume": [
+    {
+     "von": "2026-08-01",
+     "bis": "2027-07-31",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    },
+    {
+     "von": "2027-08-01",
+     "bis": "2027-09-30",
+     "je_tag": {
+      "lade_laden": 51.787785,
+      "lade_entladen": 0.673159,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.113934,
+      "entlade_entladen": 47.121433,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "abfall",
+    "vor_jahr": true,
+    "vergleich": 0.9165,
+    "anteil": 0.8249
+   }
+  },
+  {
+   "name": "schneller_abfall",
+   "why": "Mindestens 15 Punkte unter dem Mittel der letzten drei Monate.",
+   "nenn_kwh": 65,
+   "heute": "2026-09-30",
+   "zeitraeume": [
+    {
+     "von": "2026-06-01",
+     "bis": "2026-08-31",
+     "je_tag": {
+      "lade_laden": 57.541983,
+      "lade_entladen": 0.747955,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.126593,
+      "entlade_entladen": 52.357148,
+      "entlade_punkte": 89.035714
+     }
+    },
+    {
+     "von": "2026-09-01",
+     "bis": "2026-09-29",
+     "je_tag": {
+      "lade_laden": 46.033586,
+      "lade_entladen": 0.598364,
+      "lade_punkte": 93.785714,
+      "entlade_laden": 0.101275,
+      "entlade_entladen": 41.885718,
+      "entlade_punkte": 89.035714
+     }
+    }
+   ],
+   "erwartet": {
+    "zustand": "abfall",
+    "vor_jahr": false,
+    "vergleich": 0.9165
+   }
+  }
+ ]
+}

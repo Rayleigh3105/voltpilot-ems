@@ -36,7 +36,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * Anlagen-Check gegen die echte Kette (Bauplan §9.2, Tests A2/A5): zwei Wechselrichter an zwei Einheiten, die
  * Erwartung aus {@code solar_erwartung_einheit}, die Stundenwerte aus {@code telemetry_v2_rollup_1h}; ohne Zuordnung
- * die ganze Anlage aus {@code forecast_rueckblick}; die Speicher-Bilanz aus {@code telemetry_rollup_1d}. Dazu
+ * die ganze Anlage aus {@code forecast_rueckblick}; die Speicher-Bilanz aus {@code telemetry_rollup_1d},
+ * die Speicher-Gesundheit aus {@code telemetry_rollup_15m}. Dazu
  * Mandantentrennung (fremde Anlage 404, RLS/FORCE der neuen Tabelle) und die Rechte der App-Rolle.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -359,6 +360,75 @@ class AnlagenCheckApiTest {
         assertThat(s.get("wirkungsgrad").isNull()).isTrue();
     }
 
+    // ================================================================== Speicher-Gesundheit
+
+    /** Auftrag »Gesundheit«: die eingetragene Größe ist 100 %, gemessen aus Energie je Ladestandspunkt. */
+    @Test
+    void gesundheitAusViertelstundenMitGeraetewert() throws Exception {
+        Welt w = welt();
+        UUID box = speicher(w, "solarman_v5", "{}", 10.0);
+        for (int i = 1; i <= 25; i++) {
+            zyklus(w, box, gestern().plusDays(1).minusDays(i), 10.0);
+        }
+        // Der Einbautag mit doppelter Energie je Punkt darf nicht mitzählen.
+        zyklus(w, box, gestern().minusDays(25), 20.0);
+        root.update("INSERT INTO device_measurement_rollup_15m (bucket, tenant_id, site_id, device_id, point_key, "
+                + "aggregation_kind, last_numeric, sample_count, catalog_version) VALUES (?, ?, ?, ?, "
+                + "'sunsynk_deye_hv.battery-soh', 'gauge', 97, 1, 'test')", Timestamp.from(mittag(gestern())),
+                w.mandant(), w.site(), box);
+
+        JsonNode g = ok(ruf(w, "/speicher-bilanz")).get("gesundheit");
+        assertThat(g.get("zustand").asText()).isEqualTo("sicher");
+        // Je Tag 10 kWh hinein und 9,2 kWh heraus über je 100 Punkte; der Wirkungsgrad kürzt sich heraus: √(10 · 9,2).
+        assertThat(g.get("kwh").asDouble()).isCloseTo(Math.sqrt(10 * 9.2), within(0.001));
+        assertThat(g.get("nennKwh").asDouble()).isEqualTo(10.0);
+        assertThat(g.get("zyklen").asInt()).isEqualTo(25);
+        assertThat(g.get("vomGeraet").asDouble()).isCloseTo(0.97, within(1e-9));
+        assertThat(g.get("verlauf")).hasSize(12);
+    }
+
+    /** Auftrag »Box-Tausch behält den Verlauf«: die Werte hängen an der Anlage; jeder Einbautag fällt heraus. */
+    @Test
+    void gesundheitUeberlebtDenBoxTausch() throws Exception {
+        Welt w = welt();
+        UUID alt = speicher(w, "solarman_v5", "{}", 10.0);
+        for (int i = 25; i >= 14; i--) {
+            zyklus(w, alt, gestern().minusDays(i), 10.0);
+        }
+        UUID neu = box(w);
+        root.update("UPDATE measurement_point SET device_id = ? WHERE site_id = ?", neu, w.site());
+        for (int i = 13; i >= 0; i--) {
+            zyklus(w, neu, gestern().minusDays(i), 10.0);
+        }
+
+        JsonNode g = ok(ruf(w, "/speicher-bilanz")).get("gesundheit");
+        // 26 Tage geladen, minus je ein erster Tag der alten und der neuen Box.
+        assertThat(g.get("zyklen").asInt()).isEqualTo(24);
+        assertThat(g.get("zustand").asText()).isEqualTo("sicher");
+    }
+
+    /** Auftrag »keine Karte«: mehrere Speicher, Ladestand aus Spannung, Leistung nicht am Gerät gelesen. */
+    @Test
+    void gesundheitFehltWoSieNichtsMessenKann() throws Exception {
+        Welt spannung = welt();
+        Welt fronius = welt();
+        Welt zwei = welt();
+        Welt ohneGroesse = welt();
+        for (Welt w : List.of(spannung, fronius, zwei, ohneGroesse)) {
+            UUID box = speicher(w, w == fronius ? "fronius_solar_api" : "solarman_v5",
+                    w == spannung ? "{\"soc_from_voltage\": {}}" : "{}", w == ohneGroesse ? null : 10.0);
+            for (int i = 0; i < 15; i++) {
+                zyklus(w, box, gestern().minusDays(i), 10.0);
+            }
+        }
+        root.update("INSERT INTO measurement_point (tenant_id, site_id, role, label, entity_type) "
+                + "VALUES (?, ?, 'battery', 'Zweiter Speicher', 'battery-hybrid')", zwei.mandant(), zwei.site());
+
+        for (Welt w : List.of(spannung, fronius, zwei, ohneGroesse)) {
+            assertThat(ok(ruf(w, "/speicher-bilanz")).get("gesundheit").isNull()).isTrue();
+        }
+    }
+
     // ================================================================== Gerüst
 
     private Welt welt() {
@@ -425,6 +495,53 @@ class AnlagenCheckApiTest {
                 + "battery_discharge_kwh, soc_last_pct, n_samples) VALUES (?, ?, ?, ?, ?, ?, 96)",
                 Timestamp.from(d.atStartOfDay(HistoryRange.ZONE).toInstant()), w.mandant(), w.site(), hinein, heraus,
                 soc);
+    }
+
+    private static UUID box(Welt w) {
+        int nr = NR.incrementAndGet();
+        return root.queryForObject("INSERT INTO device (tenant_id, site_id, external_ref) VALUES (?, ?, ?) "
+                + "RETURNING id", UUID.class, w.mandant(), w.site(), "gesundheit-" + nr);
+    }
+
+    /** Ein Speicher hinter einem Hybridwechselrichter mit seiner Box; {@code nenn} ist die eingetragene Größe. */
+    private static UUID speicher(Welt w, String kommunikation, String anschluss, Double nenn) {
+        UUID box = box(w);
+        UUID mp = root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, device_id, role, label, "
+                + "entity_type) VALUES (?, ?, ?, 'battery', 'Speicher', 'battery-hybrid') RETURNING id", UUID.class,
+                w.mandant(), w.site(), box);
+        root.update("INSERT INTO component_definition (entity_id, version, tenant_id, site_id, communication, "
+                + "connection_json) VALUES (?, 1, ?, ?, ?, ?::jsonb)", mp, w.mandant(), w.site(), kommunikation,
+                anschluss);
+        root.update("INSERT INTO asset (tenant_id, site_id, type, capacity_kwh, max_charge_kw, max_discharge_kw) "
+                + "VALUES (?, ?, 'battery', ?, 5, 5)", w.mandant(), w.site(), nenn);
+        return box;
+    }
+
+    private static Instant mittag(LocalDate d) {
+        return d.atTime(12, 0).atZone(HistoryRange.ZONE).toInstant();
+    }
+
+    /**
+     * Ein Tageszyklus: fünf Viertelstunden laden (je 20 Punkte, je {@code kwh/5}), fünf entladen (je 20 Punkte, je
+     * 0,92 davon), davor ein ruhender Vorgänger. Rohwert dazu, damit die Box einen ersten Datentag hat.
+     */
+    private static void zyklus(Welt w, UUID box, LocalDate d, double kwh) {
+        root.update("INSERT INTO telemetry (time, tenant_id, site_id, device_id, received_at) VALUES (?, ?, ?, ?, ?) "
+                + "ON CONFLICT DO NOTHING", Timestamp.from(mittag(d)), w.mandant(), w.site(), box,
+                Timestamp.from(mittag(d)));
+        Instant t = mittag(d);
+        double soc = 0;
+        for (int i = 0; i <= 10; i++) {
+            boolean laedt = i >= 1 && i <= 5;
+            soc += i == 0 ? 0 : laedt ? 20 : -20;
+            root.update("INSERT INTO telemetry_rollup_15m (bucket, tenant_id, site_id, battery_charge_kwh, "
+                    + "battery_discharge_kwh, soc_last_pct, n_samples) VALUES (?, ?, ?, ?, ?, ?, 90) "
+                    + "ON CONFLICT (site_id, bucket) DO UPDATE SET "
+                    + "battery_charge_kwh = excluded.battery_charge_kwh, "
+                    + "battery_discharge_kwh = excluded.battery_discharge_kwh, soc_last_pct = excluded.soc_last_pct",
+                    Timestamp.from(t.plus(Duration.ofMinutes(15L * i))), w.mandant(), w.site(),
+                    laedt ? kwh / 5 : 0, i >= 6 ? 0.92 * kwh / 5 : 0, soc);
+        }
     }
 
     private static JsonNode ok(Antwort a) {

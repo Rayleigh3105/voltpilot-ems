@@ -1443,6 +1443,27 @@ export interface SpeicherBilanz {
   vergleichMonate: number;
   satz: 'unauffaellig' | 'niedriger' | null;
   monate: { monat: string; hineinKwh: number; herausKwh: number; wirkungsgrad: number | null; vollzyklen: number | null }[];
+  /** Die Karte „Gesundheit“; `null`, wo VoltPilot dazu nichts messen kann (`speicher-gesundheit.md`). */
+  gesundheit: SpeicherGesundheit | null;
+}
+
+export interface SpeicherGesundheit {
+  zustand: 'sicher' | 'unsicher' | 'abfall' | 'wenig' | 'pruefen';
+  /** Anteil (0..1) der eingetragenen Größe; `null` bei `wenig` und `pruefen`. */
+  anteil: number | null;
+  kwh: number | null;
+  nennKwh: number;
+  plusMinus: number | null;
+  zyklen: number;
+  /** Letzter Tag mit Messwert. */
+  stand: string | null;
+  springt: boolean;
+  /** Der frühere Anteil, gegen den `abfall` gemessen ist. */
+  vergleich: number | null;
+  vorJahr: boolean;
+  stabilSeit: string | null;
+  vomGeraet: number | null;
+  verlauf: { monat: string; anteil: number | null }[];
 }
 
 /**

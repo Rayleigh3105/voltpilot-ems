@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { SpeicherBilanz } from '../api';
 import { anlagenCheckApi } from '../anlagenCheckApi';
-import { speicherBilanz } from '../anlagenCheck';
+import { speicherBilanz, speicherGesundheit } from '../anlagenCheck';
+import { ANLAGEN_CHECK_GESUNDHEIT } from '../glossar';
+import { SpeicherGesundheitInhalt } from './SpeicherGesundheitInhalt';
 import type { BausteinInhalt } from './GeraetRahmen';
 import './SpeicherBilanzKarte.css';
 
@@ -11,10 +13,16 @@ import './SpeicherBilanzKarte.css';
  * Baustein unter „Heute“ auf der Geräteseite des Speichers. Wirkungsgrad mit Ladestand-Ausgleich, Vollzyklen,
  * Verlust und ein Satz gegen die eigenen 12 Monate; „12 Monate ›“ zeigt dieselben Zahlen je Monat in der Karte
  * (kein Dialog). Ohne Messwerte keine Karte. Die Zahlen bildet der Server (`SpeicherBilanzRegel`).
+ *
+ * Aus derselben Antwort kommt die Karte **Gesundheit** (`SpeicherGesundheitRegel`); sie steht auch ohne Bilanz.
  */
-export function useSpeicherBilanzBaustein(siteId: string, zeigen: boolean): BausteinInhalt | null {
+export function useSpeicherBilanzBausteine(
+  siteId: string,
+  zeigen: boolean,
+): { bilanz: BausteinInhalt | null; gesundheit: BausteinInhalt | null } {
   const [daten, setDaten] = useState<{ siteId: string; b: SpeicherBilanz | null } | null>(null);
   const [monate, setMonate] = useState(false);
+  const [gesundheitMonate, setGesundheitMonate] = useState(false);
   useEffect(() => {
     if (!zeigen) return undefined;
     let aktiv = true;
@@ -27,10 +35,21 @@ export function useSpeicherBilanzBaustein(siteId: string, zeigen: boolean): Baus
     };
   }, [siteId, zeigen]);
 
-  const m = zeigen && daten?.siteId === siteId ? speicherBilanz(daten.b) : null;
-  if (!m) return null;
+  const b = zeigen && daten?.siteId === siteId ? daten.b : null;
+  const g = speicherGesundheit(b, new Date());
+  const gesundheit: BausteinInhalt | null = g && {
+    titel: ANLAGEN_CHECK_GESUNDHEIT,
+    kopfRechts: g.verlauf ? (
+      <button type="button" className="vp-sb-umschalter" onClick={() => setGesundheitMonate((x) => !x)} aria-expanded={gesundheitMonate}>
+        12 Monate <Icon name={gesundheitMonate ? 'chevron-down' : 'chevron-right'} size={14} />
+      </button>
+    ) : null,
+    inhalt: <SpeicherGesundheitInhalt m={g} monate={gesundheitMonate} />,
+  };
+  const m = speicherBilanz(b);
+  if (!m) return { bilanz: null, gesundheit };
   const mitMonaten = m.monate.length > 0;
-  return {
+  const bilanz: BausteinInhalt = {
     titel: monate ? 'Speicher-Bilanz · 12 Monate' : m.titel,
     kopfRechts: mitMonaten ? (
       <button type="button" className="vp-sb-umschalter" onClick={() => setMonate((x) => !x)} aria-expanded={monate}>
@@ -73,4 +92,5 @@ export function useSpeicherBilanzBaustein(siteId: string, zeigen: boolean): Baus
       </div>
     ),
   };
+  return { bilanz, gesundheit };
 }

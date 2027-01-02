@@ -1002,7 +1002,7 @@ export const AUFBAU_LADEN = 'Laden';
  * **Anlagen-Check** (Bedienkonzept vp-privatkunde-bedienkonzept, BK-4/BK-5/BK-7 = A): die Kachel im Cockpit, die
  * Karte im Verlauf, die eine Zeile ohne Zuordnung und die Karte auf der Geräteseite des Speichers. Wörter der
  * Aussagen in `anlagenCheck.ts`. Glossar: `docs/fachmodell/glossar.md` › Solaranlage (Anlagen-Check),
- * Erzeugung nach Einheiten, Speicher-Bilanz · Vollzyklen.
+ * Erzeugung nach Einheiten, Speicher-Bilanz · Vollzyklen, Gesundheit (Speicher).
  */
 export const ANLAGEN_CHECK_SOLARANLAGE = 'Solaranlage';
 export const ANLAGEN_CHECK_KARTE = 'Erzeugung nach Einheiten';
@@ -1010,6 +1010,7 @@ export const ANLAGEN_CHECK_GANZE_ANLAGE = 'Ganze Anlage';
 export const ANLAGEN_CHECK_WIE_ERWARTET = 'liefert wie erwartet';
 export const ANLAGEN_CHECK_SPEICHER_BILANZ = 'Speicher-Bilanz';
 export const ANLAGEN_CHECK_VOLLZYKLEN = 'Vollzyklen';
+export const ANLAGEN_CHECK_GESUNDHEIT = 'Gesundheit';
 
 /**
  * **Was VoltPilot an einer Anlagensteuerung steuern darf** (Koppelbild, PFC200 Stufe 4): je Angebot der Steuerung drei

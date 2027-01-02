@@ -132,14 +132,14 @@ export interface TechnikTeil {
 }
 
 /**
- * `modul` ist das Zusatz-Modul (ohne eigene Adresse); `bilanz` eine Auswertung unter „Heute“ (die Speicher-Bilanz,
+ * `modul` ist das Zusatz-Modul (ohne eigene Adresse); `gesundheit` die Karte „Gesundheit“ des Speichers (rechts unter der Steuerung, am Telefon nach „Heute“); `bilanz` eine Auswertung unter „Heute“ (die Speicher-Bilanz,
  * Bedienkonzept vp-privatkunde-bedienkonzept BK-7 = A); `speicher` die Speicher-Angaben („Größe", „So nutzt
  * VoltPilot ihn", „Aus dem Netz laden" - vp-anlage-konzept-n1 E3, Scheibe S5, von den Einstellungen hierher
  * gezogen); `status` die drei Zeilen Internet · Software · Geräte suchen der Box-Seite (dieselbe Scheibe,
  * §6.5) - alle vier tragen ihren Titel selbst.
  */
 type KernBausteine = Partial<
-  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte', BausteinInhalt | null>
+  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'gesundheit' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte', BausteinInhalt | null>
 >;
 
 /** Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6, S6):
@@ -395,11 +395,11 @@ export function GeraetRahmen({
   }
 
   const karte = (
-    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte',
+    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'gesundheit' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte',
     b: BausteinInhalt | null | undefined,
   ) => {
     if (!b) return null;
-    const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'speicher' || id === 'status'
+    const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'gesundheit' || id === 'speicher' || id === 'status'
       || id === 'meldet' || id === 'biogas' || id === 'motorwerte';
     const titel = b.titel?.trim() || (ohneEigeneAdresse ? '' : BAUSTEIN_TITEL[id]);
     const titelId = `geraet-baustein-${id}-titel`;
@@ -431,7 +431,7 @@ export function GeraetRahmen({
   };
 
   const offen = detailsOffen ?? !isPhone;
-  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet && !bausteine.meldet && !bausteine.motorwerte
+  const rechtsLeer = !bausteine.steuerung && !bausteine.gesundheit && !bausteine.aktivitaet && !bausteine.meldet && !bausteine.motorwerte
     && !(modulSpalte === 'rechts' && bausteine.modul);
   const technikKurz = technik.map((t) => t.titel?.trim() || TECHNIK_TITEL[t.id]).join(' · ');
   const technikHinweis = technik.map((t) => t.hinweis?.trim()).filter(Boolean).join(' · ');
@@ -480,6 +480,7 @@ export function GeraetRahmen({
         {!rechtsLeer && (
           <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
             {karte('steuerung', bausteine.steuerung)}
+            {karte('gesundheit', bausteine.gesundheit)}
             {karte('meldet', bausteine.meldet)}
             {karte('motorwerte', bausteine.motorwerte)}
             {modulSpalte === 'rechts' && karte('modul', bausteine.modul)}

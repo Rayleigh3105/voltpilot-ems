@@ -2,7 +2,7 @@
 
 # Glossar des Unternehmens-Energiemanagements
 
-Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 75 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
+Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 76 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
 
 Belege sind `datei:zeile` am Stand `origin/main` 36f3e7e8 (10.09.2026); `MIG` = `services/api/src/main/resources/db/migration`, `PORTAL` = `frontend/portal/src`, `DATA` = die Konzept-Ablage des Programms (nicht in diesem Repo). `tools/check_belege.sh` prüft die Pfade.
 
@@ -102,6 +102,7 @@ Ein Kasten **Verfeinert durch** nennt, was ein späteres Konzeptpaket geschärft
 - [Solaranlage (Anlagen-Check) · liefert wie erwartet](#solaranlage-anlagen-check--liefert-wie-erwartet) — Sicht Betrieb · Nachtrag Bedienkonzept vp-privatkunde-bedienkonzept, BK-4 = BK-5 = A (14.11.2026)
 - [Erzeugung nach Einheiten](#erzeugung-nach-einheiten) — Sicht Betrieb · Nachtrag Bedienkonzept vp-privatkunde-bedienkonzept, BK-4 = A (14.11.2026)
 - [Speicher-Bilanz · Vollzyklen](#speicher-bilanz--vollzyklen) — Sicht Betrieb · Nachtrag Bedienkonzept vp-privatkunde-bedienkonzept, BK-7 = A (14.11.2026)
+- [Gesundheit (Speicher)](#gesundheit-speicher) — Sicht Betrieb · Nachtrag Konzept »Gesundheit des Speichers« (1.1.2027)
 - [Grundlast (Privatkunde) · typische Nacht · Hauslast](#grundlast-privatkunde--typische-nacht--hauslast) — Sicht Betrieb · Nachtrag Bedienkonzept Privatkunde vp-privatkunde-bedienkonzept §5, Entscheide BK-1/BK-2/BK-3 = A (14.11.2026)
 - [Abrechnung prüfen](#abrechnung-prüfen) — Sicht Betrieb · Nachtrag Bedienkonzept vp-privatkunde-bedienkonzept, Variante A, Entscheide BK-8/BK-9/BK-10 = A (14.11.2026)
 - [Stellplatz](#stellplatz) — Sicht Betrieb · Nachtrag PFC200 Stufe 4 „Wünschen“, Vertrag Koppelbild v1 §15 (20.11.2026)
@@ -1747,6 +1748,20 @@ Wirkungsgrad = (heraus + Ladestand-Unterschied × Kapazität) ÷ hinein — ohne
 **Heute im Code.** Regel `SpeicherBilanzRegel`, Route `GET /api/v1/sites/{id}/speicher-bilanz`; Karte PORTAL/components/SpeicherBilanzKarte.tsx, Konstanten `ANLAGEN_CHECK_SPEICHER_BILANZ`, `ANLAGEN_CHECK_VOLLZYKLEN` (PORTAL/glossar.ts).
 
 **Abgrenzung.** Nicht der Speicher-Wirkungsgrad des Optimierers (eine Annahme in den Stammdaten, `roundtrip_efficiency_pct`).
+
+## Gesundheit (Speicher)
+
+*Sicht: Betrieb · Nachtrag Konzept »Gesundheit des Speichers« (1.1.2027)*
+
+**Die Karte „Gesundheit“ auf der Geräteseite des Speichers: wie viel der eingetragenen Größe noch nutzbar ist und wie sicher der Wert ist.**
+
+VoltPilot rechnet aus der geladenen und entladenen Energie je Ladestandspunkt, Laden und Entladen getrennt, über 30 bis 90 Tage; die eingetragene Größe ist 100 %, der erste Datentag jeder Box zählt nicht. „Ziemlich sicher“ bis ±3 %, sonst „Noch unsicher“. Unter 10 Vollzyklen steht nur der Stand der Sammlung. Über 100 % stehen nur die gemessenen kWh und „Größe prüfen“. Fällt der Wert deutlich, rät die Karte zur Prüfung durch den Installateur. Keine Karte bei mehreren Speichern, ohne eingetragene Größe, bei aus der Spannung geschätztem Ladestand oder wenn die Speicherleistung nicht am Gerät gelesen wird. Keine Aussage zu Garantie, nichts wird gesteuert.
+
+**Beispiel (Referenzunternehmen Ahrenberg).** 92 % · 59,6 kWh von 65 kWh · Ziemlich sicher: ±1 %, aus 24 Vollzyklen.
+
+**Heute im Code.** Regel `SpeicherGesundheitRegel` (Vertrag `docs/contracts/speicher-gesundheit.md`), Feld `gesundheit` der Route `GET /api/v1/sites/{id}/speicher-bilanz`; Karte PORTAL/components/SpeicherGesundheitInhalt.tsx, Konstante `ANLAGEN_CHECK_GESUNDHEIT` (PORTAL/glossar.ts).
+
+**Abgrenzung.** Nicht der Gesundheitswert, den der Speicher selbst meldet (steht in „12 Monate“ nur daneben), nicht die „Speicher-Bilanz“ (Wirkungsgrad) und nicht der Gesundheitszustand der Anlage („Alles in Ordnung“).
 
 ## Grundlast (Privatkunde) · typische Nacht · Hauslast
 
