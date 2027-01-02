@@ -85,7 +85,7 @@ import type { ErzeugerLage } from '../erzeuger';
 import { fetchGate, readFace, rememberFace } from '../anlageFace';
 import { consumersApi } from '../consumers/consumersApi';
 import { ladeFlussKnoten, ladenKachel } from '../ladenKachel';
-import { useLadeSchutz } from '../components/Phasenschutz';
+import { useLadeSchutz } from '../useLadeSchutz';
 import { wallboxBefunde } from '../ladepunkte';
 import type { ConsumerRuntimeStatus } from '../consumers/status';
 import { ControlStrip } from '../components/ControlStrip';

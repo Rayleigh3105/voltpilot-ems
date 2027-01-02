@@ -14,8 +14,10 @@ import type { Programmstand } from './programmstand';
 import type { BezugsgroesseLesart } from './bezugsgroesse';
 import type { EigeneAuswertungWerte } from './eigeneAuswertung';
 import type {
+  ChargingConfig,
   SiteCharging,
 } from './ladepunkte';
+import type { Phasenschutz } from './phasenschutz';
 export type {
   ChargingBoostResult,
   ChargingConfig,
@@ -12042,6 +12044,12 @@ export const api = {
    */
   siteChargers: (siteId: string) =>
     request<SiteCharging>(`/api/v1/sites/${siteId}/chargers`),
+  /** Was der Phasenschutz je Box meldet, und der höchste Strom je Phase der letzten 30 Tage. */
+  phaseProtection: (siteId: string) =>
+    request<Phasenschutz>(`/api/v1/sites/${siteId}/phase-protection`),
+  /** Die im Portal gepflegte Anschlussgrenze + Vorrang-Wahl. */
+  chargingConfig: (siteId: string) =>
+    request<ChargingConfig>(`/api/v1/sites/${siteId}/charging-config`),
   /**
    * Die Zählerstands-Proben der Anlage. `from`/`pointKey` engen sie serverseitig
    * ein (`SiteOcppController.meterValues` kennt beide seit Slice 9) - die

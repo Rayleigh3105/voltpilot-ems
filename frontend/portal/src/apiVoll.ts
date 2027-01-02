@@ -77,7 +77,6 @@ import type {
 import { freshToken } from './auth';
 import type { GeraetMeldetAntwort } from './geraetMeldet';
 import type { BezugsbasisUebersicht, BezugsbasisZustand } from './bezugsbasisUebersicht';
-import type { Phasenschutz } from './phasenschutz';
 import type { DirektvermarktungStatus, DirektvermarktungZugangErgebnis } from './direktvermarktung';
 import type { BezugsbasisVergleich, BezugsbasisVergleichWahl } from './bezugsbasisVergleich';
 import type { BezugsgroesseLesart } from './bezugsgroesse';
@@ -384,12 +383,6 @@ const weitere = {
   /** Die Szene beenden - setzt genau die Geräte fort, die sie pausiert hat. */
   endScene: (siteId: string) =>
     request<SiteScene>(`/api/v1/sites/${siteId}/scene`, { method: 'DELETE' }),
-  /** Was der Phasenschutz je Box meldet, und der höchste Strom je Phase der letzten 30 Tage. */
-  phaseProtection: (siteId: string) =>
-    request<Phasenschutz>(`/api/v1/sites/${siteId}/phase-protection`),
-  /** Die im Portal gepflegte Anschlussgrenze + Vorrang-Wahl. */
-  chargingConfig: (siteId: string) =>
-    request<ChargingConfig>(`/api/v1/sites/${siteId}/charging-config`),
   /**
    * Speichert Anschlussgrenze und/oder Vorrang - PATCH-Semantik: ein NICHT
    * übergebenes Feld behält seinen Wert (ein Dialog, der nur den Vorrang
