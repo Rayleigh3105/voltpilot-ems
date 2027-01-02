@@ -107,6 +107,8 @@ dieselben im v1- und im Mehrgeräte-Löser:
 - **Stand zur Uhrzeit, weich in zwei Stufen:** zuerst der höchste erreichbare Ladestand, dann das Kostenziel mit
   `Stand >= min(Ziel, erreichbar)`. Es gibt keinen Strafterm, deshalb bleiben `stored_value_ct_kwh` und die Slot-Kennzeichen
   unverfälscht.
+- **Uhrzeit hinter dem Plan** (die Preise reichen noch nicht so weit): am Planende verlangt der Lauf nur, was danach nicht
+  mehr nachzuladen ist (Ziel − Restzeit × Ladeleistung). Mit „nur Sonnenstrom“ zählt die Restzeit nicht.
 - **Vorrang:** § 14a, Einspeisegrenze, Lastspitzenziel (vorher ohne Ziel gerechnet) und „nur Sonnenstrom“. Was davon
   fehlt, steht als Grund im Plan (`nur_sonnenstrom`, `grenze_14a`, `lastspitze`, `leistung`).
 - **Haltegrund bis zur Uhrzeit:** dem Haus gibt der Speicher nur, was über dem Ziel liegt. Danach gibt es keine

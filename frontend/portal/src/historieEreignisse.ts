@@ -600,7 +600,8 @@ export function ereignisChronik(spur: EreignisSpurView, range: HistoryRange): Ch
           meta: zielMeta(c) ?? dauerText(c.minuten),
           zahl: ereignisZahl(c.art, c.wert, c.minuten, c.start, range),
           geplant: c.geplant,
-          fakten: c.fakten,
+          // Ein Fakt, den die Zeile schon sagt, macht sie nicht aufklappbar.
+          fakten: zielMeta(c) ? [] : c.fakten,
           start: c.start,
           ende: c.ende,
           satz: c.text,

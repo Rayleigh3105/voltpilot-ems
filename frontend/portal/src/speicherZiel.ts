@@ -71,10 +71,12 @@ export function zielGrundSatz(grund: string | null | undefined): string | null {
 
 const erreicht = (ziel: number, erreichbar: number) => erreichbar >= ziel - 0.5;
 
-const LADEZEIT_FOLGT = 'Die Ladezeit folgt mit den Preisen für morgen.';
+export const LADEZEIT_FOLGT = 'Die Ladezeit folgt mit den Preisen für morgen.';
+/** Nur Sonnenstrom: die Ladezeit hängt an keinem Preis, der Plan rechnet nur die Sonne bis zu seinem Ende. */
+const SONNE_OFFEN = 'Ihr Speicher lädt nur mit Sonnenstrom, und die Sonne von morgen ist noch nicht mitgerechnet.';
 const SLOT_MS = 15 * 60_000;
 
-/** Endet der Plan vor der Uhrzeit, kennt er die günstigste Ladezeit noch nicht. */
+/** Endet der Plan vor der Uhrzeit, kennt er die Preise bis dahin nicht. */
 const planEndetVorher = (slots: { time: string }[], endsMs: number) =>
   slots.length > 0 && Date.parse(slots[slots.length - 1].time) + SLOT_MS < endsMs;
 
@@ -95,8 +97,9 @@ export interface ZielLauf {
   stand: 'offen' | 'im_plan' | 'knapp';
   erreichbarSocPct: number | null;
   grund: string | null;
-  /** Die bekannten Preise reichen noch nicht bis zur Uhrzeit. */
+  /** Der Plan endet vor der Uhrzeit und unter dem Ziel; er lädt den Rest mit den nächsten Preisen. */
   ladezeitFolgt: boolean;
+  nurSonne: boolean;
 }
 
 export function laufendesZiel(
@@ -107,13 +110,16 @@ export function laufendesZiel(
   if (!iv?.ziel) return null;
   const { socPct, erreichbarSocPct, begrenztDurch } = iv.ziel;
   const stand = erreichbarSocPct == null ? 'offen' : erreicht(socPct, erreichbarSocPct) ? 'im_plan' : 'knapp';
+  const folgt = iv.ziel.ladezeitFolgt === true;
+  const nurSonne = stand === 'knapp' && begrenztDurch === 'nur_sonnenstrom';
   return {
     socPct,
     endsMs: Date.parse(iv.endsAt),
     stand,
     erreichbarSocPct,
-    grund: stand === 'knapp' ? zielGrundSatz(begrenztDurch) : null,
-    ladezeitFolgt: iv.ziel.ladezeitFolgt === true,
+    grund: nurSonne && folgt ? SONNE_OFFEN : stand === 'knapp' ? zielGrundSatz(begrenztDurch) : null,
+    ladezeitFolgt: folgt && !nurSonne,
+    nurSonne,
   };
 }
 
@@ -155,14 +161,18 @@ export function zielFolge(
   const uhr = zielUhr(endsMs, nowMs);
   const ganz = erreicht(socPct, z.reachableSocPct);
   const drueber = schonErreicht(socPct, socJetzt);
-  const folgt = planEndetVorher(z.slots, endsMs);
+  const endetVorher = planEndetVorher(z.slots, endsMs);
+  const nurSonne = z.limitedBy === 'nur_sonnenstrom';
+  // Steht der Plan an seinem Ende schon beim Ziel, kommt keine Ladezeit mehr.
+  const offen = endetVorher && !erreicht(socPct, z.slots[z.slots.length - 1].socPct ?? 0);
+  const ladezeitFolgt = offen && !nurSonne && !drueber;
   const satz: string[] = [];
   if (drueber) {
     satz.push(`Um ${uhr} hat der Speicher mindestens ${pct(socPct)}.`, 'Extra laden muss er dafür nicht.');
   } else if (ganz) {
     satz.push(`Um ${uhr} hat der Speicher ${pct(socPct)}.`);
-    if (folgt) {
-      satz.push(LADEZEIT_FOLGT);
+    if (ladezeitFolgt) {
+      // Ladezeit und Betrag fehlen beide: der eine Satz unten nennt sie.
     } else if (z.chargeFrom && z.chargeTo) {
       const von = Date.parse(z.chargeFrom);
       const tag = new Date(von).toDateString() === new Date(nowMs).toDateString() ? 'heute ' : '';
@@ -172,10 +182,11 @@ export function zielFolge(
     }
   } else {
     satz.push('Bis dahin hält er, was er hat. Das Haus nimmt so lange Netzstrom.');
-    if (folgt) satz.push(LADEZEIT_FOLGT);
   }
   // Ohne die Preise bis zur Uhrzeit wäre ein Betrag nur der halbe Aufpreis.
-  if (!folgt) {
+  if (endetVorher) {
+    satz.push(`${ladezeitFolgt ? 'Ladezeit und Kosten' : 'Die Kosten'} folgen mit den Preisen für morgen.`);
+  } else {
     // Unter 2 Cent nennt der Server keinen Betrag, wohl aber beide Rechnungen.
     const d = v.deltaEur ?? (v.basisEur != null && v.varianteEur != null ? 0 : null);
     if (d != null) {
@@ -185,7 +196,7 @@ export function zielFolge(
     }
   }
   satz.push(ganz ? 'Danach wieder Smart. Schutzgrenzen gelten weiter.' : 'Danach wieder Smart.');
-  const grund = zielGrundSatz(z.limitedBy);
+  const grund = nurSonne && offen ? SONNE_OFFEN : zielGrundSatz(z.limitedBy);
   return {
     hinweis: ganz ? null : `Bis ${uhr} sind etwa ${pct(z.reachableSocPct)} möglich.${grund ? ` ${grund}` : ''}`,
     satz: satz.join(' '),

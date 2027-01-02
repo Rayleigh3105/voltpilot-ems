@@ -72,15 +72,15 @@ import java.util.UUID;
  *
  * @param value   die eine Zahl in {@code unit}: tiefster Börsenpreis
  *                ({@code ct/kWh}), geplante oder geladene bzw. verkaufte Energie
- *                ({@code kWh}), niedrigste gemeldete Netzgrenze ({@code kW});
+ *                ({@code kWh}), niedrigste gemeldete Netzgrenze ({@code kW}), erreichter Ladestand ({@code %});
  *                {@code null} bei Lücken und stillem Gerät (dort zählt die Dauer)
- * @param unit    {@code ct/kWh}, {@code kWh}, {@code kW} oder {@code null}
+ * @param unit    {@code ct/kWh}, {@code kWh}, {@code kW}, {@code %} oder {@code null}
  * @param planned {@code true}, wenn das Ereignis aus dem Fahrplan stammt
  *                (Abregelung, Abendverkauf) und keine Messung ist
  * @param minutes Summe der Dauer aller Fenster in Minuten
  * @param count   Zahl der Fenster (1 im Tag)
  * @param days    Zahl der Tage mit einem Fenster (1 im Tag)
- * @param facts   die Fakten des Abendverkaufs als Liste; sonst leer
+ * @param facts   die Fakten des Abendverkaufs bzw. das Ziel eines Speicher-Ziels als Liste; sonst leer
  * @param vorgabe die Vorgabe hinter einem Ereignis der Arten {@code netzbetreiber},
  *                {@code direktvermarkter} und {@code nicht-bereit}; sonst {@code null}
  *                und dann nicht in der Antwort (die anderen Arten bleiben bytegleich)

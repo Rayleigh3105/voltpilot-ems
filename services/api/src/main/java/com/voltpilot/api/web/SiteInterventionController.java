@@ -132,7 +132,7 @@ public class SiteInterventionController {
     }
 
     private ZielStand zielStand(UUID siteId, DeviceOverrideRepository.Row row) {
-        return fahrplaene.zielImPlan(siteId, row.endsAt(), row.createdAt())
+        return fahrplaene.zielImPlan(siteId, row.endsAt(), row.createdAt(), row.targetValue())
                 .map(plan -> new ZielStand(row.targetValue(), plan.erreichbarSocPct(), plan.grund(),
                         plan.ladezeitFolgt()))
                 .orElseGet(() -> new ZielStand(row.targetValue(), null, null, false));

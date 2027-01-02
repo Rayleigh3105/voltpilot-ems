@@ -85,8 +85,24 @@ describe('Folge vor dem Absenden', () => {
       vorschau({ slots, chargeFrom: new Date(um(12)).toISOString(), chargeTo: new Date(um(13)).toISOString() }, -0.3),
       80, um(7, 0, 16), um(10, 2), 37,
     );
-    expect(f?.satz).toBe('Um morgen 07:00 hat der Speicher 80\u00a0%. Die Ladezeit folgt mit den Preisen für morgen. '
+    expect(f?.satz).toBe('Um morgen 07:00 hat der Speicher 80\u00a0%. Ladezeit und Kosten folgen mit den Preisen für morgen. '
       + 'Danach wieder Smart. Schutzgrenzen gelten weiter.');
+  });
+
+  it('kündigt keine Ladezeit an, wenn die Sonne von heute das Ziel schon erreicht', () => {
+    const slots = [{ time: new Date(um(23, 45)).toISOString(), batteryKw: 0, socPct: 80, priceEurMwh: 90, pvKw: 0 }];
+    const f = zielFolge(vorschau({ slots }, -0.3), 80, um(7, 0, 16), JETZT, 37);
+    expect(f?.satz).toBe('Um morgen 07:00 hat der Speicher 80\u00a0%. Extra laden muss er dafür nicht. '
+      + 'Die Kosten folgen mit den Preisen für morgen. Danach wieder Smart. Schutzgrenzen gelten weiter.');
+  });
+
+  it('sagt bei „nur Sonnenstrom“ statt einer Ladezeit, dass die Sonne von morgen noch fehlt', () => {
+    const slots = [{ time: new Date(um(23, 45)).toISOString(), batteryKw: 0, socPct: 55, priceEurMwh: 90, pvKw: 0 }];
+    const f = zielFolge(vorschau({ slots, reachableSocPct: 55, limitedBy: 'nur_sonnenstrom' }, null),
+      80, um(12, 0, 16), JETZT, 37);
+    expect(f?.hinweis).toContain('die Sonne von morgen ist noch nicht mitgerechnet');
+    expect(f?.satz).not.toContain('Ladezeit');
+    expect(f?.satz).toContain('Die Kosten folgen mit den Preisen für morgen.');
   });
 
   it('erfindet keine Zahl ohne Vorschau', () => {
@@ -95,6 +111,17 @@ describe('Folge vor dem Absenden', () => {
 });
 
 describe('Laufendes Ziel', () => {
+  it('nennt bei „nur Sonnenstrom“ hinter dem Planende die fehlende Sonne von morgen statt einer Ladezeit', () => {
+    const l = laufendesZiel([{
+      kind: 'speicher_ziel', entityId: 'b', targetValueKw: null, endsAt: new Date(um(12, 0, 16)).toISOString(),
+      createdBy: null, createdAt: new Date(um(10)).toISOString(),
+      ziel: { socPct: 80, erreichbarSocPct: 55, begrenztDurch: 'nur_sonnenstrom' as const, ladezeitFolgt: true },
+    }], JETZT)!;
+    expect(l.nurSonne).toBe(true);
+    expect(zielSatz(l, JETZT)).toContain('die Sonne von morgen ist noch nicht mitgerechnet');
+    expect(zielSatz(l, JETZT)).not.toContain('Ladezeit');
+  });
+
   const eingriff = (erreichbarSocPct: number | null, begrenztDurch: 'grenze_14a' | null = null) => ({
     kind: 'speicher_ziel', entityId: 'b', targetValueKw: null, endsAt: new Date(um(17)).toISOString(),
     createdBy: null, createdAt: new Date(um(10)).toISOString(), ziel: { socPct: 80, erreichbarSocPct, begrenztDurch },

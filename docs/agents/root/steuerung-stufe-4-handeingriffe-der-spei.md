@@ -52,8 +52,8 @@ Push, kein anderer Wunsch, kein anderer Text.
 - **`speicher_ziel` („80 % bis 17:00“) ist KEIN Wunsch an die Box** und wird nie gesendet oder erneuert: `target_value`
   ist ein Ladestand in Prozent, kein kW-Sollwert. Der Optimierer plant danach
   ([Regeln](../../../services/optimization/README.md#speicher-ziel-bis-uhrzeit)), die api stößt den Lauf erst NACH dem
-  Commit an. Angenommen wird es nur, wenn die Box `gesteuert` meldet und `speicher_ziel` kann. Laden, Halten, Pause und
-  „Smart“ ersetzen es; der Verlauf liest das Ergebnis aus dem Eingriffs-Protokoll (`SpeicherZielVerlauf`).
+  Commit an. Angenommen wird es nur, wenn die Box `gesteuert` meldet, `speicher_ziel` kann und keine eigene Regel des
+  Kunden den Speicher hält. Laden, Halten, Pause, „Smart“ und das Anhalten der Steuerung ersetzen bzw. beenden es; der Verlauf liest das Ergebnis aus dem Eingriffs-Protokoll (`SpeicherZielVerlauf`).
 - **⚠ EIN CHECK WIRD GEWEITET, INDEM MAN DEN AKTUELLEN STAND ABSCHREIBT — nie den der
   Tabellen-Migration (eigener Defekt dieser Stufe, behoben).** Das Audit-Vokabular von
   `consumer_audit_event` wird seit je durch DROP + ADD ersetzt (eine angewandte Migration ist

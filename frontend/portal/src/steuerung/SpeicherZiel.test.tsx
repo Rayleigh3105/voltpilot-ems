@@ -42,7 +42,7 @@ describe('Laufendes Ziel', () => {
   it('zeigt die erreichbare Zahl, den Grund und dass die Ladezeit noch folgt', () => {
     render(
       <ZielLaufBlock nowMs={JETZT} socJetzt={37} punkte={[]}
-        lauf={{ socPct: 80, endsMs: um(17), stand: 'knapp', erreichbarSocPct: 65, grund: '§ 14a begrenzt den Bezug aus dem Netz.', ladezeitFolgt: true }} />,
+        lauf={{ socPct: 80, endsMs: um(17), stand: 'knapp', erreichbarSocPct: 65, grund: '§ 14a begrenzt den Bezug aus dem Netz.', ladezeitFolgt: true, nurSonne: false }} />,
     );
     const block = screen.getByTestId('speicher-ziel');
     expect(block.textContent).toMatch(/etwa 65\s%/);

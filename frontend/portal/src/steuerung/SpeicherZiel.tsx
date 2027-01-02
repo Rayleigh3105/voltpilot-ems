@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import type { SteuerungVorschau, ZielBand, ZielSlot } from '../api';
 import {
+  LADEZEIT_FOLGT,
   zielFolge,
-  zielGrundSatz,
   zielKnopf,
   zielSocSchritt,
   zielSocStandard,
@@ -205,8 +205,8 @@ export function ZielLaufBlock({ lauf, nowMs, socJetzt, punkte }: {
         <span>bis {zielUhr(lauf.endsMs, nowMs)}{socJetzt != null ? `, jetzt ${fPct(socJetzt)}` : ''}</span>
       </p>
       {grund && <div className="warn-note" role="status"><Ic n="info" s={18} /><span>{grund}</span></div>}
-      <ZielBild punkte={punkte} nowMs={nowMs} endsMs={lauf.endsMs} socPct={lauf.socPct} sonne={grund === zielGrundSatz('nur_sonnenstrom')} />
-      {lauf.ladezeitFolgt && <p className="leise">Die Ladezeit folgt mit den Preisen für morgen.</p>}
+      <ZielBild punkte={punkte} nowMs={nowMs} endsMs={lauf.endsMs} socPct={lauf.socPct} sonne={lauf.nurSonne} />
+      {lauf.ladezeitFolgt && <p className="leise">{LADEZEIT_FOLGT}</p>}
       <p className="leise">Danach wieder Smart. „Smart“ beendet das Ziel sofort.</p>
     </div>
   );

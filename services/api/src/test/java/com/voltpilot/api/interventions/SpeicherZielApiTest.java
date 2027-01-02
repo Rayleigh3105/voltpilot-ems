@@ -158,6 +158,9 @@ class SpeicherZielApiTest {
         assertThat(map(zeile(token).get("ziel")).get("begrenztDurch")).isEqualTo("grenze_14a");
         // Der Lauf endet vor 17:00: die Ladezeit liegt hinter den bekannten Preisen.
         assertThat(map(zeile(token).get("ziel")).get("ladezeitFolgt")).isEqualTo(true);
+        // Steht der Lauf an seinem Ende schon beim Ziel, folgt keine Ladezeit mehr.
+        imMandanten(() -> jdbc.update("UPDATE schedule SET soc_pct = 80 WHERE site_id = ?", SITE));
+        assertThat(map(zeile(token).get("ziel")).get("ladezeitFolgt")).isEqualTo(false);
         // Es zählt der neueste Lauf: einer ohne dieses Ziel nimmt die alte Zahl zurück.
         imMandanten(() -> jdbc.update("INSERT INTO schedule (time, tenant_id, site_id, plan_id, generated_at, "
                 + "battery_kw, curtail_kw) VALUES (now(), ?, ?, ?, now() + interval '1 second', 0, 0)",

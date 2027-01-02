@@ -519,7 +519,7 @@ export interface ZielStand {
   /** null = noch kein Fahrplan für dieses Ziel. */
   erreichbarSocPct: number | null;
   begrenztDurch: ZielGrund | null;
-  /** Die bekannten Preise reichen noch nicht bis zur Uhrzeit. */
+  /** Der Plan endet vor der Uhrzeit und unter dem Ziel. */
   ladezeitFolgt?: boolean;
 }
 
@@ -1121,7 +1121,7 @@ export interface HistoryEvent {
   count?: number;
   /** Zahl der Tage mit einem Fenster (1 im Tag). */
   days?: number;
-  /** Die Fakten des Abendverkaufs als Zeilen; sonst leer. */
+  /** Die Fakten von `abendverkauf` und `speicher-ziel` (Ziel) als Zeilen; sonst leer. */
   facts?: { label: string; value: string }[];
   /** Die Vorgabe hinter `netzbetreiber`, `direktvermarkter` und `nicht-bereit` (EZ-9); sonst nicht da. */
   vorgabe?: HistoryVorgabe;
