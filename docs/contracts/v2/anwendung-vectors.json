@@ -76,6 +76,11 @@
     "marktzugang",
     "leistungspreis",
     "leistungsmessung",
+    "hochlast-uhrzeiten",
+    "hochlast-abstand",
+    "speicher-fahrplan",
+    "box-bezugsgrenze",
+    "hochlast-freigabe",
     "ladepunkt",
     "anschlussgrenze",
     "anlagensteuerung"

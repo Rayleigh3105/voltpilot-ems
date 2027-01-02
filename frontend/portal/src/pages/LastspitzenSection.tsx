@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
 import { ApiError, type Earnings, type PeakShaving, type SchedulePlan, type Site } from '../api';
 import { api } from '../apiVoll';
+import { hochlastzeitenApi, kw, type Betrieb } from '../hochlastzeiten';
+import { isPlatformAdmin } from '../auth';
+import { HochlastFreigabe } from '../components/HochlastFreigabe';
 import { abrechnungLabel, lastspitzenPerioden } from '../moduleSurface';
 import {
   FAHRPLAN_LEER_SATZ,
@@ -50,6 +53,66 @@ const LASTSPITZEN_LEAD =
   'Lastspitzenkappung: gehaltene Spitze, vermiedene Leistungskosten und der Fahrplan zum Halten Ihrer Zielspitze.';
 
 export function LastspitzenSection({ site }: { site: Site }) {
+  // `undefined`, solange offen ist, ob „Hochlastzeiten meiden“ läuft; ein Ladefehler zeigt die Lastspitzen.
+  const [meiden, setMeiden] = useState<{ siteId: string; b: Betrieb | null } | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    const setzen = (b: Betrieb | null) => { if (active) setMeiden({ siteId: site.id, b }); };
+    hochlastzeitenApi.betrieb(site.id).then((b) => setzen(b ?? null), () => setzen(null));
+    return () => {
+      active = false;
+    };
+  }, [site.id]);
+  if (meiden?.siteId !== site.id) {
+    return (
+      <VerlaufKarte label="Ihre Lastspitze">
+        <VerlaufKarteSkeleton chart={false} legende={false} />
+      </VerlaufKarte>
+    );
+  }
+  return meiden.b
+    ? <>
+        <HochlastVerlauf betrieb={meiden.b} />
+        {isPlatformAdmin() && <VerlaufKarte label="Verwaltung"><HochlastFreigabe siteId={site.id} /></VerlaufKarte>}
+      </>
+    : <LastspitzenVerlauf site={site} />;
+}
+
+const monatsName = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Der höchste Netzbezug je Monat in den Hochlastzeiten, gegen die Grenze. */
+function HochlastVerlauf({ betrieb: b }: { betrieb: Betrieb }) {
+  const skala = Math.max(b.grenzeKw, ...b.monate.map((m) => m.hoechsterKw));
+  return (
+    <>
+      <VerlaufKopf titel="Lastspitzen" />
+      <VerlaufKarte label={`Höchster Wert in den Hochlastzeiten ${b.jahr}`} provenienz="gemessen">
+        <p className="vp-c-stm-zahl">{b.hoechsterKw == null ? '—' : kw(b.hoechsterKw)}</p>
+        <p className="vp-c-stm-satz">
+          {b.hoechsterKw == null
+            ? `Noch kein Messwert in einer Hochlastzeit. Die Grenze liegt bei ${kw(b.grenzeKw)}.`
+            : `Die Grenze liegt bei ${kw(b.grenzeKw)}.`}
+        </p>
+        {b.monate.length > 0 && (
+          <VerlaufLedger
+            label="Höchster Wert je Monat"
+            zeilen={[...b.monate].reverse().map((m) => ({
+              id: m.monat,
+              name: monatsName.format(new Date(`${m.monat}-01T00:00:00Z`)),
+              wert: kw(m.hoechsterKw),
+              anteil: m.hoechsterKw / skala,
+              farbe: m.hoechsterKw > b.grenzeKw ? 'var(--vp-chart-discharge)' : 'var(--vp-flow-grid)',
+              sekundaer: m.hoechsterKw > b.grenzeKw ? 'über der Grenze' : 'Grenze gehalten',
+            }))}
+          />
+        )}
+      </VerlaufKarte>
+      <VerlaufFuss text="Gemessen von Ihrer Anlage. Für das Netzentgelt zählt der Zähler Ihres Netzbetreibers." />
+    </>
+  );
+}
+
+function LastspitzenVerlauf({ site }: { site: Site }) {
   const isPhone = useIsPhone();
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [earnErr, setEarnErr] = useState<string | null>(null);

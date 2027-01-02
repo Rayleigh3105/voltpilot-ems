@@ -126,6 +126,8 @@ class ModulSperreArchitekturTest {
                 "die von Hand gesetzte Leistungsgrenze: Schutz und Zurücknehmen sind nie am Paket");
         m.put("MastrController",
                 "Stammdaten der Anlage aus dem Marktstammdatenregister");
+        m.put("HochlastBetriebController",
+                "antwortet leer, solange „Hochlastzeiten meiden“ nicht läuft; das Einschalten hat das Modul-Tor");
         m.put("HochlastzeitenController",
                 "Netzbetreiber und Netzebene sind Stammdaten der Anlage; ob sich die atypische Netznutzung lohnt, "
                         + "sieht ein Betrieb auch ohne Modul");

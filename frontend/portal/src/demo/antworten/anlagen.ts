@@ -288,7 +288,7 @@ function funktionen(w: Welt): Funktionen {
 
 const ARBEITSWEISEN: readonly [string, string][] = [
   ['marktvermarktung', 'Marktoptimierung'], ['lastspitzenkappung', 'Lastspitzenkappung'],
-  ['atypische-netznutzung', 'Atypische Netznutzung'], ['lastmanagement', 'Ladepark-Lastmanagement'],
+  ['atypische-netznutzung', 'Hochlastzeiten meiden'], ['lastmanagement', 'Ladepark-Lastmanagement'],
 ];
 
 /** Solarstrom hebt mittags die Spannung; L2 liegt am höchsten und wird dann „hoch“. */

@@ -555,14 +555,14 @@ describe('betriebsmodellVorschlag: GENAU EINES, oder ehrlich keins', () => {
     });
   });
 
-  it('ein Modell ohne gebaute Ökonomie ist nie Kandidat', () => {
-    // Die atypische Netznutzung ist für Gewerbe `angeboten`, trägt aber einen
-    // IMMER geltenden Sperrgrund - sie darf nie einspringen.
-    expect(anwendung('atypische-netznutzung')?.blocked_reason_immer).not.toBeNull();
+  it('„Hochlastzeiten meiden“ springt nicht ein, solange eine Voraussetzung fehlt', () => {
+    // Auftrag VOE-616: wählbar nur mit Uhrzeiten, Abstand, freigegebenem Speicher, Box und Freigabe.
     const { ticken } = betriebsmodellVorschlag('gewerbe', [
       spitze(false),
       markt(false),
-      karte('atypische-netznutzung', { requirements: [] }),
+      karte('atypische-netznutzung', {
+        requirements: [{ label: 'Freigabe durch VoltPilot', met: false, art: 'einstellung', behebung: null }],
+      }),
     ]);
     expect(ticken).toBeNull();
   });

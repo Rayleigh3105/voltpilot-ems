@@ -8,7 +8,8 @@
  */
 import { netzanschlussSatz } from '../phasenschutz';
 import { liste } from './liste';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { hochlastzeitenApi, modellHinweis, modellSatz, type Betrieb } from '../hochlastzeiten';
 import { Recht } from '../components/Recht';
 import { HeizstabKarteGeladen } from '../components/HeizstabKarte';
 import { quelleChip } from '../verbraucherZone';
@@ -72,6 +73,7 @@ export interface Aktionen {
 }
 
 export interface BlattKontext {
+  siteId: string;
   bild: SeitenBild;
   flows: FlowSummary[] | null;
   profiles: SiteProfile[] | null;
@@ -861,6 +863,13 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
   const gruppe = liste(k.profiles).filter((p) => p.exklusivGruppe === 'speicher');
   const laufend = gruppe.find((p) => p.active)?.id ?? null;
   const [wahl, setWahl] = useState<string | null>(laufend);
+  const [meiden, setMeiden] = useState<Betrieb | null>(null);
+  useEffect(() => {
+    if (laufend !== 'atypische-netznutzung') return;
+    let active = true;
+    hochlastzeitenApi.betrieb(k.siteId).then((x) => { if (active) setMeiden(x ?? null); }, () => {});
+    return () => { active = false; };
+  }, [k.siteId, laufend]);
   if (!sp) return null;
   const r = bild.raster;
   const eingriff = speicherEingriff(bild);
@@ -874,7 +883,9 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
       return {
         id: p.id,
         t: p.label,
-        s: ok ? benefitLine(p) : p.blockedReason ?? `Nicht möglich: ${fehlend.join(' und ')} fehlt.`,
+        s: p.id === 'atypische-netznutzung' && p.active && meiden
+          ? modellSatz(meiden, new Date())
+          : ok ? benefitLine(p) : p.blockedReason ?? `Nicht möglich: ${fehlend.join(' und ')} fehlt.`,
         ok,
         grund: ok ? null : p.blockedReason ?? null,
       };
@@ -922,6 +933,9 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
             </button>
           ))}
         </div>
+        {!geaendert && laufend === 'atypische-netznutzung' && meiden && (
+          <p className="warum">{modellHinweis(meiden)}</p>
+        )}
         {geaendert && (
           <div className="ok-note" style={{ background: 'var(--c-bg)', border: '1px solid var(--c-border)', color: 'var(--c-fg)' }}>
             <Ic n="info" s={18} />

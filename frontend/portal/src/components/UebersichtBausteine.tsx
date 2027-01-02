@@ -50,6 +50,8 @@ import { BewertungBaustein } from './BewertungBaustein';
 import { StandortKarte } from './EinstiegKarten';
 import { BezugsbasisUebersichtKarte } from './BezugsbasisUebersichtKarte';
 import { EnergiemanagementBaustein } from './EnergiemanagementBaustein';
+import { HochlastFristenAbschnitt, HochlastFristenListe } from './HochlastFristen';
+import type { Frist as HochlastFrist } from '../hochlastzeiten';
 import { ZeitSegment } from './HistorieWelt';
 import { KennzahlKarte, useKennzahlenListe } from './KennzahlListe';
 import { VerbesserungUebersichtKarte } from './VerbesserungUebersichtKarte';
@@ -397,6 +399,7 @@ export function UebersichtBausteine({
   onNavigate,
   nur,
   ohne = [],
+  hochlastFristen = [],
   grenzHinweis,
 }: {
   daten: UebersichtDaten;
@@ -409,6 +412,8 @@ export function UebersichtBausteine({
   ohne?: readonly ObenBaustein[];
   /** Der Hinweis „Was VoltPilot leistet“ (K7): ohne Angabe, sobald ein Baustein mit den Sätzen dasteht. */
   grenzHinweis?: boolean;
+  /** Anzeige und Nachweis der Hochlastzeiten; sie stehen unter „Was steht an“. */
+  hochlastFristen?: HochlastFrist[];
 }) {
   const { selbst } = useRollen();
   const { periode, am, heute, laedt } = daten;
@@ -416,7 +421,8 @@ export function UebersichtBausteine({
   const { standortId, messstellen, energie, gebaeude, kennzahlen, bewertung, bezugsbasen, zieleMassnahmen, energiemanagement } = b;
   const reihenfolge = (nur ?? STANDARD).filter((id) => !ohne.includes(id as ObenBaustein) && (id !== 'bezugsbasen' || !ohne.includes('kennzahlen')));
   const sichtbar = reihenfolge.filter((id) => bausteinDa(b, id));
-  if (sichtbar.length === 0) return null;
+  const nurFristen = hochlastFristen.length > 0 && reihenfolge.includes('energiemanagement') && !sichtbar.includes('energiemanagement');
+  if (sichtbar.length === 0) return nurFristen ? <HochlastFristenAbschnitt fristen={hochlastFristen} /> : null;
   const bearbeiter = bearbeiterStandorte(selbst);
   const bloecke: Record<Block, ReactNode> = {
     messstellen: messstellen && (
@@ -581,9 +587,15 @@ export function UebersichtBausteine({
         }
       />
     ),
-    energiemanagement: energiemanagement && (
-      <EnergiemanagementBaustein bild={energiemanagement} onOeffnen={() => onNavigate(energiemanagementRoute('wiedervorlage'))} />
-    ),
+    energiemanagement: energiemanagement ? (
+      <EnergiemanagementBaustein
+        bild={energiemanagement}
+        onOeffnen={() => onNavigate(energiemanagementRoute('wiedervorlage'))}
+        zusatz={hochlastFristen.length ? <HochlastFristenListe fristen={hochlastFristen} /> : null}
+      />
+    ) : hochlastFristen.length ? (
+      <HochlastFristenAbschnitt fristen={hochlastFristen} />
+    ) : null,
     standort: (
       <StandortKarte
         standorte={daten.standorte.filter((s) => bearbeiter.includes(s.id))}

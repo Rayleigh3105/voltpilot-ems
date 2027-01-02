@@ -342,8 +342,7 @@
         "zuordnung": "messstellen-berichte"
       },
       "atypische-netznutzung": {
-        "zuordnung": "nicht-angeboten",
-        "hinweis": "steuert nichts"
+        "zuordnung": "lastspitzen"
       }
     },
     "meldungen": {

@@ -666,27 +666,18 @@ describe('activeModes: Aktivierungsregeln', () => {
     }
   });
 
-  it('macht die atypische Netznutzung zum reinen Karten-Modus ("in Vorbereitung")', () => {
+  it('gibt eingeschaltetem „Hochlastzeiten meiden“ die Kachel am Platz der Lastspitze und ihren Verlauf', () => {
+    // Auftrag VOE-616: Kachel „Hochlastzeit“ statt „Lastspitze“, Verlauf je Monat, keine Ersparnis.
     const input: AnlageSurfaceInput = {
-      signals: {
-        hasStorage: false,
-        hasPv: false,
-        activeStrategyNodeTypes: ['vp.strategy.atypical-grid'],
-      },
+      signals: { hasStorage: true, hasPv: false, activeStrategyNodeTypes: [] },
       entities: [BATTERY],
+      profileStates: { 'atypische-netznutzung': 'an' },
     };
-    const mode = activeModes(input)[0];
-    expect(mode.kind).toBe('atypische-netznutzung');
-    expect(mode.preview).toBe(true);
-    expect(mode.manifest.cockpitBlock).toBeNull();
+    const mode = activeModes(input).find((m) => m.kind === 'atypische-netznutzung')!;
+    expect(mode.manifest.cockpitBlock).toEqual(expect.objectContaining({ id: 'peak-band', title: 'Hochlastzeit' }));
+    expect(mode.manifest.deepViews).toEqual(['lastspitzen']);
     expect(mode.manifest.moneyStreams).toEqual([]);
-    expect(mode.manifest.deepViews).toEqual([]);
-    expect(mode.manifest.steuerungCard.action).toBe('none');
-    expect(mode.manifest.steuerungCard.subLine).toBe('In Vorbereitung.');
-    // Ein Karten-Modus erzeugt keine Erlös-Komposition.
-    expect(
-      cockpitBlocks(baseSurface({ entities: [BATTERY] }), activeModes(input)).map((b) => b.id),
-    ).not.toContain('erloes-komposition');
+    expect(activeModes({ ...input, profileStates: {} }).some((m) => m.kind === 'atypische-netznutzung')).toBe(false);
   });
 
   it('zählt nur AKTIVE Flows — Entwürfe und stillgelegte Flows sind keine Modi', () => {

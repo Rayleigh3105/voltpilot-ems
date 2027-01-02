@@ -6,6 +6,7 @@ import com.voltpilot.api.chargers.ChargingConfigRepository;
 import com.voltpilot.api.flows.FlowCatalog;
 import com.voltpilot.api.flows.FlowService;
 import com.voltpilot.api.flows.FlowTemplateService;
+import com.voltpilot.api.hochlast.HochlastBetriebService;
 import com.voltpilot.api.profile.AnwendungKatalog.Anwendung;
 import com.voltpilot.api.profile.AnwendungKatalog.Voraussetzung;
 import com.voltpilot.api.profile.UsageProfileDeriver.Signals;
@@ -85,6 +86,7 @@ public class SiteProfileService {
 
     private static final Logger log = LoggerFactory.getLogger(SiteProfileService.class);
 
+    private static final String HOCHLAST = AnwendungKatalog.ATYPISCHE_NETZNUTZUNG;
     private static final String ORIGIN_MASTERDATA = "masterdata";
     private static final String ORIGIN_FLOW = "flow";
 
@@ -99,12 +101,13 @@ public class SiteProfileService {
     private final AnwendungKatalog anwendungen;
     private final ObjectMapper mapper;
     private final ChargingConfigRepository chargingConfigs;
+    private final HochlastBetriebService hochlast;
 
     public SiteProfileService(SiteRepository sites, SiteProfileStateRepository states,
             UsageProfileService usageProfiles, FlowGatedNodeRepository gatedNodes,
             FlowRepository flows, FlowService flowService, FlowTemplateService templates,
             FlowCatalog catalog, AnwendungKatalog anwendungen, ObjectMapper mapper,
-            ChargingConfigRepository chargingConfigs) {
+            ChargingConfigRepository chargingConfigs, HochlastBetriebService hochlast) {
         this.sites = sites;
         this.states = states;
         this.usageProfiles = usageProfiles;
@@ -116,6 +119,7 @@ public class SiteProfileService {
         this.anwendungen = anwendungen;
         this.mapper = mapper;
         this.chargingConfigs = chargingConfigs;
+        this.hochlast = hochlast;
     }
 
     // -- read ---------------------------------------------------------------
@@ -146,12 +150,14 @@ public class SiteProfileService {
             boolean derived = AnwendungDerivation.derivedActive(a.id(), in);
             boolean active = SiteProfileStateRepository.STATE_AUS.equals(state) ? false
                     : SiteProfileStateRepository.STATE_AN.equals(state) || derived;
-            List<SiteProfilesDto.Requirement> requirements = requirements(a, in);
+            List<SiteProfilesDto.Requirement> requirements = requirements(a, in, siteId);
             FlowVersionRow flow = index.byNodeType.get(a.strategieKnoten());
             List<String> gated = List.copyOf(AnwendungKatalog.gatedNodeTypes(a, catalog));
             SiteProfilesDto.Profile card = new SiteProfilesDto.Profile(a.id(), a.label(), state,
                     derived, active, unlocks(a), requirements,
-                    active ? blockedReason(a, requirements, in) : null,
+                    // „Hochlastzeiten meiden“ lässt sich gesperrt nicht einschalten, also muss sein Grund auch
+                    // vorher dastehen.
+                    active || HOCHLAST.equals(a.id()) ? blockedReason(a, requirements, in) : null,
                     active ? (flow != null ? ORIGIN_FLOW : ORIGIN_MASTERDATA) : null,
                     flow == null ? null
                             : new SiteProfilesDto.FlowRef(flow.flowId().toString(), flow.name()),
@@ -207,6 +213,15 @@ public class SiteProfileService {
         }
         UUID tenantId = TenantContext.get();
         if (SiteProfileStateRepository.STATE_AN.equals(state)) {
+            // VOR dem Ablösen: ein abgelehntes Einschalten darf das laufende Betriebsmodell nicht beenden.
+            if (HOCHLAST.equals(anwendung.id()) && !hochlast.eingeschaltet(siteId)) {
+                String grund = blockedReason(anwendung, requirements(anwendung,
+                        derivationInput(site, usageProfiles.plantSignals(siteId, site), indexFlows(siteId)), siteId),
+                        null);
+                if (grund != null) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, grund);
+                }
+            }
             loeseAb(siteId, tenantId, anwendung, site);
             switchOn(siteId, tenantId, anwendung, site);
         } else {
@@ -341,6 +356,9 @@ public class SiteProfileService {
         for (String nodeType : AnwendungKatalog.gatedNodeTypes(anwendung, catalog)) {
             gatedNodes.upsert(tenantId, siteId, nodeType, true);
         }
+        if (HOCHLAST.equals(anwendung.id())) {
+            hochlast.einschalten(tenantId, siteId);
+        }
         if (anwendung.starter() != null) {
             FlowTemplateService.AutoStartOutcome outcome =
                     templates.autoStart(siteId, tenantId, anwendung.starter());
@@ -354,6 +372,9 @@ public class SiteProfileService {
     }
 
     private void switchOff(UUID siteId, UUID tenantId, Anwendung anwendung) {
+        if (HOCHLAST.equals(anwendung.id())) {
+            hochlast.ausschalten(siteId);
+        }
         if (anwendung.strategieKnoten() == null) {
             // Eine Anwendung OHNE Strategie-Knoten (Regel-Anwendungen,
             // Lastmanagement) hat keinen Flow, den man stilllegen könnte, und
@@ -421,12 +442,15 @@ public class SiteProfileService {
 
     /** Die Voraussetzungs-Chips: Label aus dem Katalog, Urteil aus der Regel. */
     private List<SiteProfilesDto.Requirement> requirements(Anwendung a,
-            AnwendungDerivation.Input in) {
+            AnwendungDerivation.Input in, UUID siteId) {
+        // Diese Urteile hängen an Messjahr, Box und Freigabe, nicht an den Signalen der Ableitung.
+        Map<String, Boolean> gemessen = HOCHLAST.equals(a.id()) ? hochlast.voraussetzungen(siteId) : Map.of();
         List<SiteProfilesDto.Requirement> chips = new ArrayList<>();
         for (Voraussetzung v : a.voraussetzungen()) {
             AnwendungKatalog.Behebung b = v.behebung();
             chips.add(new SiteProfilesDto.Requirement(v.label(),
-                    AnwendungDerivation.requirementMet(v.id(), in),
+                    gemessen.containsKey(v.id()) ? gemessen.get(v.id())
+                            : AnwendungDerivation.requirementMet(v.id(), in),
                     v.istHardware() ? AnwendungKatalog.ART_HARDWARE
                             : AnwendungKatalog.ART_EINSTELLUNG,
                     b == null ? null : new SiteProfilesDto.Behebung(b.ziel(), b.label())));
@@ -457,7 +481,7 @@ public class SiteProfileService {
         // darf der Leer-Zustand behauptet werden. Gibt es irgendeine, wissen
         // wir nicht, ob sie zu DIESER Anwendung gehört - dann wird nichts
         // behauptet (der Server erfindet nichts).
-        if (a.istRegel() && a.leerZustand() != null && !in.hasCustomerRule()) {
+        if (in != null && a.istRegel() && a.leerZustand() != null && !in.hasCustomerRule()) {
             return a.leerZustand();
         }
         return null;

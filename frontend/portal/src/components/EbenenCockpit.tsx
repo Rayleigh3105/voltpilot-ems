@@ -76,6 +76,8 @@ import { FunktionsZustaende, StandortGruppeKopf } from './StandortGruppeKopf';
 import { EmptyState, ErrorState, Skeleton } from './States';
 import { useReportFirstPaint } from '../bootReady';
 import './PortfolioCockpit.css';
+import { HochlastFristenAbschnitt } from './HochlastFristen';
+import { useHochlastFristen } from '../useHochlastFristen';
 import './EbenenCockpit.css';
 // LIVE: die Kennzahlen-Leiste zeigt gemessene Ist-Werte (PV jetzt, Netz).
 import { ERLOES_POLL_MS, LIVE_POLL_MS } from '../pollCadence';
@@ -169,6 +171,7 @@ export function EbenenCockpit({
   nurAnlagen = false,
   tieferGruppen = [],
 }: EbenenCockpitProps) {
+  const hochlastFristen = useHochlastFristen();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [failed, setFailed] = useState(false);
@@ -814,9 +817,11 @@ export function EbenenCockpit({
           {/* §5.1 „Was steht an": nur der Wiedervorlage-Baustein bleibt auf der
               Unternehmens-Übersicht (ohne den K7-Hinweis — „Tiefer einsteigen"
               führt weiter). Seine Ableitung gehört PR #1396. */}
+          {!uems && <HochlastFristenAbschnitt fristen={hochlastFristen} />}
           {uems && (
             <UebersichtBausteine
               daten={uems}
+              hochlastFristen={hochlastFristen}
               zeigen={['energiemanagement']}
               nur={['energiemanagement']}
               grenzHinweis={false}

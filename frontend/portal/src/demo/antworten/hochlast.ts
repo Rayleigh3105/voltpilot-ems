@@ -77,6 +77,9 @@ export function registriereHochlast(w: Welt): void {
     const a = anlage(teile.site);
     return a && (mitLeistungsmessung(a) ? pruefung(a) : NICHT_ZUTREFFEND);
   });
+  // In der Vorführung läuft „Hochlastzeiten meiden“ an keiner Anlage.
+  get('/sites/:site/hochlast-betrieb', ({ teile }) => (anlage(teile.site) ? null : undefined));
+  get('/hochlast-fristen', () => []);
   get('/standorte/:standort/netzanschluesse', ({ teile }): Netzanschluesse | undefined => {
     const o = standorte(w).find((x) => x.id === teile.standort);
     if (!o) return undefined;

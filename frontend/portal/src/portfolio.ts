@@ -107,8 +107,7 @@ export function modeChips(
   site: OverviewSite,
   config?: Pick<Site, 'tarifArt' | 'leistungspreisEurKw'> | null,
 ): ModeChip[] {
-  // Ein Modus ohne gebaute Ökonomie (`preview`) ist nur eine Karte „in Vorbereitung" - kein Kunde kann ihn nutzen.
-  return activeModes(portfolioSurfaceInput(site, config)).filter((m) => !m.preview).map((m) => ({
+  return activeModes(portfolioSurfaceInput(site, config)).map((m) => ({
     key: m.key,
     kind: m.kind,
     label: m.label,

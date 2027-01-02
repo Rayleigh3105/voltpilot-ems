@@ -6,6 +6,7 @@ import { Modal } from '../../designsystem/components/shell/Modal';
 import { isPlatformAdmin } from '../auth';
 import { datum, ergebnis, kw, luecke, zeitZeilen, ZUSTAND_MARKE, type Pruefung } from '../hochlastzeiten';
 import { AnliegenKnopf } from './AnliegenKnopf';
+import { HochlastFreigabe } from './HochlastFreigabe';
 import './Hochlastzeiten.css';
 
 const euro = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
@@ -109,6 +110,8 @@ export function HochlastzeitenBlatt({ siteId, anlage, pruefung: p, onClose, onLa
             <p className="vp-hlz-leise">Ohne Prüfung der Untergrenze von 20 % des allgemeinen Netzentgelts.</p>
           </div>
         )}
+
+        {isPlatformAdmin() && <HochlastFreigabe siteId={siteId} />}
 
         {onLastspitzen && (
           <Button variant="outline" size="sm" onClick={onLastspitzen}>Lastspitzen ansehen</Button>

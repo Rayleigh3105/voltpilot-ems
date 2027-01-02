@@ -176,7 +176,7 @@ class ModulSperreTest {
         assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "ueberschuss")).as("Heizstab und Wallbox: Basis").isEmpty();
         assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "speicher-fahrplan")).contains("speicher-fahrplan");
         assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "lastspitzenkappung")).contains("lastspitzen");
-        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "atypische-netznutzung")).contains("weitere-geraete-regeln");
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "atypische-netznutzung")).contains("lastspitzen");
         kunde(INDUSTRIE, "CI");
         s.vergessen();
         assertThat(s.fehlendesModulAnwendung(INDUSTRIE, "ueberschuss")).contains("weitere-geraete-regeln");

@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -66,39 +67,68 @@ public class HochlastzeitenService {
      * Uhrzeiten sind immer die des laufenden Jahres.
      */
     public HochlastzeitenDto.Pruefung pruefung(UUID siteId, boolean mitRechnung) {
-        LocalDate heute = heute();
-        Instant jetzt = uhr.instant();
-        HochlastzeitenRepository.Anlage a = anlage(siteId, heute);
-        int jahr = heute.getYear();
-        boolean leistungsmessung = "RLM".equals(a.messung())
-                || (a.messung() == null && a.leistungspreisEurKw() != null);
-        if (a.netzebene() == null || !leistungsmessung) {
+        int jahr = heute().getYear();
+        Grundlage g = grundlage(siteId, jahr).orElse(null);
+        if (g == null) {
             return new HochlastzeitenDto.Pruefung(false, null, null, null, null, jahr, jahr - 1, null, null, null,
                     null, null, null, null, null, null, null);
         }
-        Netzebene ebene = Netzebene.von(a.netzebene()).orElseThrow();
-        HochlastzeitenDto.Veroeffentlichung zeiten = a.netzbetreiberId() == null ? null
-                : repo.veroeffentlichung(a.netzbetreiberId(), a.netzebene(), jahr).orElse(null);
-        List<Fenster> fenster = zeiten == null ? List.of() : zeiten.zeiten();
+        HochlastzeitenRepository.Anlage a = g.anlage();
+        HochlastzeitenRegel.Spitzen s = g.spitzen();
+        if (g.zeiten() == null) {
+            String fehlt = a.netzbetreiberId() == null ? "netzbetreiber" : "veroeffentlichung";
+            return new HochlastzeitenDto.Pruefung(true, HochlastzeitenRegel.Zustand.UHRZEITEN_FEHLEN.kennung(), fehlt,
+                    a.netzbetreiber(), a.netzebene(), jahr, g.messJahr(), s.jahresspitzeKw(), null, null, null,
+                    g.ebene().prozent(), null, null, s.messwerte(), null, null);
+        }
+        HochlastzeitenRegel.Urteil u = g.urteil();
+        return new HochlastzeitenDto.Pruefung(true, u.zustand().kennung(), null, a.netzbetreiber(), a.netzebene(), jahr,
+                g.messJahr(), s.jahresspitzeKw(), s.hochlastspitzeKw(), u.abstandKw(), u.noetigKw(),
+                g.ebene().prozent(), u.hoechstensKw(), u.fehlenKw(), s.messwerte(), g.zeiten(),
+                mitRechnung ? rechnung(a, u) : null);
+    }
 
+    /** Die gemessene Grundlage eines Hochlastjahres; leer ohne Netzebene oder Leistungsmessung. */
+    public Optional<Grundlage> grundlage(UUID siteId, int jahr) {
+        HochlastzeitenRepository.Anlage a = anlage(siteId, heute());
+        if (a.netzebene() == null || !leistungsmessung(a)) {
+            return Optional.empty();
+        }
+        HochlastzeitenDto.Veroeffentlichung zeiten = zeiten(a, jahr);
+        List<Fenster> fenster = zeiten == null ? List.of() : zeiten.zeiten();
         int messJahr = jahr - 1;
         List<HochlastzeitenRegel.Viertelstunde> werte = jahreswerte(siteId, messJahr);
         if (werte.isEmpty()) {
             messJahr = jahr;
             werte = jahreswerte(siteId, messJahr);
         }
-        HochlastzeitenRegel.Spitzen s = HochlastzeitenRegel.spitzen(messJahr, jetzt, werte, fenster);
+        HochlastzeitenRegel.Spitzen s = HochlastzeitenRegel.spitzen(messJahr, uhr.instant(), werte, fenster);
+        Netzebene ebene = Netzebene.von(a.netzebene()).orElseThrow();
+        return Optional.of(new Grundlage(a, zeiten, messJahr, werte, s,
+                zeiten == null ? null : HochlastzeitenRegel.urteil(s, ebene), ebene));
+    }
 
-        if (zeiten == null) {
-            String fehlt = a.netzbetreiberId() == null ? "netzbetreiber" : "veroeffentlichung";
-            return new HochlastzeitenDto.Pruefung(true, HochlastzeitenRegel.Zustand.UHRZEITEN_FEHLEN.kennung(), fehlt,
-                    a.netzbetreiber(), a.netzebene(), jahr, messJahr, s.jahresspitzeKw(), null, null, null,
-                    ebene.prozent(), null, null, s.messwerte(), null, null);
-        }
-        HochlastzeitenRegel.Urteil u = HochlastzeitenRegel.urteil(s, ebene);
-        return new HochlastzeitenDto.Pruefung(true, u.zustand().kennung(), null, a.netzbetreiber(), a.netzebene(), jahr,
-                messJahr, s.jahresspitzeKw(), s.hochlastspitzeKw(), u.abstandKw(), u.noetigKw(), ebene.prozent(),
-                u.hoechstensKw(), u.fehlenKw(), s.messwerte(), zeiten, mitRechnung ? rechnung(a, u) : null);
+    /** Die Veröffentlichung eines Jahres für die heutige Wahl der Anlage, sonst {@code null}. */
+    public HochlastzeitenDto.Veroeffentlichung zeiten(UUID siteId, int jahr) {
+        return zeiten(anlage(siteId, heute()), jahr);
+    }
+
+    public record Grundlage(HochlastzeitenRepository.Anlage anlage, HochlastzeitenDto.Veroeffentlichung zeiten,
+            int messJahr, List<HochlastzeitenRegel.Viertelstunde> werte, HochlastzeitenRegel.Spitzen spitzen,
+            HochlastzeitenRegel.Urteil urteil, Netzebene ebene) {}
+
+    public List<HochlastzeitenRegel.Viertelstunde> jahreswerte(UUID siteId, int jahr) {
+        return repo.viertelstunden(siteId, LocalDate.of(jahr, 1, 1).atStartOfDay(HochlastzeitenRegel.ZONE).toInstant(),
+                LocalDate.of(jahr + 1, 1, 1).atStartOfDay(HochlastzeitenRegel.ZONE).toInstant());
+    }
+
+    private HochlastzeitenDto.Veroeffentlichung zeiten(HochlastzeitenRepository.Anlage a, int jahr) {
+        return a.netzbetreiberId() == null || a.netzebene() == null ? null
+                : repo.veroeffentlichung(a.netzbetreiberId(), a.netzebene(), jahr).orElse(null);
+    }
+
+    private static boolean leistungsmessung(HochlastzeitenRepository.Anlage a) {
+        return "RLM".equals(a.messung()) || (a.messung() == null && a.leistungspreisEurKw() != null);
     }
 
     /** Nur mit Jahresleistungspreis: ein Monatspreis ist nicht der, den die atypische Netznutzung abrechnet. */
@@ -109,11 +139,6 @@ public class HochlastzeitenService {
         BigDecimal abstand = u.abstandKw().max(u.noetigKw());
         return new HochlastzeitenDto.Rechnung(abstand, a.leistungspreisEurKw(),
                 abstand.multiply(a.leistungspreisEurKw()).setScale(0, RoundingMode.HALF_UP));
-    }
-
-    private List<HochlastzeitenRegel.Viertelstunde> jahreswerte(UUID siteId, int jahr) {
-        return repo.viertelstunden(siteId, LocalDate.of(jahr, 1, 1).atStartOfDay(HochlastzeitenRegel.ZONE).toInstant(),
-                LocalDate.of(jahr + 1, 1, 1).atStartOfDay(HochlastzeitenRegel.ZONE).toInstant());
     }
 
     private HochlastzeitenRepository.Anlage anlage(UUID siteId, LocalDate heute) {

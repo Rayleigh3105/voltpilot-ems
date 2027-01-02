@@ -46,8 +46,8 @@ import org.springframework.stereotype.Component;
  * ({@link #gatedNodeTypes}), nie eine Hand-Liste: eine Anwendung öffnet genau
  * den Knotentyp, aus dem IHRE Strategie besteht, und auch den nur, wenn der
  * Flow-Katalog ihn wirklich {@code gated} nennt. Ein pauschales „schalte jeden
- * gated Knoten dieser Anlage frei" gäbe einem Kunden die atypische Netznutzung
- * (deren Ökonomie nicht gebaut ist) als Nebenwirkung der Marktoptimierung.
+ * gated Knoten dieser Anlage frei" gäbe einem Kunden „Hochlastzeiten meiden“ an
+ * seinen Voraussetzungen vorbei als Nebenwirkung der Marktoptimierung.
  */
 @Component
 public class AnwendungKatalog {

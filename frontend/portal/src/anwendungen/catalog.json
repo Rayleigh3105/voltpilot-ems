@@ -895,11 +895,11 @@
     },
     {
       "id": "atypische-netznutzung",
-      "label": "Atypische Netznutzung",
+      "label": "Hochlastzeiten meiden",
       "kategorie": "geschaeft",
       "klasse": "geschaeft",
       "rang": 50,
-      "nutzen": "Verlagert Verbrauch und Speicher aus den Hochlastzeitfenstern — für ein reduziertes Netzentgelt.",
+      "nutzen": "Hält den Netzbezug in den Hochlastzeiten Ihres Netzbetreibers niedrig. Außerhalb arbeitet der Speicher für Ihren Eigenverbrauch.",
       "abschaltbar": true,
       "sichtbar": true,
       "regal": true,
@@ -914,17 +914,52 @@
       "voraussetzungen": [
         {
           "id": "leistungsmessung",
-          "label": "Leistungsmessung",
-          "blocked_reason": "Für dieses Profil fehlt noch eine Voraussetzung.",
+          "label": "Leistungsmessung und Netzebene",
+          "blocked_reason": "Dafür braucht die Anlage eine Leistungsmessung und eine gewählte Netzebene.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "hochlast-uhrzeiten",
+          "label": "Geprüfte Hochlastzeiten",
+          "blocked_reason": "Für Ihren Netzbetreiber liegen noch keine geprüften Uhrzeiten vor.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "hochlast-abstand",
+          "label": "Genug Abstand",
+          "blocked_reason": "Der nötige Abstand ist mit Ihrem Speicher und 10 kW Reserve nicht zu halten, oder es fehlen Messwerte.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "speicher-fahrplan",
+          "label": "Speicher nach Fahrplan freigegeben",
+          "blocked_reason": "Ihr Speicher ist noch nicht für die Steuerung nach Fahrplan freigegeben.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "box-bezugsgrenze",
+          "label": "Box kann die Grenze mit Uhrzeit",
+          "blocked_reason": "Ihre VoltPilot-Box kann eine Grenze mit Uhrzeit noch nicht halten. Dafür braucht sie eine neuere Version.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "hochlast-freigabe",
+          "label": "Freigabe durch VoltPilot",
+          "blocked_reason": "VoltPilot hat dieses Betriebsmodell für Ihre Anlage noch nicht freigegeben.",
           "art": "einstellung",
           "behebung": { "ziel": "voltpilot", "label": null }
         }
       ],
-      "blocked_reason_immer": "VoltPilot berechnet die Netzentgelt-Ersparnis der atypischen Netznutzung für Ihre Anlage noch nicht - es wird dafür nichts gesteuert.",
+      "blocked_reason_immer": null,
       "leer_zustand": null,
       "bausteine": {
-        "cockpit": [],
-        "ansichten": [],
+        "cockpit": ["peak-band"],
+        "ansichten": ["lastspitzen"],
         "portfolio": [],
         "geldstrom": null,
         "steuerungskarte": true,

@@ -102,10 +102,8 @@ class AnwendungKatalogTest {
                 assertThat(v.blockedReason()).as(a.id() + "/" + v.id()).isNotBlank();
             }
         }
-        // Nur die atypische Netznutzung trägt einen IMMER geltenden Satz - ihre
-        // Ökonomie ist nicht gebaut (E5b).
-        assertThat(katalog.alle().stream().filter(a -> a.blockedReasonImmer() != null)
-                .map(Anwendung::id)).containsExactly("atypische-netznutzung");
+        // Quelle: Auftrag - „Hochlastzeiten meiden“ lässt sich einschalten; kein Satz sperrt ein Modell mehr für immer.
+        assertThat(katalog.alle()).allSatisfy(a -> assertThat(a.blockedReasonImmer()).as(a.id()).isNull());
     }
 
     @Test

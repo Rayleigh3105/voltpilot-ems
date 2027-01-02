@@ -21968,6 +21968,72 @@ paths:
           description: "ungültige Wahl"
         '404':
           description: "Anlage oder Netzbetreiber nicht gefunden"
+  /api/v1/sites/{siteId}/hochlast-betrieb:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Laufendes Betriebsmodell Hochlastzeiten meiden: Grenze, Fenster, Messwerte"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastBetrieb' }
+        '204':
+          description: "das Betriebsmodell läuft an dieser Anlage nicht"
+        '404':
+          description: "Anlage nicht gefunden"
+  /api/v1/hochlast-fristen:
+    get:
+      tags: [hochlastzeiten]
+      summary: "Offene Anzeigen (bis 30.09.) und Nachweise (bis 30.06. des Folgejahres) mit den Angaben"
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/HochlastFrist' } }
+  /api/v1/admin/sites/{siteId}/hochlast-freigabe:
+    get:
+      tags: [hochlastzeiten]
+      summary: "platform-admin: Freigabe des Betriebsmodells an dieser Anlage"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastFreigabe' }
+        '404':
+          description: "Anlage nicht gefunden"
+    put:
+      tags: [hochlastzeiten]
+      summary: "platform-admin: an dieser Anlage freigeben"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastFreigabe' }
+        '404':
+          description: "Anlage nicht gefunden"
+    delete:
+      tags: [hochlastzeiten]
+      summary: "platform-admin: Freigabe zurücknehmen; die Fenster im Fahrplan entfallen"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HochlastFreigabe' }
+        '404':
+          description: "Anlage nicht gefunden"
   /api/v1/sites/{siteId}/hochlastzeiten:
     get:
       tags: [hochlastzeiten]
@@ -22424,6 +22490,53 @@ components:
         netzebene: { type: [string, "null"] }
         jahr: { type: integer }
         hochlastzeiten: { oneOf: [ { $ref: '#/components/schemas/HochlastVeroeffentlichung' }, { type: 'null' } ] }
+    HochlastZeitraum:
+      type: object
+      properties:
+        beginn: { type: string, format: date-time }
+        ende: { type: string, format: date-time }
+    HochlastBetrieb:
+      type: object
+      properties:
+        grenzeKw: { type: number }
+        jahr: { type: integer }
+        heute: { type: array, items: { $ref: '#/components/schemas/HochlastZeitraum' } }
+        naechstes: { allOf: [ { $ref: '#/components/schemas/HochlastZeitraum' } ], nullable: true }
+        viertelstundeKw: { type: number, nullable: true }
+        jahresspitzeKw: { type: number, nullable: true }
+        hoechsterKw: { type: number, nullable: true }
+        abstandKw: { type: number, nullable: true }
+        noetigKw: { type: number, nullable: true }
+        monate:
+          type: array
+          items:
+            type: object
+            properties:
+              monat: { type: string, description: "JJJJ-MM" }
+              hoechsterKw: { type: number }
+    HochlastFrist:
+      type: object
+      properties:
+        siteId: { type: string, format: uuid }
+        anlage: { type: string }
+        art: { type: string, enum: [anzeige, nachweis] }
+        faelligAm: { type: string, format: date }
+        jahr: { type: integer }
+        werte:
+          type: object
+          properties:
+            netzbetreiber: { type: string }
+            netzebene: { type: string }
+            messJahr: { type: integer }
+            jahresspitzeKw: { type: number }
+            hochlastspitzeKw: { type: number }
+            grenzeKw: { type: number }
+            zeiten: { type: array, items: { type: object } }
+            hoechsterKw: { type: number, nullable: true }
+    HochlastFreigabe:
+      type: object
+      properties:
+        freigegeben: { type: boolean }
     HochlastPruefung:
       type: object
       properties:

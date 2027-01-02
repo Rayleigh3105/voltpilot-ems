@@ -259,10 +259,10 @@ describe('betriebsmodellZone', () => {
     expect(an.aktiv?.id).toBe('lastspitzenkappung');
   });
 
-  it('⚠ die atypische Netznutzung gibt es für Kunden nicht - auch nicht als laufende Karte', () => {
+  it('zeigt ein laufendes „Hochlastzeiten meiden“ als das aktive Modell', () => {
+    // Auftrag VOE-616: das gesperrte Betriebsmodell lässt sich einschalten.
     const zone = betriebsmodellZone([profile({ id: 'atypische-netznutzung', active: true })], MODES, null, NOW);
-    expect(zone.altbestand).toEqual([]);
-    expect([...zone.radio, ...zone.eigene, ...zone.nichtMoeglich]).toEqual([]);
+    expect(zone.aktiv?.id).toBe('atypische-netznutzung');
   });
 
   it('ohne Antwort (älteres Backend) ist die Zone leer - nie erfunden', () => {

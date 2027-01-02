@@ -162,6 +162,8 @@ export function CockpitHero({
     betrieb: Betrieb;
     tag: Tag | null;
     zielKw: number | null;
+    /** Läuft eine Hochlastzeit, heißt die Linie am Netz „Grenze“ und der Satz nennt das Fenster. */
+    grenze?: { satz: string } | null;
     verbrauch: VerbrauchKomposition | null;
     planKind: PlanWordingKind;
     isPhone: boolean;
@@ -254,6 +256,7 @@ export function CockpitHero({
             betrieb={buehne?.betrieb ?? 'eigenverbrauch'}
             tag={buehne?.tag ?? null}
             zielKw={buehne?.zielKw ?? null}
+            grenze={buehne?.grenze ?? null}
             verbrauch={buehne?.verbrauch ?? null}
             pv={bilanz?.erzeugung ?? composition}
             bilanz={bilanz}

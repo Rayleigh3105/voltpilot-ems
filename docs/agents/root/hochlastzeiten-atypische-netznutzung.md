@@ -1,4 +1,4 @@
-# Hochlastzeiten (Prüfung für die atypische Netznutzung)
+# Hochlastzeiten (Prüfung und Betriebsmodell „Hochlastzeiten meiden“)
 
 - Netzbetreiber und Netzebene stehen je ANLAGE (`site.netzbetreiber_id`, `site.netzebene`) mit Kennung aus dem Katalog `netz_betreiber`; sie gelten für jede Anlage, auch ohne Leistungsmessung.
   Wer sie braucht, nutzt `GET`/`PUT /api/v1/sites/{siteId}/netzbetreiber` und legt kein zweites Feld an.
@@ -10,3 +10,14 @@
   Unter 90 % gemessener Viertelstunden, im Jahr, in den Hochlastzeiten oder in EINER Jahreszeit, gibt es kein Ja und kein Nein.
   Ein Fenster ohne Dauer ist kein Fenster.
 - Kunden sehen kW, nie Euro und nichts über Steuern; die Euro-Rechnung bekommt nur `platform-admin`.
+
+## Betriebsmodell „Hochlastzeiten meiden“
+
+- Die Kennung bleibt `atypische-netznutzung`; Kunden sehen nur den Namen „Hochlastzeiten meiden“.
+- Freigabe je Anlage durch `platform-admin` (`site_hochlast_freigabe`, Standard aus); die Laufzeitrolle darf sie nur lesen.
+- Voraussetzungen und ihre Gründe stehen in `anwendungen/catalog.json`, gemessen in `hochlast/HochlastBetriebService.java`.
+- Die Grenze ist die höchste zulässige Spitze in den Hochlastzeiten abzüglich 10 kW Reserve; sie gilt je Jahr und wird im neuen Jahr neu gerechnet.
+  Reicht das neue Jahr nicht, bleibt die alte Grenze.
+- `site_hochlast_fenster` schreibt nur dieses Betriebsmodell, 21 Tage im Voraus, stündlich nachgezogen (`HochlastFensterLaeufer`).
+- Anzeige bis 30.09. des ersten Jahres (beginnt die Anlage danach, ist das erste Jahr das folgende), Nachweis bis 30.06. danach.
+- Kein Portaltext nennt eine Ersparnis; für das Netzentgelt zählt der Zähler des Netzbetreibers.

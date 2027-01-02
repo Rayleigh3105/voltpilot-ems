@@ -71,6 +71,7 @@ export function EnergieBuehne({
   betrieb,
   tag,
   zielKw = null,
+  grenze = null,
   verbrauch = null,
   pv = null,
   rollen = null,
@@ -95,6 +96,7 @@ export function EnergieBuehne({
   /** Der heutige Tag aus Verlauf und Fahrplan; null = noch nicht geladen (dann keine Tagesleiste). */
   tag: Tag | null;
   zielKw?: number | null;
+  grenze?: { satz: string } | null;
   verbrauch?: VerbrauchKomposition | null;
   pv?: PvComposition | null;
   /** Die kanonischen Rollen-Werte (`GET …/rollen/…`): ihre Aufschlüsselung je Gerät steht im Blatt des Knotens. */
@@ -223,6 +225,7 @@ export function EnergieBuehne({
   const standUm = erzeuger
     ? erzeuger.standMs != null ? new Date(erzeuger.standMs) : null
     : stand && !stand.live ? new Date(stand.ts) : null;
+  const zielWort = grenze ? 'Grenze' : 'Ziel';
   const texte = knotenTexte({
     ansicht,
     zeit,
@@ -230,6 +233,7 @@ export function EnergieBuehne({
     energie,
     socPct,
     zielKw: betrieb === 'spitze' ? zielKw : null,
+    zielWort,
     direktvermarktungChip,
     quelle,
   });
@@ -263,8 +267,9 @@ export function EnergieBuehne({
   const widerspruch = jetztLive && !erzeuger && bilanz && !bilanz.stimmig ? widerspruchSatz(werteKarte) : null;
   const luecke = jetztLive && !erzeuger && bilanz ? lueckenSatz(bilanz.luecken) : null;
   const teil = jetztLive && !erzeuger && stand?.aeltere ? teilSatz(werteKarte) : null;
-  const satzText = erzeuger && jetztLive ? erzeuger.satz : standZeit ? `Letzter Stand von ${standZeit}.` : widerspruch ?? satz({
+  const satzText = erzeuger && jetztLive ? erzeuger.satz : standZeit ? `Letzter Stand von ${standZeit}.` : widerspruch ?? (grenze && jetztLive ? grenze.satz : satz({
       betrieb,
+      zielWort,
       ansicht,
       zeit,
       quelle,
@@ -279,7 +284,7 @@ export function EnergieBuehne({
       // Jetzt steht der Preis in der Börsenpreis-Zeile; nur eine andere
       // Viertelstunde nennt ihren Preis im Satz.
       preisCt: q === jetztQ ? null : preisCt,
-    }) ?? teil ?? (zeit === 'plan' ? 'Für diese Viertelstunde liegt kein vollständiger Plan vor.' : 'Für diesen Moment fehlen Messwerte; das Cockpit rechnet keine Aufteilung aus.');
+    })) ?? teil ?? (zeit === 'plan' ? 'Für diese Viertelstunde liegt kein vollständiger Plan vor.' : 'Für diesen Moment fehlen Messwerte; das Cockpit rechnet keine Aufteilung aus.');
   const rolle = v?.rolle && ROLLEN.has(v.rolle) ? roleLabel(v.rolle as SlotRole, planKind) : null;
   // Die Plan-Tätigkeit steht IN der Marke (keine zweite Plakette, die den Umschalter verdrängt).
   // Jetzt nennt sie die Fahrplan-Zeile; eine gemessene Viertelstunde sagt „Plan:“, denn die
@@ -403,6 +408,7 @@ export function EnergieBuehne({
             q={q}
             heute={heute}
             zielKw={betrieb === 'spitze' ? zielKw : null}
+            zielWort={zielWort}
             vorgaben={erzeuger?.vorgaben ?? null}
             hatSpeicher={jetzt.hat.batt}
             folgtAb={verlauf?.folgt ? verlauf.bis : null}
@@ -479,6 +485,7 @@ export function EnergieBuehne({
             weitereErzeuger={bilanz?.weitereErzeuger ?? []}
             rollen={ohneGeraete ? null : rollen}
             zielKw={zielKw}
+            zielWort={zielWort}
             rolle={rolle}
             erzeuger={erzeuger}
             onOpenSub={onOpenSub ? (sub) => { schliesse(); onOpenSub(sub); } : undefined}
@@ -713,6 +720,7 @@ function BlattInhalt({
   weitereErzeuger = [],
   rollen,
   zielKw,
+  zielWort,
   rolle,
   erzeuger = null,
   onOpenSub,
@@ -737,6 +745,7 @@ function BlattInhalt({
   weitereErzeuger?: readonly PvContribution[];
   rollen: { pv: RollenKanonischerWert | null; load: RollenKanonischerWert | null; grid: RollenKanonischerWert | null } | null;
   zielKw: number | null;
+  zielWort: 'Ziel' | 'Grenze';
   rolle: string | null;
   erzeuger?: ErzeugerBuehne | null;
   onOpenSub?: (sub: AnlagenSub) => void;
@@ -852,7 +861,7 @@ function BlattInhalt({
         {heute
           ? <>{kpi('Heute bezogen', kwh(energie?.bezug ?? null))}{kpi('Heute eingespeist', kwh(energie?.einspeisung ?? null))}</>
           : kpi(g != null && g < -TOTBAND_KW ? `Einspeisung ${wann}` : `Bezug ${wann}`, g == null ? '—' : kw(Math.abs(g)))}
-        {zielKw != null && kpi('Ziel Netzbezug', kw(zielKw))}
+        {zielKw != null && kpi(`${zielWort} Netzbezug`, kw(zielKw))}
       </div>
       {wegZeilen(wege((p) => p.includes('grid')))}
       {!heute && zeit === 'live' && (() => {

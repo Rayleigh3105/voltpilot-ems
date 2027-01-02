@@ -77,6 +77,7 @@ class ModulBuchungArchitekturTest {
             entry("ComponentActivationOutboxService", List.of("EntityRegistryService")),
             entry("MoveProvisioningOutboxService", List.of("EntityRegistryService")),
             entry("ComponentAdoptionRunner", List.of("EntityRegistryService")),
+            entry("HochlastFensterLaeufer", List.of("HochlastBetriebService")),
             entry("UeberwachungsLaeufer", List.of("UeberwachungsService")));
 
     /** Läufer ohne Buchung - mit dem Grund. Ein neuer Läufer muss sich für eine der beiden Listen entscheiden. */

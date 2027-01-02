@@ -238,7 +238,7 @@ function Beschriftung({
       <b>{text.wert}</b>
       {text.zeilen.map((z, i) => (
         <span key={i} className="vp-lp-zeile">
-          {skala != null && z.startsWith('Ziel') && (
+          {skala != null && /^(Ziel|Grenze) /.test(z) && (
             <span className="vp-lp-gz">
               <i style={{ width: `${(skala * 100).toFixed(1)}%` }} />
             </span>

@@ -9,6 +9,7 @@
 }
 .vp-hlz {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--vp-c-space-4);
   min-width: 0;
 }
@@ -48,6 +49,9 @@
 .vp-hlz-balken b,
 .vp-hlz-zeilen b {
   white-space: nowrap;
+}
+.vp-hlz-zeilen b {
+  margin-left: auto;
 }
 .vp-hlz-spur {
   position: relative;
@@ -90,6 +94,9 @@
   padding: 0;
 }
 .vp-hlz-zeilen li {
+  /* Am Telefon passen Bezeichnung und Wert nicht immer in eine Zeile, dann rückt der Wert darunter. */
+  flex-wrap: wrap;
+  row-gap: 2px;
   padding: 10px 0;
   font-weight: var(--vp-c-fw-700);
 }
@@ -110,4 +117,15 @@
   border: 1px dashed var(--vp-c-border);
   border-radius: var(--vp-radius-lg);
   padding: var(--vp-c-space-4);
+}
+
+/* Eine Frist ohne eigene Seite ist ein Knopf in der Gestalt der Frist-Zeile. */
+button.vp-fz.vp-hlz-frist {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }

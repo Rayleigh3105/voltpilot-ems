@@ -1,3 +1,5 @@
+import { HochlastFristenAbschnitt } from './HochlastFristen';
+import { useHochlastFristen } from '../useHochlastFristen';
 import { Recht } from './Recht';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
@@ -118,6 +120,7 @@ export function PortfolioCockpit({
   kunde = null,
   messenEinrichtenEintrag = null,
 }: PortfolioCockpitProps) {
+  const hochlastFristen = useHochlastFristen();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   // CLS-Befund 8: „Heute" braucht den Erlös-Abruf für die Steuerzeile; ohne
@@ -461,6 +464,7 @@ export function PortfolioCockpit({
           ) : null
         }
       />
+      <HochlastFristenAbschnitt fristen={hochlastFristen} />
       {messenEinrichtenEintrag?.modal}
       {drawers}
     </>

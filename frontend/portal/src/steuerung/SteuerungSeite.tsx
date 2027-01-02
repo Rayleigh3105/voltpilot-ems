@@ -556,6 +556,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
 
   const zu = () => setBlatt(null);
   const k: BlattKontext = {
+    siteId: site.id,
     bild,
     flows: daten.flows,
     profiles: daten.profiles?.profiles ?? null,

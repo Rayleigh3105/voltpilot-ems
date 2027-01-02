@@ -42,6 +42,7 @@ export function Tagesleiste({
   q,
   heute,
   zielKw = null,
+  zielWort = 'Ziel',
   vorgaben = null,
   hatSpeicher = true,
   folgtAb = null,
@@ -53,6 +54,7 @@ export function Tagesleiste({
   /** „Heute · kWh“: rechts von jetzt gibt es nichts zu wählen. */
   heute: boolean;
   zielKw?: number | null;
+  zielWort?: string;
   /** Erzeugeranlage: je Urheber eine Spur unter dem Bild (`erzeuger.ts` `vorgabeSpuren`). */
   vorgaben?: VorgabeSpur[] | null;
   /** Ohne Speicher entfällt beim Börsenpreis die Spur darunter. */
@@ -195,7 +197,7 @@ export function Tagesleiste({
         {zy != null && (
           <>
             <line x1={0} x2={w} y1={zy} y2={zy} stroke={T.plan} strokeWidth={1.2} strokeDasharray="5 3" />
-            <text x={w - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">Ziel</text>
+            <text x={w - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">{zielWort}</text>
           </>
         )}
       </>

@@ -406,7 +406,7 @@
     {
       "type": "vp.strategy.atypical-grid",
       "type_version": "1.0.0",
-      "label": "Atypische Netznutzung",
+      "label": "Hochlastzeiten meiden",
       "description": "Verlagert Verbrauch/Speicher in die Hochlastzeitfenster-Randzeiten (§19 StromNEV) für ein reduziertes Netzentgelt. Vertragsnah - von VoltPilot eingerichtet.",
       "group": "strategie",
       "gated": true,

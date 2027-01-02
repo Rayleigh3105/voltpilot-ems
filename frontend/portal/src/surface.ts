@@ -279,13 +279,11 @@ export interface SteuerungCard {
   managed: boolean;
   /** 'open-flow' nur, wenn ein Flow WIRKLICH existiert (report §1.2). */
   action: 'open-flow' | 'none';
-  /** true = Ökonomie noch nicht gebaut → Karte only, "in Vorbereitung". */
-  preview: boolean;
 }
 
 /** Was ein Modus zur Oberfläche beiträgt (report §1.1). */
 export interface ModeManifest {
-  /** null = kein Cockpit-Block (reiner Karten-Modus, z. B. atypische Netznutzung). */
+  /** null = kein Cockpit-Block (reiner Karten-Modus). */
   cockpitBlock: CockpitBlock | null;
   /** Mehrzahl: Eigenverbrauch trägt EV-Wert UND Einspeisung bei (report §1.4). */
   moneyStreams: MoneyStream[];
@@ -311,8 +309,6 @@ export interface ActiveMode {
   flowRef: { flowId: string; name: string } | null;
   /** Die auslösenden Signale — kanonisch sortiert. */
   signals: ModeSignal[];
-  /** Ökonomie nicht gebaut (E5b) → nur Karte, "in Vorbereitung". */
-  preview: boolean;
   manifest: ModeManifest;
 }
 
@@ -731,14 +727,16 @@ export function activeModes(site: AnlageSurfaceInput): ActiveMode[] {
     }
   }
 
-  // --- Atypische Netznutzung (Karten-Modus, Ökonomie nicht gebaut) --------
-  if (index.types.has(NODE_ATYPICAL_GRID)) {
+  // --- Hochlastzeiten meiden ----------------------------------------------
+  // Das Betriebsmodell läuft ohne Strategie-Flow: der eingeschaltete Schalter ist sein Signal.
+  const hochlast = input.profileStates?.['atypische-netznutzung'] === 'an';
+  if (hochlast || index.types.has(NODE_ATYPICAL_GRID)) {
     modes.push(
       makeMode({
         kind: 'atypische-netznutzung',
         key: 'atypische-netznutzung',
         label: MODE_LABELS['atypische-netznutzung'],
-        signals: ['strategy-node'],
+        signals: index.types.has(NODE_ATYPICAL_GRID) ? ['strategy-node'] : [],
         flowRef: index.flowByType.get(NODE_ATYPICAL_GRID) ?? null,
       }),
     );
@@ -815,7 +813,6 @@ function makeMode(seed: ModeSeed): ActiveMode {
   // nie einen editierbaren Flow versprechen, den es nicht gibt.
   const origin: ModeOrigin =
     signals.includes('strategy-node') || signals.includes('active-flow') ? 'flow' : 'masterdata';
-  const preview = seed.kind === 'atypische-netznutzung';
   const mode: ActiveMode = {
     key: seed.key,
     kind: seed.kind,
@@ -823,8 +820,7 @@ function makeMode(seed: ModeSeed): ActiveMode {
     origin,
     flowRef: seed.flowRef,
     signals,
-    preview,
-    manifest: manifestFor(seed, origin, preview),
+    manifest: manifestFor(seed, origin),
   };
   return mode;
 }
@@ -838,9 +834,9 @@ function settingsOf(kind: Exclude<ModeKind, 'automation'>): ModeSettingId[] {
   return einstellungenVon(kind) as ModeSettingId[];
 }
 
-function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): ModeManifest {
+function manifestFor(seed: ModeSeed, origin: ModeOrigin): ModeManifest {
   const managed = origin === 'masterdata';
-  const action: SteuerungCard['action'] = seed.flowRef && !preview ? 'open-flow' : 'none';
+  const action: SteuerungCard['action'] = seed.flowRef ? 'open-flow' : 'none';
   switch (seed.kind) {
     case 'lastspitzenkappung':
       return {
@@ -861,7 +857,6 @@ function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): Mode
           subLine: managed ? VOLTPILOT_MANAGED : null,
           managed,
           action,
-          preview,
         },
         deepViews: ['lastspitzen', 'erloes-historie'],
         // §2: die drei Read-only-Ids (von VoltPilot eingerichtet) - aus dem
@@ -884,27 +879,22 @@ function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): Mode
           // Vorrang - die Karte führt zu ihnen, nicht zu einem Flow-Editor.
           managed: true,
           action: 'none',
-          preview: false,
         },
         deepViews: ['ladevorgaenge'],
         settings: [],
       };
     case 'atypische-netznutzung':
       return {
-        // Karten-Modus: kein Cockpit-Block, kein Geld-Strom - die Ökonomie
-        // (E5b) ist nicht gebaut, also wird auch nichts behauptet.
-        cockpitBlock: null,
+        cockpitBlock: block('peak-band', 'Hochlastzeit', seed.label),
         moneyStreams: [],
         steuerungCard: {
           title: seed.label,
-          line: 'Verlagert Verbrauch und Speicher aus den Hochlastzeitfenstern - für ein reduziertes Netzentgelt.',
-          subLine: 'In Vorbereitung.',
+          line: 'Hält den Netzbezug in den Hochlastzeiten Ihres Netzbetreibers niedrig.',
+          subLine: 'Außerhalb arbeitet der Speicher für Ihren Eigenverbrauch.',
           managed,
           action: 'none',
-          preview,
         },
-        deepViews: [],
-        // Karten-Modus: beansprucht keine Einstellung (Ökonomie E5b nicht gebaut).
+        deepViews: ['lastspitzen'],
         settings: [],
       };
     case 'marktvermarktung':
@@ -946,7 +936,6 @@ function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): Mode
           subLine: managed ? VOLTPILOT_MANAGED : null,
           managed,
           action,
-          preview,
         },
         // feedback.md Punkt 1: Prognosequalität + Erlös-Historie sind KEINE
         // globalen Seiten - sie hängen am Markt-Modus.
@@ -982,7 +971,6 @@ function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): Mode
           subLine: null,
           managed: false,
           action: seed.flowRef ? 'open-flow' : 'none',
-          preview: false,
         },
         deepViews: ['flow-editor'],
         // Automation: eine Wenn/Dann-Regel beansprucht keine Modus-Einstellung.
@@ -997,13 +985,12 @@ function manifestFor(seed: ModeSeed, origin: ModeOrigin, preview: boolean): Mode
  * dieses Modus"-Abschnitt, auch bei einem AUSGESCHALTETEN Modus (der hat kein
  * `ActiveMode`-Objekt, also braucht der Container die Views je Art). EINE
  * Wahrheit: abgeleitet aus `manifestFor` selbst (kein zweiter, driftender Katalog
- * — Origin/Preview beeinflussen die Deep-Views nicht).
+ * — der Origin beeinflusst die Deep-Views nicht).
  */
 export function modeDeepViews(kind: ModeKind): DeepViewId[] {
   return manifestFor(
     { kind, key: kind, label: '', signals: [], flowRef: null },
     'masterdata',
-    kind === 'atypische-netznutzung',
   ).deepViews;
 }
 

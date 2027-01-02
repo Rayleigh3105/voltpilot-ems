@@ -168,7 +168,7 @@ public final class KundeDatenBestand {
                 "quelle_einstellung", "quelle_kadenz", "erzeuger_vorgabe", "anlage_netz_vermarktung",
                 "anlagensteuerung_betriebsgrenzen",
                 "component_activation_outbox", "move_provisioning_operation", "ladepark_netzgrenze_zugestellt",
-                "site_hochlast_fenster")) {
+                "site_hochlast_fenster", "site_hochlast_freigabe", "site_hochlast_betrieb")) {
             m.put(t, einstellung);
         }
         String verbundConfig = "Steuerungsverbund-Einstellung (Laufzeit-Nachweise stehen unter 'rueckmeldungen')";

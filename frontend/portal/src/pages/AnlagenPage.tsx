@@ -33,6 +33,7 @@ import {
 } from '../api';
 import { BATTERY_NO_DEVICE_WARNING, composeSiteSentence, siteLiveFresh, siteSnapshot } from '../fleet';
 import { plantKindLabel } from '../format';
+import { anwendungLabel } from '../anwendungen';
 import { DEFAULT_EARNINGS_RANGE } from '../anlage';
 import {
   anlageRoute,
@@ -147,7 +148,8 @@ import {
 import { CockpitHero } from '../components/CockpitHero';
 import { MobileStickyHead } from '../components/CockpitBlocks';
 import { ZustandCard } from '../components/ZustandCard';
-import { hochlastzeitenApi, type Pruefung } from '../hochlastzeiten';
+import { useHochlastFristen } from '../useHochlastFristen';
+import { hochlastzeitenApi, kw, laufendesFenster, uhr, type Betrieb as HochlastBetrieb, type Pruefung } from '../hochlastzeiten';
 import { KachelRaster } from '../components/kacheln/KachelRaster';
 import { gateStrompreis } from '../strompreisGate';
 import { SETUP_STATUS_LINE, setupPathActive } from '../setupPathWeiche';
@@ -297,6 +299,9 @@ function KachelSpaet(auftrag: KachelAuftrag) {
 }
 const LadevorgaengeSection = lazy(() =>
   SUB_CHUNK.ladevorgaenge().then((m) => ({ default: m.LadevorgaengeSection })),
+);
+const HochlastFristen = lazy(() =>
+  import('../components/HochlastFristen').then((m) => ({ default: m.HochlastFristenAbschnitt })),
 );
 const HochlastzeitenBlatt = lazy(() =>
   import('../components/HochlastzeitenBlatt').then((m) => ({ default: m.HochlastzeitenBlatt })),
@@ -1051,6 +1056,9 @@ export function AnlageSeite({
   const [siteEarnings, setSiteEarnings] = useState<SiteEarnings | null>(null);
   // Die Prüfung der Hochlastzeiten; `null` (auch bei einem Ladefehler) lässt die Kachel „Lastspitze“ wie ohne sie.
   const [hochlast, setHochlast] = useState<{ siteId: string; p: Pruefung } | null>(null);
+  // Das laufende Betriebsmodell „Hochlastzeiten meiden“; `null` heißt aus.
+  const [meiden, setMeiden] = useState<{ siteId: string; b: HochlastBetrieb } | null>(null);
+  const hochlastFristen = useHochlastFristen(site.id);
   const [hochlastOffen, setHochlastOffen] = useState<string | null>(null);
   // The period tabs govern the whole page (captain 2026-07-07). `at` is the
   // selected instance (a month tapped in the strip); null = the current period.
@@ -1289,6 +1297,24 @@ export function AnlageSeite({
     );
     return () => {
       active = false;
+    };
+  }, [site.id, reloadKey]);
+
+  // Jede Minute neu: Viertelstunde, laufendes Fenster und höchster Wert ändern sich ohne Zutun.
+  useEffect(() => {
+    let active = true;
+    const laden = () =>
+      hochlastzeitenApi.betrieb(site.id).then(
+        (b) => {
+          if (active) setMeiden(b ? { siteId: site.id, b } : null);
+        },
+        () => {},
+      );
+    void laden();
+    const takt = window.setInterval(() => void laden(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(takt);
     };
   }, [site.id, reloadKey]);
 
@@ -1702,7 +1728,9 @@ export function AnlageSeite({
   // "Lastspitze droht" Überwachung reads) and arrives on `peakShaving` - the
   // portal no longer derives it from its own telemetry poll (one truth, not two).
   // Null when not the peak lead.
-  const peakView = isPeakLead
+  const hochlastBetrieb = meiden?.siteId === site.id ? meiden.b : null;
+  const fenster = hochlastBetrieb ? laufendesFenster(hochlastBetrieb, now) : null;
+  const peakView = isPeakLead && !hochlastBetrieb
     ? peakBand({
         current: serverQuarterHourMean(siteEarnings?.peakShaving?.currentQuarterMeanKw),
         targetKw: plan?.peakTargetKw ?? null,
@@ -2317,7 +2345,8 @@ export function AnlageSeite({
     () => (dayHistoryEffective || plan ? tagAus(dayHistoryEffective, plan, now) : null),
     [dayHistoryEffective, plan, now],
   );
-  const buehneBetrieb: Betrieb = betriebAus(blocks);
+  // Die Grenze gilt nur im Fenster; außerhalb zeigt die Bühne den gewöhnlichen Eigenverbrauch.
+  const buehneBetrieb: Betrieb = hochlastBetrieb ? (fenster ? 'spitze' : 'eigenverbrauch') : betriebAus(blocks);
   // Erzeugeranlage an einer Anlagensteuerung (Konzept „Erzeuger am WAGO-Modbus-Server“, EZ-8, EW-11 A):
   // Status oben, Bühne, Soll-Kette in der Steuerzeile, Spuren der Vorgaben und zwei Kacheln - kein Reiter.
   const E = erzModul;
@@ -2452,7 +2481,7 @@ export function AnlageSeite({
       : // Eine Erzeugeranlage führt wie im Bild des Konzepts mit dem Börsenpreis, wo es ihn gibt.
         (buehneBetrieb === 'markt' || erzLage != null) && zeigt('strompreis') && strompreisVerfuegbar
         ? 'strompreis'
-        : effektiverLead === 'peak-band' && peakView != null && zeigt('kacheln')
+        : effektiverLead === 'peak-band' && (peakView != null || hochlastBetrieb != null) && zeigt('kacheln')
           ? 'lastspitze'
           : (effektiverLead === 'erloes-komposition' || erzLage != null) && zeigt('geld') && geldDa
             ? 'geld'
@@ -2525,7 +2554,17 @@ export function AnlageSeite({
   const hochlastPruefung = hochlast?.siteId === site.id && hochlast.p.zutreffend ? hochlast.p : null;
   const oeffneHochlast = () => setHochlastOffen(site.id);
   const lastspitzeKachel = () =>
-    peakView ? (
+    hochlastBetrieb ? (
+      <KachelSpaet
+        art="hochlastzeit"
+        betrieb={hochlastBetrieb}
+        tag={buehneTag}
+        now={now}
+        lead={leitArt === 'lastspitze'}
+        groesse={isPhone ? 'breit' : 'hoch'}
+        onOpen={() => onOpenSub('lastspitzen')}
+      />
+    ) : peakView ? (
       <KachelSpaet
         art="lastspitze"
         peak={peakView}
@@ -2727,7 +2766,10 @@ export function AnlageSeite({
           buehne={{
             betrieb: buehneBetrieb,
             tag: buehneTag,
-            zielKw: plan?.peakTargetKw ?? null,
+            zielKw: hochlastBetrieb ? (fenster ? hochlastBetrieb.grenzeKw : null) : (plan?.peakTargetKw ?? null),
+            grenze: hochlastBetrieb && fenster
+              ? { satz: `Hochlastzeit bis ${uhr(fenster.ende)}. Der Speicher hält den Netzbezug bei ${kw(hochlastBetrieb.grenzeKw)}.` }
+              : null,
             verbrauch: buehneVerbrauch,
             planKind,
             isPhone,
@@ -2993,7 +3035,7 @@ export function AnlageSeite({
               Telefon wohnen sie in den Einstellungen. Hat die Anlage eine laufende
               Direktvermarktung, übernimmt deren reicherer Chip (Partner + Statuspunkt, §7.3
               Stelle 1) diese Aussage - zwei Abzeichen für dieselbe Vermarktungsart wären doppelt. */}
-          {!isPhone && !direktvermarktungKopfChip && <Badge variant="tint">{plantKindLabel(site.plantKind)}</Badge>}
+          {!isPhone && !direktvermarktungKopfChip && <Badge variant="tint">{hochlastBetrieb ? anwendungLabel('atypische-netznutzung') : plantKindLabel(site.plantKind)}</Badge>}
           {/* Netzladen betrifft einen Speicher - eine Erzeugeranlage, die VoltPilot nur liest, hat keinen, und
               eine Anlage ohne Speicher-Rolle auch nicht (Konzept `vp-cockpit-privat-konzept`, N3). */}
           {!isPhone && !erzZeile && mitSpeicher !== false && <NetzladenBadge erlaubt={site.netzladenErlaubt} small />}
@@ -3292,6 +3334,13 @@ export function AnlageSeite({
            die NEUE Schale, plus eine ruhige, benennende Zeile und der
            konkrete Hebel (Anlagen-Modell / Zuordnung). */
         <AnlageUnassigned onOpenModell={() => onOpenSub('modell')} />
+      )}
+
+      {/* Wer nur eine Anlage hat, sieht keine Übersicht: Anzeige und Nachweis stehen darum auch hier. */}
+      {hochlastBetrieb && hochlastFristen.length > 0 && (
+        <Suspense fallback={null}>
+          <HochlastFristen fristen={hochlastFristen} />
+        </Suspense>
       )}
 
       {/* Single-Anlage customers have no Übersicht/Anlagen-Liste; their way to

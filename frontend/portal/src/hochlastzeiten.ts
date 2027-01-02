@@ -57,6 +57,38 @@ export interface AdminUebersicht {
 const site = (id: string) => `/api/v1/sites/${encodeURIComponent(id)}`;
 const admin = '/api/v1/admin';
 
+export interface Zeitraum { beginn: string; ende: string }
+/** Das laufende Betriebsmodell. `null` heißt nie gemessen, nicht 0 kW. */
+export interface Betrieb {
+  grenzeKw: number;
+  jahr: number;
+  heute: Zeitraum[];
+  naechstes: Zeitraum | null;
+  viertelstundeKw: number | null;
+  jahresspitzeKw: number | null;
+  hoechsterKw: number | null;
+  abstandKw: number | null;
+  noetigKw: number | null;
+  monate: { monat: string; hoechsterKw: number }[];
+}
+export interface Frist {
+  siteId: string;
+  anlage: string;
+  art: 'anzeige' | 'nachweis';
+  faelligAm: string;
+  jahr: number;
+  werte: {
+    netzbetreiber: string;
+    netzebene: string;
+    messJahr: number;
+    jahresspitzeKw: number;
+    hochlastspitzeKw: number;
+    grenzeKw: number;
+    zeiten: Fenster[];
+    hoechsterKw: number | null;
+  };
+}
+
 export const hochlastzeitenApi = {
   netzbetreiber: () => request<Netzbetreiber[]>('/api/v1/netzbetreiber'),
   vorschau: (netzbetreiberId: string, netzebene: string) =>
@@ -66,6 +98,13 @@ export const hochlastzeitenApi = {
   waehlen: (siteId: string, wahl: { netzbetreiberId: string | null; netzebene: string | null }) =>
     request<AnlageWahl>(`${site(siteId)}/netzbetreiber`, { method: 'PUT', body: JSON.stringify(wahl) }),
   pruefung: (siteId: string) => request<Pruefung>(`${site(siteId)}/hochlastzeiten`),
+  /** `undefined` (204), solange das Betriebsmodell an dieser Anlage nicht läuft. */
+  betrieb: (siteId: string) => request<Betrieb | undefined>(`${site(siteId)}/hochlast-betrieb`),
+  fristen: () => request<Frist[]>('/api/v1/hochlast-fristen'),
+  freigabe: (siteId: string) => request<{ freigegeben: boolean }>(`${admin}/sites/${encodeURIComponent(siteId)}/hochlast-freigabe`),
+  freigeben: (siteId: string, frei: boolean) =>
+    request<{ freigegeben: boolean }>(`${admin}/sites/${encodeURIComponent(siteId)}/hochlast-freigabe`,
+      { method: frei ? 'PUT' : 'DELETE' }),
 
   uebersicht: () => request<AdminUebersicht>(`${admin}/hochlastzeiten`),
   anlegen: (name: string) =>
@@ -169,4 +208,34 @@ export function ergebnis(p: Pruefung): { titel: string; satz: string } {
 export function luecke(p: Pruefung): string | null {
   const tage = p.messwerte?.fehlendeTage ?? 0;
   return tage > 0 ? `${p.messJahr} fehlen an ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} alle Messwerte.` : null;
+}
+
+const uhrzeit = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+const tag = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' });
+export const uhr = (iso: string) => uhrzeit.format(new Date(iso));
+const spanne = (z: Zeitraum) => `${uhr(z.beginn)} bis ${uhr(z.ende)}`;
+
+/** „17:30 bis 20:00“ oder „keine“ (Wochenende, Feiertag, Jahreszeit ohne Fenster). */
+export const heuteText = (b: Betrieb) => (b.heute.length ? und(b.heute.map(spanne)) : 'keine');
+
+/** Das Fenster, das gerade läuft. */
+export const laufendesFenster = (b: Betrieb, now: Date): Zeitraum | null =>
+  b.heute.find((z) => Date.parse(z.beginn) <= now.getTime() && now.getTime() < Date.parse(z.ende)) ?? null;
+
+/** „Heute 17:30 bis 20:00“, sonst „Nächste am 04.01. von 17:30 bis 20:00“. */
+export function naechsteZeit(b: Betrieb, now: Date): string {
+  const n = b.naechstes;
+  if (!n) return 'Für die kommenden Monate sind keine Uhrzeiten hinterlegt';
+  return tag.format(new Date(n.beginn)) === tag.format(now)
+    ? `Heute ${spanne(n)}`
+    : `Nächste am ${tag.format(new Date(n.beginn))} von ${spanne(n)}`;
+}
+
+/** Der Satz im Speicher-Blatt zum gewählten Modell. */
+export const modellSatz = (b: Betrieb, now: Date) =>
+  `Hält den Netzbezug in den Hochlastzeiten niedrig. ${naechsteZeit(b, now)}, höchstens ${kw(b.grenzeKw)}.`;
+
+export function modellHinweis(b: Betrieb): string {
+  const basis = 'Außerhalb der Hochlastzeiten arbeitet der Speicher für Ihren Eigenverbrauch.';
+  return b.naechstes ? `${basis} Für ${uhr(b.naechstes.beginn)} hält er genug Strom bereit.` : basis;
 }

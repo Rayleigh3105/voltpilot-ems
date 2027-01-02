@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { seitenSprung, springeUeberHash, sprungKlick, type Sprung } from '../entscheid';
 import { UEMS_KEINE_FRIST_UEBERFAELLIG, UEMS_NAECHSTE_FRISTEN, UEMS_WOHER_FRISTEN } from '../glossar';
@@ -31,11 +32,14 @@ export function EnergiemanagementBaustein({
   bild,
   onOeffnen,
   springe = springeUeberHash,
+  zusatz = null,
 }: {
   bild: WasStehtAnBild;
   onOeffnen: () => void;
   /** Der Sprung einer Zeile; ohne Angabe über die Adresse (`entscheid.ts`). */
   springe?: (s: Sprung) => void;
+  /** Fristen aus anderer Quelle; sie stehen unter derselben Überschrift. */
+  zusatz?: ReactNode;
 }) {
   const ruhig = bild.ueberfaellig === 0;
   const zurListe = seitenSprung(energiemanagementRoute('wiedervorlage'));
@@ -64,6 +68,7 @@ export function EnergiemanagementBaustein({
           {bild.bald > 0 && <span className="vp-k-marke">{markeBald(bild.bald, bild.vorschauTage)}</span>}
         </div>
       </div>
+      {zusatz}
       {ruhig && bild.zeilen.length > 0 && <p className="vp-wsa-unter">{UEMS_NAECHSTE_FRISTEN}</p>}
       {bild.zeilen.length > 0 ? (
         <ul className="vp-fzl" data-testid="was-steht-an">

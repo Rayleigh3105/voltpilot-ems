@@ -249,6 +249,7 @@ export interface KnotenEingabe {
   socPct: number | null;
   /** Lastspitzenkappung: Ziel für den Netzbezug in kW (mit Skala am Netz). */
   zielKw?: number | null;
+  zielWort?: 'Ziel' | 'Grenze';
   // Kein Börsenpreis und kein „Sollwert bestätigt“ am Knoten: den Preis trägt
   // die Börsenpreis-Zeile, die Bestätigung die Steuerungs-Zeile (R2).
   /** §7.3 Stelle 3: der Chip am Netz-Knoten, nur solange die Partner-Grenze unter 100 % liegt. */
@@ -299,7 +300,7 @@ export function knotenTexte(e: KnotenEingabe): Record<Rolle, KnotenText> {
     const g = w.grid;
     const wort = g == null ? 'ohne Messung' : g > TOTBAND_KW ? 'Bezug' : g < -TOTBAND_KW ? 'Einspeisung' : 'ausgeglichen';
     const zeilen = [wort + plan];
-    if (e.zielKw != null) zeilen.push(`Ziel ${kw(e.zielKw)}`);
+    if (e.zielKw != null) zeilen.push(`${e.zielWort ?? 'Ziel'} ${kw(e.zielKw)}`);
     grid = t('grid', 'Netz', g == null ? '—' : kw(Math.abs(g)), zeilen);
     if (e.direktvermarktungChip) {
       grid.chip = e.direktvermarktungChip;
@@ -329,6 +330,7 @@ export interface SatzEingabe {
   /** „bis 13:52“ bzw. „13:52“ */
   uhr: string;
   zielKw?: number | null;
+  zielWort?: 'Ziel' | 'Grenze';
   /** Höchste Viertelstunde heute (Lastspitze), kW. */
   hoechsteKw?: number | null;
   /** Börsenpreis der gewählten Viertelstunde - nur abseits von „jetzt“ (jetzt trägt ihn die Börsenpreis-Zeile). */
@@ -356,7 +358,7 @@ export function satz(e: SatzEingabe): string | null {
     }
     if (e.betrieb === 'spitze') {
       return `Bis ${e.uhr} aus dem Netz: ${kwh(en.bezug)}.` +
-        (e.hoechsteKw != null ? ` Höchste Viertelstunde: ${kw(e.hoechsteKw)}` + (e.zielKw != null ? `, Ziel ${kw(e.zielKw)}.` : '.') : '');
+        (e.hoechsteKw != null ? ` Höchste Viertelstunde: ${kw(e.hoechsteKw)}` + (e.zielKw != null ? `, ${e.zielWort ?? 'Ziel'} ${kw(e.zielKw)}.` : '.') : '');
     }
     return `Bis ${e.uhr} erzeugt: ${kwh(en.pv)}, verbraucht: ${kwh(en.load)}, davon aus dem Netz: ${kwh(en.bezug)}.`;
   }
@@ -382,7 +384,7 @@ export function satz(e: SatzEingabe): string | null {
     return `${pre}${einspeisung(e.quelle, exp)}${preis}`;
   }
   if (e.betrieb === 'spitze') {
-    const s = `${pre}Netzbezug ${kw(imp)}` + (e.zielKw != null ? `, Ziel ${kw(e.zielKw)}.` : '.');
+    const s = `${pre}Netzbezug ${kw(imp)}` + (e.zielKw != null ? `, ${e.zielWort ?? 'Ziel'} ${kw(e.zielKw)}.` : '.');
     if (dis > T) return `${s} Der Speicher gibt ${kw(dis)} ab.`;
     if (chg > T) return `${s} Der Speicher lädt mit ${kw(chg)} nach.`;
     return speicher ? `${s} Der Speicher wartet.` : s;

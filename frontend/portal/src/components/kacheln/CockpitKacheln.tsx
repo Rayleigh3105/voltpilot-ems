@@ -23,7 +23,7 @@ import { ANLAGEN_CHECK_SOLARANLAGE } from '../../glossar';
 import { GRUNDLAST } from '../../glossarGrundlast';
 import { grundlastKachel } from '../../grundlast';
 import { grundlastApi } from '../../grundlastApi';
-import { ZUSTAND_MARKE, type Pruefung } from '../../hochlastzeiten';
+import { heuteText, kw, laufendesFenster, uhr, ZUSTAND_MARKE, type Betrieb, type Pruefung } from '../../hochlastzeiten';
 import { historieHash } from '../../historieWelten';
 import { kwh, prozent, zahl } from '../../leitungsplan';
 import { morgenSatz, prognoseModell, reichtSatz, verbrauchsSpitzeSatz } from '../../prognoseSeite';
@@ -674,6 +674,96 @@ export function LastspitzeKachel({
   );
 }
 
+/** **Hochlastzeit**: das laufende Betriebsmodell - Bezug gegen die Grenze, Uhrzeit, höchster Wert und Abstand. */
+export function HochlastzeitKachel({
+  betrieb,
+  tag,
+  now,
+  ...b
+}: Basis & { betrieb: Betrieb; tag: Tag | null; now: Date }) {
+  const jetztKw = betrieb.viertelstundeKw;
+  const W = 220;
+  const cx = W / 2;
+  const cy = 112;
+  const r = 88;
+  const skala = Math.max(betrieb.grenzeKw, jetztKw ?? 0) * 1.2;
+  const P = (kwert: number, rr: number) => {
+    const w = Math.PI * (1 - Math.min(1, Math.max(0, kwert / skala)));
+    return [cx + rr * Math.cos(w), cy - rr * Math.sin(w)];
+  };
+  const bogen = (e: number) => {
+    const [x0, y0] = P(0, r);
+    const [x1, y1] = P(e, r);
+    return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  };
+  const im = laufendesFenster(betrieb, now) != null;
+  const ueber = im && jetztKw != null && jetztKw > betrieb.grenzeKw;
+  const [a0, b0] = P(betrieb.grenzeKw, r - 12);
+  const [a1, b1] = P(betrieb.grenzeKw, r + 12);
+  const [lx, ly] = P(betrieb.grenzeKw, r + 22);
+
+  const kurve = bezugKurve(tag);
+  const werte = kurve.filter((x): x is number => x != null);
+  const km = Math.max(0.1, ...werte, betrieb.grenzeKw) * 1.05;
+  const w = 320;
+  const h = 70;
+  const Y = (x: number) => 4 + (h - 8) - (h - 8) * Math.min(1, Math.max(0, x / km));
+  // Minuten seit Mitternacht in Ortszeit: dieselbe Achse 0..24 Uhr wie die Kurve.
+  const X = (iso: string) => {
+    const [stunde, minute] = uhr(iso).split(':').map(Number);
+    return ((stunde * 60 + minute) / 1440) * w;
+  };
+  let pfad = '';
+  kurve.forEach((x, i) => {
+    if (x == null) return;
+    pfad += `${pfad ? 'L' : 'M'}${(((i + 0.5) * w) / kurve.length).toFixed(1)},${Y(x).toFixed(1)} `;
+  });
+  const wert = (x: number | null) => (x == null ? '—' : kw(x));
+  return (
+    <Kachel {...b} id="lastspitze" name="Hochlastzeit" icon="activity" ton="grid" ziel="Lastspitzen" groesse={b.groesse ?? 'hoch'}>
+      <svg className="vp-k-bild" viewBox={`0 0 ${W} 128`} style={{ maxWidth: W, margin: '0 auto', width: '100%' }} aria-hidden="true">
+        <path d={bogen(skala)} fill="none" style={{ stroke: 'var(--vp-k-base)' }} strokeWidth={12} strokeLinecap="round" />
+        {jetztKw != null && jetztKw > 0 && (
+          <path d={bogen(jetztKw)} fill="none" style={{ stroke: ueber ? 'var(--vp-chart-discharge, #e53935)' : 'var(--vp-k-grid-line)' }} strokeWidth={12} strokeLinecap="round" />
+        )}
+        <line x1={a0} y1={b0} x2={a1} y2={b1} style={{ stroke: 'var(--vp-k-plan)' }} strokeWidth={2.5} />
+        <text x={lx} y={ly} textAnchor="middle" className="vp-k-ziel">Grenze</text>
+        <text x={cx} y={cy - 26} textAnchor="middle" className="vp-k-tacho-zahl">{wert(jetztKw)}</text>
+        <text x={cx} y={cy - 8} textAnchor="middle" className="vp-k-tacho-text">Netzbezug, Viertelstunde</text>
+        <text x={cx - r} y={cy + 14} textAnchor="middle" className="vp-k-tacho-text">0</text>
+        <text x={cx + r} y={cy + 14} textAnchor="middle" className="vp-k-tacho-text">{kw(skala)}</text>
+      </svg>
+      <ul className="vp-k-minis">
+        <li className="vp-k-mini"><span>Heute</span><b>{heuteText(betrieb)}</b></li>
+        <li className="vp-k-mini"><span>Grenze</span><b>{kw(betrieb.grenzeKw)}</b></li>
+        <li className="vp-k-mini"><span>Höchster Wert {betrieb.jahr}</span><b>{wert(betrieb.hoechsterKw)}</b></li>
+        <li className="vp-k-mini">
+          <span>Abstand{betrieb.noetigKw != null ? ` (nötig ${kw(betrieb.noetigKw)})` : ''}</span>
+          <b>{wert(betrieb.abstandKw)}</b>
+        </li>
+      </ul>
+      {pfad && (
+        <div>
+          <svg className="vp-k-bild" viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">
+            {betrieb.heute.map((z) => (
+              <g key={z.beginn}>
+                <rect x={X(z.beginn)} y={0} width={Math.max(1, X(z.ende) - X(z.beginn))} height={h} style={{ fill: 'var(--vp-k-pv)' }} opacity={0.16} />
+                <line x1={X(z.beginn)} x2={X(z.ende)} y1={Y(betrieb.grenzeKw)} y2={Y(betrieb.grenzeKw)} style={{ stroke: 'var(--vp-k-plan)' }} strokeWidth={1.6} />
+              </g>
+            ))}
+            <path d={pfad} fill="none" style={{ stroke: 'var(--vp-k-grid-line)' }} strokeWidth={1.8} strokeLinejoin="round" />
+          </svg>
+          <div className="vp-k-achse" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>
+          <p className="vp-k-legende">
+            <span><i className="is-linie" style={{ background: 'var(--vp-k-grid-line)' }} aria-hidden="true" />Netzbezug heute</span>
+            {betrieb.heute.length > 0 && <span><i style={{ background: 'var(--vp-k-pv)', opacity: 0.4 }} aria-hidden="true" />Hochlastzeit</span>}
+          </p>
+        </div>
+      )}
+    </Kachel>
+  );
+}
+
 /** **Lastspitze** ohne Lastspitzenkappung: die Jahresspitze und das Ergebnis der Hochlastzeiten. */
 export function HochlastKachel({ pruefung: p, ...b }: Basis & { pruefung: Pruefung }) {
   return (
@@ -846,6 +936,7 @@ export type KachelAuftrag =
   | ({ art: 'sonne' } & ComponentProps<typeof PrognoseKachel>)
   | ({ art: 'lastspitze' } & ComponentProps<typeof LastspitzeKachel>)
   | ({ art: 'hochlast' } & ComponentProps<typeof HochlastKachel>)
+  | ({ art: 'hochlastzeit' } & ComponentProps<typeof HochlastzeitKachel>)
   | ({ art: 'waermepumpe' } & ComponentProps<typeof WaermepumpeKachel>)
   | ({ art: 'grundlast' } & ComponentProps<typeof GrundlastKachel>)
   | ({ art: 'wert' } & ComponentProps<typeof WertKachel>)
@@ -872,6 +963,7 @@ export default function KachelSchalter(a: KachelAuftrag) {
     case 'sonne': return <PrognoseKachel {...a} />;
     case 'lastspitze': return <LastspitzeKachel {...a} />;
     case 'hochlast': return <HochlastKachel {...a} />;
+    case 'hochlastzeit': return <HochlastzeitKachel {...a} />;
     case 'waermepumpe': return <WaermepumpeKachel {...a} />;
     case 'grundlast': return <GrundlastKachel {...a} />;
     case 'wert': return <WertKachel {...a} />;

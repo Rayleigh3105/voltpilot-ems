@@ -329,8 +329,7 @@ const MODUS_FLAECHE: Record<ActiveMode['kind'], keyof PaketFlaechen | null> = {
   lastspitzenkappung: 'lastspitzen',
   marktvermarktung: 'fahrplan',
   automation: 'regeln',
-  // Wird nirgends angeboten (Katalog: `nicht-angeboten`) - also auch nicht im Paket gezeigt.
-  'atypische-netznutzung': null,
+  'atypische-netznutzung': 'lastspitzen',
 };
 
 function ansichtImPaket(view: DeepViewId, fl: PaketFlaechen): boolean {

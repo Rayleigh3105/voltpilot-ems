@@ -37,7 +37,7 @@ export const controlArticles: HelpArticle[] = [
     keywords: ['Betriebsmodelle', 'Steuerung', 'Eigenverbrauch', 'Marktoptimierung', 'Direktvermarktung', 'Lastspitzenkappung'],
     sections: [
       { id: 'ziel', title: 'Das Betriebsziel Ihrer Anlage', paragraphs: [
-        "Unter Steuerung → Geräte öffnet „Was immer gilt → Speicher“ das Blatt des Speichers. Dort stehen die Betriebsmodelle mit Nutzen und Voraussetzungen: Eigenverbrauch, Marktoptimierung, Lastspitzenkappung oder atypische Netznutzung. Die Verteilung auf Ladepunkte steht unter Steuerung → Laden.",
+        "Unter Steuerung → Geräte öffnet „Was immer gilt → Speicher“ das Blatt des Speichers. Dort stehen die Betriebsmodelle mit Nutzen und Voraussetzungen: Eigenverbrauch, Marktoptimierung, Lastspitzenkappung oder Hochlastzeiten meiden. Die Verteilung auf Ladepunkte steht unter Steuerung → Laden.",
       ], figure: 'steuerung' },
       { id: 'voraussetzungen', title: 'Fehlende Ausstattung oder fehlende Angabe?', paragraphs: [
         "Prüfen Sie, ob Ausstattung fehlt oder nur eine Angabe wie der Tarif. Folgen Sie dem angebotenen Weg zu Geräten, Einstellungen oder VoltPilot. Eine Erklärung allein erteilt keine Gerätefreigabe.",
