@@ -731,8 +731,7 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
   });
 
   // VOE-606: „bei »Nein« zählen die Werte nicht in die Bilanz, bis sie geklärt sind“ - ein Profil-Gerät hat
-  // keine Geräteseite, der Rückweg steht deshalb im Kurzblick.
-  // VOE-606: „bei »Nein« zählen die Werte nicht in die Bilanz, bis sie geklärt sind“.
+  // keine Geräteseite, der Rückweg ist deshalb der Hinweis auf der Anlage.
   it('führt ein mit „Nein“ beantwortetes Profil-Gerät von der Anlage zurück zum Vergleich', async () => {
     stub();
     const id = 'profil-pv';
@@ -781,13 +780,27 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
       communicationLabel: 'Modbus TCP',
       transportSchema: [{ key: 'ip', label: 'IP-Adresse', type: 'text', required: true }, { key: 'port', label: 'Port', type: 'number', default: 502 }],
     }] as never);
+    const test = vi.spyOn(api, 'testComponentConnection')
+      .mockRejectedValueOnce(new Error('Box nicht erreichbar'))
+      .mockResolvedValue({ results: [{ ok: true, reading: { pvKw: 6.4 } }] } as never);
     rendere();
 
     const hinweis = (await screen.findByText(/Diese Werte zählen noch nicht in Ihre Energiebilanz\./)).closest('[role="status"]') as HTMLElement;
     expect(hinweis).toHaveTextContent('„ACME Solar“');
     fireEvent.click(within(hinweis).getByRole('button', { name: 'Werte vergleichen' }));
     expect(await screen.findByRole('heading', { name: 'ACME Solar bearbeiten' })).toBeVisible();
-    expect(await screen.findByRole('group', { name: 'Stimmen die Werte mit der Anzeige am Gerät überein?' })).toBeVisible();
+    const frage = await screen.findByRole('group', { name: 'Stimmen die Werte mit der Anzeige am Gerät überein?' });
+    expect(await screen.findByText('Die Prüfung ist fehlgeschlagen.')).toBeVisible();
+
+    // Die Antwort bleibt auch ohne bestandenen Test speicherbar (geraeteprofil.md).
+    fireEvent.click(within(frage).getByRole('button', { name: 'Ja, stimmt' }));
+    expect(screen.getByText('1 Änderung bereit')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    const wert = await screen.findByText('6,4 kW');
+    expect(wert.compareDocumentPosition(frage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(test).toHaveBeenLastCalledWith(site.id, expect.objectContaining({ entityId: id, connection: expect.objectContaining({ ip: '10.0.0.10' }) }));
   });
 
   it('öffnet eine nicht adressierbare Komponente per Adresse inline im Aufbau', async () => {

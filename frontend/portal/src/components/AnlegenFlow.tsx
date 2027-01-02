@@ -446,6 +446,8 @@ export function AnlegenFlow({
   // Gefragt wird bei einer neuen Baureihe und solange ein „Nein“ offen ist.
   const vergleichFragen = istProfilGeraet(template) && (template?.neu === true || vergleichAus(edit?.connection) === 'nein');
   const vergleichOffen = vergleichFragen && template?.neu === true && testNoetig && vergleich === null;
+  // Beim Bearbeiten ohne neuen Test gibt es sonst nichts zu vergleichen.
+  const vergleichLesen = Boolean(edit && inlineBearbeitung && technikOffen && vergleichFragen && !testNoetig);
   const rollenwechsel = aenderungen.some((row) => row.feld === 'Elektrische Rolle');
   const technischeAenderung = aenderungen.some((row) => ![
     'Anzeigename', 'Nennleistung', 'Elektrische Rolle',
@@ -455,6 +457,11 @@ export function AnlegenFlow({
   // dem, was die Vorlage strukturell hergibt - nie aus einer eigenen Diagnose
   // der gelesenen Zahlen. Die ganze Regel liegt rein in `testHebel.ts`.
   const hebelListe = hebel({ ergebnis: testText, template, templates, verbindung });
+
+  useEffect(() => {
+    if (vergleichLesen && testZustand === 'ungeprueft') void testen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vergleichLesen]);
 
   /*
    * Inline heißt: dieselbe ROUTE bleibt sichtbar. Normale Link-Navigation und
@@ -991,14 +998,16 @@ export function AnlegenFlow({
                   <p>
                     {testNoetig
                       ? 'Technische Änderungen werden erst nach einem erfolgreichen Test gespeichert.'
-                      : 'Verbindung und Modell sind unverändert – kein neuer Test nötig.'}
+                      : vergleichFragen
+                        ? 'Das sind die Werte, die VoltPilot gerade liest. Vergleichen Sie sie mit der Anzeige am Gerät.'
+                        : 'Verbindung und Modell sind unverändert – kein neuer Test nötig.'}
                   </p>
                 </div>
 
-                {!testNoetig && (
+                {!testNoetig && !vergleichFragen && (
                   <p className="vp-assist-ok" role="status"><Icon name="check" size={16} /> Kein Verbindungstest erforderlich.</p>
                 )}
-                {testNoetig && testZustand === 'laeuft' && <p role="status">Prüfe Verbindung …</p>}
+                {(testNoetig || vergleichFragen) && testZustand === 'laeuft' && <p role="status">Prüfe Verbindung …</p>}
                 {testText && (
                   <div className={testText.zustand === 'bestanden' ? 'vp-assist-ok' : 'vp-assist-error'} role="status">
                     <p>{testText.text}</p>
@@ -1013,7 +1022,7 @@ export function AnlegenFlow({
                   </div>
                 )}
                 {(!testNoetig || testZustand === 'bestanden') && vergleichFrage}
-                {testNoetig && testZustand !== 'laeuft' && (
+                {(testNoetig || vergleichFragen) && testZustand !== 'laeuft' && (
                   <Recht aktion="geraet.einrichten"><Button id="geraet-edit-test" variant="outline" onClick={testen} disabled={editorBusy || fehlend.length > 0 || !template}>
                     {testZustand === 'ungeprueft' ? 'Verbindung prüfen' : 'Erneut prüfen'}
                   </Button></Recht>
@@ -1092,7 +1101,7 @@ export function AnlegenFlow({
         <div className="vp-geraet-edit-actions">
           <p aria-live="polite">
             {hatAenderungen
-              ? `${aenderungen.length || 1} ${aenderungen.length === 1 ? 'Änderung' : 'Änderungen'} bereit`
+              ? `${aenderungen.length || 1} ${(aenderungen.length || 1) === 1 ? 'Änderung' : 'Änderungen'} bereit`
               : 'Noch keine Änderung'}
             {technischeAenderung && testNoetig ? ' · Verbindungstest erforderlich' : ''}
           </p>
