@@ -242,6 +242,61 @@ describe('MeldungenPage · ein Ort (Kunden-Alarmierung P3)', () => {
     expect(zeile.textContent?.split('Die Prüfung dafür läuft noch nicht.')).toHaveLength(2);
     expect(screen.getByTestId('melden-wir-details')).not.toHaveTextContent('Meldet');
   });
+
+  const oeffneEinstellen = () => {
+    window.location.hash = '#/meldungen?reiter=einstellen';
+    ohneWeg();
+    vi.spyOn(benachrichtigungenApi, 'webhookZiele').mockResolvedValue([]);
+    vi.spyOn(benachrichtigungenApi, 'telegramStatus').mockResolvedValue({ verfuegbar: false, ziele: [] });
+    vi.spyOn(benachrichtigungenApi, 'ruhezeit').mockResolvedValue(undefined as never);
+    vi.spyOn(benachrichtigungenApi, 'ruhezeitProbe').mockResolvedValue(null);
+    vi.spyOn(api, 'listSites').mockResolvedValue({ eintraege: [], teilansicht: { sichtbar: 0 } } as never);
+  };
+  // Nur `regeln()` füllt diese Felder; jede Antwort auf eine Änderung trägt sie leer.
+  const ohneListenfelder = { ereignisName: null, dingName: null, nichtVerfuegbar: null };
+
+  // VOE-598: die Schalter sagen die Wahrheit - auch nach dem Schalten
+  it('eine geschaltete Zählerzeile behält ihr Ereignis und ihren Zähler', async () => {
+    oeffneEinstellen();
+    const zaehler = {
+      id: 'r3', name: 'Beobachtung der Messstelle', wertart: 'messstelle.beobachtung', schwere: 'warnung' as const,
+      herkunft: 'ab_werk', aktiv: true, probelaufBis: null, bezugJson: '{"messstelle":"m1"}', standortId: null,
+      bedingung: { art: 'zustand', dauer_s: 3600 }, empfaenger: [], fassung: 1,
+      ereignisName: 'Liefert keine Daten', dingName: 'Halle',
+    };
+    vi.spyOn(meldungenApi, 'regeln').mockResolvedValue([zaehler]);
+    const schalten = vi.spyOn(ueberwachungApi, 'schalten')
+      .mockResolvedValue({ ...zaehler, ...ohneListenfelder, aktiv: false });
+    render(<MeldungenPage />);
+    const zeile = await screen.findByTestId('melden-wir-zeile');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Liefert keine Daten, Halle' }));
+    await waitFor(() => expect(schalten).toHaveBeenCalledWith('r3', false));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Liefert keine Daten, Halle' })).toBeEnabled());
+    expect(zeile).toHaveTextContent('Liefert keine Daten');
+    expect(zeile).toHaveTextContent('Halle');
+  });
+
+  it('eine geänderte, nicht verfügbare Regel bleibt ohne Schalter', async () => {
+    oeffneEinstellen();
+    const eigene = {
+      id: 'r4', name: 'Gerät meldet Störung', wertart: 'geraet.meldet_stoerung', schwere: 'warnung' as const,
+      herkunft: 'eigen', aktiv: true, probelaufBis: null, bezugJson: '{"anlage":"anl-1"}', standortId: null,
+      bedingung: { art: 'zustand', ziel: ['stoerung'], dauer_s: 900, erholen_s: 300 }, empfaenger: [], fassung: 1,
+      nichtVerfuegbar: 'Die Prüfung dafür läuft noch nicht.',
+    };
+    vi.spyOn(meldungenApi, 'regeln').mockResolvedValue([eigene]);
+    const aendern = vi.spyOn(ueberwachungApi, 'aendern')
+      .mockResolvedValue({ ...eigene, ...ohneListenfelder, fassung: 2 });
+    render(<MeldungenPage />);
+    const zeile = await screen.findByTestId('melden-wir-zeile');
+    fireEvent.click(screen.getByRole('button', { name: /Gerät meldet Störung/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ändern' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(aendern).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull());
+    expect(zeile).toHaveTextContent('Die Prüfung dafür läuft noch nicht.');
+    expect(screen.queryByRole('checkbox', { name: 'Gerät meldet Störung' })).toBeNull();
+  });
 });
 
 describe('MeldungenPage · Zustellstand und Ausfall (Kunden-Alarmierung P4)', () => {

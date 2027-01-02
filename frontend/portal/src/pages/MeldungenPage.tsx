@@ -282,12 +282,24 @@ export function MeldungenPage() {
     }
   }
 
+  // `ereignisName`, `dingName` und `nichtVerfuegbar` füllt nur `regeln()`; die Antwort auf eine Änderung trägt sie leer.
+  function zusammen(alt: UeberwachungsRegel, neu: UeberwachungsRegel): UeberwachungsRegel {
+    if (alt.wertart !== neu.wertart) return { ...alt, ...neu };
+    return {
+      ...alt,
+      ...neu,
+      ereignisName: neu.ereignisName ?? alt.ereignisName,
+      dingName: neu.dingName ?? alt.dingName,
+      nichtVerfuegbar: neu.nichtVerfuegbar ?? alt.nichtVerfuegbar,
+    };
+  }
+
   function regelErsetzen(neu: UeberwachungsRegel) {
     setRegeln((alt) => {
       if (!alt) return alt;
       const da = alt.some((r) => r.id === neu.id);
       // Die Antwort von Anlegen trägt keine Empfänger - beim Ändern kommen sie mit, sonst bleiben die alten.
-      return da ? alt.map((r) => (r.id === neu.id ? { ...r, ...neu } : r)) : [neu, ...alt];
+      return da ? alt.map((r) => (r.id === neu.id ? zusammen(r, neu) : r)) : [neu, ...alt];
     });
   }
 

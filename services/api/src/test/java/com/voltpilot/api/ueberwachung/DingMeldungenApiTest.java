@@ -137,7 +137,8 @@ class DingMeldungenApiTest {
         assertThat(offeneMeldungen(k, "box.erreichbar")).as("keine Box-Meldung hält die Wallboxen zurück").isEmpty();
         assertThat(root.queryForList("SELECT DISTINCT a.bezug_kennung FROM alarm a JOIN alarm_verlauf v "
                 + "ON v.alarm_id = a.id WHERE a.tenant_id = ? AND a.wertart = 'ladepunkt.wallbox_meldet_sich_nicht' "
-                + "AND v.art = 'versand'", String.class, k.tenant())).as("jede Wallbox geht selbst in den Versand")
+                + "AND v.art = 'versand' AND v.text = 'Versand eingereiht'", String.class, k.tenant()))
+                .as("jede Wallbox geht selbst in den Versand")
                 .containsExactlyInAnyOrder("anlage:" + k.anlage() + ";ding=wallbox:WB-1",
                         "anlage:" + k.anlage() + ";ding=wallbox:WB-2");
 
