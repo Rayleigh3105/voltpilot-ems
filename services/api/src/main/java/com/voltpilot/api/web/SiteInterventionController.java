@@ -69,8 +69,8 @@ public class SiteInterventionController {
 
     /**
      * Ein laufendes Speicher-Ziel. {@code erreichbarSocPct}/{@code begrenztDurch} kommen aus dem Fahrplan; solange er
-     * das Ziel noch nicht kennt, sind beide {@code null}. {@code ladezeitFolgt}: die Preise reichen noch nicht bis
-     * zur Uhrzeit.
+     * das Ziel noch nicht kennt, sind beide {@code null}. {@code ladezeitFolgt}: der Plan endet vor der Uhrzeit und
+     * unter dem Ziel.
      */
     public record ZielStand(BigDecimal socPct, BigDecimal erreichbarSocPct, String begrenztDurch,
             boolean ladezeitFolgt) {}
