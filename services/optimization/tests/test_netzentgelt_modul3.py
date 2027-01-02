@@ -8,13 +8,16 @@ denselben Prüfwerten (``docs/contracts/netzentgelt-modul3-vectors.json``, SQL-S
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
 from voltpilot_optimization.netzentgelt_modul3 import Abschnitt, Stufen, aufschlag_ct_kwh, eigene_jahre
-from voltpilot_optimization.consumer_inputs import ConsumerProfileRow, compile_consumer
+from voltpilot_optimization.consumer_inputs import load_consumer_entities
 from voltpilot_optimization.pricing import SiteTariff, guenstige_slots, import_prices
 
 VEKTOREN = json.loads(
@@ -86,10 +89,34 @@ GUENSTIG_REGEL = {"entity_id": "w", "requirements": [{
     "target": {"kind": "on_off", "value": True}}]}
 
 
-def _ladefenster(tarif, preis_ct):
-    entity = compile_consumer(ConsumerProfileRow(entity_id="w", control_kind="continuous", rated_power_kw=11.0),
-                              GUENSTIG_REGEL, TAG, 15, [9.0] * 96, [preis_ct] * 96, guenstige_slots(tarif, TAG))
+class _Verbindung:
+    """psycopg-Ersatz mit einer Zeile, wie ``_CONSUMER_SQL`` sie liefert."""
+
+    def __init__(self, entity_type):
+        self._zeile = ("w", "continuous", 11.0, None, None, None, "consumer_first", "allow", False, None, None, None,
+                       None, json.dumps(GUENSTIG_REGEL), entity_type)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params):
+        assert "mp.entity_type" in sql
+        return SimpleNamespace(fetchall=lambda: [self._zeile])
+
+
+def _ladefenster(tarif, preis_ct, entity_type="wallbox"):
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda dsn: _Verbindung(entity_type)))
+        (entity,) = load_consumer_entities("dsn", uuid4(), TAG, 15, [9.0] * 96, [preis_ct] * 96,
+                                           guenstige_slots(tarif, TAG))
     return [i for r in entity.requirements for i in r.window_slots]
+
+
+LADEPUNKTE = ("ev-charger", "wallbox")
+UEBRIGE = ("heating-rod", "heat-pump-sgready", "switch", "pump", "generic-load")
 
 
 def _fest_mit_wahl(abschnitte, preis_ct=32.0):
@@ -105,17 +132,28 @@ def _stunden(*bereiche):
 @pytest.mark.parametrize("preis_ct", [25.0, 32.0, 40.0])
 def test_guenstig_beim_festen_preis_folgt_den_guenstigen_zeiten(preis_ct):
     # Die bei 32 ct gespeicherte Grenze von 30,02 ct zählt nach einer Preisänderung nicht mehr.
-    assert _ladefenster(_fest_mit_wahl((NERGIE,), preis_ct), preis_ct) == _stunden((0, 6), (11, 15), (23, 24))
+    for entity_type in LADEPUNKTE + UEBRIGE:
+        assert _ladefenster(_fest_mit_wahl((NERGIE,), preis_ct), preis_ct, entity_type) == _stunden(
+            (0, 6), (11, 15), (23, 24))
 
 
-def test_guenstig_ohne_guenstige_stufe_laedt_zum_normalen_preis():
-    ausgesetzt = Abschnitt(None, None, 19, {(2027, 1): None})
-    ohne_nt = Abschnitt(None, None, 19, {(2027, 1): Stufen(10.78, 5.39, 5.39, "17:00-21:00", "")})
+AUSGESETZT = Abschnitt(None, None, 19, {(2027, 1): None})
+OHNE_NT = Abschnitt(None, None, 19, {(2027, 1): Stufen(10.78, 5.39, 5.39, "17:00-21:00", "")})
+# Die Wahl ist zurückgenommen: kein Abschnitt mehr.
+OHNE_GUENSTIGE_STUFE = (((AUSGESETZT,), ((0, 24),)), ((OHNE_NT,), ((0, 17), (21, 24))), ((), ((0, 24),)))
 
-    assert _ladefenster(_fest_mit_wahl((ausgesetzt,)), 32.0) == _stunden((0, 24))
-    assert _ladefenster(_fest_mit_wahl((ohne_nt,)), 32.0) == _stunden((0, 17), (21, 24))
-    # Die Wahl ist zurückgenommen: kein Abschnitt mehr.
-    assert _ladefenster(_fest_mit_wahl(()), 32.0) == _stunden((0, 24))
+
+@pytest.mark.parametrize("entity_type", LADEPUNKTE)
+def test_guenstig_ohne_guenstige_stufe_laedt_ein_auto_zum_normalen_preis(entity_type):
+    for abschnitte, stunden in OHNE_GUENSTIGE_STUFE:
+        assert _ladefenster(_fest_mit_wahl(abschnitte), 32.0, entity_type) == _stunden(*stunden)
+
+
+# Intent: Entscheid zu Heizstab, Wärmepumpe und Schaltlast - ohne günstige Stufe warten sie.
+@pytest.mark.parametrize("entity_type", UEBRIGE)
+def test_guenstig_ohne_guenstige_stufe_warten_die_uebrigen_geraete(entity_type):
+    for abschnitte, _ in OHNE_GUENSTIGE_STUFE:
+        assert _ladefenster(_fest_mit_wahl(abschnitte), 32.0, entity_type) == []
 
 
 def test_guenstig_ohne_wahl_und_dynamisch_behaelt_die_preisgrenze():

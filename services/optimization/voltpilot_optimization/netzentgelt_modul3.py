@@ -85,10 +85,13 @@ def aufschlag_ct_kwh(abschnitte: tuple[Abschnitt, ...], at: datetime) -> float:
     return 0.0
 
 
-def in_guenstigster_stufe(abschnitte: tuple[Abschnitt, ...], at: datetime) -> bool:
-    """Liegt ``at`` in der billigsten Stufe seines Quartals? Ohne günstige Stufe ist das die normale."""
+def in_guenstigster_stufe(abschnitte: tuple[Abschnitt, ...], at: datetime, *, sonst_normal: bool) -> bool:
+    """Liegt ``at`` in der billigsten Stufe seines Quartals? Ohne günstige Stufe zählt die normale nur mit
+    ``sonst_normal``."""
     stufen, ust = _stufen(abschnitte, at)
     tief = min(0.0, (stufen.nt_ct - stufen.st_ct) * ust) if stufen is not None and stufen.nt_fenster else 0.0
+    if tief == 0.0 and not sonst_normal:
+        return False
     return aufschlag_ct_kwh(abschnitte, at) <= tief + 1e-9
 
 

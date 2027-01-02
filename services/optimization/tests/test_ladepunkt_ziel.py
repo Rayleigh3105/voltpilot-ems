@@ -165,7 +165,7 @@ def _zeile(entity_id: str, fall: dict):
     p = fall["profil"]
     return (entity_id, p["control_kind"], p["rated_power_kw"], None, None, None,
             "consumer_first", "allow", False, None, None, None, None,
-            json.dumps(fall["dokument"]))
+            json.dumps(fall["dokument"]), "ev-charger")
 
 
 def test_ohne_nennleistung_faellt_die_saeule_mit_grund_aus(monkeypatch, caplog):

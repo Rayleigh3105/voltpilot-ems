@@ -32,7 +32,8 @@ Compilation rules (all deterministic, all unit-tested offline):
   not hold - or no slot of the horizon qualifies at all - the consumer is
   planned OFF, explicitly: a missing price is never "go". A fixed price with
   § 14a Modul 3 replaces the price limit by the cheapest level per quarter
-  hour (:func:`~.pricing.guenstige_slots`).
+  hour; without a cheap level only a charge point runs, at the normal price
+  (:func:`~.pricing.guenstige_slots`).
 - **Skipped honestly, never guessed:** every other ``opportunistic``
   requirement (§5.5, later increment), ``mode`` targets (not plannable),
   off-targets and inactive requirements compile to nothing.
@@ -65,6 +66,7 @@ from voltpilot_optimization.entities import (
     REASON_OPTIMIZER,
     REASON_PRICE_WINDOW,
 )
+from voltpilot_optimization.pricing import GuenstigeSlots
 
 logger = logging.getLogger("voltpilot.optimization.consumer_inputs")
 
@@ -450,6 +452,10 @@ def compile_consumer(
 # DB loader (trusted backend role, weather-collector pattern).
 # ---------------------------------------------------------------------------
 
+# Wie VerbraucherService.istLadepunkt in der api: dahinter lädt ein Auto.
+_LADEPUNKT_TYPEN = ("ev-charger", "wallbox")
+
+
 _CONSUMER_SQL = """
 SELECT cp.entity_id::text,
        cp.control_kind,
@@ -464,7 +470,8 @@ SELECT cp.entity_id::text,
        cp.min_on_seconds,
        cp.min_off_seconds,
        cp.max_starts_per_day,
-       pol.document
+       pol.document,
+       mp.entity_type
 FROM consumer_profile cp
 JOIN consumer_policy pol
   ON pol.entity_id = cp.entity_id AND pol.lifecycle = 'active'
@@ -504,7 +511,7 @@ def load_consumer_entities(
     slot_minutes: int,
     spot_ct_kwh: list[float],
     import_ct_kwh: list[float],
-    guenstig_slots: tuple[int, ...] | None = None,
+    guenstig_slots: GuenstigeSlots | None = None,
 ) -> tuple[ControllableLoadEntity, ...]:
     """Every solver-relevant consumer of one site: ENABLED profile, ACTIVE
     policy, CONNECTED entity (§17) - compiled against this horizon. One bad
@@ -535,6 +542,7 @@ def load_consumer_entities(
             min_off_s,
             max_starts,
             document,
+            entity_type,
         ) = row
         if rated is None or float(rated) <= 0:
             # Audit W-02: ohne Nennleistung gibt es keine Leistung zu planen -
@@ -578,7 +586,9 @@ def load_consumer_entities(
                 slot_minutes,
                 spot_ct_kwh,
                 import_ct_kwh,
-                guenstig_slots,
+                None if guenstig_slots is None
+                else guenstig_slots.ladepunkt if entity_type in _LADEPUNKT_TYPEN
+                else guenstig_slots.uebrige,
             )
         except Exception as exc:  # one bad policy never sinks the site
             logger.warning(

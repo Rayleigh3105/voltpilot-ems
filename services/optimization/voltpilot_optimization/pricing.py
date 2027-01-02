@@ -52,6 +52,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from voltpilot_optimization.config import (
@@ -249,13 +250,24 @@ def import_prices(
     ]
 
 
-def guenstige_slots(tariff: SiteTariff, slot_starts: list[datetime]) -> tuple[int, ...] | None:
+class GuenstigeSlots(NamedTuple):
+    ladepunkt: tuple[int, ...]
+    uebrige: tuple[int, ...]
+
+
+def guenstige_slots(tariff: SiteTariff, slot_starts: list[datetime]) -> GuenstigeSlots | None:
     """Die Viertelstunden der Steuerart „Günstig" beim festen Preis mit Netzentgelt nach Uhrzeit: die billigste Stufe
-    des Quartals, ohne günstige Stufe jede zum normalen Preis. Die gespeicherte Preisgrenze zählt dann nicht - sie
-    folgte keiner Preisänderung. ``None`` = die Preisgrenze gilt."""
+    des Quartals. Ohne günstige Stufe lädt ein Ladepunkt zum normalen Preis, jedes andere Gerät wartet: ein Auto wird
+    voll, ein Heizstab zöge weiter. Die gespeicherte Preisgrenze zählt dann nicht - sie folgte keiner Preisänderung.
+    ``None`` = die Preisgrenze gilt."""
     if tariff.tarif_art != TARIF_FEST or not tariff.guenstig_nach_netzentgelt:
         return None
-    return tuple(i for i, start in enumerate(slot_starts) if in_guenstigster_stufe(tariff.modul3, start))
+    ladepunkt, uebrige = (
+        tuple(i for i, start in enumerate(slot_starts)
+              if in_guenstigster_stufe(tariff.modul3, start, sonst_normal=sonst_normal))
+        for sonst_normal in (True, False)
+    )
+    return GuenstigeSlots(ladepunkt, uebrige)
 
 
 def _tarif_preise(

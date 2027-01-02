@@ -14,6 +14,6 @@
 - Von Hand eingetragene Stufen stehen je Anlage und gelten für jedes Jahr.
 - Mit Leistungsmessung (Leistungspreis oder RLM) gibt es Modul 3 nicht; die Datenbank beendet die Wahl ab dem ersten Tag der Messung, ein künftiger Beginn eingeschlossen.
 - „Günstig“ ist bei festem Preis nur mit gewähltem Modul 3 wählbar.
-  Der Planer folgt dort je Viertelstunde der billigsten Stufe des Quartals und lädt ohne günstige Stufe zum normalen Preis; die gespeicherte Preisgrenze zählt nicht (`guenstige_slots`).
+  Der Planer folgt dort je Viertelstunde der billigsten Stufe des Quartals und lädt ohne günstige Stufe nur an einem Ladepunkt (`ev-charger`, `wallbox`) zum normalen Preis, jedes andere Gerät wartet; die gespeicherte Preisgrenze zählt nicht (`guenstige_slots`).
   Das bleibt so, wenn die Wahl später zurückgenommen wird: dann gibt es keine günstige Stufe.
   Beim dynamischen Tarif gilt die Preisgrenze.

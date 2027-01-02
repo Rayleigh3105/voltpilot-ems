@@ -1,6 +1,6 @@
 """Welche Anlagen der Planer als „Netzentgelt nach Uhrzeit gewählt" liest, gegen einen echten Wegwerf-Postgres.
 
-Intent: „Günstig" beim festen Preis lädt ohne günstige Zeiten zum normalen Preis - auch nach einer zurückgenommenen
+Intent: „Günstig" beim festen Preis lädt ein Auto ohne günstige Zeiten zum normalen Preis - auch nach zurückgenommener
 Wahl. Überspringt sich ohne psycopg oder Docker.
 """
 
