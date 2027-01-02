@@ -31,10 +31,13 @@ Der höchste je gemessene Hausstrom steigt nur, wenn jeder Ladepunkt bekannt ist
 Frei sind 90 % der Sicherung minus der höchste Hausstrom der letzten 60 s, in ganzen Ampere, unter 6 A Pause.
 Die Grenze senkt nur: Anschlussgrenze, Schaltschrank-Grenzen, § 14a und Quellenwahl gelten daneben, die strengste gewinnt.
 Aktiv ist sie erst, wenn jede genutzte Phase beim Ladestart um den Ladestrom stieg.
+Verglichen wird mit einem Messwert, der mindestens 15 s vor der ersten Meldung des Ladepunkts liegt, weil der Zähler das Auto früher sieht als der Ladepunkt.
 Solange die Hausphase eines ein- oder zweiphasig ladenden Autos unbekannt ist, zählt die vollste Phase.
 Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Zähler, mindestens aber 6 A, soweit die Messung sie hergibt; erst ein zweiter Ladestart mit demselben Bild meldet `klemme_verkehrt`.
 Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
 
-Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase und go-e.
+Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase.
+Eine über ihre HTTP-API gesteuerte go-e liefert ebenfalls Werte je Phase, zählt aber nur, wenn die Box für sie eine gemessene Leistung führt.
+Edge Light und Edge Industrie zeichnen diese noch nicht auf: Dort zählt eine solche go-e als Hausstrom und wird vom Phasenschutz nicht gebremst.
 Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.

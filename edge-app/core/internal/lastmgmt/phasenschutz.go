@@ -30,6 +30,10 @@ const (
 	// phaseBaselineMaxAge bounds the start jump: a baseline older than this
 	// says nothing about what the car added.
 	phaseBaselineMaxAge = 3 * time.Minute
+	// phaseBaselineLag is how far behind the meter a charge point may report a
+	// start. A reading this close before the report may already hold the car, so
+	// it is no baseline. Above the 10 s meter value interval the box configures.
+	phaseBaselineLag = 15 * time.Second
 )
 
 // PhaseMask marks phases L1..L3.
@@ -129,9 +133,12 @@ type PhaseGuard struct {
 	window []houseSample
 	// last is the newest usable sample, frozen the free figure it allowed -
 	// the ceiling of every blind stage.
-	last      time.Time
-	frozen    [3]float64
-	baselines map[string]phaseBaseline
+	last   time.Time
+	frozen [3]float64
+	// baselines holds each plug's recent idle readings, starts when it first
+	// reported the charge that is running.
+	baselines map[string][]phaseBaseline
+	starts    map[string]time.Time
 	// judged is the draw pattern already evaluated since a car's last idle.
 	judged map[string]PhaseMask
 	grid   *GridPhases
@@ -144,7 +151,9 @@ func NewPhaseGuard(memory PhaseMemory) *PhaseGuard {
 	if memory.Mapping == nil {
 		memory.Mapping = map[string][]PhaseMapping{}
 	}
-	return &PhaseGuard{memory: memory, baselines: map[string]phaseBaseline{}, judged: map[string]PhaseMask{}}
+	g := &PhaseGuard{memory: memory}
+	g.forgetStarts()
+	return g
 }
 
 // SetFuse switches the guard on with the main fuse in amps, or off with 0.
@@ -160,7 +169,11 @@ func (g *PhaseGuard) SetFuse(a float64) {
 	}
 	g.fuseA = a
 	g.window, g.last, g.grid, g.house = nil, time.Time{}, nil, nil
-	g.baselines, g.judged = map[string]phaseBaseline{}, map[string]PhaseMask{}
+	g.forgetStarts()
+}
+
+func (g *PhaseGuard) forgetStarts() {
+	g.baselines, g.starts, g.judged = map[string][]phaseBaseline{}, map[string]time.Time{}, map[string]PhaseMask{}
 }
 
 // Fuse returns the main fuse in amps, 0 while off.
@@ -303,10 +316,26 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 	return urgent, changed
 }
 
+// baselineBefore is the newest idle reading that cannot hold the charge which
+// was first reported at start.
+func (g *PhaseGuard) baselineBefore(key string, start time.Time) (phaseBaseline, bool) {
+	for _, b := range slices.Backward(g.baselines[key]) {
+		if start.Sub(b.at) >= phaseBaselineLag {
+			return b, true
+		}
+	}
+	return phaseBaseline{}, false
+}
+
 // learn evaluates charge starts: which house phases rose with the car, and
 // which fell (a clamp mounted the wrong way round).
 func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 	for _, c := range cars {
+		own := DrawMask(c.CurrentA)
+		idle := own.count() == 0 && (!c.Drawing || c.Known)
+		if _, running := g.starts[c.Key]; !idle && !running {
+			g.starts[c.Key] = grid.At
+		}
 		if c.Unsure {
 			continue
 		}
@@ -321,13 +350,16 @@ func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 				others[p] += o.CurrentA[p]
 			}
 		}
-		own := DrawMask(c.CurrentA)
-		if own.count() == 0 && (!c.Drawing || c.Known) {
-			g.baselines[c.Key] = phaseBaseline{at: grid.At, grid: grid.CurrentA, others: others}
+		if idle {
+			recent := slices.DeleteFunc(g.baselines[c.Key], func(b phaseBaseline) bool {
+				return grid.At.Sub(b.at) > phaseBaselineMaxAge
+			})
+			g.baselines[c.Key] = append(recent, phaseBaseline{at: grid.At, grid: grid.CurrentA, others: others})
+			delete(g.starts, c.Key)
 			delete(g.judged, c.Key)
 			continue
 		}
-		base, have := g.baselines[c.Key]
+		base, have := g.baselineBefore(c.Key, g.starts[c.Key])
 		if !c.Known || !have || g.judged[c.Key] == own || grid.At.Sub(base.at) > phaseBaselineMaxAge {
 			continue
 		}

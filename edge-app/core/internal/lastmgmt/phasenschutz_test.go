@@ -41,7 +41,7 @@ func proven(t *testing.T) *PhaseGuard {
 	if _, ok := g.Free(phaseT0); ok {
 		t.Fatal("limited before any charge start proved the clamps")
 	}
-	feedGuard(g, 10*time.Second, idleHouse, plugged([3]float64{16, 16, 16}))
+	feedGuard(g, 20*time.Second, idleHouse, plugged([3]float64{16, 16, 16}))
 	if !g.Active() {
 		t.Fatalf("a start jump on all three phases did not prove the clamps: %+v", g.Memory())
 	}
@@ -91,7 +91,7 @@ func TestFeedInNeverRaisesAPhaseAboveNinetyPercent(t *testing.T) {
 func TestSwitchingTheFuseOffEndsEveryLimit(t *testing.T) {
 	g := proven(t)
 	g.SetFuse(0)
-	if free, ok := g.Free(phaseT0.Add(11 * time.Second)); ok {
+	if free, ok := g.Free(phaseT0.Add(21 * time.Second)); ok {
 		t.Errorf("switched off and still limiting: %+v", free)
 	}
 	if urgent := feedGuard(g, 20*time.Second, [3]float64{30, 30, 30}); urgent {
@@ -128,7 +128,7 @@ func TestAOnePhaseCarIsFoundOnTheHousePhaseThatRose(t *testing.T) {
 			feedGuard(g, 0, idleHouse, plugged([3]float64{}))
 			grid := idleHouse
 			grid[phase] += 16
-			g.Observe(GridPhases{At: phaseT0.Add(10 * time.Second), CurrentA: grid}, []CarPhases{plugged([3]float64{16, 0, 0})})
+			g.Observe(GridPhases{At: phaseT0.Add(20 * time.Second), CurrentA: grid}, []CarPhases{plugged([3]float64{16, 0, 0})})
 			want := PhaseMask{}
 			want[phase] = true
 			if got := g.PhasesOf(car, PhaseMask{true, false, false}); got != want || !g.Active() {
@@ -149,17 +149,55 @@ func TestAOnePhaseCarIsFoundOnTheHousePhaseThatRose(t *testing.T) {
 	}
 }
 
+// The meter is read every 5 s, the wallbox reports behind it: one reading shows
+// the car on the grid while the wallbox still says 0 A. Recorded on the proof
+// rig (grid 3/2/4 -> 19/18/20 A, go-e still 0, then 16 A).
+func TestAStartTheMeterSeesBeforeTheChargePointStillProvesTheClamps(t *testing.T) {
+	g := NewPhaseGuard(PhaseMemory{})
+	g.SetFuse(35)
+	charging := [3]float64{19, 18, 20}
+	for at := time.Duration(0); at <= 25*time.Second; at += 5 * time.Second {
+		feedGuard(g, at, idleHouse, plugged([3]float64{}))
+	}
+	g.Observe(GridPhases{At: phaseT0.Add(30 * time.Second), CurrentA: charging}, []CarPhases{plugged([3]float64{})})
+	g.Observe(GridPhases{At: phaseT0.Add(35 * time.Second), CurrentA: charging},
+		[]CarPhases{plugged([3]float64{16, 16, 16})})
+	if !g.Active() {
+		t.Fatalf("the start was lost: %+v", g.Memory())
+	}
+}
+
+// The station says it charges before its first current arrives.
+func TestAStartReportedBeforeItsCurrentStillProvesTheClamps(t *testing.T) {
+	g := NewPhaseGuard(PhaseMemory{})
+	g.SetFuse(35)
+	charging := [3]float64{19, 18, 20}
+	for at := time.Duration(0); at <= 25*time.Second; at += 5 * time.Second {
+		feedGuard(g, at, idleHouse, plugged([3]float64{}))
+	}
+	g.Observe(GridPhases{At: phaseT0.Add(30 * time.Second), CurrentA: charging}, []CarPhases{plugged([3]float64{})})
+	unknown := CarPhases{Key: car, Drawing: true, Unsure: true}
+	for at := 35 * time.Second; at <= 50*time.Second; at += 5 * time.Second {
+		g.Observe(GridPhases{At: phaseT0.Add(at), CurrentA: charging}, []CarPhases{unknown})
+	}
+	g.Observe(GridPhases{At: phaseT0.Add(55 * time.Second), CurrentA: charging},
+		[]CarPhases{plugged([3]float64{16, 16, 16})})
+	if !g.Active() {
+		t.Fatalf("the start was lost: %+v", g.Memory())
+	}
+}
+
 func TestAClampTheWrongWayRoundNeverLimitsAndIsNamed(t *testing.T) {
 	g := NewPhaseGuard(PhaseMemory{})
 	g.SetFuse(35)
 	feedGuard(g, 0, [3]float64{3, 20, 4}, plugged([3]float64{}))
 	// L2 falls by the charge current: its clamp is mounted backwards.
-	g.Observe(GridPhases{At: phaseT0.Add(10 * time.Second), CurrentA: [3]float64{19, 4, 20}},
+	g.Observe(GridPhases{At: phaseT0.Add(20 * time.Second), CurrentA: [3]float64{19, 4, 20}},
 		[]CarPhases{plugged([3]float64{16, 16, 16})})
 	if s := g.State(); s.Reversed != (PhaseMask{false, true, false}) || s.Active {
 		t.Fatalf("state = %+v, want L2 reversed and inactive", s)
 	}
-	if _, ok := g.Free(phaseT0.Add(10 * time.Second)); ok {
+	if _, ok := g.Free(phaseT0.Add(20 * time.Second)); ok {
 		t.Error("limits on a clamp that measures the wrong way")
 	}
 }
@@ -237,7 +275,7 @@ func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 	g := proven(t)
 	start := func(at time.Duration) {
 		feedGuard(g, at, [3]float64{23, 2, 4}, plugged([3]float64{}))
-		g.Observe(GridPhases{At: phaseT0.Add(at + 10*time.Second), CurrentA: [3]float64{12, 11, 13}},
+		g.Observe(GridPhases{At: phaseT0.Add(at + 20*time.Second), CurrentA: [3]float64{12, 11, 13}},
 			[]CarPhases{plugged([3]float64{9, 9, 9})})
 	}
 	start(2 * time.Minute)
@@ -245,7 +283,7 @@ func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 		t.Fatalf("one coincidence turned the protection off: %+v", s)
 	}
 	// 31.5 - 23 = 8.5 A, the value that holds without the meter.
-	wantFree(t, g, 2*time.Minute+10*time.Second, [3]float64{8, 29, 27}, PhaseSafe)
+	wantFree(t, g, 2*time.Minute+20*time.Second, [3]float64{8, 29, 27}, PhaseSafe)
 	start(4 * time.Minute)
 	if s := g.State(); s.Reversed != (PhaseMask{true, false, false}) || s.Active {
 		t.Fatalf("two agreeing starts did not name L1: %+v", s)
@@ -259,11 +297,11 @@ func TestADoubtedClampStillLetsTheNextStartSettleIt(t *testing.T) {
 	feedGuard(g, 20*time.Second, [3]float64{28, 2, 4}, plugged([3]float64{}))
 	start := func(at time.Duration, amps float64, grid [3]float64) {
 		feedGuard(g, at, [3]float64{23, 2, 4}, plugged([3]float64{}))
-		g.Observe(GridPhases{At: phaseT0.Add(at + 10*time.Second), CurrentA: grid},
+		g.Observe(GridPhases{At: phaseT0.Add(at + 20*time.Second), CurrentA: grid},
 			[]CarPhases{plugged([3]float64{amps, amps, amps})})
 	}
 	start(2*time.Minute, 9, [3]float64{12, 11, 13})
-	wantFree(t, g, 2*time.Minute+10*time.Second, [3]float64{6, 29, 27}, PhaseSafe)
+	wantFree(t, g, 2*time.Minute+20*time.Second, [3]float64{6, 29, 27}, PhaseSafe)
 	start(4*time.Minute, 6, [3]float64{17, 8, 10})
 	if s := g.State(); s.Reversed != (PhaseMask{true, false, false}) {
 		t.Fatalf("the second start at 6 A did not settle the doubt: %+v", s)

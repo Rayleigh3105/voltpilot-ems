@@ -76,13 +76,25 @@ func phaseSite(t *testing.T, switching bool) (*Agent, *ocppsim.Station) {
 // writes it on the bus.
 func meterReads(t *testing.T, a *Agent, l1, l2, l3 float64) {
 	t.Helper()
+	meterReadsAt(t, a, time.Now(), l1, l2, l3)
+}
+
+// meterReadsIdle is a reading from before a car, longer ago than a charge point
+// may lag behind the meter.
+func meterReadsIdle(t *testing.T, a *Agent, l1, l2, l3 float64) {
+	t.Helper()
+	meterReadsAt(t, a, time.Now().Add(-30*time.Second), l1, l2, l3)
+}
+
+func meterReadsAt(t *testing.T, a *Agent, at time.Time, l1, l2, l3 float64) {
+	t.Helper()
 	payload := fmt.Sprintf(`{"grid_current_l1_a":%g,"grid_current_l2_a":%g,"grid_current_l3_a":%g,`+
 		`"grid_voltage_l1_v":231.4,"grid_voltage_l2_v":230.2,"grid_voltage_l3_v":232.0}`, l1, l2, l3)
 	current, voltage, ok := gridPhasesFromPayload([]byte(payload))
 	if !ok {
 		t.Fatalf("payload not read: %s", payload)
 	}
-	a.notePhaseGrid(time.Now().UTC(), current, voltage)
+	a.notePhaseGrid(at.UTC(), current, voltage)
 }
 
 // reports sends the station's MeterValues until the box holds a settled draw
@@ -106,7 +118,7 @@ func reports(t *testing.T, a *Agent, st *ocppsim.Station, kw float64) {
 func TestTheCooktopOnL1LowersTheWallboxAndSwitchingOffRestoresIt(t *testing.T) {
 	a, st := phaseSite(t, false)
 	setMainFuse(t, a, 35)
-	meterReads(t, a, 3, 2, 4)
+	meterReadsIdle(t, a, 3, 2, 4)
 	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 4.1, Phases: 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +204,7 @@ func TestAFullPhaseNeverSwitchesAPlugToOnePhase(t *testing.T) {
 	a.ocpp.phaseDwell, a.ocpp.phasePause = rigPhaseWait, rigPhaseWait
 	a.ocpp.mu.Unlock()
 	setMainFuse(t, a, 35)
-	meterReads(t, a, 3, 2, 4)
+	meterReadsIdle(t, a, 3, 2, 4)
 	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 1.3, Phases: 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +278,7 @@ func chargingAt35A(t *testing.T, switching bool, phases int) (*Agent, *ocppsim.S
 	a.ocpp.phaseDwell, a.ocpp.phasePause = rigPhaseWait, rigPhaseWait
 	a.ocpp.mu.Unlock()
 	setMainFuse(t, a, 35)
-	meterReads(t, a, 3, 2, 4)
+	meterReadsIdle(t, a, 3, 2, 4)
 	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 1.3, Phases: phases}); err != nil {
 		t.Fatal(err)
 	}
