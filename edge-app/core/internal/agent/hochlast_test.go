@@ -91,6 +91,12 @@ func TestChargeIsKeptAheadOfTheWindow(t *testing.T) {
 			p.Slots = []plan.Slot{{Start: now.Add(-time.Minute), BatterySetpointKw: -10}}
 		}
 	}
+	stale := func(gridCharge *bool) func(*plan.Plan) {
+		return func(p *plan.Plan) {
+			p.GridChargeAllowed = gridCharge
+			p.GridImportLimitKw = fptr(60)
+		}
+	}
 	cases := []struct {
 		name  string
 		until time.Duration
@@ -101,6 +107,12 @@ func TestChargeIsKeptAheadOfTheWindow(t *testing.T) {
 		{"solar-only site with a fresh plan: the box keeps the charge", 3 * time.Hour, fresh(&forbidden), 0},
 		{"fresh plan with grid charging prepares the window itself", 3 * time.Hour, fresh(&allowed), -10},
 		{"window more than a day away: self-consumption as always", 30 * time.Hour, func(*plan.Plan) {}, -30},
+		// 30 kW load, 60 kW billing peak and a quarter that has run at 60 kW:
+		// 30 kW are left to charge with.
+		{"no plan for hours, grid charging allowed: charges under the billing peak", 3 * time.Hour,
+			stale(&allowed), 30},
+		{"no plan for hours, grid charging forbidden: only keeps the charge", 3 * time.Hour,
+			stale(&forbidden), 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -108,6 +120,7 @@ func TestChargeIsKeptAheadOfTheWindow(t *testing.T) {
 			p := windowPlan(now, now.Add(c.until))
 			c.plan(p)
 			setWindowSite(a, now, p, 50, 30)
+			feedTrackerSteady(a, peakBase(), 5, 60)
 
 			a.applySetpoint(now)
 

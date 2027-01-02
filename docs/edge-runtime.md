@@ -122,9 +122,9 @@ Die Zeitfenster sind absolute Zeitpunkte und halboffen; die Box braucht weder Ze
   Aus dem Netz lädt sie nur mit erlaubtem Netzladen und unter der Abrechnungs-Spitze.
 - Der Herzschlag trägt den Block `hochlast` mit `state`: `wartet`, `haelt`, `knapp` (Ladung oder Entladeleistung reichen bei der gemessenen Last nicht bis zum Ende), `gerissen` (ein Viertelstundenmittel lag über der Grenze; bleibt bis zum Fensterende), `nicht_aktiv` (die Box darf nicht steuern) oder `unbekannt` (keine frische Messung).
   Hält eine Regel oder ein Handeingriff den Speicher, gilt die Grenze auch für diesen Befehl.
-- „Sonne + Speicher“ gibt im Fenster nicht frei.
   Das Portal meldet `knapp`, `gerissen` und `nicht_aktiv`.
   Eine Box ohne Verbindung kann nicht warnen; dann greift die Meldung zur Erreichbarkeit.
+- „Sonne + Speicher“ gibt im Fenster nicht frei.
 - Boxen, die das Feld kennen, melden das Merkmal `bezugsgrenze_zeitfenster`.
   Ältere Boxen ignorieren das Feld; ein Betriebsmodell, das darauf baut, darf dort nicht freigegeben werden.
 - Wallboxen an OCPP begrenzt dieses Feld nicht.

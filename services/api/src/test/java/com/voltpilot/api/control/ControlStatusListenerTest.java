@@ -58,6 +58,26 @@ class ControlStatusListenerTest {
                 mock(com.voltpilot.api.command.CommandLogWriter.class));
     }
 
+    /** VOE-590: "Meldung, bevor die Grenze reißt" - ohne diesen Weg sähe das Portal das Wort der Box nie. */
+    @Test
+    void derHochlastBlockDesHerzschlagsWirdZumStandDerBox() {
+        var staende = mock(com.voltpilot.api.repo.HochlastStandRepository.class);
+        listener.hochlast(staende);
+        String payload = "{\"tenant_id\":\"" + TENANT + "\",\"site_id\":\"" + SITE + "\","
+                + "\"device_id\":\"" + DEVICE + "\",\"hochlast\":{\"state\":\"knapp\","
+                + "\"window_start\":\"2027-01-12T08:15:00Z\",\"window_end\":\"2027-01-12T11:00:00Z\","
+                + "\"limit_kw\":135}}";
+
+        listener.handle(TOPIC, payload.getBytes(StandardCharsets.UTF_8));
+
+        var stand = ArgumentCaptor.forClass(com.voltpilot.api.repo.HochlastStandRepository.Stand.class);
+        verify(staende).upsert(eq(DEVICE), eq(SITE), stand.capture());
+        assertThat(stand.getValue().zustand()).isEqualTo("knapp");
+        assertThat(stand.getValue().beginn()).isEqualTo(Instant.parse("2027-01-12T08:15:00Z"));
+        assertThat(stand.getValue().ende()).isEqualTo(Instant.parse("2027-01-12T11:00:00Z"));
+        assertThat(stand.getValue().grenzeKw()).isEqualTo(135);
+    }
+
     private ControlStatusRepository.Execution ingest(String controlBlock, String controlSource) {
         String payload = "{\"tenant_id\":\"" + TENANT + "\",\"site_id\":\"" + SITE + "\","
                 + "\"device_id\":\"" + DEVICE + "\""
