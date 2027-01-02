@@ -290,3 +290,22 @@ def test_unter_dem_ziel_deckt_der_speicher_die_fenstergrenze(mehrgeraete):
     im_fenster = slice(20, SLOT_BIS_17 + 1)
     assert max(bezug[im_fenster]) <= 0.1 + 1e-3
     assert min(speicher[im_fenster]) < -0.2
+
+
+@pytest.mark.parametrize("mehrgeraete", [False, True])
+def test_hochlastzeiten_meiden_ohne_fenster_haelt_den_bezugsdeckel(mehrgeraete):
+    """Auftrag VOE-591: Das Ziel hebt keine Lastspitze. Läuft „Hochlastzeiten
+    meiden“ (VOE-616) ohne Fenster in der Vorschau, gibt es keine
+    Spitzenvariable, nur den Bezugsdeckel."""
+    inp = tag(
+        pv_kw=[0.0] * EIN_TAG,
+        leistungspreis_eur_kw=120.0,
+        hochlast_laeuft=True,
+        speicher_ziel=ziel(95.0),
+    )
+    deckel = max(inp.load_kw)
+
+    bezug, _, ergebnis = _bezug_und_speicher(inp, mehrgeraete)
+
+    assert max(bezug) <= deckel + 1e-3
+    assert ergebnis.begrenzt_durch == "lastspitze"

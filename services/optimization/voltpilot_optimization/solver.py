@@ -1156,11 +1156,11 @@ def _build_and_solve(
         _solve(model)
         return model, None
     spitze = ohne = None
-    if inp.leistungspreis_eur_kw is not None or inp.hochlast_fenster:
+    if inp.leistungspreis_eur_kw is not None or inp.zaehlt_nur_hochlast:
         ohne = build_model(replace(inp, speicher_ziel=None), enforce_grid_limit)
         _solve(ohne)
-        # An Anlagen mit Fenstern gibt es keine Spitzenvariable, nur die Grenzen.
-        if not inp.hochlast_fenster:
+        # Unter Hochlastzeiten gibt es keine Spitzenvariable, nur die Grenzen.
+        if not inp.zaehlt_nur_hochlast:
             spitze = float(value(ohne.peak))
     model = build_model(inp, enforce_grid_limit, ziel_spitze_kw=spitze)
     if ohne is not None:
