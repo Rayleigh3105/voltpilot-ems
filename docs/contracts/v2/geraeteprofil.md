@@ -62,6 +62,7 @@ Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` un
 
 `detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count` und `text` als Anfang) und wahlweise `model` und `serial` als Textregister.
 Alle Bedingungen müssen zutreffen.
+Port und `unit_id` der Erkennung schlägt auch das Verbindungsformular vor.
 
 ## Wer eine Baureihe wählen darf
 

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "brand": "solarlog",
+  "brand_label": "Solar-Log",
+  "model": "datenlogger",
+  "model_label": "Solar-Log",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP",
+  "certification_status": "in_certification",
+  "certification_note": "Solar-Log, Datenblatt Modbus TCP free V1.12 (solar-log.com). Nicht am echten Gerät geprüft.",
+  "note": "Beim Solar-Log ist Modbus seit Firmware 6.4.2 ausgeschaltet: Schalten Sie es am Gerät unter „Konfiguration → System → Zugriffskontrolle“ ein.",
+  "profile": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "kind": "input",
+        "address": 3502,
+        "count": 18
+      }
+    ],
+    "channels": [
+      {
+        "slug": "pv",
+        "label": "Solarleistung der Anlage",
+        "unit": "W",
+        "meaning": "solar",
+        "register": {
+          "kind": "input",
+          "address": 3502,
+          "data_type": "u32",
+          "word_order": "little"
+        },
+        "site_total": true
+      },
+      {
+        "slug": "verbrauch",
+        "label": "Verbrauch",
+        "unit": "W",
+        "meaning": "consumption",
+        "register": {
+          "kind": "input",
+          "address": 3518,
+          "data_type": "u32",
+          "word_order": "little"
+        },
+        "no_value": [
+          0
+        ]
+      }
+    ]
+  }
+}

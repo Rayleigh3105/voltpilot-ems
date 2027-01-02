@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "brand": "fenecon",
+  "brand_label": "FENECON",
+  "model": "fems",
+  "model_label": "FENECON FEMS",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP",
+  "certification_status": "in_certification",
+  "certification_note": "FENECON, FEMS App Modbus/TCP lesend, Fassung 2023.6.1 (docs.fenecon.de). Vorzeichen zusätzlich nach dem FENECON-Glossar. Nicht am echten Gerät geprüft.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 50,
+    "channels": [
+      {
+        "slug": "pv",
+        "label": "Solarleistung der Anlage",
+        "unit": "W",
+        "meaning": "solar",
+        "register": {
+          "kind": "holding",
+          "address": 327,
+          "data_type": "float32"
+        },
+        "site_total": true
+      },
+      {
+        "slug": "pv_dc",
+        "label": "Solarleistung am Speicher (DC)",
+        "unit": "W",
+        "meaning": "solar",
+        "register": {
+          "kind": "holding",
+          "address": 339,
+          "data_type": "float32"
+        }
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "meaning": "grid",
+        "positive": "import",
+        "register": {
+          "kind": "holding",
+          "address": 315,
+          "data_type": "float32"
+        }
+      },
+      {
+        "slug": "batterie",
+        "label": "Batterieleistung",
+        "unit": "W",
+        "meaning": "battery",
+        "positive": "discharge",
+        "register": {
+          "kind": "holding",
+          "address": 415,
+          "data_type": "float32"
+        }
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "meaning": "soc",
+        "register": {
+          "kind": "holding",
+          "address": 302,
+          "data_type": "u16"
+        },
+        "no_value": [
+          65535
+        ]
+      },
+      {
+        "slug": "verbrauch",
+        "label": "Verbrauch",
+        "unit": "W",
+        "meaning": "consumption",
+        "register": {
+          "kind": "holding",
+          "address": 343,
+          "data_type": "float32"
+        }
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [
+        {
+          "kind": "holding",
+          "address": 200,
+          "count": 2,
+          "text": "_sum"
+        }
+      ]
+    }
+  }
+}

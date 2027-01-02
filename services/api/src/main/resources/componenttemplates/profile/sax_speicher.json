@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "brand": "sax",
+  "brand_label": "SAX Power",
+  "model": "speicher",
+  "model_label": "SAX Power Speicher",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP",
+  "certification_status": "in_certification",
+  "certification_note": "SAX Power, Installationsanleitung 1.4.1, Kapitel 12 (SunSpec-Modus, ab Master V64 / Gateway V56). Vorzeichen von 40029 und 40072 sind eine ungeprüfte Annahme. Nicht am echten Gerät geprüft.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 500,
+    "blocks": [
+      {
+        "kind": "holding",
+        "address": 40029,
+        "count": 2
+      },
+      {
+        "kind": "holding",
+        "address": 40045,
+        "count": 2
+      },
+      {
+        "kind": "holding",
+        "address": 40072,
+        "count": 5
+      },
+      {
+        "kind": "holding",
+        "address": 40102,
+        "count": 11
+      }
+    ],
+    "channels": [
+      {
+        "slug": "batterie",
+        "label": "Batterieleistung",
+        "unit": "W",
+        "meaning": "battery",
+        "positive": "discharge",
+        "register": {
+          "kind": "holding",
+          "address": 40029,
+          "data_type": "s16"
+        },
+        "scale_register": {
+          "kind": "holding",
+          "address": 40030,
+          "data_type": "s16"
+        }
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "meaning": "grid",
+        "positive": "import",
+        "register": {
+          "kind": "holding",
+          "address": 40072,
+          "data_type": "s16"
+        },
+        "scale_register": {
+          "kind": "holding",
+          "address": 40076,
+          "data_type": "s16"
+        }
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "meaning": "soc",
+        "register": {
+          "kind": "holding",
+          "address": 40102,
+          "data_type": "u16"
+        },
+        "scale_register": {
+          "kind": "holding",
+          "address": 40112,
+          "data_type": "s16"
+        },
+        "no_value": [
+          65535
+        ]
+      },
+      {
+        "slug": "pv_zaehler",
+        "label": "PV-Leistung (Smartmeter ADW200)",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 40045,
+          "data_type": "u16"
+        },
+        "scale_register": {
+          "kind": "holding",
+          "address": 40046,
+          "data_type": "s16"
+        },
+        "no_value": [
+          65535
+        ]
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 100,
+      "checks": [
+        {
+          "kind": "holding",
+          "address": 40004,
+          "count": 4,
+          "text": "SAXPOWER"
+        }
+      ]
+    }
+  }
+}
