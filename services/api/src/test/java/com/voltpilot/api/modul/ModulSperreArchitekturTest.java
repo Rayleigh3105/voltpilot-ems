@@ -139,6 +139,8 @@ class ModulSperreArchitekturTest {
                 "zeigt, was gebucht ist und angefragt werden kann - muss ohne Modul lesbar sein");
         m.put("NetzanschlussController",
                 "Netzanschluss und Grenzblatt: Schutzgrenzen, nie am Paket");
+        m.put("NetzspannungController",
+                "die Spannung je Phase aus Messwerten unter Anlage › Angaben: Überwachen der Basis, auch reine Messkunden sehen sie");
         m.put("OrtController",
                 "die Ortsstruktur, in der Anlagen und Geräte der Basis stehen; nur das Pflegen ist Messstellen und Berichte");
         m.put("OrteSucheController",
