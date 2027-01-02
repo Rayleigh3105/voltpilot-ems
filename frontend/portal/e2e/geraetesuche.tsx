@@ -17,6 +17,7 @@ import {
   gsAktivitaet,
   gsAnlage,
   gsBox,
+  gsTestpflicht,
   gsVerlauf,
   gsWallboxZeile,
   type GeraetesucheFall,
@@ -148,20 +149,24 @@ const frischEntities = [
 let batterieAbgemeldet = false;
 
 /**
- * S2 (Bericht §6.3, Review-Nachbesserung „Alle N übernehmen"): jeder erfolgreiche `createComponent` wird hier
- * als EIGENE, im Portal angelegte Komponente geführt - genau wie beim Live-Fall „Zuhause" (02.11.2026, Heizstab):
- * `deviceId: null`, die Box hat sie noch nicht gemeldet, darum bekommt jede ihre eigene Zeile (`komp-<id>`,
- * `komponenteGeraetId`) statt am gemeldeten Wechselrichter mitgezählt zu werden. Die Spec zählt daran, ob
- * wirklich N Geräte entstanden sind statt nur des letzten (Review #2064, Punkt 1).
+ * Jeder erfolgreiche `createComponent` steht hier als eigene, im Portal angelegte Komponente (`deviceId: null`, die Box
+ * hat sie noch nicht gemeldet) und bekommt darum ihre eigene Zeile im Aufbau. Gespeichert wird wie an der echten API
+ * nur nach einem bestandenen Verbindungstest derselben Verbindung (`gsTestpflicht`).
+ *
+ * `&stumm=<IP>`: unter dieser Adresse antwortet beim Verbindungstest nichts.
  */
-const erstellteKomponenten: { id: string; label: string }[] = [];
-const wallboxEntity = (id: string, label: string) => ({
-  id, entityType: 'wallbox', typeLabel: 'go-e Wallbox', role: 'consumer', label, deviceId: null,
-  sourceKind: 'builtin', control: true, guards: null, syncStatus: 'pending', observed: null, edgeSourceId: null,
-  capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] },
+const testpflicht = gsTestpflicht();
+const stumm = frage.get('stumm');
+const erstellteKomponenten: { id: string; label: string; role: string }[] = [];
+const wechselrichterEntity = (k: (typeof erstellteKomponenten)[number]) => ({
+  id: k.id, entityType: k.role === 'inverter' ? 'battery-hybrid' : 'pv-generation', typeLabel: 'Wechselrichter', role: k.role,
+  label: k.label, deviceId: null, sourceKind: 'builtin', control: false, guards: null, syncStatus: 'pending', observed: null,
+  edgeSourceId: null, capabilities: { measure: [{ channel: 'pv_power_kw', unit: 'kW' }] },
 }) as unknown as SiteEntity;
-const wallboxTopologieKnoten = (id: string, label: string) =>
-  ({ id, entityType: 'wallbox', typeLabel: 'go-e Wallbox', label, category: 'consumer', health: 'never', capabilities: [] });
+const wechselrichterKnoten = (k: (typeof erstellteKomponenten)[number]) => ({
+  id: k.id, entityType: k.role === 'inverter' ? 'battery-hybrid' : 'pv-generation', typeLabel: 'Wechselrichter', label: k.label,
+  category: 'pv', health: 'never', capabilities: [],
+});
 
 const ok = <T,>(wert: T) => () => Promise.resolve(structuredClone(wert));
 /** Merkt sich den Rumpf (für die Spec: reist der Bezug auf die Suche mit?) und antwortet wie `ok`. */
@@ -215,7 +220,7 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
         localSetup: [], staleOnDevice: [],
       }));
     }
-    const neue = erstellteKomponenten.map((k) => wallboxEntity(k.id, k.label));
+    const neue = erstellteKomponenten.map(wechselrichterEntity);
     return Promise.resolve(structuredClone(heizstabFall
       ? { registry: null, entities: zuhause.entities, localSetup: zuhause.localSetup, staleOnDevice: [] }
       : { registry: null, entities: ohneGeraete ? [] : [wechselrichter, ...neue], localSetup: [], staleOnDevice: [] }));
@@ -232,7 +237,7 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
     } as unknown as SiteTopology
     : {
       ...topology,
-      entities: [...topology.entities, ...erstellteKomponenten.map((k) => wallboxTopologieKnoten(k.id, k.label))],
+      entities: [...topology.entities, ...erstellteKomponenten.map(wechselrichterKnoten)],
     })),
   datenquellen: ok({ datenquellen: [] }),
   uemsGeraete: ok({ geraete: [] }),
@@ -273,8 +278,10 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   geraetesucheAbbrechen: ok(F.abgebrochen),
   geraetesucheVerlauf: ok({ suchen: verlauf }),
   // Heizstab V1: eine Ausgangsmenge antwortet wie der Pro 3 - je Ausgang relay_on_<kanal> und `ausgaenge`.
-  testComponentConnection: ((_site: string, body: { connection: Record<string, unknown> }) => {
+  testComponentConnection: ((_site: string, body: Parameters<typeof testpflicht.bestanden>[0]) => {
     gesendet.testComponentConnection = structuredClone(body);
+    if (stumm && body.connection.ip === stumm) return Promise.resolve({ results: [{ ok: false, errorCode: 'unreachable' }] });
+    testpflicht.bestanden(body);
     return Promise.resolve(Array.isArray(body.connection.channels)
       ? {
         results: [{
@@ -291,12 +298,13 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   }) as never,
   nachStromausfallAus: ok({ results: [{ ok: true, ausgaenge: [0, 1, 2].map((k) => ({ kanal: k, nach_stromausfall: 'off' })) }] }),
   matchComponent: ok(undefined),
-  createComponent: ((_site: string, body: Record<string, unknown>) => {
+  createComponent: ((_site: string, body: Parameters<typeof testpflicht.ablehnung>[0] & { role: string }) => {
     gesendet.createComponent = structuredClone(body);
+    const ablehnung = testpflicht.ablehnung(body);
+    if (ablehnung) return nein(422, { message: ablehnung })();
     (gesendet.createComponentAlle as unknown[]).push(structuredClone(body));
-    const id = `e-goe-${erstellteKomponenten.length + 1}`;
-    const label = `go-e Wallbox ${erstellteKomponenten.length + 1}`;
-    erstellteKomponenten.push({ id, label });
+    const label = GS_TEMPLATES.find((t) => t.templateRef === body.templateRef)?.modelLabel ?? body.templateRef;
+    erstellteKomponenten.push({ id: `e-neu-${erstellteKomponenten.length + 1}`, label, role: body.role });
     return Promise.resolve({ componentAuthority: 'portal', components: [gsWallboxZeile] });
   }) as never,
   updateComponent: merke('updateComponent', { componentAuthority: 'portal', components: [gsWallboxZeile] }),

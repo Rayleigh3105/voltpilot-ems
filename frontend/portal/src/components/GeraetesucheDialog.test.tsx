@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../auth';
-import { ApiError, type ProbeAntwort } from '../api';
+import { ApiError, type ProbeAntwort, type SiteComponentRow } from '../api';
 import { api } from '../apiVoll';
 import type { Geraetesuche, GeraetesucheFehler } from '../geraetesuche';
 import {
   GS_BOX_ID,
   GS_DEYE_HV,
   GS_GOE,
+  GS_POWADOR_20,
   GS_SHELLY,
   GS_SITE_ID,
   GS_SUCH_ID,
@@ -17,6 +18,7 @@ import {
   gsGoeNurOcpp,
   gsKomponenten,
   gsShelly,
+  gsTestpflicht,
   gsVerlauf,
   gsWallboxZeile,
 } from '../test/geraetesucheFixtures';
@@ -53,6 +55,8 @@ function rendere(over: Partial<Parameters<typeof GeraetesucheDialog>[0]> = {}) {
 const starten = (s: Geraetesuche) => vi.spyOn(api, 'geraetesucheStarten').mockResolvedValue(structuredClone(s));
 const fehler = (status: number, body: Partial<GeraetesucheFehler>) =>
   new ApiError(status, body.message ?? 'abgelehnt', { suchId: null, zuletztGesehen: null, wiederAb: null, message: '', ...body });
+
+const bestanden = { results: [{ ok: true, reading: { pvKw: 1.67 } }] } as ProbeAntwort;
 
 beforeEach(() => {
   vi.spyOn(api, 'componentTemplates').mockResolvedValue(GS_TEMPLATES);
@@ -200,69 +204,105 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
   });
 
   /**
-   * S2 (Bericht §6.3 „testet die Suche jeden Fund, gibt es 'Alle drei übernehmen'"), Review-Nachbesserung zu
-   * PR #2064 Punkt 1: der alte Weg rief `onUebernehmen` N-mal auf - das setzte im Elternteil (AufbauSection)
-   * denselben Anlege-Fluss-Zustand N-mal, jeder Aufruf überschrieb den vorigen, am Ende stand nur das letzte
-   * Gerät. Jetzt läuft jeder Fund NACHEINANDER über `api.createComponent` (derselbe Weg wie ein Klick auf
-   * „Speichern" im Anlege-Fluss) - der Test beweist zwei echte, unterschiedliche Aufrufe statt eines doppelt
-   * gezählten Mocks.
+   * „Alle N übernehmen“ speicherte ohne Verbindungstest, und die API lehnte jeden Fund mit 422 ab. Der Stellvertreter
+   * der API hält dieselbe Pflicht ein: gespeichert wird nur, was mit genau dieser Verbindung geprüft ist.
    */
-  it('bündelt sicher erkannte Funde ohne weitere Wahl zu „Alle N übernehmen" - zwei echte Anlege-Aufrufe', async () => {
-    starten(F.sammel);
-    const ergebnis1 = { componentAuthority: 'portal' as const, components: [...gsKomponenten.components, { ...gsWallboxZeile, id: 'neu-1' }] };
-    const ergebnis2 = { componentAuthority: 'portal' as const, components: [...ergebnis1.components, { ...gsWallboxZeile, id: 'neu-2' }] };
-    const create = vi.spyOn(api, 'createComponent').mockResolvedValueOnce(ergebnis1).mockResolvedValueOnce(ergebnis2);
-    const { props } = rendere();
-    // Die beiden anderen Funde der Gruppe (gsDeye: mehrere Modelle, gsShelly: ein Ausgang) bündeln nicht mit.
-    const knopf = await screen.findByRole('button', { name: 'Alle 2 übernehmen' });
-    fireEvent.click(knopf);
+  function apiMitTestpflicht(antwort: (ip: unknown) => ProbeAntwort = () => bestanden) {
+    const pflicht = gsTestpflicht();
+    const ablauf: string[] = [];
+    const gespeichert: SiteComponentRow[] = [];
+    const test = vi.spyOn(api, 'testComponentConnection').mockImplementation(async (_site, body) => {
+      const a = antwort(body.connection?.ip);
+      ablauf.push(`test ${String(body.connection?.ip)}`);
+      if (a.results?.[0]?.ok) pflicht.bestanden(body as Parameters<typeof pflicht.bestanden>[0]);
+      return a;
+    });
+    const create = vi.spyOn(api, 'createComponent').mockImplementation(async (_site, body) => {
+      const nein = pflicht.ablehnung(body as Parameters<typeof pflicht.ablehnung>[0]);
+      if (nein) throw fehler(422, { message: nein });
+      ablauf.push(`gespeichert ${String(body.connection?.ip)}`);
+      gespeichert.push({ ...gsWallboxZeile, id: `neu-${gespeichert.length + 1}`, role: body.role ?? null });
+      return { componentAuthority: 'portal', components: [...gsKomponenten.components, ...gespeichert] };
+    });
+    return { test, create, ablauf };
+  }
+  const zeileVon = (r: ReturnType<typeof render>, schluessel: string) =>
+    within(r.baseElement.querySelector(`[data-fund="${schluessel}"]`) as HTMLElement);
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-    // Zwei unterschiedliche Aufrufe (verschiedener Bezug UND verschiedene Anschlusswerte) - kein doppelt gezählter Mock.
-    expect(create).toHaveBeenNthCalledWith(
-      1,
-      expect.anything(),
-      expect.objectContaining({
-        geraetesuche: { suchId: GS_SUCH_ID, fund: 'goe:204117' },
-        connection: expect.objectContaining({ ip: '192.168.178.52' }),
-      }),
+  it('„Alle N übernehmen“ prüft jeden Fund und speichert ihn mit derselben Verbindung, einen nach dem anderen', async () => {
+    starten(F.sammel);
+    const { test, create, ablauf } = apiMitTestpflicht();
+    const { props } = rendere();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle 3 übernehmen' }));
+
+    await waitFor(() => expect(props.onAlleUebernommen).toHaveBeenCalled());
+    expect(ablauf).toEqual([
+      'test 192.168.178.61', 'gespeichert 192.168.178.61',
+      'test 192.168.178.62', 'gespeichert 192.168.178.62',
+      'test 192.168.178.63', 'gespeichert 192.168.178.63',
+    ]);
+    expect(test.mock.calls[0]).toEqual([GS_SITE_ID, expect.objectContaining({ deviceId: GS_BOX_ID, role: 'inverter' })]);
+    // Ein Hauptwechselrichter je Anlage: die weiteren sind zusätzliche Erzeuger.
+    expect(create.mock.calls.map(([, b]) => [b.geraetesuche, b.role])).toEqual([
+      [{ suchId: GS_SUCH_ID, fund: 'sunspec:14.0TL00000001' }, 'inverter'],
+      [{ suchId: GS_SUCH_ID, fund: 'sunspec:20.0TL00000002' }, 'pv-generation'],
+      [{ suchId: GS_SUCH_ID, fund: 'sunspec:20.0TL00000003' }, 'pv-generation'],
+    ]);
+    expect(props.onFundUebernommen.mock.calls).toEqual([
+      ['sunspec:14.0TL00000001', 'KACO Powador 14.0 TL3'],
+      ['sunspec:20.0TL00000002', 'KACO Powador 20.0 TL3'],
+      ['sunspec:20.0TL00000003', 'KACO Powador 20.0 TL3'],
+    ]);
+    expect(props.onAlleUebernommen).toHaveBeenCalledWith(
+      expect.objectContaining({ components: expect.arrayContaining([expect.objectContaining({ id: 'neu-3' })]) }),
+      '3 Geräte übernommen.',
+      true,
     );
-    expect(create).toHaveBeenNthCalledWith(
-      2,
-      expect.anything(),
-      expect.objectContaining({
-        geraetesuche: { suchId: GS_SUCH_ID, fund: 'goe:204118' },
-        connection: expect.objectContaining({ ip: '192.168.178.53' }),
-      }),
-    );
-    expect(props.onUebernehmen).not.toHaveBeenCalled();
-    expect(props.onFundUebernommen).toHaveBeenCalledTimes(2);
-    expect(props.onFundUebernommen).toHaveBeenNthCalledWith(1, 'goe:204117', 'go-e Wallbox');
-    expect(props.onFundUebernommen).toHaveBeenNthCalledWith(2, 'goe:204118', 'go-e Wallbox');
-    expect(props.onAlleUebernommen).toHaveBeenCalledTimes(1);
-    expect(props.onAlleUebernommen).toHaveBeenCalledWith(ergebnis2, '2 Geräte übernommen.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('„Alle N übernehmen" verwirft einen fehlgeschlagenen Fund nicht still - der nächste läuft trotzdem', async () => {
+  it('antwortet ein Fund nicht, steht der Grund an genau diesem Gerät - die anderen werden gespeichert', async () => {
     starten(F.sammel);
-    const ergebnis = { componentAuthority: 'portal' as const, components: [...gsKomponenten.components, { ...gsWallboxZeile, id: 'neu-2' }] };
-    const create = vi.spyOn(api, 'createComponent')
-      .mockRejectedValueOnce(fehler(409, { message: 'Diese Adresse ist schon vergeben.' }))
-      .mockResolvedValueOnce(ergebnis);
-    const { props } = rendere();
-    fireEvent.click(await screen.findByRole('button', { name: 'Alle 2 übernehmen' }));
+    const { create } = apiMitTestpflicht((ip) => (ip === '192.168.178.62' ? { results: [{ ok: false, errorCode: 'unreachable' }] } : bestanden));
+    const { props, r } = rendere();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle 3 übernehmen' }));
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('alert')).toHaveTextContent('go-e Wallbox: Diese Adresse ist schon vergeben.');
-    expect(props.onFundUebernommen).toHaveBeenCalledTimes(1);
-    expect(props.onFundUebernommen).toHaveBeenCalledWith('goe:204118', 'go-e Wallbox');
-    expect(props.onAlleUebernommen).toHaveBeenCalledWith(ergebnis, '1 von 2 Geräten übernommen.');
+    await waitFor(() => expect(props.onAlleUebernommen).toHaveBeenCalledWith(expect.anything(), '2 von 3 Geräten übernommen.', false));
+    expect(create.mock.calls.map(([, b]) => b.connection?.ip)).toEqual(['192.168.178.61', '192.168.178.63']);
+    expect(zeileVon(r, 'sunspec:20.0TL00000002').getByRole('status')).toHaveTextContent(
+      'Nicht übernommen: Unter dieser Adresse antwortet nichts. Bitte IP-Adresse und Netzwerk prüfen.');
+    // Der baugleiche Nachbar trägt denselben Namen, aber keinen Fehler.
+    expect(zeileVon(r, 'sunspec:20.0TL00000003').queryByText(/Nicht übernommen/)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('2 von 3 Geräten übernommen. Der Grund steht am offenen Gerät.');
+    expect(zeileVon(r, 'sunspec:20.0TL00000002').getByRole('button', { name: 'KACO Powador 20.0 TL3 übernehmen' })).toBeEnabled();
   });
 
-  // VOE-606: eine nie an echter Hardware geprüfte Baureihe ist als neu erkennbar, und „Alle übernehmen“ lässt sie aus.
+  it('lehnt die API das Speichern ab, steht auch dieser Grund am Gerät und der nächste Fund läuft', async () => {
+    starten(F.sammel);
+    const { create } = apiMitTestpflicht();
+    create.mockRejectedValueOnce(fehler(409, { message: 'Diese Adresse ist schon vergeben.' }));
+    const { props, r } = rendere();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle 3 übernehmen' }));
+
+    await waitFor(() => expect(props.onAlleUebernommen).toHaveBeenCalledWith(expect.anything(), '2 von 3 Geräten übernommen.', false));
+    expect(zeileVon(r, 'sunspec:14.0TL00000001').getByRole('status')).toHaveTextContent(
+      'Nicht übernommen: Diese Adresse ist schon vergeben.');
+  });
+
+  it('solange „Alle N übernehmen“ läuft, legt kein zweiter Knopf dasselbe Gerät an', async () => {
+    starten(F.sammel);
+    vi.spyOn(api, 'testComponentConnection').mockReturnValue(new Promise(() => undefined));
+    rendere();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle 3 übernehmen' }));
+
+    expect(await screen.findByText('Prüft …')).toBeInTheDocument();
+    for (const knopf of screen.getAllByRole('button', { name: /^(KACO|Shelly) .* übernehmen$/ })) expect(knopf).toBeDisabled();
+  });
+
+  // Eine nie an echter Hardware geprüfte Baureihe ist als neu erkennbar, und „Alle übernehmen“ lässt sie aus.
   it('nennt eine neue Baureihe „Neu bei VoltPilot“ und bündelt sie nicht mit', async () => {
     vi.spyOn(api, 'componentTemplates').mockResolvedValue(
-      GS_TEMPLATES.map((t) => (t.templateRef === GS_GOE.templateRef ? { ...t, neu: true } : t)));
+      GS_TEMPLATES.map((t) => (t.templateRef === GS_POWADOR_20.templateRef ? { ...t, neu: true } : t)));
     starten(F.sammel);
     rendere();
     expect(await screen.findAllByText(
@@ -426,7 +466,7 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
       <GeraetesucheDialog
         {...props}
         uebernommen={new Map([[gsShelly.schluessel, 'Heizstab']])}
-        zuletzt={{ titel: 'Heizstab', n: 1 }}
+        zuletzt={{ satz: '„Heizstab“ ist angelegt.', n: 1 }}
       />,
     );
 
@@ -447,7 +487,7 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
 
   it('nach dem Speichern: Bestätigung oben, das Übernommene wandert nach unten (m5c)', async () => {
     starten(F.fertig);
-    rendere({ uebernommen: new Map([[gsDeye.schluessel, 'Wechselrichter']]), zuletzt: { titel: 'Wechselrichter', n: 1 } });
+    rendere({ uebernommen: new Map([[gsDeye.schluessel, 'Wechselrichter']]), zuletzt: { satz: '„Wechselrichter“ ist angelegt.', n: 1 } });
     expect(await screen.findByText(/„Wechselrichter“ ist angelegt\./)).toHaveAttribute('role', 'status');
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Noch 1 Gerät');
     const uebernommen = screen.getByRole('region', { name: 'Übernommen' });
@@ -489,8 +529,6 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
 });
 
 describe('GeraetesucheDialog · Adresse geändert (DP-7 A, m9)', () => {
-  const bestanden: ProbeAntwort = { results: [{ ok: true, reading: { value: 11, unit: 'kW' } }] } as unknown as ProbeAntwort;
-
   it('ein Tipp: Test mit der neuen Adresse an DERSELBEN Komponente, dann eine neue Fassung', async () => {
     starten(F.hinweis);
     const test = vi.spyOn(api, 'testComponentConnection').mockResolvedValue(bestanden);

@@ -271,7 +271,7 @@ export function AufbauSection({
     { art: 'vorlage'; u: GeraetesucheUebernahme } | { art: 'selbst'; fund: GeraetesucheFund; suchId: string | null } | null
   >(null);
   const [uebernommen, setUebernommen] = useState<ReadonlyMap<string, string>>(new Map());
-  const [sucheZuletzt, setSucheZuletzt] = useState<{ titel: string; n: number } | null>(null);
+  const [sucheZuletzt, setSucheZuletzt] = useState<{ satz: string; n: number } | null>(null);
   // Heizstab V1: „Alle Ausgänge zusammen“ aus der Gerätesuche - die Heizstab-Einrichtung über der Suche.
   const [heizstabAus, setHeizstabAus] = useState<{ u: GeraetesucheUebernahme; boxId: string } | null>(null);
   // S2-Rest (§6.2 Punkt 4): die Baum-Zeile trägt seit Review keinen „…"-Knopf mehr, der dies öffnete - ein
@@ -1313,12 +1313,13 @@ export function AufbauSection({
           }}
           onFundUebernommen={(schluessel, titel) => {
             setUebernommen((m) => new Map(m).set(schluessel, titel));
-            setSucheZuletzt((z) => ({ titel, n: (z?.n ?? 0) + 1 }));
           }}
-          onAlleUebernommen={(result, satz) => {
+          onAlleUebernommen={(result, satz, alle) => {
             setComponents(result);
             reload();
             setErfolg(satz);
+            // Blieb etwas offen, sagt es der Dialog selbst - ein grüner Streifen daneben widerspräche ihm.
+            setSucheZuletzt((z) => (alle ? { satz, n: (z?.n ?? 0) + 1 } : null));
           }}
           wartet={(f) => wiederVerbindenFuer(f) != null}
           onWiederVerbinden={(f) => {
@@ -1349,7 +1350,7 @@ export function AufbauSection({
             setErfolg(`${titel} ist angelegt. Automatisch heizt er, sobald Sie in der Steuerung „Mit Sonnenstrom“ wählen.`);
             // Zurück zur Liste der Suche: der Schalter ist übernommen, seine Ausgänge gehören dem Heizstab.
             setUebernommen((m) => new Map(m).set(schluessel, titel));
-            setSucheZuletzt((z) => ({ titel, n: (z?.n ?? 0) + 1 }));
+            setSucheZuletzt((z) => ({ satz: `„${titel}“ ist angelegt.`, n: (z?.n ?? 0) + 1 }));
           }}
         />
       )}
@@ -1401,7 +1402,7 @@ export function AufbauSection({
               // Zurück zur Liste der Suche (m5c): was übernommen ist, wandert nach unten - kein Sprung auf das Gerät.
               const schluessel = sucheFund.art === 'vorlage' ? sucheFund.u.schluessel : sucheFund.fund.schluessel;
               setUebernommen((m) => new Map(m).set(schluessel, info.titel));
-              setSucheZuletzt((z) => ({ titel: info.titel, n: (z?.n ?? 0) + 1 }));
+              setSucheZuletzt((z) => ({ satz: `„${info.titel}“ ist angelegt.`, n: (z?.n ?? 0) + 1 }));
               setSucheBehalten(null);
               return;
             }

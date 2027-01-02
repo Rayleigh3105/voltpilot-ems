@@ -84,6 +84,8 @@ export type ComponentTemplate = {
   certificationStatus?: string | null;
   /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
   neu?: boolean;
+  /** Die Freigabe für Kunden; `false` = gesperrt (nur das Plattform-Team sieht sie), `null` = Vorgabe. */
+  customerSelectable?: boolean | null;
 };
 
 /** Die vier Rollen, die der Assistent anbietet. */

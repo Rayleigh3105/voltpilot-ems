@@ -27,7 +27,7 @@ import {
   type GeraetesucheZustand,
   type GeraetesucheLadesaeuleKlopftAn,
 } from './geraetesuche';
-import { felder, type ComponentTemplate } from './komponentenAssistent';
+import { fehlendeFelder, felder, initialeVerbindung, type ComponentTemplate } from './komponentenAssistent';
 
 /** Solange eine Suche läuft, fragt das Portal so oft ab (Vertrag §7) - danach nicht mehr. */
 export const GERAETESUCHE_POLL_MS = 2_000;
@@ -422,6 +422,32 @@ export function vorbelegung(
   if (serial && serial.type === 'text' && typeof aus.serial === 'number') aus.serial = String(aus.serial);
   if (kanal !== null && hat('channel')) aus.channel = kanal;
   return aus;
+}
+
+/**
+ * Was „Alle N übernehmen" mit diesem Fund anlegt; null = er braucht das einzelne „Übernehmen". Mit geht nur ein sicher
+ * erkannter Fund, zu dem es nichts zu beantworten gibt. Einzeln bleiben darum: eine neue Baureihe (Vergleich der
+ * Werte), ein Zähler (am Netzanschluss oder dahinter - falsch geraten wäre er die maßgebliche Netz-Messung), eine
+ * Vorlage mit offenem Pflichtfeld und eine gesperrte Baureihe, die nur das Plattform-Team angeboten bekommt.
+ */
+export function sammelUebernahme(
+  f: GeraetesucheFund,
+  templates: readonly ComponentTemplate[] | null,
+): { template: ComponentTemplate; verbindung: Record<string, unknown> } | null {
+  if (!templates || f.erkennung !== 'sicher' || fundNeu(f, templates)) return null;
+  const weg = uebernahmeWeg(f, templates);
+  if (weg.art !== 'direkt') return null;
+  const t = weg.template;
+  if (t.customerSelectable === false || t.deviceType === 'meter') return null;
+  const verbindung = initialeVerbindung(t, vorbelegung(f, t));
+  return fehlendeFelder(t, verbindung).length === 0 ? { template: t, verbindung } : null;
+}
+
+/** Der Satz über der Liste, wenn „Alle N übernehmen" Geräte stehen lässt; warum, steht an jedem einzeln. */
+export function sammelFehlerSatz(gesamt: number, uebernommen: number): string {
+  const offen = gesamt - uebernommen;
+  if (uebernommen === 0) return `Kein Gerät übernommen. Der Grund steht ${offen === 1 ? 'am Gerät' : 'an jedem Gerät'}.`;
+  return `${uebernommen} von ${gesamt} Geräten übernommen. Der Grund steht ${offen === 1 ? 'am offenen Gerät' : 'an jedem offenen Gerät'}.`;
 }
 
 /** Was die Suche über das Gerät weiß, als ruhige Zeilen über der Modellwahl („Aus der Suche"). */

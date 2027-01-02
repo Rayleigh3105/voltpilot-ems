@@ -38,6 +38,8 @@ import {
   nichtsGefunden,
   nichtsGefundenFragen,
   offeneAusgaenge,
+  sammelFehlerSatz,
+  sammelUebernahme,
   startFehlerSatz,
   UPDATE_WARTEN_MS,
   uebernahmeSchluessel,
@@ -141,7 +143,8 @@ type Ansicht =
   | { art: 'modell'; fund: GeraetesucheFund; templates: ComponentTemplate[] }
   | { art: 'ausgang'; fund: GeraetesucheFund; template: ComponentTemplate };
 
-type AdressLauf = { zustand: 'laeuft' } | { zustand: 'ok'; satz: string } | { zustand: 'fehler'; satz: string };
+/** Was gerade an einer Zeile läuft oder zuletzt geschah: Adresse übernehmen, Ladesäule zulassen, „Alle N übernehmen“. */
+type ZeilenLauf = { zustand: 'laeuft' } | { zustand: 'ok'; satz: string } | { zustand: 'fehler'; satz: string };
 
 export function GeraetesucheDialog({
   open,
@@ -185,21 +188,21 @@ export function GeraetesucheDialog({
   start?: 'suche' | 'verlauf';
   /** Was in dieser Sitzung übernommen wurde: Schlüssel → Name der neuen Komponente. */
   uebernommen: ReadonlyMap<string, string>;
-  /** Die zuletzt übernommene Komponente („„Wechselrichter" ist angelegt."); `n` zählt jede neue. */
-  zuletzt?: { titel: string; n: number } | null;
+  /** Was zuletzt geklappt hat („„Wechselrichter“ ist angelegt.“, „3 Geräte übernommen.“); `n` zählt jede neue Meldung. */
+  zuletzt?: { satz: string; n: number } | null;
   /** Verbindungswerte aus dem Einrichten-Schritt, wenn jemand dort zur Modellwahl zurückgegangen ist. */
   behalten?: GeraetesucheBehalten | null;
   onClose: () => void;
   onUebernehmen: (u: GeraetesucheUebernahme) => void;
   /**
-   * S2 (Bericht §6.3 „Alle drei übernehmen"): die Sammel-Übernahme läuft HIER, direkt über
-   * `api.createComponent` - der Anlege-Fluss verlangt immer einen Klick auf „Speichern" (geprüft, auch im
-   * voll vorbelegten Fall), ihn N-mal im Hintergrund zu öffnen würde nur den letzten Fund behalten. Nach
-   * jedem einzeln geglückten Fund meldet sich `onFundUebernommen` (dieselbe laufende Rückmeldung wie beim
-   * einzelnen Übernehmen); `onAlleUebernommen` einmal am Ende mit dem frischen Stand und einer Zusammenfassung.
+   * „Alle N übernehmen": die Sammel-Übernahme läuft HIER, je Fund Verbindungstest und Speichern. Der Anlege-Fluss
+   * verlangt immer einen Klick auf „Speichern"; ihn N-mal zu öffnen würde nur den letzten Fund behalten.
+   * Nach jedem geglückten Fund meldet sich `onFundUebernommen`,
+   * `onAlleUebernommen` einmal am Ende mit dem frischen Stand und einer Zusammenfassung.
    */
   onFundUebernommen: (schluessel: string, titel: string) => void;
-  onAlleUebernommen: (result: SiteComponents, satz: string) => void;
+  /** `alle` = jeder Fund der Sammlung ist gespeichert; sonst steht im Dialog, was offen blieb. */
+  onAlleUebernommen: (result: SiteComponents, satz: string, alle: boolean) => void;
   /** „Selbst beschreiben": ein Modbus-Gerät ohne Kennung mit vorbelegter Adresse; `suchId` wie beim Übernehmen. */
   onSelbst: (fund: GeraetesucheFund, suchId: string | null) => void;
   /** „Von Hand hinzufügen": der Katalog. */
@@ -229,8 +232,8 @@ export function GeraetesucheDialog({
   const [verlauf, setVerlauf] = useState<GeraetesucheVerlaufEintrag[] | null>(null);
   const [verlaufFehler, setVerlaufFehler] = useState(false);
   const [bestaetigen, setBestaetigen] = useState<string | null>(null);
-  const [adressen, setAdressen] = useState<Record<string, AdressLauf>>({});
-  const [klopfen, setKlopfen] = useState<Record<string, AdressLauf>>({});
+  const [zeilen, setZeilen] = useState<Record<string, ZeilenLauf>>({});
+  const [klopfen, setKlopfen] = useState<Record<string, ZeilenLauf>>({});
   const titelRef = useRef<HTMLHeadingElement>(null);
   const [jetzt, setJetzt] = useState(() => Date.now());
 
@@ -371,7 +374,7 @@ export function GeraetesucheDialog({
   const neuSuchen = () => {
     setSuche(null);
     setAnsicht({ art: 'suche' });
-    setAdressen({});
+    setZeilen({});
     setBestaetigen(null);
     setLauf((n) => Math.max(1, n + 1));
   };
@@ -393,62 +396,80 @@ export function GeraetesucheDialog({
 
   const [sammelLaeuft, setSammelLaeuft] = useState(false);
 
+  const setzeZeilen = (funde: readonly GeraetesucheFund[], lauf: ZeilenLauf | null) =>
+    setZeilen((alt) => {
+      const neu = { ...alt };
+      for (const f of funde) {
+        if (lauf) neu[f.schluessel] = lauf;
+        else delete neu[f.schluessel];
+      }
+      return neu;
+    });
+
   /**
-   * S2 (Bericht §6.3 „Alle N übernehmen"): nur Funde ohne weitere Wahl (`weg.art === 'direkt'`, vom
-   * Aufrufer schon gefiltert) - jeder läuft NACHEINANDER über `api.createComponent` (dieselbe Anfrage, die
-   * der Anlege-Fluss nach einem Klick auf „Speichern" sendet), damit `vorschlagRolle` die Rolle des gerade
-   * übernommenen Funds kennt, bevor sie dem nächsten eine vorschlägt (zwei Netzanschluss-Kandidaten in
-   * derselben Suche dürfen nicht beide die Rolle „Netz-Zähler" bekommen). Ein Fund, der fehlschlägt, nimmt
-   * den nächsten nicht mit - nichts wird still verworfen, jeder Grund steht in `aktionFehler`.
+   * „Alle N übernehmen": je Fund erst der Verbindungstest, dann mit genau dieser Verbindung speichern - ohne
+   * bestandenen Test lehnt die API das Speichern ab. Die Funde laufen NACHEINANDER, weil `vorschlagRolle` die Rolle
+   * des gerade gespeicherten kennen muss (zwei Kandidaten für den Netzanschluss bekommen sie nicht beide) und weil
+   * die Box ihre Geräte einzeln prüft. Ein Fund, der scheitert, hält den nächsten nicht auf; sein Grund steht an ihm.
    */
   const uebernehmenAlle = async (funde: readonly GeraetesucheFund[]) => {
     if (!templates || sammelLaeuft || funde.length === 0) return;
     setSammelLaeuft(true);
     setAktionFehler(null);
+    setzeZeilen(funde, null);
     let vorhandeneRollen = vorhandeneGeraete(komponenten).rollen;
-    let erfolge = 0;
     let letztesErgebnis: SiteComponents | null = null;
-    const fehlerSaetze: string[] = [];
+    let erfolge = 0;
+    /** Die gespeicherten Komponenten oder der Grund, warum dieser Fund nicht gespeichert wurde. */
+    const uebernimmEinen = async (f: GeraetesucheFund): Promise<SiteComponents | string> => {
+      const u = sammelUebernahme(f, templates);
+      if (!u) return 'Bitte übernehmen Sie dieses Gerät einzeln.';
+      const rolle = vorschlagRolle(typFuerTemplate(u.template), vorhandeneRollen, null, u.template.deviceType);
+      if (!rolle) return 'In dieser Anlage ist dafür kein Platz mehr frei. Bitte übernehmen Sie dieses Gerät einzeln.';
+      const anbindung = {
+        templateRef: u.template.templateRef,
+        templateVersion: u.template.version,
+        role: rolle,
+        connection: verbindungFuerSpeichern(u.template, u.verbindung),
+      };
+      const test = testErgebnis(await api.testComponentConnection(siteId, { deviceId: boxId, ...anbindung }));
+      if (test.zustand !== 'bestanden') return test.regelText ?? test.text;
+      const ergebnis = await api.createComponent(siteId, {
+        ...anbindung,
+        geraetesuche: geraetesucheBezug(suche?.suchId ?? null, f.schluessel) ?? undefined,
+      });
+      vorhandeneRollen = [...vorhandeneRollen, rolle];
+      return ergebnis;
+    };
     for (const f of funde) {
-      const weg = uebernahmeWeg(f, templates);
-      if (weg.art !== 'direkt') continue; // der Aufrufer filtert schon - zur Sicherheit kein stiller Fehlgriff
-      const typ = typFuerTemplate(weg.template);
-      const rolle = vorschlagRolle(typ, vorhandeneRollen, null, weg.template.deviceType);
-      if (!rolle) {
-        fehlerSaetze.push(`${fundTitel(f)}: keine freie Rolle mehr - bitte einzeln übernehmen.`);
+      setzeZeilen([f], { zustand: 'laeuft' });
+      let ausgang: SiteComponents | string;
+      try {
+        // eslint-disable-next-line no-await-in-loop -- nacheinander, siehe oben
+        ausgang = await uebernimmEinen(f);
+      } catch (e) {
+        ausgang = e instanceof ApiError ? e.message : 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.';
+      }
+      if (typeof ausgang === 'string') {
+        setzeZeilen([f], { zustand: 'fehler', satz: `Nicht übernommen: ${ausgang}` });
         continue;
       }
-      try {
-        // eslint-disable-next-line no-await-in-loop -- nacheinander, s. Dokumentation oben (Rollen-Reihenfolge)
-        const result = await api.createComponent(siteId, {
-          templateRef: weg.template.templateRef,
-          templateVersion: weg.template.version,
-          role: rolle,
-          connection: verbindungFuerSpeichern(weg.template, vorbelegung(f, weg.template)),
-          geraetesuche: geraetesucheBezug(suche?.suchId ?? null, f.schluessel) ?? undefined,
-        });
-        letztesErgebnis = result;
-        vorhandeneRollen = [...vorhandeneRollen, rolle];
-        erfolge += 1;
-        onFundUebernommen(f.schluessel, fundTitel(f));
-      } catch (e) {
-        fehlerSaetze.push(`${fundTitel(f)}: ${e instanceof ApiError ? e.message : 'Übernehmen ist fehlgeschlagen.'}`);
-      }
+      letztesErgebnis = ausgang;
+      erfolge += 1;
+      setzeZeilen([f], null);
+      onFundUebernommen(f.schluessel, fundTitel(f));
     }
     if (letztesErgebnis) {
-      onAlleUebernommen(
-        letztesErgebnis,
-        erfolge === funde.length
-          ? `${erfolge} ${erfolge === 1 ? 'Gerät' : 'Geräte'} übernommen.`
-          : `${erfolge} von ${funde.length} Geräten übernommen.`,
-      );
+      const alle = erfolge === funde.length;
+      onAlleUebernommen(letztesErgebnis, alle ? `${erfolge} Geräte übernommen.` : `${erfolge} von ${funde.length} Geräten übernommen.`, alle);
     }
-    setAktionFehler(fehlerSaetze.length > 0 ? fehlerSaetze.join(' · ') : null);
+    if (erfolge < funde.length) setAktionFehler(sammelFehlerSatz(funde.length, erfolge));
     setSammelLaeuft(false);
   };
 
   const uebernehmen = (f: GeraetesucheFund) => {
     setAktionFehler(null);
+    setzeZeilen([f], null);
     if (!templates) return;
     const weg = uebernahmeWeg(f, templates);
     if (weg.art === 'direkt') {
@@ -467,12 +488,12 @@ export function GeraetesucheDialog({
     const zeile = komponenten.find((c) => c.id === komponente.id);
     const ip = typeof f.verbindung.ip === 'string' ? f.verbindung.ip : null;
     if (!zeile?.templateRef || !zeile.role || !ip) {
-      setAdressen((a) => ({ ...a, [f.schluessel]: { zustand: 'fehler', satz: 'Diese Komponente lässt sich hier nicht ändern – öffnen Sie sie auf ihrer Geräteseite.' } }));
+      setZeilen((a) => ({ ...a, [f.schluessel]: { zustand: 'fehler', satz: 'Diese Komponente lässt sich hier nicht ändern – öffnen Sie sie auf ihrer Geräteseite.' } }));
       return;
     }
     const connection: Record<string, unknown> = { ...(zeile.connection ?? {}), ip };
     if (typeof f.verbindung.port === 'number') connection.port = f.verbindung.port;
-    setAdressen((a) => ({ ...a, [f.schluessel]: { zustand: 'laeuft' } }));
+    setZeilen((a) => ({ ...a, [f.schluessel]: { zustand: 'laeuft' } }));
     try {
       const test = testErgebnis(
         await api.testComponentConnection(siteId, {
@@ -485,7 +506,7 @@ export function GeraetesucheDialog({
         }),
       );
       if (test.zustand !== 'bestanden') {
-        setAdressen((a) => ({ ...a, [f.schluessel]: { zustand: 'fehler', satz: `Nicht übernommen: ${test.text}` } }));
+        setZeilen((a) => ({ ...a, [f.schluessel]: { zustand: 'fehler', satz: `Nicht übernommen: ${test.text}` } }));
         return;
       }
       const result = await api.updateComponent(siteId, zeile.id, {
@@ -501,10 +522,10 @@ export function GeraetesucheDialog({
         geraetesuche: geraetesucheBezug(suche?.suchId, f.schluessel) ?? undefined,
       });
       const satz = `Neue Adresse für „${komponente.name}“ übernommen – dasselbe Gerät.`;
-      setAdressen((a) => ({ ...a, [f.schluessel]: { zustand: 'ok', satz } }));
+      setZeilen((a) => ({ ...a, [f.schluessel]: { zustand: 'ok', satz } }));
       onAdresseGespeichert(result, satz);
     } catch (e) {
-      setAdressen((a) => ({
+      setZeilen((a) => ({
         ...a,
         [f.schluessel]: { zustand: 'fehler', satz: e instanceof ApiError ? e.message : 'Speichern hat nicht geklappt. Bitte versuchen Sie es erneut.' },
       }));
@@ -686,7 +707,7 @@ export function GeraetesucheDialog({
         vorlagenDa={templates !== null}
         templates={templates}
         bestaetigen={bestaetigen}
-        adressen={adressen}
+        zeilen={zeilen}
         klopfen={klopfen}
         aktionFehler={aktionFehler}
         onUebernehmen={(f) => (f.erkennung === 'wahrscheinlich' && bestaetigen !== f.schluessel ? setBestaetigen(f.schluessel) : uebernehmen(f))}
@@ -889,7 +910,7 @@ function Ergebnis({
   vorlagenDa,
   templates,
   bestaetigen,
-  adressen,
+  zeilen,
   klopfen,
   aktionFehler,
   onUebernehmen,
@@ -912,12 +933,12 @@ function Ergebnis({
   portalVerwaltet: boolean;
   uebernommen: ReadonlyMap<string, string>;
   uebernommenSet: ReadonlySet<string>;
-  zuletzt: { titel: string; n: number } | null;
+  zuletzt: { satz: string; n: number } | null;
   vorlagenDa: boolean;
   templates: readonly ComponentTemplate[] | null;
   bestaetigen: string | null;
-  adressen: Record<string, AdressLauf>;
-  klopfen: Record<string, AdressLauf>;
+  zeilen: Record<string, ZeilenLauf>;
+  klopfen: Record<string, ZeilenLauf>;
   aktionFehler: string | null;
   onUebernehmen: (f: GeraetesucheFund) => void;
   onAlleUebernehmen: (funde: readonly GeraetesucheFund[]) => void;
@@ -941,24 +962,17 @@ function Ergebnis({
   const eingerichtet = new Set((suche.gruppen.find((g) => g.gruppe === 'schon_eingerichtet')?.funde ?? []).map((f) => f.schluessel));
   const uebernommenListe = [...uebernommen.entries()].filter(([k]) => !eingerichtet.has(k.split('#')[0]));
   const klopft = suche.ladesaeulenKlopfenAn ?? [];
-  // S2 (Bericht §6.3): nur sicher erkannte Funde ohne weitere Wahl (kein Modell/Ausgang zu wählen) gehen
-  // bündelt - eine Rückfrage je unsicherem Fund entfiele sonst still.
-  const bulkfaehig = (f: GeraetesucheFund) =>
-    f.erkennung === 'sicher' && templates != null && uebernahmeWeg(f, templates).art === 'direkt'
-    // Eine neue Baureihe braucht die Antwort zum Vergleich, also den Weg über das einzelne Gerät.
-    && !fundNeu(f, templates);
-
   const liste = (g: GeraetesucheGruppeWort) => {
     const funde = sichtbar(g);
     if (funde.length === 0) return null;
-    const bulk = g === 'bereit' ? funde.filter(bulkfaehig) : [];
+    const bulk = g === 'bereit' ? funde.filter((f) => sammelUebernahme(f, templates) !== null) : [];
     return (
       <Gruppe
         key={g}
         titel={GRUPPEN_TITEL[g]}
         id={`gs-gruppe-${g}`}
         rechts={
-          bulk.length > 1 ? (
+          bulk.length > 1 || (sammelLaeuft && g === 'bereit') ? (
             <Recht aktion="geraet.einrichten">
               <button
                 type="button"
@@ -987,7 +1001,8 @@ function Ergebnis({
               vorlagenDa={vorlagenDa}
               neu={fundNeu(f, templates)}
               bestaetigen={bestaetigen === f.schluessel}
-              adresse={adressen[f.schluessel] ?? null}
+              lauf={zeilen[f.schluessel] ?? null}
+              sammelLaeuft={sammelLaeuft}
               onUebernehmen={() => onUebernehmen(f)}
               onBestaetigenAbbrechen={onBestaetigenAbbrechen}
               onAdresse={onAdresse}
@@ -1005,7 +1020,7 @@ function Ergebnis({
     <div className="vp-gs-ergebnis" data-testid="gs-ergebnis">
       {zuletzt && (
         <p className="vp-gs-erfolg" role="status" key={zuletzt.n}>
-          <Icon name="check" size={16} /> „{zuletzt.titel}“ ist angelegt.
+          <Icon name="check" size={16} /> {zuletzt.satz}
         </p>
       )}
       <header className="vp-gs-kopf">
@@ -1175,7 +1190,8 @@ function FundZeile({
   vorlagenDa,
   neu,
   bestaetigen,
-  adresse,
+  lauf,
+  sammelLaeuft,
   onUebernehmen,
   onBestaetigenAbbrechen,
   onAdresse,
@@ -1191,7 +1207,9 @@ function FundZeile({
   vorlagenDa: boolean;
   neu: boolean;
   bestaetigen: boolean;
-  adresse: AdressLauf | null;
+  lauf: ZeilenLauf | null;
+  /** „Alle N übernehmen“ läuft: bis dahin kein zweiter Weg, dasselbe Gerät anzulegen. */
+  sammelLaeuft: boolean;
   onUebernehmen: () => void;
   onBestaetigenAbbrechen: () => void;
   onAdresse: (f: GeraetesucheFund, k: { id: string; name: string }) => void;
@@ -1217,13 +1235,13 @@ function FundZeile({
   const ew = erkennungWort(f.erkennung);
 
   let tun: ReactNode = null;
-  if (adresse?.zustand === 'ok') {
+  if (lauf?.zustand === 'ok') {
     tun = <span className="vp-gs-wort is-ok"><Icon name="check" size={16} /> übernommen</span>;
   } else if (aktion.art === 'uebernehmen' && !bestaetigen) {
     tun = (
       <Recht aktion="geraet.einrichten">
-        <button type="button" className="vp-gs-tun" onClick={onUebernehmen} disabled={!vorlagenDa} aria-label={`${titel} übernehmen`}>
-          Übernehmen
+        <button type="button" className="vp-gs-tun" onClick={onUebernehmen} disabled={!vorlagenDa || sammelLaeuft} aria-label={`${titel} übernehmen`}>
+          {lauf?.zustand === 'laeuft' ? 'Prüft …' : 'Übernehmen'}
         </button>
       </Recht>
     );
@@ -1233,11 +1251,11 @@ function FundZeile({
         <button
           type="button"
           className="vp-gs-tun"
-          disabled={adresse?.zustand === 'laeuft'}
+          disabled={lauf?.zustand === 'laeuft'}
           onClick={() => onAdresse(f, aktion.komponente)}
           aria-label={`Neue Adresse ${aktion.neu} für ${aktion.komponente.name} übernehmen`}
         >
-          {adresse?.zustand === 'laeuft' ? 'Prüft …' : 'Übernehmen'}
+          {lauf?.zustand === 'laeuft' ? 'Prüft …' : 'Übernehmen'}
         </button>
       </Recht>
     );
@@ -1326,9 +1344,9 @@ function FundZeile({
         </div>
       )}
       {neu && aktion.art === 'uebernehmen' && <p className="vp-gs-zeile-satz">{NEU_HINWEIS}</p>}
-      {(hinweis || adresse?.zustand === 'fehler' || adresse?.zustand === 'ok') && (
-        <p className={`vp-gs-zeile-satz${adresse?.zustand === 'fehler' ? ' is-fehler' : ''}`} role={adresse && adresse.zustand !== 'laeuft' ? 'status' : undefined}>
-          {adresse && adresse.zustand !== 'laeuft' ? adresse.satz : hinweis}
+      {(hinweis || lauf?.zustand === 'fehler' || lauf?.zustand === 'ok') && (
+        <p className={`vp-gs-zeile-satz${lauf?.zustand === 'fehler' ? ' is-fehler' : ''}`} role={lauf && lauf.zustand !== 'laeuft' ? 'status' : undefined}>
+          {lauf && lauf.zustand !== 'laeuft' ? lauf.satz : hinweis}
         </p>
       )}
     </li>

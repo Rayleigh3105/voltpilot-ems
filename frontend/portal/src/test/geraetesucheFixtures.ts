@@ -128,7 +128,59 @@ export const GS_GOE: ComponentTemplate = {
   certificationStatus: 'builtin',
 };
 
-export const GS_TEMPLATES: ComponentTemplate[] = [...GS_DEYE_HV, GS_SHELLY, GS_GOE];
+/** Die Powador-TL3-Vorlagen des Katalogs: sie fragen mehr, als die Suche meldet (Modelltyp, Schreib-Funktionscode). */
+const powador = (kva: string, kw: number): ComponentTemplate => ({
+  templateRef: `builtin:kaco:powador-${kva}-tl3`,
+  kind: 'builtin',
+  version: 1,
+  brand: 'kaco',
+  brandLabel: 'KACO',
+  model: `powador-${kva}-tl3`,
+  modelLabel: `Powador ${kva} TL3`,
+  deviceType: 'inverter',
+  family: 'sunspec_live',
+  familyLabel: 'SunSpec über Modbus',
+  communication: 'sunspec_tcp',
+  communicationLabel: 'SunSpec Modbus TCP (TCP 502)',
+  transportSchema: [
+    feld('ip', 'IP-Adresse des Wechselrichters', 'text', { required: true }),
+    feld('port', 'Port', 'number', { default: 502 }),
+    feld('unit_id', 'Modbus-Unit-ID', 'number', { default: 1 }),
+    feld('model_type', 'SunSpec-Modelltyp', 'select', {
+      default: 'auto', options: [{ value: 'auto', label: 'Automatisch (empfohlen)' }, { value: 'float', label: 'Float (111/112/113)' }],
+    }),
+    feld('invert_grid_sign', 'Netz-Vorzeichen invertieren', 'checkbox'),
+    feld('curtail_write_fc', 'Schreib-Funktionscode (Abregelung)', 'select', {
+      default: 0, options: [{ value: 0, label: 'Automatisch (FC16, empfohlen)' }, { value: 6, label: 'FC6 – einzelne Register (0x06)' }],
+    }),
+  ] as ComponentTemplate['transportSchema'],
+  ratedKw: kw,
+  certificationStatus: 'builtin',
+});
+
+export const GS_POWADOR_14 = powador('14.0', 12);
+export const GS_POWADOR_20 = powador('20.0', 17);
+
+export const GS_SHELLY_ZAEHLER: ComponentTemplate = {
+  ...GS_SHELLY,
+  templateRef: 'builtin:shelly:shelly-pro-3em',
+  model: 'shelly-pro-3em',
+  modelLabel: 'Shelly Pro 3EM / Pro 3EM-400 (Zähler)',
+  deviceType: 'meter',
+  family: 'shelly_em_triphase',
+  familyLabel: 'Shelly-Zähler (dreiphasig)',
+  communication: 'shelly_em_http',
+  communicationLabel: 'Shelly-Zähler über die lokale HTTP-Schnittstelle',
+  transportSchema: [
+    feld('ip', 'IP-Adresse des Shelly-Zählers', 'text', { required: true }),
+    feld('port', 'Port', 'number', { default: 80 }),
+    feld('invert_grid_sign', 'Vorzeichen umkehren', 'checkbox'),
+  ] as ComponentTemplate['transportSchema'],
+};
+
+export const GS_TEMPLATES: ComponentTemplate[] = [
+  ...GS_DEYE_HV, GS_SHELLY, GS_GOE, GS_POWADOR_14, GS_POWADOR_20, GS_SHELLY_ZAEHLER,
+];
 
 function fund(over: Partial<GeraetesucheFund> & Pick<GeraetesucheFund, 'schluessel' | 'erkenner' | 'art'>): GeraetesucheFund {
   return {
@@ -199,12 +251,35 @@ export const gsGoe = fund({
  */
 export const gsGoeNurOcpp = fund({ ...gsGoe, anbindung: 'kein_leseweg' });
 
-/** Eine zweite go-e an einer anderen Adresse - für die Sammel-Übernahme (S2, Bericht §6.3). */
-export const gsGoe2 = fund({
-  ...gsGoe,
-  schluessel: 'goe:204118',
-  seriennummer: '204118',
-  verbindung: { communication: 'goe_http_api', ip: '192.168.178.53', port: 80 },
+const gsKaco = (kva: string, seriennummer: string, ip: string) => fund({
+  schluessel: `sunspec:${seriennummer}`,
+  erkenner: 'sunspec',
+  art: 'wechselrichter',
+  hersteller: 'kaco',
+  modell: `Powador ${kva} TL3`,
+  seriennummer,
+  firmware: 'V2.30',
+  merkmale: ['sunspec_40000', 'sunspec_common_model_1'],
+  verbindung: { communication: 'sunspec_tcp', ip, port: 502, unit_id: 1 },
+  vorlagen: [`builtin:kaco:powador-${kva}-tl3`],
+});
+
+/** Drei KACO Powador TL3 in einer Anlage, zwei davon baugleich: gleicher Name, nur Seriennummer und Adresse trennen sie. */
+export const gsKaco14 = gsKaco('14.0', '14.0TL00000001', '192.168.178.61');
+export const gsKaco20 = gsKaco('20.0', '20.0TL00000002', '192.168.178.62');
+export const gsKaco20Zwei = gsKaco('20.0', '20.0TL00000003', '192.168.178.63');
+
+export const gsShellyPro3em = fund({
+  schluessel: 'shelly:192.168.178.46:80',
+  erkenner: 'shelly',
+  art: 'zaehler',
+  hersteller: 'shelly',
+  modell: 'SPEM-003CEBEU400',
+  modellName: 'Shelly Pro 3EM-400',
+  firmware: '1.4.4',
+  merkmale: ['shelly_gen2_antwort', 'shelly_status'],
+  verbindung: { communication: 'shelly_em_http', ip: '192.168.178.46', port: 80 },
+  vorlagen: [GS_SHELLY_ZAEHLER.templateRef],
 });
 
 const gsRouter = fund({
@@ -383,15 +458,33 @@ export function geraetesucheFaelle(jetzt: number) {
       zustand: 'fehlgeschlagen', grund: 'interner_fehler', dauerMs: 4_200,
       weitere: { telefonTablet: null, rechner: null, unbekannt: null, unbekannteGeraete: [] },
     }),
-    /** S2 (Bericht §6.3): zwei sicher erkannte go-e ohne weitere Wahl - „Alle 2 übernehmen" steht am Kopf von „Bereit". */
+    /** „Alle 3 übernehmen“: drei Wechselrichter ohne offene Frage; der Zähler bleibt einzeln (Netzanschluss oder dahinter?). */
     sammel: suche(jetzt, 40, {
-      gruppen: gruppen({ bereit: [gsGoe, gsGoe2, gsDeye, gsShelly] }),
+      gruppen: gruppen({ bereit: [gsKaco14, gsKaco20, gsKaco20Zwei, gsShellyPro3em] }),
     }),
     /** Mitansehen: gestartet vom VoltPilot-Service. */
     fremd: laufend({
       gestartetVon: VON_SERVICE, schritt: 'nachbarn_finden', erledigt: 120, gesamt: 254, restSekunden: 30,
       weitere: { telefonTablet: null, rechner: null, unbekannt: null, unbekannteGeraete: [] },
     }),
+  };
+}
+
+type Anbindung = { templateRef: string; templateVersion?: number; connection: Record<string, unknown> };
+
+/**
+ * Die Verbindungstest-Pflicht der API (`ComponentService.requireTestedConnection`) für Stellvertreter von
+ * `createComponent`: ohne bestandenen Test GENAU dieser Vorlage, Fassung und Verbindung antwortet sie 422.
+ */
+export function gsTestpflicht() {
+  const beleg = (a: Anbindung) => JSON.stringify([a.templateRef, a.templateVersion, Object.entries(a.connection).sort()]);
+  const belege = new Set<string>();
+  return {
+    bestanden: (a: Anbindung) => void belege.add(beleg(a)),
+    /** Der Satz der Ablehnung; null = die API nimmt die Anbindung an. */
+    ablehnung: (a: Anbindung) => (belege.has(beleg(a))
+      ? null
+      : 'Bitte prüfen Sie zuerst die Verbindung zu diesem Gerät - erst danach lässt sie sich speichern.'),
   };
 }
 

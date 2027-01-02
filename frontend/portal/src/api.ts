@@ -2261,6 +2261,8 @@ export interface ComponentTemplate {
   note?: string | null;
   /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
   neu?: boolean;
+  /** Die Freigabe für Kunden; `false` = gesperrt (nur das Plattform-Team sieht sie), `null` = Vorgabe. */
+  customerSelectable?: boolean | null;
 }
 
 /** Ein Feld des `transport_schema` einer Vorlage. */

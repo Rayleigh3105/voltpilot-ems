@@ -266,36 +266,45 @@ for (const breite of BREITEN) {
     });
 
     /**
-     * Review-Nachbesserung zu PR #2064 (S2, Punkt 1): „Alle N übernehmen" lief über den Anlege-Fluss-Zustand des
-     * Elternteils und überschrieb sich je Fund selbst - am Ende stand nur das letzte Gerät im Baum. Jetzt läuft
-     * jeder Fund einzeln über `api.createComponent`: der Beweis läuft auf dem ECHTEN Aufbau (nicht dem Dialog
-     * allein) - zwei gesendete Anlege-Aufrufe UND zwei neue Zeilen im Baum, nicht nur die letzte.
+     * „Alle N übernehmen“ am echten Aufbau: jeder Fund wird geprüft und gespeichert und steht danach als eigene Zeile
+     * im Baum (früher kam nur das letzte Gerät an, später wegen des fehlenden Verbindungstests keines). Die Bühne
+     * lehnt wie die API ab, was nicht mit derselben Verbindung geprüft ist. Der Zähler bleibt einzeln.
      */
-    test('„Alle 2 übernehmen" legt beide Geräte an, nicht nur das letzte (Review #2064)', async ({ page }, info) => {
+    test('„Alle 3 übernehmen" prüft und legt jedes Gerät an', async ({ page }, info) => {
       const fehler = konsole(page);
       await oeffne(page, breite, 'fall=sammel');
       const tabelle = page.getByRole('table', { name: 'Aufbau: Anlagen, Boxen und Geräte' });
       await expect(tabelle.locator('[data-aufbau-geraet]')).toHaveCount(1);
 
-      const knopf = modal(page).getByRole('button', { name: 'Alle 2 übernehmen' });
-      await expect(knopf).toBeVisible();
-      await knopf.click();
+      await modal(page).getByRole('button', { name: 'Alle 3 übernehmen' }).click();
 
-      await expect(page.getByText('2 Geräte übernommen.')).toBeVisible();
+      await expect(modal(page).getByText('3 Geräte übernommen.')).toBeVisible();
       const aufrufe = await alleCreateComponentAufrufe(page);
-      expect(aufrufe).toHaveLength(2);
-      // Zwei verschiedene Funde, keine Wiederholung desselben Bezugs (sonst hätte nur der letzte gezählt).
-      expect(new Set(aufrufe.map((a) => (a.geraetesuche as { fund: string } | undefined)?.fund))).toEqual(
-        new Set(['goe:204117', 'goe:204118']),
+      expect(aufrufe.map((a) => (a.geraetesuche as { fund: string } | undefined)?.fund)).toEqual(
+        ['sunspec:14.0TL00000001', 'sunspec:20.0TL00000002', 'sunspec:20.0TL00000003'],
       );
-      await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-fertig');
+      await expect(modal(page).getByRole('button', { name: 'Shelly Pro 3EM-400 übernehmen' })).toBeEnabled();
+      await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-fertig', true);
 
       await page.keyboard.press('Escape');
       await expect(modal(page)).toHaveCount(0);
-      await expect(tabelle.locator('[data-aufbau-geraet]')).toHaveCount(3);
-      await expect(tabelle.getByText('go-e Wallbox 1')).toBeVisible();
-      await expect(tabelle.getByText('go-e Wallbox 2')).toBeVisible();
+      await expect(tabelle.locator('[data-aufbau-geraet]')).toHaveCount(4);
+      await expect(tabelle.getByText('Powador 20.0 TL3')).toHaveCount(2);
       await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-baum', true);
+      expect(fehler).toEqual([]);
+    });
+
+    test('„Alle 3 übernehmen": antwortet ein Gerät nicht, steht der Grund an ihm und die anderen sind da', async ({ page }, info) => {
+      const fehler = konsole(page);
+      await oeffne(page, breite, 'fall=sammel&stumm=192.168.178.62');
+      await modal(page).getByRole('button', { name: 'Alle 3 übernehmen' }).click();
+
+      await expect(modal(page).getByRole('alert')).toHaveText('2 von 3 Geräten übernommen. Der Grund steht am offenen Gerät.');
+      await expect(modal(page).getByText(/ist angelegt/)).toHaveCount(0);
+      const offen = modal(page).locator('[data-fund="sunspec:20.0TL00000002"]');
+      await expect(offen.getByText(/^Nicht übernommen: Unter dieser Adresse antwortet nichts\./)).toBeVisible();
+      await expect(offen.getByRole('button', { name: 'KACO Powador 20.0 TL3 übernehmen' })).toBeEnabled();
+      await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-einer-offen', true);
       expect(fehler).toEqual([]);
     });
 

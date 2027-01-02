@@ -171,6 +171,7 @@
   margin: 0 2px;
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--vp-space-2);
   font-family: var(--vp-font-body);
   font-size: 0.7rem;
@@ -277,12 +278,18 @@
   cursor: pointer;
   white-space: nowrap;
 }
+/* So breit wie „Übernehmen“: wird daraus „Prüft …“, bleiben Text und Spalten der Zeile stehen. */
+.vp-gs-zeile:not(.is-aktion-unten) .vp-gs-tun {
+  min-width: 112px;
+  text-align: right;
+}
 .vp-gs-tun:hover,
 .vp-gs-link:hover {
   color: var(--vp-link-hover, var(--vp-action));
   text-decoration: underline;
 }
-.vp-gs-tun:disabled {
+.vp-gs-tun:disabled,
+.vp-gs-link:disabled {
   color: var(--vp-text-gray);
   cursor: default;
   text-decoration: none;
@@ -671,7 +678,7 @@ button.vp-gs-wahl-zeile:hover {
   }
   .vp-gs-zeile.is-spalten,
   .vp-gs-spalten {
-    grid-template-columns: 28px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(96px, auto);
+    grid-template-columns: 28px minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(112px, auto);
   }
   .vp-gs-spalten {
     display: grid;

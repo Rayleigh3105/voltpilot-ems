@@ -32,6 +32,9 @@ einem Tipp in den bestehenden Anlege-Fluss. V3 (gezieltes Wiederfinden von der G
 - **Herkunft nur aus dem Protokoll:** wer aus der Suche übernimmt („Übernehmen“ und „Selbst beschreiben“), schickt den
   Bezug `{ suchId, fund }` mit; der Server prüft ihn und schreibt `uebernommen`. Daraus liest die Komponente „aus der
   Gerätesuche vom …“ und die Aktivität der Box den fünften Strom `geraetesuche`; ohne Bezug keine Herkunft, nie geraten.
+- **„Alle N übernehmen“ speichert nur nach bestandenem Verbindungstest** mit genau dieser Verbindung, sonst antwortet die
+  API mit 422 (`ComponentService.requireTestedConnection`). Welche Funde mitgehen, entscheidet allein `sammelUebernahme`;
+  Stellvertreter der API in Tests und Bühne halten die Pflicht über `gsTestpflicht` ein.
 - **Hilfe-Artikel und Modal sprechen dieselben Wörter:** `help.test.ts` liest die Gruppen-Überschriften
   (`GRUPPEN_TITEL`) und die Prüffragen (`nichtsGefundenFragen`) aus `geraetesucheAnsicht.ts`. Wer dort ein Wort ändert,
   ändert den Artikel mit.

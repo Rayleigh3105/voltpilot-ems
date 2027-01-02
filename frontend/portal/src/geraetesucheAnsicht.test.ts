@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GERAETESUCHE_GRUPPEN, type GeraetesucheFund } from './geraetesuche';
-import { initialeVerbindung } from './komponentenAssistent';
+import { initialeVerbindung, type ComponentTemplate } from './komponentenAssistent';
 import {
   GRUPPEN_TITEL,
   DEYE_LOGGER_OHNE_ZUGANG,
@@ -28,6 +28,7 @@ import {
   nichtsGefundenFragen,
   offeneAusgaenge,
   restText,
+  sammelUebernahme,
   startFehlerSatz,
   uebernahmeSchluessel,
   uebernahmeWeg,
@@ -42,12 +43,16 @@ import {
 import {
   GS_DEYE_HV,
   GS_GOE,
+  GS_POWADOR_20,
   GS_SHELLY,
+  GS_SHELLY_ZAEHLER,
   GS_TEMPLATES,
   geraetesucheFaelle,
   gsDeye,
   gsGoe,
+  gsKaco20,
   gsShelly,
+  gsShellyPro3em,
   gsVerlauf,
 } from './test/geraetesucheFixtures';
 
@@ -280,12 +285,7 @@ describe('Gerätesuche · Übernehmen', () => {
   });
 
   it('Shelly-Zähler (Pro 3EM, 06.11.2026): direkt in den Fluss - der fragt Netz-Zähler oder Unterzähler, nie die Ausgänge', () => {
-    const meter = { ...GS_SHELLY, templateRef: 'builtin:shelly:shelly-pro-3em', model: 'shelly-pro-3em',
-      modelLabel: 'Shelly Pro 3EM / Pro 3EM-400 (Zähler)', deviceType: 'meter', family: 'shelly_em_triphase',
-      communication: 'shelly_em_http' };
-    const zaehler = { ...gsShelly, schluessel: 'shelly:192.168.1.146:80', art: 'zaehler', modell: 'SPEM-003CEBEU400',
-      kanaele: null, verbindung: { communication: 'shelly_em_http', ip: '192.168.1.146', port: 80 }, vorlagen: [meter.templateRef] };
-    expect(uebernahmeWeg(zaehler, [...GS_TEMPLATES, meter])).toEqual({ art: 'direkt', template: meter });
+    expect(uebernahmeWeg(gsShellyPro3em, GS_TEMPLATES)).toEqual({ art: 'direkt', template: GS_SHELLY_ZAEHLER });
   });
 
   it('die Vorbelegung spricht die Schlüssel der Vorlage: unit_id → mb_slave_id, Seriennummer als Text, Kanal', () => {
@@ -294,6 +294,32 @@ describe('Gerätesuche · Übernehmen', () => {
     });
     expect(vorbelegung(gsShelly, GS_SHELLY, 2)).toEqual({ ip: '192.168.178.43', port: 80, channel: 2 });
     expect(vorbelegung(gsGoe, GS_GOE)).toEqual({ ip: '192.168.178.52', port: 80 });
+  });
+
+  // „Alle übernehmen“ nimmt nur mit, was es ohne Rückfrage speichern kann; gesperrte Baureihen bleiben außen vor.
+  describe('was „Alle N übernehmen“ mitnimmt', () => {
+    const mit = (over: Partial<ComponentTemplate>) => [{ ...GS_POWADOR_20, ...over }];
+
+    it('ein sicher erkannter Wechselrichter mit seiner Vorlage, die Vorgaben der Vorlage eingesetzt', () => {
+      expect(sammelUebernahme(gsKaco20, GS_TEMPLATES)).toEqual({
+        template: GS_POWADOR_20,
+        verbindung: { ip: '192.168.178.62', port: 502, unit_id: 1, model_type: 'auto', curtail_write_fc: 0 },
+      });
+    });
+
+    it('eine gesperrte Baureihe nicht, auch wenn das Plattform-Team sie angeboten bekommt', () => {
+      expect(sammelUebernahme(gsKaco20, mit({ customerSelectable: false }))).toBeNull();
+      expect(sammelUebernahme(gsKaco20, mit({ customerSelectable: null }))).not.toBeNull();
+    });
+
+    it('nichts, wozu es eine Frage gibt: Modell, Ausgang, Zähler-Rolle, unsichere Erkennung, fehlende Angabe', () => {
+      expect(sammelUebernahme(gsDeye, GS_TEMPLATES)).toBeNull();
+      expect(sammelUebernahme(gsShelly, GS_TEMPLATES)).toBeNull();
+      expect(sammelUebernahme(gsShellyPro3em, GS_TEMPLATES)).toBeNull();
+      expect(sammelUebernahme({ ...gsKaco20, erkennung: 'wahrscheinlich' }, GS_TEMPLATES)).toBeNull();
+      const passwort = { key: 'password', label: 'Passwort', type: 'password', required: true };
+      expect(sammelUebernahme(gsKaco20, mit({ transportSchema: [...GS_POWADOR_20.transportSchema!, passwort] }))).toBeNull();
+    });
   });
 
   it('ein Schalter gilt erst als übernommen, wenn jeder Ausgang übernommen ist', () => {
