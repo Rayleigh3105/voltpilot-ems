@@ -76,7 +76,7 @@ class SonneSpeicherVertragTest {
                 java.util.UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 java.util.UUID.fromString("00000000-0000-0000-0000-000000000002"),
                 java.util.UUID.fromString("00000000-0000-0000-0000-000000000003"),
-                35.0, null, "nur_sonne", "speicher_vor_auto", java.util.List.of(carport, garage),
+                35.0, null, null, "nur_sonne", "speicher_vor_auto", java.util.List.of(carport, garage),
                 null, null, null, null, null, java.time.Instant.parse("2026-10-06T10:15:00Z")),
                 java.nio.charset.StandardCharsets.UTF_8));
         assertThat(actual).isEqualTo(expected);
@@ -85,7 +85,7 @@ class SonneSpeicherVertragTest {
                 "sonne_zuerst", null, null, null, null, null, Boolean.TRUE);
         JsonNode d = json.readTree(new String(ChargingConfigPublisher.document(
                 java.util.UUID.randomUUID(), java.util.UUID.randomUUID(),
-                java.util.UUID.randomUUID(), null, null, null, null, java.util.List.of(falsch),
+                java.util.UUID.randomUUID(), null, null, null, null, null, java.util.List.of(falsch),
                 null, null, null, null, null, java.time.Instant.parse("2026-10-06T10:15:00Z")),
                 java.nio.charset.StandardCharsets.UTF_8));
         assertThat(d.get("charge_points").get(0).has("storage_release")).isFalse();

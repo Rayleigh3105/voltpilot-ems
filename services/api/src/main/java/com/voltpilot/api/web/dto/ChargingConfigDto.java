@@ -84,7 +84,13 @@ public record ChargingConfigDto(Double gridLimitKw, List<String> priorityChargeP
          */
         Double storageReleaseReserveKwh,
         /* Die Vorgabe des Optimierers (storage_release.DEFAULT_RESERVE_KWH). */
-        Double storageReleaseReserveStandardKwh) {
+        Double storageReleaseReserveStandardKwh,
+        /* Der Schalter „Jede Phase schützen“; nur eingeschaltet reist mainFuseA zur Box. */
+        boolean phaseProtection,
+        /* Die Hauptsicherung je Phase in A; bleibt beim Ausschalten gespeichert. null = nie eingetragen. */
+        Integer mainFuseA,
+        /* Die Nachfrage, wenn Sicherung und vereinbarte Leistung nicht zusammenpassen; null = keine. */
+        String mainFuseHint) {
 
     /**
      * Die Reserve-Vorgabe von „Sonne + Speicher" in kWh - dieselbe Zahl wie
@@ -102,7 +108,18 @@ public record ChargingConfigDto(Double gridLimitKw, List<String> priorityChargeP
             Instant updatedAt, String updatedBy) {
         this(gridLimitKw, priorityChargePointIds, surplusPolicy, storagePriority, chargePoints,
                 removedChargePointIds, frame, storageRank, wallboxes, updatedAt, updatedBy, null,
-                STORAGE_RELEASE_RESERVE_STANDARD_KWH);
+                STORAGE_RELEASE_RESERVE_STANDARD_KWH, false, null, null);
+    }
+
+    public ChargingConfigDto mitSicherungsHinweis(String hinweis) {
+        return new ChargingConfigDto(gridLimitKw, priorityChargePointIds, surplusPolicy, storagePriority,
+                chargePoints, removedChargePointIds, frame, storageRank, wallboxes, updatedAt, updatedBy,
+                storageReleaseReserveKwh, storageReleaseReserveStandardKwh, phaseProtection, mainFuseA, hinweis);
+    }
+
+    /** Was im Dokument an die Box reist: die Sicherung nur bei eingeschaltetem Schalter. */
+    public Integer mainFuseFuerDieBox() {
+        return phaseProtection ? mainFuseA : null;
     }
 
     /**

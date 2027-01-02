@@ -121,6 +121,8 @@ public class ChargingConfigPublisher {
      *
      * @param gridLimitKw die Anschlussgrenze, oder null = das Portal äußert
      *                    sich nicht und die Box behält ihre eigene Zahl
+     * @param mainFuseA   die Hauptsicherung je Phase in A, nur bei eingeschaltetem Phasenschutz; null = AUS
+     *                    (anders als jedes andere Feld, Vertrag {@code main_fuse_a})
      * @param priorities  die Vorrang-Säulen (leer = ausdrücklich keine), oder
      *                    null = keine Aussage
      * @param surplusPolicy die Überschuss-Priorität des Kunden, oder null =
@@ -143,18 +145,18 @@ public class ChargingConfigPublisher {
      * @return false, wenn der Broker nicht erreichbar war (best-effort)
      */
     public synchronized boolean publish(UUID tenantId, UUID siteId, UUID deviceId,
-            Double gridLimitKw, List<String> priorities, String surplusPolicy,
+            Double gridLimitKw, Integer mainFuseA, List<String> priorities, String surplusPolicy,
             String storagePriority, List<AllowedChargePointDto> chargePoints,
             List<String> removedChargePointIds, LadeparkRahmenDto frame, Integer storageRank,
             List<WallboxDto> wallboxes, List<VehicleProfileDto> vehicleProfiles,
             Instant publishedAt) {
-        return publish(tenantId, siteId, deviceId, gridLimitKw, priorities, surplusPolicy,
+        return publish(tenantId, siteId, deviceId, gridLimitKw, mainFuseA, priorities, surplusPolicy,
                 storagePriority, chargePoints, removedChargePointIds, frame, storageRank,
                 wallboxes, vehicleProfiles, null, publishedAt);
     }
 
     public synchronized boolean publish(UUID tenantId, UUID siteId, UUID deviceId,
-            Double gridLimitKw, List<String> priorities, String surplusPolicy,
+            Double gridLimitKw, Integer mainFuseA, List<String> priorities, String surplusPolicy,
             String storagePriority, List<AllowedChargePointDto> chargePoints,
             List<String> removedChargePointIds, LadeparkRahmenDto frame, Integer storageRank,
             List<WallboxDto> wallboxes, List<VehicleProfileDto> vehicleProfiles,
@@ -168,6 +170,7 @@ public class ChargingConfigPublisher {
             storagePriority = storagePriority == null ? null : "speicher_vor_auto";
             storageRank = storageRank == null ? null : 1;
             vehicleProfiles = List.of();
+            mainFuseA = null; // Reine Messkunden bekommen das Feld nicht.
             wallboxes = wallboxes == null ? null : wallboxes.stream()
                     .map(w -> new WallboxDto(w.entityId(), w.label(), w.ratedKw(), w.minKw(), ohneReihenfolge(w.rank())))
                     .toList();
@@ -175,7 +178,7 @@ public class ChargingConfigPublisher {
                     : chargePoints.stream().map(ChargingConfigPublisher::ohneRegeln).toList();
         }
         String topic = configTopic(tenantId, siteId, deviceId);
-        byte[] payload = document(tenantId, siteId, deviceId, gridLimitKw, priorities,
+        byte[] payload = document(tenantId, siteId, deviceId, gridLimitKw, mainFuseA, priorities,
                 surplusPolicy, storagePriority, chargePoints, removedChargePointIds, frame,
                 storageRank, wallboxes, vehicleProfiles, publishedAt);
         try {
@@ -229,7 +232,7 @@ public class ChargingConfigPublisher {
      * Kundenanlage), und jede Zeichenkette geht durch Jacksons Escaper, damit
      * keine ChargePointId den JSON-Rahmen sprengen kann.
      */
-    static byte[] document(UUID tenantId, UUID siteId, UUID deviceId, Double gridLimitKw,
+    static byte[] document(UUID tenantId, UUID siteId, UUID deviceId, Double gridLimitKw, Integer mainFuseA,
             List<String> priorities, String surplusPolicy, String storagePriority,
             List<AllowedChargePointDto> chargePoints, List<String> removedChargePointIds,
             LadeparkRahmenDto frame, Integer storageRank, List<WallboxDto> wallboxes,
@@ -243,6 +246,9 @@ public class ChargingConfigPublisher {
         // ⚠ Abwesend heisst "dazu sagt das Portal nichts" - nie "keine Grenze".
         if (gridLimitKw != null) {
             sb.append(",\"grid_limit_kw\":").append(trim(gridLimitKw));
+        }
+        if (mainFuseA != null) {
+            sb.append(",\"main_fuse_a\":").append(mainFuseA.intValue());
         }
         if (priorities != null) {
             sb.append(",\"priority_charge_point_ids\":[");

@@ -149,13 +149,15 @@ class ModulVersandBrokerTest {
         AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, "nur_sonne", 4.2, null, 5,
                 null, null, true);
         UUID wallbox = UUID.randomUUID();
-        assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
+        assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, 35, List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
                 List.of(saeule), List.of(), null, 3, List.of(new WallboxDto(wallbox, "Garage", 11.0, 4.2, 4)),
                 List.of(new VehicleProfileDto("tag", "Wagen", "nur_sonne", 4.2)), AT)).isTrue();
         JsonNode d = naechste();
         assertThat(d.path("grid_limit_kw").asDouble()).isEqualTo(40.0);
         assertThat(d.has("priority_charge_point_ids")).isTrue();
         assertThat(d.path("priority_charge_point_ids")).isEmpty();
+        // Auftrag Phasenschutz: reine Messkunden bekommen die Hauptsicherung nicht.
+        assertThat(d.has("main_fuse_a")).isFalse();
         assertThat(d.path("surplus_policy").asText()).isEqualTo("schnell");
         assertThat(d.path("storage_priority").asText()).isEqualTo("speicher_vor_auto");
         assertThat(d.path("storage_rank").asInt()).isEqualTo(1);
@@ -179,7 +181,7 @@ class ModulVersandBrokerTest {
         ChargingConfigPublisher p = mitSperre(new ChargingConfigPublisher(brokerUrl(), "", ""));
         AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, null, null, null, null,
                 null, null, false);
-        assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, List.of(), null, null, List.of(saeule), List.of(), null, null,
+        assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, null, List.of(), null, null, List.of(saeule), List.of(), null, null,
                 List.of(new WallboxDto(UUID.randomUUID(), "Garage", 11.0, null, null)), List.of(), AT)).isTrue();
         JsonNode d = naechste();
         assertThat(d.has("surplus_policy")).isFalse();

@@ -89,7 +89,8 @@ public final class KundeDatenBestand {
                 "wechselrichter_untergrenze",
                 "steuerungsverbund_mitglied", "steuerungsverbund_geraet", "steuerungsverbund_anteil_verlust",
                 "steuerungsverbund_sprungprobe", "steuerungsverbund_steckerprobe", "steuerungsverbund_bilanz",
-                "steuerung_vorsprung", "koppelbild_stand", "device_hochlast_stand"));
+                "steuerung_vorsprung", "koppelbild_stand", "device_hochlast_stand", "device_phase_protection",
+                "device_phase_peak"));
         m.put("komponenten", List.of("entity_observed_state", "device_component_apply"));
         m.put("auswertungen", List.of("forecast_accuracy", "plan_accuracy", "forecast_rueckblick",
                 "solar_erwartung_einheit", "taeglicher_rueckblick", "auffaelligkeit", "pv_befund", "biogas_befund",

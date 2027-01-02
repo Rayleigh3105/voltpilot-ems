@@ -59,7 +59,7 @@ class ChargingConfigPublisherTest {
             String storage, List<AllowedChargePointDto> chargePoints, List<String> removed,
             List<VehicleProfileDto> vehicles) throws Exception {
         return json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE, DEVICE,
-                gridLimitKw, priorities, policy, storage, chargePoints, removed, null, null,
+                gridLimitKw, null, priorities, policy, storage, chargePoints, removed, null, null,
                 null, vehicles, AT), StandardCharsets.UTF_8));
     }
 
@@ -123,7 +123,7 @@ class ChargingConfigPublisherTest {
         assertThat(d.get("published_at").asText()).isEqualTo("2026-08-20T11:24:00Z");
         // Ganze Zahlen bleiben ganz: 277, nicht 277.0 - das Dokument wird auch
         // von Menschen gelesen.
-        assertThat(new String(ChargingConfigPublisher.document(TENANT, SITE, DEVICE, 277.0, null,
+        assertThat(new String(ChargingConfigPublisher.document(TENANT, SITE, DEVICE, 277.0, null, null,
                 null, null, null, null, null, null, null, null, AT), StandardCharsets.UTF_8))
                 .contains("\"grid_limit_kw\":277,");
     }
@@ -218,7 +218,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.saeulen-eintragen.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 277.0, null, null, null,
+                DEVICE, 277.0, null, null, null, null,
                 List.of(cp("saeule-hof-nord", "Hof Nord", 22.0, 2), cp("saeule-halle", null, null,
                         null)),
                 null, null, null, null, null, Instant.parse("2026-08-21T09:15:00Z")),
@@ -269,7 +269,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.saeule-entfernen.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 277.0, null, null, null,
+                DEVICE, 277.0, null, null, null, null,
                 List.of(cp("saeule-hof-nord", "Hof Nord", null, null)), List.of("saeule-halle"),
                 null, null, null, null, Instant.parse("2026-08-24T10:05:00Z")),
                 StandardCharsets.UTF_8));
@@ -304,7 +304,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.eigener-anschluss.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 277.0, null, null, null,
+                DEVICE, 277.0, null, null, null, null,
                 List.of(cp("saeule-hof-nord", "Hof Nord", 22.0, 2, "haus"),
                         cp("saeule-strasse", "Ladepark Strasse", null, null, "eigen"),
                         cp("saeule-halle", null, null, null, null)),
@@ -339,7 +339,7 @@ class ChargingConfigPublisherTest {
     @Test
     void theFrameTravelsFieldByFieldAndNeverAsAnEmptyObject() throws Exception {
         JsonNode d = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, null, null, null, null, null, null,
+                DEVICE, null, null, null, null, null, null, null,
                 new ChargingConfigDto.LadeparkRahmenDto(167.0, null, 30.0, null, null, false),
                 null, null, null, AT), StandardCharsets.UTF_8));
         JsonNode frame = d.get("frame");
@@ -352,7 +352,7 @@ class ChargingConfigPublisherTest {
         // Ein Rahmen ohne einen einzigen Wert reist GAR NICHT - ein leeres
         // Objekt taeuschte eine Aussage vor.
         JsonNode leer = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, null, null, null, null, null, null,
+                DEVICE, null, null, null, null, null, null, null,
                 new ChargingConfigDto.LadeparkRahmenDto(null, null, null, null, null, null),
                 null, null, null, AT), StandardCharsets.UTF_8));
         assertThat(leer.has("frame")).isFalse();
@@ -365,7 +365,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.steuerart-je-saeule.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 277.0, null, "sonne_zuerst", null,
+                DEVICE, 277.0, null, null, "sonne_zuerst", null,
                 List.of(cp("saeule-hof-nord", null, null, null, null, "nur_sonne", null),
                         cp("saeule-chef", null, null, null, null, "schnell", null),
                         cp("saeule-halle", null, null, null, null, "sonne_zuerst", 4.2)),
@@ -384,7 +384,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.rangliste.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 44.0, null, "sonne_zuerst", "speicher_vor_auto",
+                DEVICE, 44.0, null, null, "sonne_zuerst", "speicher_vor_auto",
                 List.of(cp("saeule-chef", null, null, null, null, null, null, 1),
                         cp("saeule-hof-nord", null, null, null, null, null, null, 3),
                         cp("saeule-halle", null, null, null, null, null, null, 3)),
@@ -412,7 +412,7 @@ class ChargingConfigPublisherTest {
         JsonNode d;
         try {
             d = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE, DEVICE,
-                    null, null, null, null,
+                    null, null, null, null, null,
                     List.of(cp("saeule-halle", null, null, null, null, null, null, 0)), null, null,
                     0, null, null, Instant.parse("2026-08-31T09:15:00Z")),
                     StandardCharsets.UTF_8));
@@ -426,7 +426,7 @@ class ChargingConfigPublisherTest {
     @Test
     void eineWallboxTrittDemRahmenBeiUndDieLEEREListeNimmtSieWiederHeraus() throws Exception {
         JsonNode d = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE, DEVICE,
-                22.0, null, null, null, null, null, null, 3,
+                22.0, null, null, null, null, null, null, null, 3,
                 List.of(new ChargingConfigDto.WallboxDto(
                         UUID.fromString("00000000-0000-0000-0000-0000000000aa"), "Wallbox Garage",
                         11.0, 4.2, 1)),
@@ -446,7 +446,7 @@ class ChargingConfigPublisherTest {
         // ⚠ Und die LEERE Liste ist hier - anders als bei der Allowlist - eine
         // AUSSAGE: nur so faellt eine entfernte Wallbox wieder aus dem Rahmen.
         JsonNode leer = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 22.0, null, null, null, null, null, null, null, List.of(), null,
+                DEVICE, 22.0, null, null, null, null, null, null, null, null, List.of(), null,
                 Instant.parse("2026-08-31T09:15:00Z")), StandardCharsets.UTF_8));
         assertThat(leer.get("wallboxes")).isEmpty();
 
@@ -508,7 +508,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.fahrzeug-profile.json");
         JsonNode expected = json.readTree(Files.readString(fixture));
         JsonNode actual = json.readTree(new String(ChargingConfigPublisher.document(TENANT, SITE,
-                DEVICE, 32.0, null, "nur_sonne", null,
+                DEVICE, 32.0, null, null, "nur_sonne", null,
                 List.of(cp("stellplatz-01", null, null, null, null, "nur_sonne", null)),
                 null, null, null, null,
                 List.of(new VehicleProfileDto("tagref_1f2e3d4c5b6a798877665544", "Dienstwagen",
@@ -522,7 +522,7 @@ class ChargingConfigPublisherTest {
                 "mqtt-charging-config.valid.fahrzeug-profile-zurueckgenommen.json");
         JsonNode expectedBack = json.readTree(Files.readString(zurueck));
         JsonNode actualBack = json.readTree(new String(ChargingConfigPublisher.document(TENANT,
-                SITE, DEVICE, null, null, null, null, null, null, null, null, null, List.of(),
+                SITE, DEVICE, null, null, null, null, null, null, null, null, null, null, List.of(),
                 Instant.parse("2026-08-31T10:00:00Z")), StandardCharsets.UTF_8));
         assertThat(actualBack).isEqualTo(expectedBack);
     }
@@ -534,15 +534,40 @@ class ChargingConfigPublisherTest {
     @Test
     void singleBoxPushStaysByteIdentical() {
         UUID ziel = ChargingConfigService.zielBoxen(List.of(DEVICE), List.of()).get(0);
-        byte[] vorher = ChargingConfigPublisher.document(TENANT, SITE, DEVICE, 277.0,
+        byte[] vorher = ChargingConfigPublisher.document(TENANT, SITE, DEVICE, 277.0, null,
                 List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
                 List.of(cp("saeule-1", "Hof Nord", 22.0, 2)), List.of(), null, null,
                 null, List.of(), AT);
-        byte[] nachher = ChargingConfigPublisher.document(TENANT, SITE, ziel, 277.0,
+        byte[] nachher = ChargingConfigPublisher.document(TENANT, SITE, ziel, 277.0, null,
                 List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
                 List.of(cp("saeule-1", "Hof Nord", 22.0, 2)), List.of(), null, null,
                 null, List.of(), AT);
 
         assertThat(nachher).isEqualTo(vorher);
+    }
+
+    /**
+     * Auftrag Phasenschutz: Cloud und Box prüfen die Hauptsicherung an denselben Vektoren - was die Box annimmt,
+     * schreibt die API so ins Dokument, und was die Box verwirft, nimmt die API nicht an.
+     */
+    @Test
+    void dieHauptsicherungFolgtDenVektorenDerBox() throws Exception {
+        JsonNode vektoren = json.readTree(java.nio.file.Path.of(
+                "../../docs/contracts/mqtt-charging-config-hauptsicherung-vectors.json").toFile());
+        for (JsonNode fall : vektoren.path("cases")) {
+            String name = fall.path("name").asText();
+            JsonNode sicherung = fall.path("document").path("main_fuse_a");
+            if (!fall.path("accepted").asBoolean()) {
+                assertThat(Hauptsicherung.groesse(sicherung.asDouble())).as(name).isNull();
+                continue;
+            }
+            Integer a = sicherung.isMissingNode() ? null : Hauptsicherung.groesse(sicherung.asDouble());
+            JsonNode d = json.readTree(ChargingConfigPublisher.document(TENANT, SITE, DEVICE, null, a, null, null,
+                    null, null, null, null, null, null, null, AT));
+            assertThat(d.has("main_fuse_a")).as(name).isEqualTo(!fall.path("main_fuse_a").isNull());
+            if (d.has("main_fuse_a")) {
+                assertThat(d.path("main_fuse_a").asInt()).as(name).isEqualTo(fall.path("main_fuse_a").asInt());
+            }
+        }
     }
 }

@@ -62,6 +62,8 @@ class ModulSperreArchitekturTest {
                 "die Auffälligkeiten aller Anlagen, darunter die fünf Meldungen der Basis");
         m.put("BenutzerController",
                 "Konten und ihr Protokoll, nie am Paket");
+        m.put("PhaseProtectionController",
+                "Strom je Phase und Stand der Schutzgrenze: Schutzgrenzen sind nie am Paket");
         m.put("BerichtController",
                 "Berichte verschiedener Module in einer Liste; die Art des Berichts entscheidet, nicht die Route");
         m.put("BerichtVorlagenController",

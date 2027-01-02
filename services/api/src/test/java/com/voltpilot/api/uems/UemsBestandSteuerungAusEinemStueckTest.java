@@ -93,6 +93,8 @@ class UemsBestandSteuerungAusEinemStueckTest {
     static JdbcTemplate root;
     static Map<String, String> before;
     static String allowlistBefore;
+    static String siteBefore;
+    static String ladeKonfigurationBefore;
     // Explicitly authorised UEMS state and processing cursors; no steering table is exempted.
     // component_template is the global built-in catalogue, populated by both main and UEMS startup,
     // not a customer control row. The seeded plant has no template_ref; its actual registry bytes
@@ -152,6 +154,8 @@ class UemsBestandSteuerungAusEinemStueckTest {
         if (!CAPTURE) {
             before = fingerprint();
             allowlistBefore = allowlistOhneFruehereKennungen();
+            siteBefore = ohne("site", "netzspannung_bestand");
+            ladeKonfigurationBefore = ohne("site_charging_config", "phase_protection");
             var rest = flyway().outOfOrder(true).load();
             assertThat(rest.info().pending()).as("UEMS migrations really remain after main").isNotEmpty();
             rest.migrate();
@@ -289,10 +293,10 @@ class UemsBestandSteuerungAusEinemStueckTest {
         doCallRealMethod().when(consumerPublisher).publishOverride(any(), any(), any(), any(), nullable(Boolean.class),
                 nullable(BigDecimal.class), anyInt(), any(), anyString());
         doCallRealMethod().when(consumerPublisher).publishWithdraw(any(), any(), any(), any(), nullable(String.class));
-        doCallRealMethod().when(chargingPublisher).publish(any(), any(), any(), nullable(Double.class), any(),
+        doCallRealMethod().when(chargingPublisher).publish(any(), any(), any(), nullable(Double.class), any(), any(),
                 nullable(String.class), nullable(String.class), any(), any(), any(), nullable(Integer.class), any(), any(),
                 nullable(String.class), any());
-        doCallRealMethod().when(chargingPublisher).publish(any(), any(), any(), nullable(Double.class), any(),
+        doCallRealMethod().when(chargingPublisher).publish(any(), any(), any(), nullable(Double.class), any(), any(),
                 nullable(String.class), nullable(String.class), any(), any(), any(), nullable(Integer.class), any(), any(), any());
         doCallRealMethod().when(registerPublisher).publish(any(), any(), any(), anyString(), any(), any(), any());
         ReflectionTestUtils.setField(registry, "clock", Clock.fixed(NOW, ZoneOffset.UTC));
@@ -427,11 +431,22 @@ class UemsBestandSteuerungAusEinemStueckTest {
         assertThat(startNeu).as("neue Sender seit main senden beim Start nichts, verbinden nur (main 5fb9ab912)")
                 .containsOnlyKeys(NEU_SEIT_MAIN).allSatisfy((name, n) -> assertThat(n).as(name).isOne());
         assertPublishersSilent("NW-2 nichts wird geschaltet; alle 12 MQTT-Publisher");
+        // Zwei spätere Migrationen schreiben eine Vorgabe in jede Bestandszeile: netzspannung_bestand (an) an der
+        // Anlage und phase_protection (aus) an der Lade-Konfiguration.
         // V20261222110000 gibt jeder eingetragenen Wallbox die neue Spalte frueher_kennungen mit der Vorgabe "keine";
         // sonst bleibt jede Zeile der Allowlist gleich.
         assertThat(ReflectionTestUtils.<List<String>>invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
                 "abweichungen", before, fingerprint())).as("main → UEMS: alle Bestandstabellen; Bestandsschutz")
-                .containsExactly("site_charge_point_allowlist: bestehender Inhalt geändert");
+                .containsExactly("site: bestehender Inhalt geändert",
+                        "site_charge_point_allowlist: bestehender Inhalt geändert",
+                        "site_charging_config: bestehender Inhalt geändert");
+        assertThat(ohne("site", "netzspannung_bestand")).as("die Anlage ohne die neue Spalte").isEqualTo(siteBefore);
+        assertThat(root.queryForObject("SELECT count(*) FROM site WHERE NOT netzspannung_bestand", Integer.class))
+                .isZero();
+        assertThat(ohne("site_charging_config", "phase_protection")).as("die Lade-Konfiguration ohne die neue Spalte")
+                .isEqualTo(ladeKonfigurationBefore);
+        assertThat(root.queryForObject("SELECT count(*) FROM site_charging_config WHERE phase_protection",
+                Integer.class)).as("Bestandsanlagen bleiben ohne Phasenschutz").isZero();
         assertThat(allowlistOhneFruehereKennungen()).as("die Allowlist ohne die neue Spalte").isEqualTo(allowlistBefore);
         assertThat(root.queryForObject("SELECT count(*) FROM site_charge_point_allowlist"
                 + " WHERE cardinality(frueher_kennungen) > 0", Integer.class)).as("keine frühere Kennung").isZero();
@@ -552,11 +567,11 @@ class UemsBestandSteuerungAusEinemStueckTest {
                 TENANT, SITE, id(20));
         wire.clear(); TenantContext.set(TENANT);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(charging,
-                "saveCustomerFrame", SITE, 250.0, 999.0, ACTOR))
+                "saveCustomerFrame", SITE, 250.0, 999.0, null, null, ACTOR))
                 .as("PUT charging-frame: 200 kW aus NA-1 schlägt 999 kW aus dem Dialog")
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("200");
         assertThat(wire).as("abgelehnte Grenze sendet nichts").isEmpty();
-        ReflectionTestUtils.invokeMethod(charging, "saveCustomerFrame", SITE, 150.0, 999.0, ACTOR);
+        ReflectionTestUtils.invokeMethod(charging, "saveCustomerFrame", SITE, 150.0, 999.0, null, null, ACTOR);
         assertThat(wire).hasSize(1);
         assertThat(JSON.readTree(wire.getFirst().split("\n", 2)[1]).path("grid_limit_kw").asDouble()).isEqualTo(150);
     }
@@ -806,8 +821,12 @@ class UemsBestandSteuerungAusEinemStueckTest {
     }
 
     private static String allowlistOhneFruehereKennungen() throws Exception {
+        return ohne("site_charge_point_allowlist", "frueher_kennungen");
+    }
+
+    private static String ohne(String tabelle, String spalte) throws Exception {
         return ReflectionTestUtils.invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
-                "inhaltOhne", root, "site_charge_point_allowlist", new String[] {"frueher_kennungen"});
+                "inhaltOhne", root, tabelle, new String[] {spalte});
     }
 
     private static UUID id(int n) { return UUID.fromString("14000000-0000-0000-0000-" + "%012d".formatted(n)); }

@@ -46,3 +46,9 @@ Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybri
 Eine über ihre HTTP-API gesteuerte go-e liefert die Werte je Phase aus `nrg`.
 Solange die Hauptsicherung eingetragen ist, gilt ihre eigene Messung, und der Phasenschutz bremst sie.
 Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.
+
+## Was die Cloud damit macht
+
+Die API speichert den letzten Block je Box; ein voller Herzschlag (mit `control_source`) ohne Block oder mit unbekanntem Zustand entfernt ihn.
+Die Tageshöchstwerte aus `peak` und `previous_peak` bleiben je Tag und Phase gespeichert, ein niedrigerer Wert senkt nichts.
+Gelesen wird beides über `GET /api/v1/sites/{siteId}/phase-protection`, geschrieben werden Schalter und Hauptsicherung über `PUT /api/v1/sites/{siteId}/charging-frame`.

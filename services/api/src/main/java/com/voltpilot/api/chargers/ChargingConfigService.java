@@ -156,7 +156,7 @@ public class ChargingConfigService {
     /** Die gepflegte Konfiguration (leer = noch nichts gepflegt). */
     public ChargingConfigDto read(UUID siteId) {
         requireSite(siteId);
-        return configs.forSite(siteId);
+        return mitHinweis(siteId, configs.forSite(siteId), null);
     }
 
     /**
@@ -205,23 +205,56 @@ public class ChargingConfigService {
     }
 
     /**
-     * Setzt die Anschlussgrenze über den Kunden-Schritt (AP-01 IP-13). Anders als der ältere,
-     * allgemeine Konfigurationsweg prüft dieser Weg den Netzanschluss und das verbleibende
-     * Ladebudget, bevor derselbe gespeicherte Wunsch zur Box reist.
+     * Der Kunden-Schritt: Anschlussgrenze (AP-01 IP-13) und Phasenschutz, je Feld optional. Anders als der ältere,
+     * allgemeine Konfigurationsweg prüft er die Grenze gegen den Netzanschluss und das verbleibende Ladebudget,
+     * bevor derselbe gespeicherte Wunsch zur Box reist. Alles wird geprüft, bevor etwas gespeichert wird.
      *
-     * <p>Ist heute kein Netzanschluss gebunden, gilt der beschlossene Übergang: die vereinbarte
-     * Leistung kommt ausdrücklich aus dem Dialog. Sobald eine Bindung besteht, ist ausschließlich
-     * deren {@code vereinbart_kw} maßgeblich; ein mitgesendeter Übergangswert kann sie nie ersetzen.
+     * <p>Ohne ein Feld des Phasenschutzes bleibt die Anschlussgrenze Pflicht.
      */
     @Transactional
     public ChargingConfigDto saveCustomerFrame(UUID siteId, Double gridLimitKw,
-            Double vereinbartKwDialog, String actor) {
+            Double vereinbartKwDialog, Boolean phaseProtection, Double mainFuseA, String actor) {
         requireSite(siteId);
+        boolean phasenschutz = phaseProtection != null || mainFuseA != null;
+        boolean grenzeSetzen = gridLimitKw != null || !phasenschutz;
+        ChargingConfigDto vorhanden = configs.forSite(siteId);
+        Boolean an = null;
+        Integer sicherung = null;
+        if (phasenschutz) {
+            sicherung = vorhanden.mainFuseA();
+            if (mainFuseA != null) {
+                sicherung = Hauptsicherung.groesse(mainFuseA);
+                if (sicherung == null) {
+                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, Hauptsicherung.keineGroesse());
+                }
+            }
+            an = phaseProtection != null ? phaseProtection : vorhanden.phaseProtection();
+            if (an && sicherung == null) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Tragen Sie die Hauptsicherung je Phase in A ein, um jede Phase zu schützen.");
+            }
+        }
+        if (grenzeSetzen) {
+            pruefeKundenGrenze(siteId, gridLimitKw, vereinbartKwDialog, vorhanden);
+        }
+
+        UUID tenantId = TenantContext.get();
+        if (grenzeSetzen) {
+            configs.saveGridLimit(tenantId, siteId, gridLimitKw, actor);
+        }
+        if (phasenschutz) {
+            configs.savePhaseProtection(tenantId, siteId, an, sicherung, actor);
+        }
+        ChargingConfigDto saved = configs.forSite(siteId);
+        push(tenantId, siteId, saved);
+        return mitHinweis(siteId, saved, vereinbartKwDialog);
+    }
+
+    private void pruefeKundenGrenze(UUID siteId, Double gridLimitKw, Double vereinbartKwDialog,
+            ChargingConfigDto vorhanden) {
         pruefeNetzgrenze(gridLimitKw);
 
-        LocalDate heute = heuteAmStandort(siteId);
-        NetzanschlussRepository.Bindung bindung = netzanschluesse.bindungenDerAnlage(siteId).stream()
-                .filter(b -> b.laeuftAm(heute)).findFirst().orElse(null);
+        NetzanschlussRepository.Bindung bindung = bindungHeute(siteId);
         BigDecimal vereinbart;
         String herkunft;
         if (bindung == null) {
@@ -233,8 +266,7 @@ public class ChargingConfigService {
             vereinbart = BigDecimal.valueOf(vereinbartKwDialog);
             herkunft = "Ihrer Eingabe";
         } else {
-            var anschluss = netzanschluesse.finde(bindung.netzanschlussId()).orElse(null);
-            vereinbart = anschluss == null ? null : anschluss.vereinbartKw();
+            vereinbart = vereinbartAm(bindung);
             herkunft = "Netzanschluss " + bindung.netzanschlussKennzeichen();
             if (vereinbart == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
@@ -250,7 +282,6 @@ public class ChargingConfigService {
                             + " kW vereinbarter Leistung (" + herkunft + ") — bitte prüfen.");
         }
 
-        ChargingConfigDto vorhanden = configs.forSite(siteId);
         var rahmen = vorhanden.frame();
         Double grundlast = rahmen == null ? null : rahmen.maxHouseLoadKw();
         Double reserve = rahmen == null ? null : rahmen.houseReserveKw();
@@ -267,12 +298,29 @@ public class ChargingConfigService {
                             + " kW) lassen innerhalb von " + kw(grenze)
                             + " kW kein Ladebudget übrig.");
         }
+    }
 
-        UUID tenantId = TenantContext.get();
-        configs.saveGridLimit(tenantId, siteId, gridLimitKw, actor);
-        ChargingConfigDto saved = configs.forSite(siteId);
-        push(tenantId, siteId, saved);
-        return saved;
+    private NetzanschlussRepository.Bindung bindungHeute(UUID siteId) {
+        LocalDate heute = heuteAmStandort(siteId);
+        return netzanschluesse.bindungenDerAnlage(siteId).stream()
+                .filter(b -> b.laeuftAm(heute)).findFirst().orElse(null);
+    }
+
+    private BigDecimal vereinbartAm(NetzanschlussRepository.Bindung bindung) {
+        var anschluss = netzanschluesse.finde(bindung.netzanschlussId()).orElse(null);
+        return anschluss == null ? null : anschluss.vereinbartKw();
+    }
+
+    /** Wie bei der Anschlussgrenze: ein gebundener Netzanschluss ersetzt immer die Eingabe aus dem Dialog. */
+    private ChargingConfigDto mitHinweis(UUID siteId, ChargingConfigDto config, Double vereinbartKwDialog) {
+        if (config.mainFuseA() == null) {
+            return config;
+        }
+        NetzanschlussRepository.Bindung bindung = bindungHeute(siteId);
+        BigDecimal vereinbart = bindung != null ? vereinbartAm(bindung)
+                : vereinbartKwDialog == null || !Double.isFinite(vereinbartKwDialog) ? null
+                        : BigDecimal.valueOf(vereinbartKwDialog);
+        return config.mitSicherungsHinweis(Hauptsicherung.hinweis(config.mainFuseA(), vereinbart));
     }
 
     private void pruefeNetzgrenze(Double gridLimitKw) {
@@ -488,12 +536,12 @@ public class ChargingConfigService {
         boolean delivered = true;
         for (UUID deviceId : deviceIds) {
             if (control != null) {
-                delivered &= pub.publish(tenantId, siteId, deviceId, netzgrenze, config.priorityChargePointIds(),
-                        config.surplusPolicy(), config.storagePriority(), config.chargePoints(), config.removedChargePointIds(),
+                delivered &= pub.publish(tenantId, siteId, deviceId, netzgrenze, config.mainFuseFuerDieBox(),
+                        config.priorityChargePointIds(), config.surplusPolicy(), config.storagePriority(), config.chargePoints(), config.removedChargePointIds(),
                         config.frame(), config.storageRank(), config.wallboxes(), vehicles, control, now);
                 continue;
             }
-            delivered &= pub.publish(tenantId, siteId, deviceId, netzgrenze,
+            delivered &= pub.publish(tenantId, siteId, deviceId, netzgrenze, config.mainFuseFuerDieBox(),
                     config.priorityChargePointIds(), config.surplusPolicy(),
                     config.storagePriority(), config.chargePoints(),
                     config.removedChargePointIds(), config.frame(), config.storageRank(),
@@ -576,10 +624,10 @@ public class ChargingConfigService {
             List<ChargingConfigDto.WallboxDto> wallboxen = LadeparkAusschnitt.wallboxen(config.wallboxes(), fuehrt,
                     plan.wallboxen().get(deviceId), plan.zugeordnet());
             delivered &= control != null
-                    ? pub.publish(tenantId, siteId, deviceId, netzgrenze, vorrang, config.surplusPolicy(),
+                    ? pub.publish(tenantId, siteId, deviceId, netzgrenze, config.mainFuseFuerDieBox(), vorrang, config.surplusPolicy(),
                             config.storagePriority(), saeulen, config.removedChargePointIds(), config.frame(),
                             config.storageRank(), wallboxen, vehicles, control, now)
-                    : pub.publish(tenantId, siteId, deviceId, netzgrenze, vorrang, config.surplusPolicy(),
+                    : pub.publish(tenantId, siteId, deviceId, netzgrenze, config.mainFuseFuerDieBox(), vorrang, config.surplusPolicy(),
                             config.storagePriority(), saeulen, config.removedChargePointIds(), config.frame(),
                             config.storageRank(), wallboxen, vehicles, now);
         }

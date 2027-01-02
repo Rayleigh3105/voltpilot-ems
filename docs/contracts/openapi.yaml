@@ -3219,7 +3219,7 @@ paths:
   /api/v1/sites/{siteId}/charging-frame:
     put:
       tags: [sites]
-      summary: Die Anschlussgrenze mit Netzanschluss-Plausibilität setzen (AP-01 IP-13).
+      summary: Anschlussgrenze (AP-01 IP-13) und Schutz je Phase setzen.
       description: >
         Setzt die Anschlussgrenze erst, wenn sie die heute am Netzanschluss
         vereinbarte Leistung nicht überschreitet und Grundlast der letzten
@@ -3232,6 +3232,13 @@ paths:
         Eingabewert ignoriert und ausschließlich `vereinbart_kw` des
         gebundenen Netzanschlusses verwendet. Recht `grenze.eintragen`,
         RLS-gefenced; eine fremde Anlage ist 404.
+
+
+        `phaseProtection` und `mainFuseA` setzen den Schutz je Phase (Vorgabe
+        aus). Mit einem der beiden Felder darf `gridLimitKw` fehlen. Ein
+        weggelassenes Feld bleibt, wie es ist. Nur eingeschaltet reist
+        `main_fuse_a` im charging-config-Dokument zur Box; reine Messkunden
+        bekommen das Feld nicht.
       parameters:
         - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -3240,10 +3247,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [gridLimitKw]
               properties:
-                gridLimitKw: { type: number, exclusiveMinimum: 0, description: "Anschlussgrenze des Ladeparks in kW." }
+                gridLimitKw: { type: number, nullable: true, exclusiveMinimum: 0, description: "Anschlussgrenze des Ladeparks in kW. Pflicht, wenn weder phaseProtection noch mainFuseA mitkommt." }
                 vereinbartKw: { type: number, nullable: true, exclusiveMinimum: 0, description: "Nur ohne gebundenen Netzanschluss: vereinbarte Leistung aus dem Dialog." }
+                phaseProtection: { type: boolean, nullable: true, description: "Jede Phase schützen. Einschalten verlangt eine Hauptsicherung (mitgeschickt oder gespeichert)." }
+                mainFuseA: { type: number, nullable: true, description: "Hauptsicherung je Phase in A, übliche Größen von 16 bis 1000 A. Bleibt beim Ausschalten gespeichert." }
       responses:
         "200":
           description: Die gespeicherte Konfiguration; der Box-Push verwendet unverändert den bestehenden Vertrag.
@@ -3254,7 +3262,27 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { description: Das Recht `grenze.eintragen` fehlt. }
         "404": { description: Anlage unbekannt oder außerhalb des Kundenbereichs. }
-        "422": { description: Grenze über vereinbarter Leistung, fehlende Anschlussdaten oder kein verbleibendes Ladebudget; deutscher Grund im Körper. }
+        "422": { description: "Grenze über vereinbarter Leistung, fehlende Anschlussdaten, kein verbleibendes Ladebudget, unübliche Sicherungsgröße oder Einschalten ohne Hauptsicherung; deutscher Grund im Körper." }
+  /api/v1/sites/{siteId}/phase-protection:
+    get:
+      tags: [sites]
+      summary: Messwerte und Rückmeldung zum Schutz je Phase.
+      description: >
+        Der höchste Bezugsstrom je Phase der letzten 30 Tage (deutscher
+        Kalendertag) mit der Zahl der Messtage, auch bei ausgeschaltetem Schutz,
+        und der letzte Stand jeder Box
+        (`docs/contracts/status-phase-protection.md`). Unbekannt ist null, nie 0.
+        RLS-gefenced; eine fremde Anlage ist 404.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Spitzenwerte und Box-Stände; ohne Messung days 0 und boxes leer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PhaseProtection" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Anlage unbekannt oder außerhalb des Kundenbereichs. }
   /api/v1/admin/mispel/ausschliesslichkeit:
     get:
       tags: [admin]
@@ -31668,6 +31696,44 @@ components:
         updatedBy: { type: string, nullable: true, description: "Wer sie zuletzt gesetzt hat (JWT-Subject)." }
         storageReleaseReserveKwh: { type: number, nullable: true, description: "„Sonne + Speicher“: die Reserve dieser Anlage in kWh über dem Reservestapel des Speichers. null = keine eigene Angabe, es gilt storageReleaseReserveStandardKwh. Reist NICHT zur Box - der Optimierer rechnet damit die Untergrenze." }
         storageReleaseReserveStandardKwh: { type: number, description: "Die Vorgabe des Optimierers (1,0 kWh; docs/contracts/v2/sonne-speicher-vectors.json)." }
+        phaseProtection: { type: boolean, description: "Jede Phase schützen; Vorgabe false." }
+        mainFuseA: { type: integer, nullable: true, description: "Die gespeicherte Hauptsicherung je Phase in A, auch bei ausgeschaltetem Schutz." }
+        mainFuseHint: { type: string, nullable: true, description: "Hinweis, wenn 3 x A x 230 V um mehr als das Anderthalbfache von der vereinbarten Leistung abweicht; er lehnt nichts ab." }
+    PhaseProtection:
+      type: object
+      properties:
+        peak30d:
+          type: object
+          properties:
+            days: { type: integer, description: "Messtage im Fenster." }
+            importA: { type: array, minItems: 3, maxItems: 3, items: { type: number, nullable: true }, description: "Höchster Bezug je Phase L1 bis L3 in A." }
+        boxes:
+          type: array
+          items:
+            type: object
+            properties:
+              deviceId: { type: string, format: uuid }
+              reportedAt: { type: string, format: date-time }
+              status:
+                type: object
+                properties:
+                  state: { type: string, enum: [aus, aktiv, wird_geprueft, nur_summe, wallbox_ohne_phasenwerte, klemme_verkehrt] }
+                  fuseA: { type: integer, nullable: true }
+                  reversedPhases: { type: array, nullable: true, items: { type: integer } }
+                  gridA: { type: array, nullable: true, items: { type: number, nullable: true } }
+                  houseA: { type: array, nullable: true, items: { type: number, nullable: true } }
+                  carA: { type: array, nullable: true, items: { type: number, nullable: true } }
+                  freeA: { type: array, nullable: true, items: { type: number, nullable: true } }
+                  stage: { type: string, nullable: true }
+                  limitingPhase: { type: integer, nullable: true }
+                  assignments:
+                    type: array
+                    nullable: true
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string }
+                        phases: { type: array, items: { type: integer } }
     LadeparkRahmen:
       type: object
       description: >

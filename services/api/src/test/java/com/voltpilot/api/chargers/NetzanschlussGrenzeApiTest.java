@@ -294,7 +294,7 @@ class NetzanschlussGrenzeApiTest {
     }
 
     private static byte[] dokument(Welt w, Double netzgrenze) {
-        return ChargingConfigPublisher.document(w.mandant(), w.an1(), new UUID(0, 1), netzgrenze, List.of("cp-1"),
+        return ChargingConfigPublisher.document(w.mandant(), w.an1(), new UUID(0, 1), netzgrenze, null, List.of("cp-1"),
                 null, null, List.of(), List.of(), null, null, List.of(), List.of(), Instant.parse("2027-06-13T11:00:00Z"));
     }
 

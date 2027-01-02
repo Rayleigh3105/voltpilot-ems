@@ -73,7 +73,7 @@ public final class BoxDatenBestand {
                 "data_source_box_receipt", "wechselrichter_untergrenze", "steuerungsverbund_mitglied",
                 "steuerungsverbund_geraet", "steuerungsverbund_anteil_verlust",
                 "steuerungsverbund_sprungprobe", "steuerlogik_lauf", "steuerlogik_wechsel", "koppelbild_stand",
-                "device_hochlast_stand"));
+                "device_hochlast_stand", "device_phase_protection", "device_phase_peak"));
         m.put("freigaben", List.of("device_control_activation"));
         m.put("komponenten", List.of("entity_observed_state", "device_component_apply"));
         // LinkedHashMap, nicht Map.copyOf: die Reihenfolge IST die Reihenfolge der 409-Liste.

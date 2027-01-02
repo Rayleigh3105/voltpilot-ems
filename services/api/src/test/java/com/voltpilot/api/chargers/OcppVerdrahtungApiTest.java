@@ -102,7 +102,7 @@ class OcppVerdrahtungApiTest {
     @BeforeEach
     void zustellungGelingt() {
         when(publisher.publish(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-                any(), any(Instant.class))).thenReturn(true);
+                any(), any(), any(Instant.class))).thenReturn(true);
     }
 
     @AfterEach

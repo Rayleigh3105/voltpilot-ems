@@ -59,6 +59,6 @@ class ChargingRegelnNeuSendenTest {
         assertThat(dienst(konfiguration(Instant.parse("2026-12-01T08:00:00Z"))).regelnNeuSenden(TENANT, SITE))
                 .isFalse();
         org.mockito.Mockito.verify(publisher).publish(any(), any(), any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any());
     }
 }

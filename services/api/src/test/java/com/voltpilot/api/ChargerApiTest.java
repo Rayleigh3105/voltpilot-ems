@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.chargers.ChargerComponentComposer;
 import com.voltpilot.api.chargers.ChargerStatusListener;
 import com.voltpilot.api.chargers.ChargingConfigPublisher;
+import com.voltpilot.api.phasenschutz.PhaseProtectionIngest;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
 import com.voltpilot.api.repo.DeviceRepository;
 import java.nio.charset.StandardCharsets;
@@ -117,6 +118,9 @@ class ChargerApiTest {
     @MockitoBean
     ChargingConfigPublisher chargingConfigPublisher;
 
+    @Autowired
+    PhaseProtectionIngest phasenschutz;
+
     private final ObjectMapper json = new ObjectMapper();
 
     /** Aus, wie ohne Mock; nur der Fall „Modul beendet“ stellt ihn an. */
@@ -207,9 +211,9 @@ class ChargerApiTest {
             List<String> zugestellt = org.mockito.Mockito.mockingDetails(chargingConfigPublisher)
                     .getInvocations().stream()
                     .filter(i -> i.getMethod().getName().equals("publish")
-                            && i.getArguments().length == 15)
+                            && i.getArguments().length == 16)
                     .filter(i -> device.equals(i.getArgument(2)))
-                    .map(i -> i.<String>getArgument(13))
+                    .map(i -> i.<String>getArgument(14))
                     .toList();
             assertThat(zugestellt).isNotEmpty();
             assertThat(json.readTree(zugestellt.get(zugestellt.size() - 1)).path("enabled").asBoolean())
@@ -276,6 +280,144 @@ class ChargerApiTest {
         } finally {
             deleteSite(site);
         }
+    }
+
+    /**
+     * Auftrag Phasenschutz: Vorgabe aus; Einschalten ohne Wert oder mit einer unüblichen Größe wird mit deutschem Grund
+     * abgelehnt; nur eingeschaltet reist die Sicherung zur Box; Ausschalten behält den Wert; weicht 3 × A × 230 V
+     * deutlich von der vereinbarten Leistung ab, kommt ein Hinweis.
+     */
+    @Test
+    void derPhasenschutzIstAusBisDerKundeIhnMitSicherungEinschaltet() throws Exception {
+        String customer = token("demo", "demo");
+        UUID site = createSite(customer, "Haus Ulmenrain");
+        String rahmen = "/api/v1/sites/" + site + "/charging-frame";
+        String config = "/api/v1/sites/" + site + "/charging-config";
+        try {
+            claim(customer, site, "edge-phasenschutz-schalter");
+            assertThat(getJson(config, customer).path("phaseProtection").asBoolean(true)).isFalse();
+            org.mockito.Mockito.clearInvocations(chargingConfigPublisher);
+
+            assertThat(abgelehnt(rahmen, customer, Map.of("phaseProtection", true)))
+                    .contains("Tragen Sie die Hauptsicherung");
+            assertThat(abgelehnt(rahmen, customer, Map.of("phaseProtection", true, "mainFuseA", 37)))
+                    .contains("keine übliche Sicherungsgröße").contains("35, 40");
+            assertThat(abgelehnt(rahmen, customer, Map.of("phaseProtection", true, "mainFuseA", 35.5)))
+                    .contains("keine übliche Sicherungsgröße");
+            assertThat(getJson(config, customer).path("mainFuseA").isNull()).isTrue();
+            assertThat(publishedFuses()).isEmpty();
+
+            JsonNode an = putJson(rahmen, customer,
+                    Map.of("phaseProtection", true, "mainFuseA", 35, "vereinbartKw", 43));
+            assertThat(an.path("phaseProtection").asBoolean()).isTrue();
+            assertThat(an.path("mainFuseA").asInt()).isEqualTo(35);
+            assertThat(an.path("mainFuseHint").asText()).contains("rund 24 kW").contains("43 kW");
+            assertThat(an.path("gridLimitKw").isNull()).as("keine erfundene Anschlussgrenze").isTrue();
+            assertThat(publishedFuses()).containsExactly(35);
+
+            org.mockito.Mockito.clearInvocations(chargingConfigPublisher);
+            JsonNode aus = putJson(rahmen, customer, Map.of("phaseProtection", false));
+            assertThat(aus.path("phaseProtection").asBoolean()).isFalse();
+            assertThat(aus.path("mainFuseA").asInt()).isEqualTo(35);
+            assertThat(aus.path("mainFuseHint").isNull()).as("ohne vereinbarte Leistung kein Hinweis").isTrue();
+            assertThat(publishedFuses()).containsExactly((Integer) null);
+
+            assertThat(rest.exchange(url(rahmen), HttpMethod.PUT,
+                    new HttpEntity<>(Map.of("phaseProtection", true), bearer(token("demo2", "demo2"))),
+                    String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        } finally {
+            deleteSite(site);
+        }
+    }
+
+    /**
+     * Auftrag Phasenschutz: die Rückmeldung der Box wird je Mandant gespeichert und ausgeliefert, der höchste Strom je
+     * Phase der letzten 30 Tage mit Messtagen auch bei ausgeschaltetem Schutz; unbekannt bleibt null, nie 0.
+     */
+    @Test
+    void dieRueckmeldungDerBoxUndDerHoechsteStromJePhaseKommenAn() throws Exception {
+        String customer = token("demo", "demo");
+        UUID site = createSite(customer, "Haus Ulmenrain Messung");
+        String path = "/api/v1/sites/" + site + "/phase-protection";
+        var heute = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"));
+        var vektoren = json.readTree(java.nio.file.Path.of("../../docs/contracts/status-phase-protection-vectors.json")
+                .toFile()).path("cases");
+        try {
+            UUID device = claim(customer, site, "edge-phasenschutz-messung");
+            JsonNode leer = getJson(path, customer);
+            assertThat(leer.at("/peak30d/days").asInt()).isZero();
+            assertThat(leer.at("/peak30d/importA/0").isNull()).isTrue();
+            assertThat(leer.path("boxes")).isEmpty();
+
+            // Nur eine Phase fehlt: sie bleibt unbekannt.
+            var nurSpitze = (com.fasterxml.jackson.databind.node.ObjectNode) vektoren.get(1).path("block").deepCopy();
+            nurSpitze.withObject("/peak").put("day", heute.toString());
+            nurSpitze.remove("previous_peak");
+            phaseHeartbeat(site, device, nurSpitze);
+            JsonNode aus = getJson(path, customer);
+            assertThat(aus.at("/boxes/0/status/state").asText()).isEqualTo("aus");
+            assertThat(aus.at("/boxes/0/status/freeA").isNull()).isTrue();
+            assertThat(aus.at("/peak30d/importA/0").asDouble()).isEqualTo(12.4);
+            assertThat(aus.at("/peak30d/importA/1").isNull()).isTrue();
+            assertThat(aus.at("/peak30d/days").asInt()).isEqualTo(1);
+
+            var aktiv = (com.fasterxml.jackson.databind.node.ObjectNode) vektoren.get(0).path("block").deepCopy();
+            aktiv.withObject("/peak").put("day", heute.toString());
+            phaseHeartbeat(site, device, aktiv);
+            var zuAlt = (com.fasterxml.jackson.databind.node.ObjectNode) nurSpitze.deepCopy();
+            zuAlt.withObject("/peak").put("day", heute.minusDays(30).toString()).putArray("import_a")
+                    .add(99).add(99).add(99);
+            zuAlt.putObject("previous_peak").put("day", heute.minusDays(29).toString()).putArray("import_a")
+                    .add(50).addNull().addNull();
+            phaseHeartbeat(site, device, zuAlt);
+            // Ein niedrigerer Wert desselben Tages (Neustart der Box) senkt nichts.
+            phaseHeartbeat(site, device, nurSpitze);
+
+            phaseHeartbeat(site, device, aktiv);
+            JsonNode view = getJson(path, customer);
+            assertThat(view.at("/peak30d/days").asInt()).isEqualTo(2);
+            assertThat(view.at("/peak30d/importA/0").asDouble()).isEqualTo(50);
+            assertThat(view.at("/peak30d/importA/1").asDouble()).isEqualTo(18);
+            assertThat(view.at("/peak30d/importA/2").asDouble()).isEqualTo(20);
+            assertThat(view.at("/boxes/0/deviceId").asText()).isEqualTo(device.toString());
+            assertThat(view.at("/boxes/0/status/freeA/0").asDouble()).isEqualTo(7);
+            assertThat(view.at("/boxes/0/status/limitingPhase").asInt()).isEqualTo(1);
+
+            assertThat(rest.exchange(url(path), HttpMethod.GET, new HttpEntity<>(bearer(token("demo2", "demo2"))),
+                    String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+            // Der nächste volle Herzschlag ohne Block: kein Stand mehr, die Messtage bleiben.
+            phaseHeartbeat(site, device, null);
+            JsonNode danach = getJson(path, customer);
+            assertThat(danach.path("boxes")).isEmpty();
+            assertThat(danach.at("/peak30d/days").asInt()).isEqualTo(2);
+        } finally {
+            deleteSite(site);
+        }
+    }
+
+    private void phaseHeartbeat(UUID site, UUID device, JsonNode block) {
+        var status = json.createObjectNode().put("schema_version", "1.0").put("tenant_id", TENANT_A)
+                .put("site_id", site.toString()).put("device_id", device.toString()).put("control_source", "schedule");
+        if (block != null) {
+            status.set("phase_protection", block);
+        }
+        phasenschutz.handle("ems/%s/%s/%s/status".formatted(TENANT_A, site, device), status,
+                java.time.Instant.now());
+    }
+
+    private String abgelehnt(String path, String token, Map<String, Object> body) throws Exception {
+        ResponseEntity<String> res = rest.exchange(url(path), HttpMethod.PUT,
+                new HttpEntity<>(body, bearer(token)), String.class);
+        assertThat(res.getStatusCode()).as("%s", res.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        return json.readTree(res.getBody()).path("message").asText();
+    }
+
+    private List<Integer> publishedFuses() {
+        return org.mockito.Mockito.mockingDetails(chargingConfigPublisher).getInvocations().stream()
+                .filter(i -> i.getMethod().getName().equals("publish"))
+                .map(i -> i.<Integer>getArgument(4))
+                .toList();
     }
 
     @Test
@@ -1420,6 +1562,7 @@ class ChargerApiTest {
         org.mockito.Mockito.when(vehicleProvider.getIfAvailable()).thenReturn(vehicles);
         ChargerStatusListener listener = new ChargerStatusListener("tcp://unused", "", "", devices,
                 chargerStatus, provider, logProvider, vehicleProvider);
+        listener.setPhasenschutz(phasenschutz);
         String payload = """
                 {"schema_version":"1.0","tenant_id":"%s","site_id":"%s","device_id":"%s",
                  "online":true,"chargers":%s}"""
@@ -1489,6 +1632,8 @@ class ChargerApiTest {
             st.execute("DELETE FROM device_charge_connector WHERE site_id = '" + siteId + "'");
             st.execute("DELETE FROM device_charge_point WHERE site_id = '" + siteId + "'");
             st.execute("DELETE FROM device_charging_budget WHERE site_id = '" + siteId + "'");
+            st.execute("DELETE FROM device_phase_protection WHERE site_id = '" + siteId + "'");
+            st.execute("DELETE FROM device_phase_peak WHERE site_id = '" + siteId + "'");
             st.execute("DELETE FROM site WHERE id = '" + siteId + "'");
         } catch (SQLException e) {
             throw new IllegalStateException(e);

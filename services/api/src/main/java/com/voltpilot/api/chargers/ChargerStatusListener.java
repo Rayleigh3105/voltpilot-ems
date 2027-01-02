@@ -7,6 +7,7 @@ import com.voltpilot.api.command.CommandLogWriter;
 import com.voltpilot.api.fahrzeuge.SiteVehicleRepository;
 import com.voltpilot.api.geraetesuche.KlopftAnSpeicher;
 import com.voltpilot.api.kundenbereich.Rueckmeldeweg;
+import com.voltpilot.api.phasenschutz.PhaseProtectionIngest;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository.BudgetRow;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository.ChargePointRow;
@@ -169,6 +170,14 @@ public class ChargerStatusListener extends Rueckmeldeweg {
         this.verdrahtung = verdrahtung;
     }
 
+    /** Der Block {@code phase_protection} desselben Herzschlags; ohne (Einzeltests) nichts. */
+    private PhaseProtectionIngest phasenschutz;
+
+    @Autowired(required = false)
+    public void setPhasenschutz(PhaseProtectionIngest phasenschutz) {
+        this.phasenschutz = phasenschutz;
+    }
+
     @Autowired(required = false)
     public void setKlopftAn(KlopftAnSpeicher klopftAn) {
         this.klopftAn = klopftAn;
@@ -204,6 +213,9 @@ public class ChargerStatusListener extends Rueckmeldeweg {
             json = mapper.readTree(new String(payload, StandardCharsets.UTF_8));
         } catch (Exception e) {
             return; // kein JSON - nicht für uns
+        }
+        if (phasenschutz != null) {
+            phasenschutz.handle(topic, json, Instant.now());
         }
         JsonNode block = json == null ? null : json.get("chargers");
         if (block == null || !block.isObject()) {

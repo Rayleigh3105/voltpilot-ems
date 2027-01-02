@@ -56,6 +56,7 @@ public class ChargingConfigRepository {
                 "SELECT grid_limit_kw, surplus_policy, storage_priority, house_reserve_kw, "
                         + "margin_pct, min_power_kw, rotation_minutes, max_house_load_kw, "
                         + "static_budget, storage_rank, storage_release_reserve_kwh, "
+                        + "phase_protection, main_fuse_a, "
                         + "updated_at, updated_by "
                         + "FROM site_charging_config WHERE site_id = ?",
                 (rs, n) -> new Object[] {rs.getObject("grid_limit_kw"),
@@ -67,7 +68,8 @@ public class ChargingConfigRepository {
                                 dbl(rs.getObject("max_house_load_kw")),
                                 (Boolean) rs.getObject("static_budget")),
                         (Integer) rs.getObject("storage_rank"),
-                        dbl(rs.getObject("storage_release_reserve_kwh"))},
+                        dbl(rs.getObject("storage_release_reserve_kwh")),
+                        rs.getBoolean("phase_protection"), (Integer) rs.getObject("main_fuse_a")},
                 siteId);
         List<String> priorities = jdbc.query(
                 "SELECT charge_point_id FROM site_charge_point_priority WHERE site_id = ? "
@@ -91,7 +93,8 @@ public class ChargingConfigRepository {
                 // eine Behauptung ueber sechs Zahlen.
                 frame.leer() ? null : frame, (Integer) row[6], wallboxes,
                 at == null ? null : at.toInstant(), (String) row[2], (Double) row[7],
-                ChargingConfigDto.STORAGE_RELEASE_RESERVE_STANDARD_KWH);
+                ChargingConfigDto.STORAGE_RELEASE_RESERVE_STANDARD_KWH,
+                (Boolean) row[8], (Integer) row[9], null);
     }
 
     /** Die eingetragenen Kennungen dieser Anlage (aelteste zuerst). */
@@ -262,6 +265,16 @@ public class ChargingConfigRepository {
 
     /** Setzt die Anschlussgrenze (Upsert, mit Papier-Spur wer und wann). */
     @Transactional
+    /** Schalter und Hauptsicherung zusammen: die DB-Bedingung verbietet "an ohne Wert" auch zwischendurch. */
+    public void savePhaseProtection(UUID tenantId, UUID siteId, boolean enabled, Integer mainFuseA, String actor) {
+        jdbc.update("INSERT INTO site_charging_config (site_id, tenant_id, phase_protection, main_fuse_a, "
+                + "updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?) "
+                + "ON CONFLICT (site_id) DO UPDATE SET phase_protection = EXCLUDED.phase_protection, "
+                + "main_fuse_a = EXCLUDED.main_fuse_a, updated_at = EXCLUDED.updated_at, "
+                + "updated_by = EXCLUDED.updated_by",
+                siteId, tenantId, enabled, mainFuseA, Timestamp.from(Instant.now()), actor);
+    }
+
     public void saveGridLimit(UUID tenantId, UUID siteId, double gridLimitKw, String actor) {
         jdbc.update("INSERT INTO site_charging_config (site_id, tenant_id, grid_limit_kw, "
                 + "updated_at, updated_by) VALUES (?, ?, ?, ?, ?) "

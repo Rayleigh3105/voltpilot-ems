@@ -111,7 +111,7 @@ class WallboxZustaendeTest {
     @BeforeEach
     void zustellungGelingt() {
         when(publisher.publish(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-                any(), any(Instant.class))).thenReturn(true);
+                any(), any(), any(Instant.class))).thenReturn(true);
     }
 
     @AfterEach
@@ -348,9 +348,9 @@ class WallboxZustaendeTest {
         assertThat(a[2]).as("die Box, an der die neue Kennung anklopft").isEqualTo(zweite).isNotEqualTo(w.box());
         @SuppressWarnings("unchecked")
         List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto> zugelassen =
-                (List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto>) a[7];
+                (List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto>) a[8];
         @SuppressWarnings("unchecked")
-        List<String> zurueck = (List<String>) a[8];
+        List<String> zurueck = (List<String>) a[9];
         assertThat(zugelassen).extracting("chargePointId").containsExactly("WB-NEU");
         assertThat(zurueck).as("die alte Kennung wird der Box zurückgenommen").contains("WB-ALT");
     }
