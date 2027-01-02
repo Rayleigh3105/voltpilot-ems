@@ -743,10 +743,16 @@ export function AnlegenFlow({
     }, 0);
   }
 
+  const vergleichRef = useRef<HTMLDivElement | null>(null);
   // Stabil, damit nur das erste Erscheinen der Frage scrollt und nicht jede Eingabe.
   const zeigeVergleich = useCallback((el: HTMLDivElement | null) => {
+    vergleichRef.current = el;
     if (el && vergleichZuKlaeren) el.scrollIntoView?.({ block: 'center' });
   }, [vergleichZuKlaeren]);
+  // Die gelesenen Werte schieben die Frage sonst unter die Speicherleiste.
+  useEffect(() => {
+    if (vergleichZuKlaeren && testZustand === 'bestanden') vergleichRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [vergleichZuKlaeren, testZustand]);
 
   const vergleichFrage = vergleichFragen && template ? (
     <div ref={zeigeVergleich} className="vp-assist-vergleich" role="group" aria-label={VERGLEICH_FRAGE}>
