@@ -173,7 +173,8 @@ export function BehaelterSeiteSection({ site, boxRef, entityId, nr }: { site: Si
         <dl className="vp-geraet-kv" data-testid="behaelter-aktivitaet">
           {view.befunde.map((b) => (
             <div key={b.key} className="is-warn">
-              <dt>{b.seit.includes(',') ? 'seit dem' : 'seit'} {b.seit} Uhr</dt>
+              {/* Geschützt: in der schmalen Spalte stünde „Uhr“ sonst allein in der nächsten Zeile. */}
+              <dt>{b.seit.includes(',') ? 'seit dem' : 'seit'} {b.seit}{'\u00a0'}Uhr</dt>
               <dd>
                 <span>{b.titel}</span>
                 {b.sub && <small>{b.sub}</small>}
