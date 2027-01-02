@@ -16,6 +16,7 @@ import com.voltpilot.api.modul.ModulProperties;
 import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.pvbefund.PvBefundRepository;
 import com.voltpilot.api.repo.DeviceRepository;
+import com.voltpilot.api.repo.HochlastStandRepository;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.PriceRepository;
 import com.voltpilot.api.tenant.TenantAwareDataSource;
@@ -136,6 +137,7 @@ class UeberwachungModulIT {
                 new GeraeteMeldungenService.Antwort("nicht_gelesen", null, List.of(), List.of()));
         dienst.geraeteMeldetLeser(new GeraeteMeldetWerteLeser(new GeraeteMeldungenRepository(app), ohneWoerter));
         dienst.pvBefundLeser(new PvBefundWerteLeser(new PvBefundRepository(app)));
+        dienst.hochlastLeser(new HochlastWerteLeser(new HochlastStandRepository(app)));
         dienst.biogasBefundLeser(new BiogasBefundWerteLeser(new BiogasBefundRepository(app)));
         return dienst;
     }
@@ -328,6 +330,35 @@ class UeberwachungModulIT {
                 eigene)).isEqualTo("regel_geaendert");
         assertThat(app.queryForObject("SELECT count(*) FROM ueberwachung WHERE id = ? AND aktiv AND geloescht_am IS NULL",
                 Integer.class, eigene)).isEqualTo(1);
+    }
+
+    /** VOE-590: "Meldung, bevor die Grenze reißt" - das Wort der Box wird mit dem Modul Lastspitzen zur Meldung. */
+    @Test
+    void meldetDieBoxKnappEntstehtEineMeldungZurHochlastzeit() {
+        Kunde k = kunde("CI");
+        buchen(k, "lastspitzen");
+        UUID device = adminJdbc.queryForObject("SELECT id FROM device WHERE site_id = ?", UUID.class, k.anlage());
+        Instant t0 = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant ende = t0.plusSeconds(7200);
+        TenantContext.set(k.tenant());
+        app.update("INSERT INTO site_hochlast_fenster (tenant_id, site_id, beginn, ende, grenze_kw) "
+                + "VALUES (?, ?, ?, ?, 135)", k.tenant(), k.anlage(), Timestamp.from(t0.minusSeconds(600)),
+                Timestamp.from(ende));
+        HochlastStandRepository staende = new HochlastStandRepository(app);
+        staende.upsert(device, k.anlage(), new HochlastStandRepository.Stand("haelt", t0, ende, 135, t0));
+        UeberwachungsService dienst = dienst();
+        dienst.lauf(t0);
+        assertThat(abWerk("hochlast.grenze")).isEqualTo(1);
+        UUID regel = app.queryForObject("SELECT id FROM ueberwachung WHERE wertart = 'hochlast.grenze' "
+                + "AND herkunft = 'ab_werk'", UUID.class);
+        assertThat(alarme(regel)).as("die Grenze wird gehalten").isZero();
+
+        staende.upsert(device, k.anlage(), new HochlastStandRepository.Stand("knapp", t0, ende, 135,
+                t0.plusSeconds(30)));
+        dienst.lauf(t0.plusSeconds(30));
+        dienst.lauf(t0.plusSeconds(100));
+
+        assertThat(alarme(regel)).isEqualTo(1);
     }
 
     @Test
