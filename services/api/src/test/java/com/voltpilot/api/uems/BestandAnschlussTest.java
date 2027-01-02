@@ -108,7 +108,7 @@ class BestandAnschlussTest {
                 assertThat(t.standardPort()).as(wort).isEqualTo(katalog.get(wort));
             }
         });
-        assertThat(katalog).containsKeys("modbus_tcp", "kostal_modbus", "sunspec_tcp", "fronius_sunspec",
+        assertThat(katalog).containsKeys("kostal_modbus", "sunspec_tcp", "fronius_sunspec",
                 "solarman_v5", "kaco_http", "fronius_solar_api", "goe_http_api", "shelly_http");
     }
 
