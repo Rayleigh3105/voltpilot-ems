@@ -59,6 +59,8 @@ import { indexImLauf, tagDatum, tagesSchalter, tagOhneBild, type TagArt } from '
 import { istLadestand, type IstEimer } from '../fahrplanIst';
 import { haptik } from '../haptik';
 import { speicherAussage } from '../speicherAussage';
+import { fahrplanZeile } from '../netzentgelt';
+import { useNetzentgelt } from '../useNetzentgelt';
 import { planAnnahmen } from '../fahrplanAnnahmen';
 import { flowConflictCandidate, stepFlowConflict } from '../flowConflict';
 import { controlReasonSlot } from '../control';
@@ -937,6 +939,7 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
   // „Alle Werte": das bisherige Diagramm als Dialog - zum Nachschlagen, nicht
   // als zweites Bild desselben Tages auf der Seite.
   const [alleWerteOpen, setAlleWerteOpen] = useState<boolean>(false);
+  const netzentgelt = useNetzentgelt(site.id);
   // „Worauf Ihr Plan achtet": gepflegte Werte der Anlage und Felder des Laufs,
   // dazu die Hinweise, die früher in „Mehr erklären" standen.
   const annahmen = useMemo(
@@ -948,6 +951,7 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
         tarifArt: site.tarifArt ?? null,
         tarifParamCtKwh: site.tarifParamCtKwh ?? null,
         netzladenErlaubt: site.netzladenErlaubt ?? null,
+        netzentgelt: netzentgelt ? fahrplanZeile(netzentgelt, new Date()) : null,
         untergrenzePct: plan?.effectiveFloorSocPct ?? null,
         einspeisegrenzeKw: site.maxFeedInKw ?? null,
         lastspitzeZielKw: spitzenZielKw,
@@ -968,6 +972,7 @@ function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
       site.tarifArt,
       site.tarifParamCtKwh,
       site.netzladenErlaubt,
+      netzentgelt,
       site.maxFeedInKw,
       hasWhy,
       lage,

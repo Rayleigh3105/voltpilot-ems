@@ -5,6 +5,7 @@
  */
 import type { AusstattungArtId } from '../ausstattung';
 import type { PlantKind } from '../api';
+import { aufschlagCt, type Quartal } from '../netzentgelt';
 import type { Steuerart } from '../verbraucherZone';
 import { heute, mitternacht, plusTage } from './zeit';
 
@@ -48,6 +49,8 @@ export interface Wert {
   /** > 0 Bezug, < 0 Einspeisung. */
   gridKw: number;
   preisEurMwh: number;
+  /** Netzentgelt zur Uhrzeit gegenüber der normalen Stufe in ct/kWh mit Umsatzsteuer; 0 ohne Modul 3. */
+  netzCt: number;
 }
 
 export const VIERTEL = 96;
@@ -150,6 +153,24 @@ function gen(a: Anlage, tag: string, stunde: number): number {
 
 const TAGE = new Map<string, Wert[]>();
 
+/** Haus Ulmenrain rechnet sein Netzentgelt nach Uhrzeit ab; die Preise sind erfunden wie ihr Netzbetreiber. */
+export const mitModul3 = (a: Anlage) => a.id === 'demo-ulmenrain';
+export const DEMO_UST_PCT = 19;
+
+export const netzQuartale = (jahr: number): Quartal[] => [1, 2, 3, 4].map((quartal) => ({
+  jahr, quartal, aktiv: true, htCt: 10.4, stCt: 5.2, ntCt: 1.9, htFenster: '17:00-21:00',
+  ntFenster: '00:00-06:00|11:00-15:00|23:00-24:00', status: 'endgueltig', stand: `${jahr - 1}-10-15`,
+  preisblattUrl: 'https://netz-ellerbrueck.example/preisblatt',
+}));
+
+/** Auch für die Tage vor dem laufenden Jahr, damit der Verlauf dieselben Stufen kennt. */
+function netzCt(a: Anlage, ms: number): number {
+  return mitModul3(a) ? aufschlagCt(netzQuartale(2000), DEMO_UST_PCT, new Date(ms)) : 0;
+}
+
+/** Was eine bezogene Kilowattstunde in dieser Viertelstunde kostet. */
+export const bezugEur = (w: Wert) => w.preisEurMwh / 1000 + AUFSCHLAG_EUR + w.netzCt / 100;
+
 /** Der ganze Tag einer Anlage in Viertelstunden (auch die Stunden, die noch kommen - das ist die Vorschau). */
 export function tagesgang(a: Anlage, tag: string): Wert[] {
   const schluessel = `${a.id}|${tag}|${a.akkuKwh}`;
@@ -194,6 +215,7 @@ function rechne(a: Anlage, tag: string, anfang: number): { werte: Wert[]; ende: 
       socPct: a.akkuKwh ? Math.round(soc) : null,
       // Ohne gemessenen Verbrauch ist die Einspeisung genau die Erzeugung.
       gridKw: runde(l + auto + batt - pv - g), preisEurMwh: preis(tag, stunde),
+      netzCt: netzCt(a, mitternacht(tag) + i * 900_000),
     };
   });
   return { werte, ende: soc };
@@ -246,7 +268,7 @@ function artKw(a: Anlage, w: Wert): number | null {
       return runde(Math.min(Math.max(sonne, boden), a.wallboxKw));
     }
     case 'guenstig':
-      return w.preisEurMwh / 10 + AUFSCHLAG_CT < (art.preisgrenzeCtKwh ?? PREISGRENZE_CT) ? a.wallboxKw : 0;
+      return bezugEur(w) * 100 < (art.preisgrenzeCtKwh ?? PREISGRENZE_CT) ? a.wallboxKw : 0;
     default:
       return null;
   }
@@ -276,6 +298,8 @@ export interface Summe {
   eigenverbrauchsWertEur: number;
   /** Was derselbe Tag ohne Speicher gekostet hätte (Kosten minus Erlös). */
   ohneSpeicherEur: number;
+  /** Mehrkosten (positiv) oder Ersparnis des Netzbezugs durch das Netzentgelt nach Uhrzeit. */
+  netzEur: number;
 }
 
 /** Der Aufschlag auf den Börsenpreis: eine Zahl für die Angabe zum Tarif und für jede Rechnung. */
@@ -287,7 +311,7 @@ export const VERGUETUNG_EUR = 0.079;
 
 export const LEER: Summe = {
   pvKwh: 0, genKwh: 0, loadKwh: 0, bezugKwh: 0, einspeisungKwh: 0, ladenKwh: 0, entladenKwh: 0, wallboxKwh: 0, selbstKwh: 0,
-  stromkostenEur: 0, einspeiseErloesEur: 0, eigenverbrauchsWertEur: 0, ohneSpeicherEur: 0,
+  stromkostenEur: 0, einspeiseErloesEur: 0, eigenverbrauchsWertEur: 0, ohneSpeicherEur: 0, netzEur: 0,
 };
 
 export function addiere(a: Summe, b: Summe): Summe {
@@ -300,7 +324,7 @@ export function summe(a: Anlage, tag: string, bis = VIERTEL): Summe {
   for (const w of tagesgang(a, tag).slice(0, bis)) {
     const bezug = Math.max(0, w.gridKw) / 4;
     const einspeisung = Math.max(0, -w.gridKw) / 4;
-    const bezugspreis = w.preisEurMwh / 1000 + AUFSCHLAG_EUR;
+    const bezugspreis = bezugEur(w);
     const ohne = w.gridKw - w.battKw;
     s.pvKwh += w.pvKw / 4;
     s.genKwh += w.genKw / 4;
@@ -312,6 +336,7 @@ export function summe(a: Anlage, tag: string, bis = VIERTEL): Summe {
     s.wallboxKwh += w.ladenKw / 4;
     s.selbstKwh += Math.max(0, w.loadKw / 4 - bezug);
     s.stromkostenEur += bezug * bezugspreis;
+    s.netzEur += (bezug * w.netzCt) / 100;
     s.einspeiseErloesEur += einspeisung * VERGUETUNG_EUR;
     s.eigenverbrauchsWertEur += Math.max(0, w.loadKw / 4 - bezug) * bezugspreis;
     s.ohneSpeicherEur += (Math.max(0, ohne) * bezugspreis - Math.max(0, -ohne) * VERGUETUNG_EUR) / 4;

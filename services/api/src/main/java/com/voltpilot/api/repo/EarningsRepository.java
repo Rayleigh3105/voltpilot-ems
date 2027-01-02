@@ -701,6 +701,25 @@ public class EarningsRepository {
     }
 
     /**
+     * Was das Netzentgelt nach Uhrzeit (§ 14a Modul 3) über den bewerteten Netzbezug in {@code [from, to)} gebracht
+     * hat: positiv gespart, negativ Mehrkosten. Dieselben Viertelstunden wie {@code stromkostenEur}, in dem es schon
+     * enthalten ist. {@code null}, wenn keine davon unter der Wahl liegt.
+     */
+    public BigDecimal netzentgeltModul3Eur(UUID site, Instant from, Instant to) {
+        return jdbc.query(
+                "WITH " + PRICE_SLOT_CTE
+                        + "SELECT -sum(r.grid_import_kwh * netz_modul3_aufschlag_ct(pf.modul3_netzbetreiber_id,"
+                        + " pf.modul3_eigen, COALESCE(pf.ust_pct, 19), r.bucket)) / 100.0 AS eur "
+                        + "FROM telemetry_rollup_15m r JOIN site s ON s.id = r.site_id "
+                        + PREISFASSUNG_JOIN
+                        + PRICE_JOIN
+                        + "WHERE r.bucket >= ? AND r.bucket < ?" + siteFilter(site)
+                        + " AND pf.modul3 AND " + COVERED,
+                (rs, n) -> rs.getBigDecimal("eur"), args(from, to, site))
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /**
      * The per-site earnings aggregate over {@code [from, to)}. Sites without
      * any rollup bucket in the window are absent from the map.
      */

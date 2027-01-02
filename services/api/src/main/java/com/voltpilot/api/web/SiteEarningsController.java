@@ -299,7 +299,8 @@ public class SiteEarningsController {
                 mitLaufendemViertelstundenMittel(EarningsController.peakShaving(site, today, peakRows, hochlast.meidet(siteId)),
                         siteId),
                 savedSteuerungMitBestand,
-                steuerungZeitraum(zeitraum));
+                steuerungZeitraum(zeitraum),
+                computable ? earnings.netzentgeltModul3Eur(siteId, from, to) : null);
     }
 
     /**

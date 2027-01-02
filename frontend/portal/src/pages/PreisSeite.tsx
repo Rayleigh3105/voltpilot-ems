@@ -23,6 +23,8 @@ import { PriceHistoryChart } from '../PriceHistoryChart';
 import { ct1, hatFolgetag, speicherPlan, zeitstrahl, type Zeitstrahl } from '../preisZeitstrahl';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useIsPhone } from '../useIsPhone';
+import { useNetzentgelt } from '../useNetzentgelt';
+import { anlagenStufe } from '../netzentgelt';
 import { parseVerlaufParams } from '../verlauf';
 
 /**
@@ -116,6 +118,7 @@ export function PreisSeite({ site, embedded }: { site: Site; embedded: boolean }
   }, [site.id, ladeTakt, neuVersuch]);
 
   // E4 = A: was der Speicher laut Plan tut. Fail-soft — ohne Plan kein Streifen.
+  const netzentgelt = useNetzentgelt(site.id);
   const planTakt = Math.floor(now.getTime() / PLAN_TAKT_MS);
   useEffect(() => {
     let aktiv = true;
@@ -132,6 +135,11 @@ export function PreisSeite({ site, embedded }: { site: Site; embedded: boolean }
     () => (z && planSlots ? speicherPlan(z, planSlots.slots, planSlots.slotMinutes) : null),
     [z, planSlots],
   );
+  const netz = useMemo(() => {
+    if (!z || !netzentgelt) return null;
+    const stufen = z.viertel.map((v) => anlagenStufe(netzentgelt, new Date(v.start)));
+    return stufen.some(Boolean) ? stufen : null;
+  }, [z, netzentgelt]);
 
   // Die Adresse spricht den Rückblick nur, solange er offen ist.
   useEffect(() => {
@@ -268,6 +276,7 @@ export function PreisSeite({ site, embedded }: { site: Site; embedded: boolean }
           <PreisZeitstrahlBild
             z={z}
             plan={plan}
+            netz={netz}
             auswahl={auswahl}
             fenster={fenster}
             breit={!isPhone}
@@ -277,7 +286,7 @@ export function PreisSeite({ site, embedded }: { site: Site; embedded: boolean }
             }}
             onJetzt={zurJetzt}
           />
-          <PreisLegende z={z} plan={plan != null} />
+          <PreisLegende z={z} plan={plan != null} netz={netz != null} />
         </div>
         {zeilen}
       </>

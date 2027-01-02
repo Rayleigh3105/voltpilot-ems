@@ -8814,6 +8814,8 @@ export interface SiteEarnings extends CockpitMoney {
    * Backend. Gelesen nur in `steuerungZeitraum.ts`.
    */
   steuerungZeitraum?: SteuerungZeitraum | null;
+  /** Netzentgelt nach Uhrzeit im Zeitraum: positiv gespart, negativ Mehrkosten, in `stromkostenEur` enthalten. */
+  netzentgeltModul3Eur?: number | null;
 }
 
 /**

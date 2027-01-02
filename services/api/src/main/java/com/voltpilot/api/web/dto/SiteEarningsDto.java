@@ -207,7 +207,12 @@ public record SiteEarningsDto(
         List<SiteEarningsBucketDto> series,
         PeakShavingDto peakShaving,
         BigDecimal savedSteuerungMitBestandEur,
-        SteuerungZeitraumDto steuerungZeitraum) {
+        SteuerungZeitraumDto steuerungZeitraum,
+        /**
+         * Netzentgelt nach Uhrzeit (§ 14a Modul 3) im Zeitraum: positiv gespart, negativ Mehrkosten; in
+         * {@code stromkostenEur} schon enthalten. {@code null} ohne Wahl oder bewerteten Netzbezug.
+         */
+        BigDecimal netzentgeltModul3Eur) {
 
     /**
      * One bucket of the money chart: the three parts that stack (feed-in

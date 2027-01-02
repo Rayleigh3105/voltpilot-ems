@@ -516,7 +516,7 @@ export function auftragFuerWunsch(g: GeraetBild, w: SteuerartWunsch): string {
       zielEnergieKwh: w.zielEnergieKwh ?? null,
       zielLaufzeitMinuten: w.zielLaufzeitMinuten ?? null,
     },
-    { form: g.form, ladepunkt: !!g.eintrag.ladepunkt, heizstabStartStufe: g.heizstabStartStufe },
+    { form: g.form, ladepunkt: !!g.eintrag.ladepunkt, nachNetz: g.nachNetz, heizstabStartStufe: g.heizstabStartStufe },
   );
 }
 
@@ -554,7 +554,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
     .map((g) => ({ g, h: breit ? 17 : 15, gap: 5 }));
   const bands = [
     { art: 'pv' as const, h: 24, gap: 4 },
-    ...(sonne ? [] : [{ art: 'preis' as const, h: 26, gap: 8 }]),
+    ...(sonne || bild.reihen.guenstig ? [] : [{ art: 'preis' as const, h: 26, gap: 8 }]),
     ...(bild.speicher ? [{ art: 'soc' as const, h: 12, gap: 6, label: 'Ladestand des Speichers' }] : []),
   ];
   const momentT = sel ?? bild.raster.jetzt;

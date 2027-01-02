@@ -23,6 +23,7 @@ import { FLEX_FALLBACK_NOTE } from './consumers/policy';
 import type {
   Steuerart, SteuerartFenster, VerbraucherEintrag,
 } from './verbraucherZone';
+import { ohneGuenstigSatz } from './netzentgelt';
 
 /**
  * Der Satz zum lokalen Frist-Notnagel — WÖRTLICH der des Regel-Baukastens
@@ -339,7 +340,10 @@ export type FrageId =
  * es NUR am Ladepunkt, weil nur dort eine Quellen-BAHN existiert, die zwischen
  * „pausieren" und „Mindestleistung halten" unterscheiden kann.
  */
-export function fragen(quelle: string, ladepunkt = false): FrageId[] {
+export function fragen(quelle: string, ladepunkt = false, nachNetz = false): FrageId[] {
+  // „Günstig“ beim festen Preis mit Netzentgelt nach Uhrzeit: der Planer beachtet keine Preisgrenze.
+  if (nachNetz && quelle === 'guenstig') return [];
+  if (nachNetz && quelle === 'freigabe_guenstig') return ['mindestlaufzeit', 'sperrzeit'];
   switch (quelle) {
     case 'ueberschuss':
       return ladepunkt
@@ -497,6 +501,8 @@ function zahl(v: number | null | undefined): number | null {
 // ---------------------------------------------------------------------------
 
 export interface FolgenKontext {
+  /** „Günstig“ folgt den günstigen Netzzeiten statt einer Preisgrenze. */
+  nachNetz?: boolean;
   /** Der Anzeigename der Komponente. */
   name: string;
   ladepunkt: boolean;
@@ -534,7 +540,9 @@ export function folgen(e: SteuerartEntwurf, k: FolgenKontext): string[] {
       out.push(`${name} ${tut}, sobald Ihre PV mehr als ${kw(e.schwelleKw)} übrig hat.`);
       break;
     case 'guenstig':
-      out.push(`${name} ${tut}, solange Ihr Bezugspreis unter ${ct(e.preisgrenzeCtKwh)} liegt.`);
+      out.push(k.nachNetz
+        ? `${name} ${tut} in den günstigen Netzzeiten. ${ohneGuenstigSatz(k.ladepunkt)}`
+        : `${name} ${tut}, solange Ihr Bezugspreis unter ${ct(e.preisgrenzeCtKwh)} liegt.`);
       break;
     case 'feste_zeiten':
       out.push(`${name} ${tut} ${TAGE_WORT[e.fensterTage] ?? ''} von ${e.fensterVon} bis `
@@ -545,7 +553,10 @@ export function folgen(e: SteuerartEntwurf, k: FolgenKontext): string[] {
         + 'hat. Ob die Wärmepumpe dann anläuft, entscheidet sie selbst.');
       break;
     case 'freigabe_guenstig':
-      out.push(`VoltPilot gibt ${name} frei, solange Ihr Bezugspreis unter `
+      out.push(k.nachNetz
+        ? `VoltPilot gibt ${name} in den günstigen Netzzeiten frei. Ob die Wärmepumpe dann anläuft, entscheidet sie `
+          + `selbst. ${ohneGuenstigSatz(false)}`
+        : `VoltPilot gibt ${name} frei, solange Ihr Bezugspreis unter `
         + `${ct(e.preisgrenzeCtKwh)} liegt. Ob die Wärmepumpe dann anläuft, entscheidet sie `
         + 'selbst.');
       break;

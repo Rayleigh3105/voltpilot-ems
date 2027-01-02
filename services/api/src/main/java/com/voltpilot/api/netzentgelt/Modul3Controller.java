@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,11 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
  * ({@code /netzbetreiber}). Die Wahl ist Teil der Preisfassung: sie gilt ab einem Tag, die Zeit davor bleibt.
  */
 @RestController
-@RequestMapping("/api/v1/sites/{siteId}/netzentgelt-modul3")
 public class Modul3Controller {
 
     static final String QUELLE =
             "Par14a-Database (the78mole), CC BY 4.0, https://github.com/the78mole/Par14a-Database";
+    private static final String PFAD = "/api/v1/sites/{siteId}/netzentgelt-modul3";
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     /** {@code gueltigAb}: Tag, {@code "beginn"} oder fehlt (heute). */
@@ -62,13 +61,20 @@ public class Modul3Controller {
         this.clock = clock;
     }
 
-    @GetMapping
+    /** Recht: heute lesend — öffentliche Preisblätter, ohne Kundenbezug. */
+    @GetMapping("/api/v1/netzbetreiber/{id}/netzentgelt-modul3")
+    public Modul3Dto.Vorschau vorschau(@PathVariable UUID id) {
+        List<Modul3Repository.Quartal> quartale = repo.quartale(id, heute().getYear());
+        return new Modul3Dto.Vorschau(quartale, ersatzJahr(quartale), vorlaeufig(quartale), QUELLE);
+    }
+
+    @GetMapping(PFAD)
     public Modul3Dto lesen(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
         return dto(siteId);
     }
 
-    @PutMapping
+    @PutMapping(PFAD)
     @Recht(value = "anlage.verwalten", ziel = RechtZiel.ANLAGE)
     @Transactional
     public Modul3Dto setzen(@PathVariable UUID siteId, @RequestBody Wahl wahl) {
@@ -111,13 +117,26 @@ public class Modul3Controller {
 
     private Modul3Dto dto(UUID siteId) {
         Modul3Repository.Anlage anlage = anlage(siteId);
+        Modul3Eigen eigen = lesen(anlage.eigen());
         int jahr = heute().getYear();
         List<Modul3Repository.Quartal> quartale = anlage.netzbetreiberId() == null
                 ? List.of() : repo.quartale(anlage.netzbetreiberId(), jahr);
-        Integer ersatzJahr = quartale.isEmpty() || quartale.get(0).jahr() == jahr ? null : quartale.get(0).jahr();
-        return new Modul3Dto(anlage.gewaehlt(), lesen(anlage.eigen()), anlage.netzbetreiberId(),
-                anlage.netzbetreiber(), !anlage.leistungsmessung(), quartale, ersatzJahr,
-                quartale.stream().anyMatch(q -> "vorlaeufig".equals(q.status())), QUELLE, repo.geplant(siteId));
+        if (eigen != null) {
+            quartale = eigen.alsQuartale(jahr);
+        }
+        return new Modul3Dto(anlage.gewaehlt(), anlage.jeGewaehlt(), eigen, anlage.netzbetreiberId(),
+                anlage.netzbetreiber(), !anlage.leistungsmessung(), quartale, ersatzJahr(quartale),
+                vorlaeufig(quartale), anlage.ustPct(), anlage.anschlussNetzbetreiber(),
+                anlage.vorschlagNetzbetreiberId(), QUELLE, repo.geplant(siteId),
+                anlage.festerPreis() && (anlage.gewaehlt() || anlage.jeGewaehlt()));
+    }
+
+    private Integer ersatzJahr(List<Modul3Repository.Quartal> quartale) {
+        return quartale.isEmpty() || quartale.get(0).jahr() == heute().getYear() ? null : quartale.get(0).jahr();
+    }
+
+    private static boolean vorlaeufig(List<Modul3Repository.Quartal> quartale) {
+        return quartale.stream().anyMatch(q -> "vorlaeufig".equals(q.status()));
     }
 
     private Modul3Repository.Anlage anlage(UUID siteId) {

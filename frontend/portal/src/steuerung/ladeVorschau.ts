@@ -56,6 +56,8 @@ export const LADE_QUELLEN: readonly LadeQuelle[] = ['sonne', 'min', 'speicher', 
 
 /** Die Reihen, aus denen die Vorschau rechnet - je Viertelstunde des Rasters. */
 export interface VorschauReihen {
+  /** Beim festen Preis mit Netzentgelt nach Uhrzeit: die günstigen Viertelstunden statt einer Preisgrenze. */
+  guenstig?: boolean[] | null;
   /** PV-Leistung (kW). */
   pv: readonly (number | null)[];
   /** Hausverbrauch OHNE diesen Ladepunkt (kW). */
@@ -212,7 +214,9 @@ export function ladeVorschau(modus: LadeQuelle, r: VorschauReihen, o: VorschauRa
   for (let t = t0; t < bis; t++) {
     const s = (r.pv[t] as number) - (r.last[t] as number);
     const bezug = r.bezug[t];
-    const billig = modus === 'guenstig' && o.preisgrenzeCt != null && zahl(bezug) && bezug < o.preisgrenzeCt;
+    const billig = modus === 'guenstig' && (r.guenstig
+      ? r.guenstig[t] === true
+      : o.preisgrenzeCt != null && zahl(bezug) && bezug < o.preisgrenzeCt);
     let aSonne = 0;
     let aSpeicher = 0;
     let aNetz = 0;
@@ -463,6 +467,7 @@ export function vorschauFuer(bild: Pick<SeitenBild, 'raster' | 'reihen' | 'jetzt
   const mindest = g.steuerart?.mindestleistungKw;
   const vorschau = ladeVorschau(w.modus, {
     pv: rh.pv, last, soc: rh.soc, bezug: rh.bezug, einspeise: rh.einspeise, grenze: rh.speicherGrenze ?? null,
+    guenstig: rh.guenstig?.ladepunkt ?? null,
   }, {
     t0, t1, maxKw: g.nennKw ?? 11, startKw: anlage.startKw,
     mindestKw: zahl(mindest) && mindest > 0 ? mindest : anlage.startKw,

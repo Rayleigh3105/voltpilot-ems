@@ -2,6 +2,7 @@
  * Das Bild der ganzen Seite aus den geladenen Daten - EIN Aufruf, rein.
  * Die Reiter lesen nur daraus; keiner leitet etwas zweites Mal ab.
  */
+import { guenstigHeute, guenstigReihen, wartetSatz, type Netzentgelt } from '../netzentgelt';
 import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import { liste } from './liste';
 import type { SiteProfile } from '../profiles';
@@ -53,6 +54,8 @@ export interface SeitenBild {
   funktion: FunktionsLage;
   /** Die jüngste Telemetrie, nur gemessen (≤ 20 Minuten) - die Quelle der Messen-Ansicht. */
   jetztGemessen: JetztWerte | null;
+  /** „Günstig sind heute …“ beim festen Preis mit Netzentgelt nach Uhrzeit, sonst null. */
+  guenstigHeute?: string | null;
 }
 
 /** Das Betriebsmodell, das den Speicher gerade fährt (die exklusive Gruppe). */
@@ -60,10 +63,13 @@ export function laufendesModell(profiles: SiteProfile[] | null | undefined): Sit
   return liste(profiles).find((p) => p.exklusivGruppe === 'speicher' && p.active) ?? null;
 }
 
-export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung: ErzeugungWorte = SONNE_WORTE): SeitenBild {
+export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung: ErzeugungWorte = SONNE_WORTE,
+  netzentgelt: Netzentgelt | null = null): SeitenBild {
   const r = raster(now);
   const funktion = funktionsLage(d.funktionen, siteId);
   const rh = reihen({ raster: r, verlauf: d.verlauf, plan: d.plan, preise: d.preise, wetter: d.wetter, live: d.live });
+  const netz = netzentgelt?.guenstigNachNetz ? netzentgelt : null;
+  if (netz) rh.guenstig = guenstigReihen(netz, r.start, rh.pv.length);
   // Welche aktive Regel greift gerade? (Die Bedingung gilt jetzt.)
   const regelJetzt: Record<string, string> = {};
   const rhJetzt = rh;
@@ -86,6 +92,7 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung:
     regelJetzt,
     szene: szene ? { name: szene.def.name, ids: szene.ids } : null,
     angehalten: funktion.angehalten,
+    wartetNetz: netz ? wartetSatz(netz, new Date(r.nowMs)) : null,
   });
   const reihenfolge = reihenfolgeAus(d.verbraucher?.rangliste);
   const batterie = liste(d.assets).find((a) => a.type === 'battery') ?? null;
@@ -133,6 +140,7 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung:
     szene,
     funktion,
     jetztGemessen: jetztWerte(d.live, r.nowMs),
+    guenstigHeute: netz ? guenstigHeute(netz, new Date(r.nowMs)) : null,
   };
 }
 

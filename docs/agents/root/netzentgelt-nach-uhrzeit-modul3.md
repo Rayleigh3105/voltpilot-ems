@@ -3,6 +3,8 @@
 - Preis je Viertelstunde = heutiger Preis + (Stufe - normale Stufe) x (1 + USt), auf jedem Tarif; ohne Wahl ändert sich keine Zahl.
 - Zwei Rechenstellen: `netz_modul3_aufschlag_ct` (SQL, jede Zahl der API, auch in Java) und `voltpilot_optimization/netzentgelt_modul3.py` (Planer).
   Beide prüft `docs/contracts/netzentgelt-modul3-vectors.json`; gemeinsam ändern.
+- Das Portal zeichnet Tagesband, Fahrplanzeile, Steuerung und Preisstreifen nach `frontend/portal/src/netzentgelt.ts`, geprüft gegen dieselben Vektoren; dort steht auch der Zwilling der „Günstig“-Regel.
+  Die offene Demo führt Modul 3 an Haus Ulmenrain (`src/demo/modell.ts`).
 - Die Wahl ist Teil der Preisfassung (`anlage_preisfassung.modul3*`) samt Netzbetreiber des Tages; `site` trägt nur den heutigen Stand.
   Wer Preise liest, liest die Fassung der Viertelstunde, nie `site`.
 - Netzbetreiber ist `site.netzbetreiber_id` (siehe Hochlastzeiten); kein zweites Feld.

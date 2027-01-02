@@ -14,7 +14,8 @@ public class Modul3Repository {
 
     /** Die heutige Wahl aus {@code site}; {@code eigen} ist das gespeicherte JSON oder {@code null}. */
     public record Anlage(boolean gewaehlt, String eigen, UUID netzbetreiberId, String netzbetreiber,
-            boolean leistungsmessung) {}
+            boolean leistungsmessung, boolean jeGewaehlt, BigDecimal ustPct, String anschlussNetzbetreiber,
+            UUID vorschlagNetzbetreiberId, boolean festerPreis) {}
 
     public record Quartal(int jahr, int quartal, boolean aktiv, BigDecimal htCt, BigDecimal stCt, BigDecimal ntCt,
             String htFenster, String ntFenster, String status, String stand, String preisblattUrl) {}
@@ -31,11 +32,24 @@ public class Modul3Repository {
     public Optional<Anlage> anlage(UUID siteId) {
         return jdbc.query(
                 "SELECT s.netzentgelt_modul3, s.netzentgelt_modul3_eigen::text AS eigen, s.netzbetreiber_id, g.name,"
-                        + " anlage_leistungsmessung_ab(s.id) IS NOT NULL AS leistungsmessung FROM site s "
-                        + "LEFT JOIN netz_betreiber g ON g.id = s.netzbetreiber_id WHERE s.id = ?",
+                        + " anlage_leistungsmessung_ab(s.id) IS NOT NULL AS leistungsmessung,"
+                        + " EXISTS (SELECT 1 FROM anlage_preisfassung f WHERE f.site_id = s.id AND f.modul3) AS je,"
+                        + " (SELECT pf.ust_pct FROM anlage_preiszeitraum pf WHERE pf.site_id = s.id"
+                        + " AND now() >= pf.von AND now() < pf.bis) AS ust, a.netzbetreiber AS anschluss,"
+                        + " (SELECT v.id FROM netz_betreiber v WHERE lower(btrim(v.name)) = lower(btrim(a.netzbetreiber)) LIMIT 1)"
+                        + " AS vorschlag, s.tarif_art = 'fest' AS fest FROM site s "
+                        + "LEFT JOIN netz_betreiber g ON g.id = s.netzbetreiber_id "
+                        + "LEFT JOIN LATERAL (SELECT n.netzbetreiber FROM anlage_netzanschluss b "
+                        + "JOIN netzanschluss n ON n.id = b.netzanschluss_id AND n.tenant_id = b.tenant_id "
+                        + "WHERE b.site_id = s.id AND b.aufgehoben_am IS NULL AND b.gueltig_ab <= (now() AT TIME ZONE 'Europe/Berlin')::date "
+                        + "AND (b.gueltig_bis IS NULL OR b.gueltig_bis >= (now() AT TIME ZONE 'Europe/Berlin')::date) "
+                        + "LIMIT 1) a ON TRUE "
+                        + "WHERE s.id = ?",
                 (rs, n) -> new Anlage(rs.getBoolean("netzentgelt_modul3"), rs.getString("eigen"),
                         rs.getObject("netzbetreiber_id", UUID.class), rs.getString("name"),
-                        rs.getBoolean("leistungsmessung")),
+                        rs.getBoolean("leistungsmessung"), rs.getBoolean("je"),
+                        Optional.ofNullable(rs.getBigDecimal("ust")).orElse(BigDecimal.valueOf(19)),
+                        rs.getString("anschluss"), rs.getObject("vorschlag", UUID.class), rs.getBoolean("fest")),
                 siteId).stream().findFirst();
     }
 

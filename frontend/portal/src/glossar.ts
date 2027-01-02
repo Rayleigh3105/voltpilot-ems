@@ -241,6 +241,9 @@ export const LADEQUELLE_GUT_WENN: Record<keyof typeof LADEQUELLE, string> = {
   guenstig: 'der Tarif stündlich wechselt',
 };
 
+/** Dasselbe für „Günstig“, wo es den günstigen Netzzeiten folgt: der Tarif selbst wechselt dort nicht. */
+export const GUENSTIG_GUT_WENN_NETZ = 'das Auto nachts oder mittags steht';
+
 /**
  * Der Anlagen-Standard eines Ladepunkts, dessen Kunde nie gewählt hat
  * (Steuerart `sofort`, Konzept k1 E5=A): ehrlich gesagt, was er tut.

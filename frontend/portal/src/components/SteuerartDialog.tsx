@@ -69,12 +69,14 @@ export interface SteuerartDialogProps {
    * zuerst, was passiert, und kann mit „Zurück" jede Antwort ändern.
    */
   vorbelegung?: SteuerartWunsch | null;
+  /** „Günstig“ folgt den günstigen Netzzeiten: keine Preisgrenze fragen. */
+  nachNetz?: boolean;
   onSpeichern: (wunsch: SteuerartWunsch) => void;
   onClose: () => void;
 }
 
 export function SteuerartDialog({
-  eintrag, standard, busy = false, fehler, vorbelegung, onSpeichern, onClose,
+  eintrag, standard, busy = false, fehler, vorbelegung, nachNetz = false, onSpeichern, onClose,
 }: SteuerartDialogProps) {
   const optionen = eintrag.optionen ?? null;
   const ladepunkt = eintrag.ladepunkt;
@@ -84,7 +86,7 @@ export function SteuerartDialog({
 
   const quellen = useMemo(() => quellenKarten(optionen, ladepunkt), [optionen, ladepunkt]);
   const ziele = useMemo(() => zielKarten(optionen, ladepunkt), [optionen, ladepunkt]);
-  const detailFragen = fragen(entwurf.quelle, ladepunkt);
+  const detailFragen = fragen(entwurf.quelle, ladepunkt, nachNetz);
 
   // Die Schritt-Leiste hängt am gewählten Weg: ohne Folgefragen und ohne Ziel
   // sind es zwei Schritte, nicht vier leere.
@@ -104,6 +106,7 @@ export function SteuerartDialog({
     regeln: eintrag.regeln,
     standard: standard ?? null,
     zielFensterStunden: optionen?.vorgaben?.zielFensterStunden ?? null,
+    nachNetz,
   };
 
   const weiter = () => setSchritt((s) => Math.min(s + 1, schritte.length));

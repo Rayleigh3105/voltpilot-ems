@@ -83,6 +83,7 @@ import { fahrzeugZeilen } from '../fahrzeugProfile';
 import { quelleAusWunsch, smartSchritte } from './laden';
 import { LADEPUNKT_ABSTECKEN_DECKEL_MIN, boostDauer, bisAbsteckenSatz } from '../ladepunkte';
 import { LadeWahlBlatt } from './LadeWahl';
+import { useNetzentgelt } from '../useNetzentgelt';
 import { vorschauAnlage, type VorschauAnlage } from './ladeVorschau';
 import type { Gesendet } from './rueckmeldung';
 import { nurMessenKey, vorschlag } from './neu';
@@ -121,7 +122,9 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
   }, []);
   // Jede neue Antwort ist auch ein neues „jetzt“.
   useEffect(() => setNow(new Date()), [daten.live, daten.status]);
-  const bild = useMemo(() => seitenBild(daten, now, site.id, erzeugungWorte(ausstattung)), [daten, now, site.id, ausstattung]);
+  const netzentgelt = useNetzentgelt(site.id);
+  const bild = useMemo(() => seitenBild(daten, now, site.id, erzeugungWorte(ausstattung), netzentgelt),
+    [daten, now, site.id, ausstattung, netzentgelt]);
   const funktion = bild.funktion;
   const isPhone = useIsPhone();
   const [einrichten, setEinrichten] = useState(false);

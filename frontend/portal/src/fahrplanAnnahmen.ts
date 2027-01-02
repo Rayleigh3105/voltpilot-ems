@@ -38,6 +38,8 @@ export interface AnnahmenEingabe {
   /** Fester Preis bzw. Aufschlag des dynamischen Tarifs (ct/kWh). */
   tarifParamCtKwh?: number | null;
   netzladenErlaubt?: boolean | null;
+  /** Der Satz zum Netzentgelt nach Uhrzeit (`netzentgelt.fahrplanZeile`); null = nicht gewählt. */
+  netzentgelt?: string | null;
   /** Die volle Entlade-Untergrenze des Laufs (`effectiveFloorSocPct`). */
   untergrenzePct?: number | null;
   /** Die Einspeisegrenze am Netzanschluss (kW). */
@@ -139,6 +141,7 @@ export function planAnnahmen(e: AnnahmenEingabe): AnnahmeZeile[] {
   } else if (e.tarifArt === 'fest' && param != null) {
     zeile('tarif', 'euro', 'Fester Strompreis', `${fmtNum(param, 'ct', 1)} je kWh.`);
   }
+  if (e.netzentgelt) zeile('netzentgelt', 'zap', 'Netzentgelt nach Uhrzeit', e.netzentgelt);
   if (e.verguetung) {
     const v = e.verguetung;
     zeile(
@@ -161,7 +164,7 @@ export function planAnnahmen(e: AnnahmenEingabe): AnnahmeZeile[] {
     // festen Bezugspreis lohnt das praktisch nie, darum der Hinweis mit dem
     // echten Satz, wenn er bekannt ist.
     const hinweisFest =
-      e.tarifArt === 'fest'
+      e.tarifArt === 'fest' && !e.netzentgelt
         ? param != null
           ? ` Bei Ihrem festen Strompreis (${fmtNum(param, 'ct', 1)} je kWh) lohnt das praktisch nie – der Speicher kauft dann nur über einer Hürde ein, die kaum je unterschritten wird.`
           : ' Bei einem festen Strompreis lohnt das praktisch nie – der Speicher kauft dann nur über einer Hürde ein, die kaum je unterschritten wird.'

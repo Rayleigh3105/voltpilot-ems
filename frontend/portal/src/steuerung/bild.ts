@@ -49,6 +49,7 @@ import type {
   Steuerart,
   VerbraucherEintrag,
 } from '../verbraucherZone';
+import { type GuenstigReihen } from '../netzentgelt';
 import {
   N,
   TAG,
@@ -90,6 +91,8 @@ export interface Reihen {
    * prüft (`importPriceCtKwh` des Fahrplans). Nur, wo der Fahrplan ihn trägt.
    */
   bezug: (number | null)[];
+  /** Beim festen Preis mit Netzentgelt nach Uhrzeit: „Günstig“ folgt diesen Zeiten statt einer Preisgrenze. */
+  guenstig?: GuenstigReihen | null;
   /** Einspeisewert (ct/kWh): was eine eingespeiste kWh bringt (`exportValueCtKwh`). */
   einspeise: (number | null)[];
   /** Außentemperatur (°C). */
@@ -314,6 +317,8 @@ export interface LadepunktBezug {
 }
 
 export interface GeraetBild {
+  /** „Günstig“ folgt hier den günstigen Netzzeiten, nicht einer Preisgrenze. */
+  nachNetz?: boolean;
   id: string;
   name: string;
   kurz: string;
@@ -421,6 +426,7 @@ export function auftragSatz(s: Steuerart | null | undefined, g: {
   form: Form;
   ladepunkt: boolean;
   heizstabStartStufe?: ReglerStufe | null;
+  nachNetz?: boolean;
 }): string {
   if (!s) return 'Noch kein Auftrag';
   const freigabe = g.form === 'freigabe';
@@ -441,7 +447,7 @@ export function auftragSatz(s: Steuerart | null | undefined, g: {
       break;
     case 'guenstig':
     case 'freigabe_guenstig': {
-      const grenze = typeof s.preisgrenzeCtKwh === 'number' ? `${zahl1(s.preisgrenzeCtKwh)} ct` : null;
+      const grenze = !g.nachNetz && typeof s.preisgrenzeCtKwh === 'number' ? `${zahl1(s.preisgrenzeCtKwh)} ct` : null;
       const anheben = freigabe || s.quelle === 'freigabe_guenstig';
       satz = g.ladepunkt ? (grenze ? `${LADEQUELLE.guenstig} unter ${grenze}` : LADEQUELLE.guenstig)
         : grenze ? `${anheben ? 'Anheben unter' : 'Unter'} ${grenze}` : anheben ? 'Anheben, wenn günstig' : 'Günstige Stunden';
@@ -499,6 +505,8 @@ export interface GeraeteInput {
    * schaltet kein Gerät, also weder Plan noch Erwartung.
    */
   angehalten?: boolean;
+  /** Warum eine „Günstig“-Wallbox beim festen Preis wartet (`netzentgelt.wartetSatz`). */
+  wartetNetz?: string | null;
 }
 
 /** Pille und Satz eines Geräts, solange die Steuerung angehalten ist (SZ-2 A). */
@@ -644,7 +652,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
     if (jetztKw != null) { kw[r.jetzt] = jetztKw; herkunft[r.jetzt] = 'gemessen'; }
     else if (an === true && !gemessen) { kw[r.jetzt] = nennLeistung(c, e); herkunft[r.jetzt] = 'gemessen'; }
 
-    let zustand = i.angehalten ? ANGEHALTEN_ZUSTAND : zustandVon({ e, form, st, lp, eingriff, pausiert, gemessen, r, an });
+    let zustand = i.angehalten ? ANGEHALTEN_ZUSTAND : zustandVon({ e, form, st, lp, eingriff, pausiert, gemessen, r, an, wartetNetz: i.wartetNetz });
     if (!i.angehalten && !eingriff && !pausiert && geraetAus) {
       zustand = durchSzene
         ? { pill: ['lock', 'gesperrt'], kurz: `Szene „${durchSzene}“: aus`, lang: `Die Szene „${durchSzene}“ hat das Gerät pausiert; es gilt sein sicherer Zustand, bis Sie die Szene beenden.` }
@@ -713,7 +721,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
               : null,
             leistungKw: num(lp.con?.powerKw),
             gemessenAm: lp.con?.meteredAt ?? null,
-            grund: ladepunktPausenGrund(s?.quelle, lp.con?.reason) ?? lp.con?.reasonText ?? null,
+            grund: ladepunktPausenGrund(s?.quelle, lp.con?.reason, i.wartetNetz) ?? lp.con?.reasonText ?? null,
             uebernommen: lp.cp.quelleUebernommen ?? null,
             gemeldetAm: lp.cp.reportedAt ?? null,
             zustand: lp.con ? ladeZustand(lp.con, lp.cp, nowMs) : null,
@@ -725,6 +733,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
           }
         : null,
       gemessen,
+      nachNetz: i.reihen.guenstig != null,
       nennKw: nennLeistung(c, e),
       stufenKw: c?.levelsKw ?? null,
       heizstabReglerAktiv,
@@ -747,7 +756,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
       warumLang: zustand.lang,
       eingriff,
       regelJetzt: regelJetzt && zustand.pill[0] === 'on' ? regelJetzt : null,
-      auftrag: auftragSatz(s, { form, ladepunkt: e.ladepunkt, heizstabStartStufe }),
+      auftrag: auftragSatz(s, { form, ladepunkt: e.ladepunkt, heizstabStartStufe, nachNetz: i.reihen.guenstig != null }),
       regeln: e.regeln ?? 0,
     };
   });
@@ -761,6 +770,7 @@ function nennLeistung(c: Consumer | null, e: VerbraucherEintrag): number | null 
 }
 
 interface ZustandInput {
+  wartetNetz?: string | null;
   e: VerbraucherEintrag;
   form: Form;
   st: ConsumerRuntimeStatus | null;
@@ -778,8 +788,9 @@ interface ZustandInput {
  * `kein_ueberschuss` - gemeint ist dort: der Strom ist gerade nicht billig.
  * `null` = der Satz der Box gilt unverändert.
  */
-export function ladepunktPausenGrund(quelle: string | null | undefined, reasonCode: string | null | undefined): string | null {
-  return quelle === 'guenstig' && reasonCode === 'kein_ueberschuss' ? 'Wartet auf günstigen Preis' : null;
+export function ladepunktPausenGrund(quelle: string | null | undefined, reasonCode: string | null | undefined,
+  netzSatz: string | null = null): string | null {
+  return quelle === 'guenstig' && reasonCode === 'kein_ueberschuss' ? netzSatz ?? 'Wartet auf günstigen Preis' : null;
 }
 
 /** Pille und Satz eines Geräts - nur aus Gemeldetem. */
@@ -812,7 +823,7 @@ function zustandVon(z: ZustandInput): { pill: [PillArt, string]; kurz: string; l
     }
     if (!z.lp.con) return { pill: ['stale', 'unbekannt'], kurz: STATUS_UNKNOWN_TEXT, lang: STATUS_UNKNOWN_TEXT };
     const lz = ladeZustand(z.lp.con, z.lp.cp, z.r.nowMs);
-    const grund = ladepunktPausenGrund(z.e.steuerart?.quelle, lz.reasonCode ?? z.lp.con.reason) ?? lz.reason ?? z.lp.con.reasonText ?? null;
+    const grund = ladepunktPausenGrund(z.e.steuerart?.quelle, lz.reasonCode ?? z.lp.con.reason, z.wartetNetz) ?? lz.reason ?? z.lp.con.reasonText ?? null;
     // ⚠ Ein volles Auto wartet nicht auf VoltPilot: das Wort und sein Zusatz
     // kommen aus den geteilten Vektoren („Auto pausiert · voll oder
     // Auto-Timer", Audit W-21), nie „wartet".
@@ -919,7 +930,9 @@ export function erwarteteLaeufe(
       case 'freigabe_guenstig': {
         const p = rh.bezug[t];
         const g2 = num(s.preisgrenzeCtKwh);
-        bits[t] = p != null && g2 != null && p < g2;
+        bits[t] = rh.guenstig
+          ? (g.ladepunkt ? rh.guenstig.ladepunkt : rh.guenstig.geraet)[t] === true
+          : p != null && g2 != null && p < g2;
         break;
       }
       case 'feste_zeiten': {
@@ -1225,7 +1238,11 @@ export function kopfsatz(
 export function unterzeile(rh: Reihen, t: number, mitSpeicher: boolean, sonne = false): string {
   const m = moment(rh, t);
   const teile: string[] = [];
-  if (!sonne) {
+  // Beim festen Preis mit Netzentgelt nach Uhrzeit zählt, was der Kunde jetzt zahlt, nicht die Börse.
+  if (rh.guenstig) {
+    const bezug = rh.bezug[t];
+    if (bezug != null) teile.push(`Ihr Strompreis ${fCt(bezug)}`);
+  } else if (!sonne) {
     if (m.preis != null) teile.push(`Börsenpreis ${fCt(m.preis)}`);
     else if (t >= TAG && !rh.morgenBekannt) teile.push('Preise für morgen kommen gegen 13 Uhr');
   }
@@ -1259,7 +1276,8 @@ export function momentZeile(
   erz: ErzeugungWorte = SONNE_WORTE,
 ): { kopf: string; zeile: string } {
   const m = moment(rh, t);
-  const kopf = `${uhrTag(t)}–${uhr(t + 1)}${m.pv != null ? ` · ${erz.wort} ${fKw(m.pv)}` : ''}${!sonne && m.preis != null ? ` · ${fCt(m.preis)}` : ''}`;
+  const preis = rh.guenstig ? rh.bezug[t] : sonne ? null : m.preis;
+  const kopf = `${uhrTag(t)}–${uhr(t + 1)}${m.pv != null ? ` · ${erz.wort} ${fKw(m.pv)}` : ''}${preis != null ? ` · ${fCt(preis)}` : ''}`;
   const laufen = laufende(liste, t, jetzt);
   if (!laufen.length) return { kopf, zeile: 'Kein gesteuertes Gerät läuft.' };
   return {

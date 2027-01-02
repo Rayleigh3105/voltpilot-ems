@@ -1,13 +1,13 @@
 import type { Netzanschluesse } from '../../api';
 import type { AnlageWahl, Pruefung, Veroeffentlichung } from '../../hochlastzeiten';
-import { tagesgang, type Anlage } from '../modell';
+import { mitModul3, tagesgang, type Anlage } from '../modell';
 import { get } from '../netz';
 import { standorte, type Welt } from '../welten';
 import { heute } from '../zeit';
 import { tageVon } from './werte';
 
 // Der Netzbetreiber ist erfunden; die Form seiner Uhrzeiten entspricht üblichen Veröffentlichungen.
-const NETZ = { id: 'demo-netz', name: 'Netz Ellerbrück' };
+export const NETZ = { id: 'demo-netz', name: 'Netz Ellerbrück' };
 const EBENE = 'ms_ns';
 
 const zeiten = (jahr: number): Veroeffentlichung => ({
@@ -69,7 +69,7 @@ export function registriereHochlast(w: Welt): void {
     if (!a) return undefined;
     const gewaehlt = mitLeistungsmessung(a);
     return {
-      netzbetreiberId: gewaehlt ? NETZ.id : null, netzbetreiber: gewaehlt ? NETZ.name : null,
+      netzbetreiberId: gewaehlt || mitModul3(a) ? NETZ.id : null, netzbetreiber: gewaehlt || mitModul3(a) ? NETZ.name : null,
       netzebene: gewaehlt ? EBENE : null, jahr: jahr(), hochlastzeiten: gewaehlt ? zeiten(jahr()) : null,
     };
   });

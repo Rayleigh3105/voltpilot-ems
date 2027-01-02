@@ -38,6 +38,7 @@ import {
 } from './laden';
 import { AnschlussFrage, NichtVerbundenBlock, WahlBleibt, WartetAufSonneBlock, boxSchweigt } from './WallboxZustand';
 import { DreiZahlen, QuelleZeichen, VorschauBand, startEntwurf, wunschAus } from './LadeWahl';
+import { ohneGuenstigSatz } from '../netzentgelt';
 import { kwhText, mitAuto, uhrKurz, vorschauFuer, vorschauSaetze, type VorschauAnlage } from './ladeVorschau';
 import { rueckmeldung, type Gesendet } from './rueckmeldung';
 import type { BlattZustand, SeitenBild } from './seite';
@@ -383,7 +384,9 @@ function LadeKarte({
             )}
             {!darf && <Recht aktion="betriebsweise.aendern"><span /></Recht>}
             {q === 'speicher' && <p className="leise">{speicherZeile(release, bild.reihen.speicherGrenze?.[r.jetzt] ?? null, releaseGemeldet)}</p>}
-            {q === 'guenstig' && s?.preisgrenzeCtKwh != null && <p className="leise">Lädt, solange der Bezugspreis unter {fCt(s.preisgrenzeCtKwh)} liegt.</p>}
+            {q === 'guenstig' && (bild.reihen.guenstig
+              ? <p className="leise">Lädt in den günstigen Netzzeiten. {bild.guenstigHeute}. {ohneGuenstigSatz(true)}</p>
+              : s?.preisgrenzeCtKwh != null && <p className="leise">Lädt, solange der Bezugspreis unter {fCt(s.preisgrenzeCtKwh)} liegt.</p>)}
           </div>
           {zielMoeglich && (
             <button type="button" className="lziel" onClick={(e) => { e.currentTarget.focus(); oeffne({ art: 'ziel', id: g.id }); }}>

@@ -21964,6 +21964,24 @@ paths:
           description: "Anlage nicht gefunden"
         '422':
           description: "Leistungsmessung, kein Netzbetreiber gewählt oder keine Preise für ihn"
+  /api/v1/netzbetreiber/{id}/netzentgelt-modul3:
+    get:
+      tags: [sites]
+      summary: "Stufen des Netzentgelts nach Uhrzeit eines Netzbetreibers (Vorschau vor der Wahl)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quartale: { type: array, items: { $ref: '#/components/schemas/NetzentgeltModul3Quartal' } }
+                  ersatzJahr: { type: [integer, "null"] }
+                  vorlaeufig: { type: boolean }
+                  quelle: { type: string }
   /api/v1/netzbetreiber:
     get:
       tags: [hochlastzeiten]
@@ -22507,10 +22525,27 @@ components:
         htFenster: { type: string, example: "17:00-21:00" }
         ntFenster: { type: string, example: "00:00-06:00|23:00-24:00" }
         quartale: { type: array, items: { type: integer, minimum: 1, maximum: 4 } }
+    NetzentgeltModul3Quartal:
+      type: object
+      properties:
+        jahr: { type: integer }
+        quartal: { type: integer }
+        aktiv: { type: boolean, description: "false: ausgesetzt, es gilt die normale Stufe" }
+        htCt: { type: number }
+        stCt: { type: number }
+        ntCt: { type: number }
+        htFenster: { type: string }
+        ntFenster: { type: string }
+        status: { type: string, enum: [vorlaeufig, endgueltig] }
+        stand: { type: string }
+        preisblattUrl: { type: [string, "null"] }
     NetzentgeltModul3:
       type: object
       properties:
         gewaehlt: { type: boolean }
+        jeGewaehlt:
+          type: boolean
+          description: "hat oder hatte die Wahl; beim festen Preis folgt Günstig dann den günstigen Zeiten"
         eigen:
           oneOf:
             - { $ref: '#/components/schemas/NetzentgeltModul3Eigen' }
@@ -22520,23 +22555,15 @@ components:
         moeglich: { type: boolean, description: "false mit Leistungsmessung" }
         quartale:
           type: array
-          items:
-            type: object
-            properties:
-              jahr: { type: integer }
-              quartal: { type: integer }
-              aktiv: { type: boolean, description: "false: ausgesetzt, es gilt die normale Stufe" }
-              htCt: { type: number }
-              stCt: { type: number }
-              ntCt: { type: number }
-              htFenster: { type: string }
-              ntFenster: { type: string }
-              status: { type: string, enum: [vorlaeufig, endgueltig] }
-              stand: { type: string }
-              preisblattUrl: { type: [string, "null"] }
+          description: "Stufen des Netzbetreibers, mit eigenen Angaben diese; netto"
+          items: { $ref: '#/components/schemas/NetzentgeltModul3Quartal' }
+        ustPct: { type: number, description: "Umsatzsteuer der heutigen Preisfassung" }
+        anschlussNetzbetreiber: { type: [string, "null"], description: "am Netzanschluss eingetragener Text" }
+        vorschlagNetzbetreiberId: { type: [string, "null"], format: uuid }
         ersatzJahr: { type: [integer, "null"], description: "älteres Jahr, das weiter gilt" }
         vorlaeufig: { type: boolean }
         quelle: { type: string, description: "Herkunft der Werte (CC BY 4.0)" }
+        guenstigNachNetz: { type: boolean, description: "fester Preis und die Anlage hat oder hatte Modul 3: Günstig folgt den günstigen Zeiten" }
         geplant:
           type: array
           items:
@@ -30243,6 +30270,13 @@ components:
             Bestand samt der Tage des 7-Tage-Fensters - aus demselben Walk wie
             die Tageszahl, auch vor dem ersten Eimer des Tages. Null fuer
             jedes andere range oder ohne Batterie-Stammdaten.
+        netzentgeltModul3Eur:
+          type: number
+          nullable: true
+          description: >
+            Netzentgelt nach Uhrzeit (§ 14a Modul 3) über den bewerteten Netzbezug
+            des Zeitraums: positiv gespart, negativ Mehrkosten. In stromkostenEur
+            schon enthalten. Null ohne Wahl oder ohne bewerteten Netzbezug.
         series:
           type: array
           description: >

@@ -241,6 +241,8 @@ export interface Abrechnung {
   ergebnis: { betrag: string; ton: 'minus' | 'leer' | null };
   /** Posten einer EIGENEN Abrechnungsperiode, unter dem Strich. */
   ausserhalb: { name: string; periode: string; betrag: string; info: string } | null;
+  /** Was das Netzentgelt nach Uhrzeit im Netzbezug ausgemacht hat; null ohne Wahl. */
+  netzentgelt: string | null;
   /** Die gerundeten Posten gehen nicht auf den Cent auf — dann steht das dabei. */
   rundung: string | null;
   /** Tarif und Vergütung in einer Zeile. */
@@ -324,8 +326,12 @@ export function abrechnung(money: SiteEarnings): Abrechnung {
     if (Math.abs(luecke) >= CENT) rundung = 'Posten einzeln gerundet — das Ergebnis ist exakt gerechnet.';
   }
 
+  const modul3 = num(money.netzentgeltModul3Eur);
   const peak = money.peakShaving ?? null;
   return {
+    netzentgelt: modul3 == null ? null
+      : `${Math.abs(modul3).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${NBSP}€ `
+        + (rundeKaufmaennisch(modul3, 2) < 0 ? 'Mehrkosten' : 'gespart'),
     posten: liste,
     ergebnis: { betrag: betrag(netto), ton: geldTon(netto) },
     ausserhalb: peak

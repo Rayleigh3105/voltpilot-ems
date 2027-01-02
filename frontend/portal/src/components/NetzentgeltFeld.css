@@ -1,0 +1,122 @@
+/* Der Abschnitt „Netzentgelt nach Uhrzeit“ im Blatt Strompreis. */
+.vp-netzentgelt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--vp-border, #e9ecef);
+}
+
+.vp-netzentgelt .vp-note {
+  margin: 0;
+}
+
+.vp-netzentgelt-band {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.vp-netzentgelt-band span {
+  flex-basis: 0;
+}
+
+.vp-netzentgelt-band .nt,
+.vp-netzentgelt-punkt.nt {
+  background: var(--vp-green, #4caf50);
+}
+
+.vp-netzentgelt-band .st,
+.vp-netzentgelt-punkt.st {
+  background: #cbd5e0;
+}
+
+.vp-netzentgelt-band .ht,
+.vp-netzentgelt-punkt.ht {
+  background: #d9534f;
+}
+
+.vp-netzentgelt-skala {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--vp-text-muted, #667);
+}
+
+.vp-netzentgelt-stufen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vp-netzentgelt-stufen li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.vp-netzentgelt-wert {
+  text-align: right;
+}
+
+.vp-netzentgelt-zeiten {
+  grid-column: 2 / -1;
+  color: var(--vp-text-muted, #667);
+  font-size: 0.8rem;
+}
+
+.vp-netzentgelt-punkt {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.vp-netzentgelt-quelle {
+  font-size: 0.75rem;
+}
+
+.vp-netzentgelt-hand {
+  align-self: flex-start;
+  text-align: left;
+}
+
+.vp-netzentgelt-eigen {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vp-netzentgelt-drei {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vp-netzentgelt-drei input {
+  width: 100%;
+  min-width: 0;
+}
+
+.vp-netzentgelt-quartale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.86rem;
+}
+
+.vp-netzentgelt-quartale label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

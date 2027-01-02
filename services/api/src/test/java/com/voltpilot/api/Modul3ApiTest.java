@@ -168,6 +168,13 @@ class Modul3ApiTest {
         assertThat(stromkosten(demo, site, davor)).isCloseTo(0.96, EPS);
         assertThat(stromkosten(demo, site, danach)).isCloseTo(0.96, EPS);
 
+        // Auftrag VOE-636: vor dem Speichern zeigt das Blatt die Preise des gewählten Netzbetreibers.
+        Map<String, Object> vorschau = rest.exchange(url("/api/v1/netzbetreiber/" + netz + "/netzentgelt-modul3"),
+                HttpMethod.GET, new HttpEntity<>(bearer(demo)),
+                new ParameterizedTypeReference<Map<String, Object>>() {}).getBody();
+        assertThat((List<?>) vorschau.get("quartale")).hasSize(4);
+        assertThat(vorschau).containsEntry("vorlaeufig", true);
+
         ResponseEntity<Map<String, Object>> gesetzt = setzen(demo, site, true, null, danach.toString());
         assertThat(gesetzt.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(gesetzt.getBody()).containsEntry("gewaehlt", true).containsEntry("netzbetreiber",
@@ -176,6 +183,10 @@ class Modul3ApiTest {
         // Vergangenes bleibt; ab dem Tag: 38,4141 + 28,0373 + 32 ct.
         assertThat(stromkosten(demo, site, davor)).isCloseTo(0.96, EPS);
         assertThat(stromkosten(demo, site, danach)).isCloseTo(0.984514, EPS);
+        // Auftrag VOE-636: die Zeile in den Erlösen; 6,4141 - 3,9627 ct sind hier Mehrkosten.
+        assertThat(erloese(demo, site, davor).get("netzentgeltModul3Eur")).isNull();
+        assertThat(((Number) erloese(demo, site, danach).get("netzentgeltModul3Eur")).doubleValue())
+                .isCloseTo(-0.024514, EPS);
 
         // Ein Wechsel des Netzbetreibers rechnet die Tage davor nicht um.
         exec("UPDATE site SET netzbetreiber_id = '" + netzbetreiber("Modul3 ohne Preise") + "' WHERE id = '"
@@ -275,6 +286,11 @@ class Modul3ApiTest {
         assertThat((List<Object>) gelesen(demo, geplant).get("geplant")).hasSize(1);
         exec("UPDATE site SET leistungspreis_eur_kw = 120 WHERE id = '" + geplant + "'");
         assertThat((List<Object>) gelesen(demo, geplant).get("geplant")).isEmpty();
+        // Auftrag VOE-636: der am Netzanschluss eingetragene Netzbetreiber wird vorgeschlagen.
+        UUID bekannt = netzbetreiber("Modul3 Netz Anschluss");
+        exec("UPDATE netzanschluss SET netzbetreiber = ' modul3 netz anschluss ' WHERE kennzeichen = 'NA-M3-1'");
+        exec("UPDATE anlage_netzanschluss SET gueltig_ab = current_date WHERE site_id = '" + anschluss + "'");
+        assertThat(gelesen(demo, anschluss)).containsEntry("vorschlagNetzbetreiberId", bekannt.toString());
         // Die anderen Fälle legen Anlagen ohne Standort an.
         exec("DELETE FROM anlage_netzanschluss WHERE site_id = '" + anschluss + "'");
         exec("DELETE FROM netzanschluss_kennzeichen WHERE kennzeichen = 'NA-M3-1'");
@@ -358,6 +374,8 @@ class Modul3ApiTest {
         LocalDate heute = LocalDate.now(BERLIN);
         String site = createSite(demo, "Modul 3 Günstig", "32");
         assertThat(grenze(site)).isNull();
+        // Auftrag VOE-636: das Portal nennt dann keine Preisgrenze mehr.
+        assertThat(gelesen(demo, site)).containsEntry("guenstigNachNetz", false);
 
         UUID netz = nergie("Modul3 Netz Günstig", heute.getYear(), heute.plusDays(7).getYear());
         exec("UPDATE site SET netzbetreiber_id = '" + netz + "' WHERE id = '" + site + "'");
@@ -365,6 +383,10 @@ class Modul3ApiTest {
 
         // 32 - 3,9627 / 2 = 30,02: darunter liegt nur die günstige Stufe (28,04 ct).
         assertThat(grenze(site)).isEqualByComparingTo("30.02");
+        assertThat(gelesen(demo, site)).containsEntry("guenstigNachNetz", true);
+        // Auch nach der Abwahl folgt „Günstig" den günstigen Zeiten, wie im Planer.
+        assertThat(setzen(demo, site, false, null, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(gelesen(demo, site)).containsEntry("gewaehlt", false).containsEntry("guenstigNachNetz", true);
 
         // Ohne günstigere Stufe bleibt „Günstig" wählbar.
         Map<String, Object> ohneGuenstige = new java.util.HashMap<>(EIGEN);
@@ -449,11 +471,14 @@ class Modul3ApiTest {
                 + "', '" + TENANT_A + "', '" + site + "', 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 90)");
     }
 
-    private double stromkosten(String token, String site, LocalDate tag) {
-        Map<String, Object> body = rest.exchange(url("/api/v1/sites/" + site + "/earnings?range=day&at=" + tag),
+    private Map<String, Object> erloese(String token, String site, LocalDate tag) {
+        return rest.exchange(url("/api/v1/sites/" + site + "/earnings?range=day&at=" + tag),
                 HttpMethod.GET, new HttpEntity<>(bearer(token)),
                 new ParameterizedTypeReference<Map<String, Object>>() {}).getBody();
-        return ((Number) body.get("stromkostenEur")).doubleValue();
+    }
+
+    private double stromkosten(String token, String site, LocalDate tag) {
+        return ((Number) erloese(token, site, tag).get("stromkostenEur")).doubleValue();
     }
 
     private ResponseEntity<Map<String, Object>> setzen(String token, String site, boolean gewaehlt,

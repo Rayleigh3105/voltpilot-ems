@@ -38,6 +38,7 @@ import { useIsPhone } from '../useIsPhone';
 import { AnlegenDialog } from './AnlegenDialog';
 import { Recht } from './Recht';
 import { SchaltFreigabeDrawer } from './SchaltFreigabeDrawer';
+import { useNetzentgelt } from '../useNetzentgelt';
 import { SteuerartDialog } from './SteuerartDialog';
 import { VpPicker } from './VpPicker';
 import './SteuernAssistent.css';
@@ -67,6 +68,7 @@ export function SteuernAssistent({
   const [funktionen, setFunktionen] = useState<Funktionen | null>(null);
   const [standortId, setStandortId] = useState<string | null>(vorwahl);
   const [anlageId, setAnlageId] = useState<string | null>(anlageVorwahl);
+  const netzentgelt = useNetzentgelt(anlageId);
   const [schritt, setSchritt] = useState<SteuernSchritt>(1);
   const [entities, setEntities] = useState<SiteEntity[]>([]);
   const [verbraucher, setVerbraucher] = useState<SiteVerbraucher | null>(null);
@@ -398,6 +400,7 @@ export function SteuernAssistent({
 
       {steuerartDialog && (
         <SteuerartDialog
+          nachNetz={netzentgelt?.guenstigNachNetz}
           eintrag={steuerartDialog}
           standard={verbraucher?.ladepunkte.standard ?? null}
           onClose={() => setSteuerartDialog(null)}

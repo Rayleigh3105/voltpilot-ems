@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { chartTheme, type ChartTheme } from '../chartTheme';
 import { withAlpha } from '../chartStyle';
+import type { Stufe } from '../netzentgelt';
 import { haptik } from '../haptik';
 import { useContainerWidth } from '../useContainerWidth';
 import {
@@ -58,6 +59,9 @@ function stufenFarbe(t: ChartTheme, s: PreisStufe | 'vorbei'): string {
 /* ===========================================================================
  * Die Antwort oben
  * ========================================================================= */
+
+/** Das normale Netzentgelt: neutral, damit nur günstig und teuer Farbe tragen. */
+const NETZ_NORMAL = '#cbd5e0';
 
 /** Das Stufenwort als neutraler Chip mit farbigem Punkt — Farbe nie allein. */
 export function StufenChip({ stufe: s }: { stufe: PreisStufe | 'vorbei' }) {
@@ -336,6 +340,7 @@ export function bandBeschriftung(fassungen: readonly string[], breite: number): 
 export function PreisZeitstrahlBild({
   z,
   plan,
+  netz = null,
   auswahl,
   fenster,
   breit,
@@ -344,6 +349,8 @@ export function PreisZeitstrahlBild({
 }: {
   z: Zeitstrahl;
   plan: readonly (PlanTun | null)[] | null;
+  /** Die Netzentgelt-Stufe je Viertelstunde (Index wie `z.viertel`); null = kein Streifen. */
+  netz?: readonly (Stufe | null)[] | null;
   auswahl: number | null;
   fenster: FensterWahl | null;
   breit: boolean;
@@ -381,7 +388,8 @@ export function PreisZeitstrahlBild({
   const planH = plan ? 16 : 0;
   const oben = RIB + PILLE;
   const basis = oben + plotH;
-  const H = basis + planH + 22;
+  const netzH = netz ? 16 : 0;
+  const H = basis + planH + netzH + 22;
   const schritt = (W - padL - padR) / (i1 - i0);
   const X = (i: number) => padL + (i - i0) * schritt;
   const XMs = (ms: number) => X(i0 + (ms - z.viertel[i0].start) / VIERTEL_MS);
@@ -572,7 +580,7 @@ export function PreisZeitstrahlBild({
 
           {/* Tageswechsel */}
           {baender.slice(1).map((b) => (
-            <line key={`w${b.a}`} x1={b.a} x2={b.a} y1={RIB} y2={basis + planH} stroke={t.axis} strokeDasharray="3 3" />
+            <line key={`w${b.a}`} x1={b.a} x2={b.a} y1={RIB} y2={basis + planH + netzH} stroke={t.axis} strokeDasharray="3 3" />
           ))}
 
           {/* Folgetag noch nicht veröffentlicht */}
@@ -643,6 +651,28 @@ export function PreisZeitstrahlBild({
             })}
           {plan && <PlanUmriss plan={plan} i0={i0} n={n} X={X} y={basis + 5} farbe={t.plan} />}
 
+          {/* Netzentgelt nach Uhrzeit: ein eigener Streifen, der Börsenpreis darüber bleibt unberührt. */}
+          {netz && (
+            <g className="vp-pz-netz">
+              <text x={padL - 6} y={basis + planH + 12} className="vp-pz-achse" textAnchor="end">Netz</text>
+              {z.viertel.slice(i0, n).map((v, k) => {
+                const s = netz[i0 + k];
+                if (!s) return null;
+                return (
+                  <rect
+                    key={`g${v.start}`}
+                    data-stufe={s}
+                    x={X(i0 + k)}
+                    y={basis + planH + 5}
+                    width={schritt + 0.2}
+                    height={8}
+                    fill={s === 'nt' ? t.preisGuenstig : s === 'ht' ? t.preisTeuer : NETZ_NORMAL}
+                  />
+                );
+              })}
+            </g>
+          )}
+
           {/* Auswahl */}
           {auswahl != null && auswahl >= i0 && auswahl < n && z.viertel[auswahl].ct != null && (
             <g>
@@ -668,7 +698,7 @@ export function PreisZeitstrahlBild({
           {/* Jetzt */}
           {xJetzt != null && (
             <g className="vp-pz-jetzt">
-              <line x1={xJetzt} x2={xJetzt} y1={RIB + 18} y2={basis + planH} stroke={t.jetzt} strokeWidth={2} />
+              <line x1={xJetzt} x2={xJetzt} y1={RIB + 18} y2={basis + planH + netzH} stroke={t.jetzt} strokeWidth={2} />
               <rect
                 x={Math.max(padL - 6, Math.min(W - padR - pilleW, xJetzt - pilleW / 2))}
                 y={RIB + 2}
@@ -742,7 +772,7 @@ function PlanUmriss({
 }
 
 /** Die Legende: nur Stufen, die im Bild vorkommen, und der Speicher, wenn es ihn gibt. */
-export function PreisLegende({ z, plan }: { z: Zeitstrahl; plan: boolean }) {
+export function PreisLegende({ z, plan, netz = false }: { z: Zeitstrahl; plan: boolean; netz?: boolean }) {
   const t = chartTheme();
   const da = new Set<PreisStufe>();
   for (let i = z.ab; i < z.viertel.length; i++) {
@@ -750,7 +780,7 @@ export function PreisLegende({ z, plan }: { z: Zeitstrahl; plan: boolean }) {
     if (s && s !== 'vorbei') da.add(s);
   }
   const reihe: PreisStufe[] = (['negativ', 'guenstig', 'mittel', 'teuer'] as const).filter((s) => da.has(s));
-  if ((z.flach || reihe.length === 0) && !plan) return null;
+  if ((z.flach || reihe.length === 0) && !plan && !netz) return null;
   return (
     <div className="vp-pz-legende">
       {!z.flach &&
@@ -771,6 +801,17 @@ export function PreisLegende({ z, plan }: { z: Zeitstrahl; plan: boolean }) {
             <i className="is-abgeben" aria-hidden="true" />
             gibt ab
           </span>
+        </span>
+      )}
+      {netz && (
+        <span className="vp-pz-legende-gruppe">
+          Netz, Ihr Netzentgelt zur Uhrzeit:
+          {([['günstig', t.preisGuenstig], ['normal', NETZ_NORMAL], ['teuer', t.preisTeuer]] as const).map(([wort, farbe]) => (
+            <span key={wort}>
+              <i style={{ background: farbe }} aria-hidden="true" />
+              {wort}
+            </span>
+          ))}
         </span>
       )}
     </div>

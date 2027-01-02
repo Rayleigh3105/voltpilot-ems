@@ -92,7 +92,7 @@ export const plantArticles: HelpArticle[] = [
   {
     id: 'einstellungen', category: 'anlage', title: 'Einstellungen und Tarife verstehen',
     summary: 'Die Angaben, auf denen Darstellung und Planung Ihrer Anlage beruhen.',
-    keywords: ['Tarif', 'Strompreis', 'Vergütung', 'Anzulegender Wert', 'Bezugspreis', 'Netzladen', 'Standort', 'Kapazität', 'Einstellungen', 'Ausstattung', 'Was gehört zu Ihrer Anlage'],
+    keywords: ['Netzentgelt', 'Modul 3', '14a', 'Netzbetreiber', 'Preisblatt', 'Tarif', 'Strompreis', 'Vergütung', 'Anzulegender Wert', 'Bezugspreis', 'Netzladen', 'Standort', 'Kapazität', 'Einstellungen', 'Ausstattung', 'Was gehört zu Ihrer Anlage'],
     sections: [
       { id: 'finden', title: 'Mit der gesuchten Größe beginnen', paragraphs: [
         "Die Einstellungen stehen als kurze Liste in Gruppen: zuerst die Angaben zur Anlage, dann Strom & Geld; einen von VoltPilot eingerichteten Speicher in einer eigenen Gruppe. Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten mit Erklärung und Einheit. Ein Schloss kennzeichnet Werte, die VoltPilot eingerichtet hat.",
@@ -103,6 +103,10 @@ export const plantArticles: HelpArticle[] = [
       ] },
       { id: 'geld', title: 'Bezug und Einspeisung getrennt erfassen', paragraphs: [
         "Bezugstarif und Einspeisevergütung gelten für entgegengesetzte Stromrichtungen. Übertragen Sie Werte aus Ihren Unterlagen mit korrekter Einheit und Tarifart. Falsche Angaben beeinflussen Planung und wirtschaftliche Einordnung.",
+      ] },
+      { id: 'netzentgelt-nach-uhrzeit', title: 'Netzentgelt nach Uhrzeit', paragraphs: [
+        "Rechnet Ihre Stromrechnung nach „Modul 3“ ab, kostet das Netz je nach Uhrzeit mehr oder weniger. Im Blatt „Strompreis“ antworten Sie auf „Kostet Ihr Netz je nach Uhrzeit anders?“ mit „Ja, nach Uhrzeit“, wählen Ihren Netzbetreiber und sehen das Tagesband mit den drei Preisen. Stimmen die Preise nicht, tragen Sie sie vom Preisblatt ein. „Gilt ab“ legt fest, ab welchem Tag gerechnet wird; die Zeit davor bleibt. Mit Leistungsmessung gibt es Modul 3 nicht, dann erscheint die Frage nicht.",
+        "Danach rechnet der Fahrplan mit den Stufen, und die Erlöse nennen je Monat, was sie gespart oder zusätzlich gekostet haben. Die Preise stammen aus der Par14a-Database (the78mole, CC BY 4.0), je Netzbetreiber übernommen und mit Umsatzsteuer gerechnet.",
       ] },
       { id: 'speichern', title: 'Eine Änderung überprüfen', paragraphs: [
         "Kontrollieren Sie nach dem Speichern den übernommenen Wert und offene Voraussetzungen. Schalter wie „Netzladen“ wirken sofort; die Zeile nennt danach die Folge und bietet „Rückgängig“. Auswirkungen können erst nach neuer Planung oder Übertragung sichtbar werden.",

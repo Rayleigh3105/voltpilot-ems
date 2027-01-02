@@ -5,7 +5,7 @@ import type {
 } from '../../api';
 import { get } from '../netz';
 import {
-  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
+  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, AUFSCHLAG_EUR, LEER, bezugEur, mitModul3, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
   tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, speicherGesteuert, type Anlage, type Summe, type Wert,
 } from '../modell';
 import type { Welt } from '../welten';
@@ -45,8 +45,8 @@ const summeDerTage = (a: Anlage, tage: string[]) => tage.reduce<Summe>((s, t) =>
 const gemessen = (a: Anlage, tag: string) => (tag < heute() ? VIERTEL : tag === heute() ? bisJetzt(a) : 0);
 
 function bucket(a: Anlage, start: string, w: Wert[]): HistoryBucket {
-  const s = w.reduce((x, y) => ({ pv: x.pv + (erzeugungKw(a, y) ?? 0) / 4, last: x.last + y.loadKw / 4, bezug: x.bezug + Math.max(0, y.gridKw) / 4, ein: x.ein + Math.max(0, -y.gridKw) / 4, laden: x.laden + Math.max(0, y.battKw) / 4, ent: x.ent + Math.max(0, -y.battKw) / 4, preis: x.preis + y.preisEurMwh / w.length }),
-    { pv: 0, last: 0, bezug: 0, ein: 0, laden: 0, ent: 0, preis: 0 });
+  const s = w.reduce((x, y) => ({ pv: x.pv + (erzeugungKw(a, y) ?? 0) / 4, last: x.last + y.loadKw / 4, bezug: x.bezug + Math.max(0, y.gridKw) / 4, ein: x.ein + Math.max(0, -y.gridKw) / 4, laden: x.laden + Math.max(0, y.battKw) / 4, ent: x.ent + Math.max(0, -y.battKw) / 4, preis: x.preis + y.preisEurMwh / w.length, netz: x.netz + (Math.max(0, y.gridKw) / 4) * (y.netzCt / 100) }),
+    { pv: 0, last: 0, bezug: 0, ein: 0, laden: 0, ent: 0, preis: 0, netz: 0 });
   const soc = w.map((x) => x.socPct).filter((x): x is number => x != null);
   // Biogas hat keinen Netzpunkt: gemessen ist nur die Erzeugung, und die steht nicht in der Hausbilanz.
   const netz = a.bhkwKw === 0;
@@ -62,7 +62,7 @@ function bucket(a: Anlage, start: string, w: Wert[]): HistoryBucket {
     socMaxPct: soc.length ? Math.max(...soc) : null,
     socLastPct: soc.length ? soc[soc.length - 1] : null,
     priceEurMwh: s.preis,
-    costEur: netz ? cent(s.bezug * (s.preis / 1000 + AUFSCHLAG_EUR)) : null,
+    costEur: netz ? cent(s.bezug * (s.preis / 1000 + AUFSCHLAG_EUR) + s.netz) : null,
   };
 }
 
@@ -120,11 +120,11 @@ function plan(a: Anlage, tag: string): SchedulePlan | undefined {
   const bis = jetztIndex();
   return {
     planId: `${a.id}-plan-${tag}`, deviceId: boxId(a), generatedAt: vorMinuten(9), slotMinutes: 15,
-    savingsEur: cent(werte.reduce((n, w) => n + (w.battKw < 0 ? -w.battKw : -w.battKw * 0.55) * (w.preisEurMwh / 1000 + AUFSCHLAG_EUR) / 4, 0)),
+    savingsEur: cent(werte.reduce((n, w) => n + (w.battKw < 0 ? -w.battKw : -w.battKw * 0.55) * bezugEur(w) / 4, 0)),
     bankedValueEur: cent(s.ladenKwh * 0.07), socStartPct: werte[0].socPct, socEndPct: werte[VIERTEL - 1].socPct,
     peakTargetKw: a.zielKw, effectiveFloorSocPct: 10, fallback14a: false,
     slots: werte.map((w, i) => {
-      const bezugCt = w.preisEurMwh / 10 + AUFSCHLAG_EUR * 100;
+      const bezugCt = bezugEur(w) * 100;
       const ohne = w.gridKw - w.battKw;
       const kosten = (netzKw: number) => (Math.max(0, netzKw) * bezugCt / 100 - Math.max(0, -netzKw) * VERGUETUNG_EUR) / 4;
       const vorbei = tag < heute() || (tag === heute() && i <= bis);
@@ -166,7 +166,7 @@ const OHNE_BETRAG = {
   coveredSlots: 0, firstCoveredDate: null, reason: 'missing_channels' as const, einspeiseErloesEur: null, eigenverbrauchsWertEur: null,
   stromkostenEur: null, nettoErgebnisEur: null, gesamtertragEur: null, savedEur: null, arbitrageEur: null, pvShiftEur: null, baselineEur: null,
   actualEur: null, selbstverbrauchKwh: null, eingespeistKwh: null, batterieBewegtKwh: null, bezugspreisCtKwh: null, realizedExportCtKwh: null,
-  marketValueSolarCtKwh: null, marketValueProvisional: null, bezogenKwh: null,
+  marketValueSolarCtKwh: null, marketValueProvisional: null, bezogenKwh: null, netzentgeltModul3Eur: null,
 };
 
 function geld(a: Anlage, range: string, at: string) {
@@ -192,6 +192,7 @@ function geld(a: Anlage, range: string, at: string) {
     marketValueProvisional: true, bezogenKwh: cent(s.bezugKwh),
     expectedMarketValueSolarCtKwh: null, expectedMarketValueFrom: null, expectedMarketValueTo: null, expectedMarketValueSlots: 0,
     batteryCapacityKwh: a.akkuKwh || null, socPct: lage(a).socPct,
+    netzentgeltModul3Eur: mitModul3(a) ? cent(-s.netzEur) : null,
   };
   return hatGeld(a) ? gerechnet : { ...gerechnet, ...OHNE_BETRAG };
 }
@@ -207,7 +208,7 @@ function siteEarnings(a: Anlage, range: string, at: string): SiteEarnings {
     if (!fein) return [eintrag(viertelStart(tag, 0), tagesSumme(a, tag))];
     return tagesgang(a, tag).slice(0, gemessen(a, tag)).map((w, i) => {
       const bezug = Math.max(0, w.gridKw) / 4;
-      const p = w.preisEurMwh / 1000 + AUFSCHLAG_EUR;
+      const p = bezugEur(w);
       return eintrag(viertelStart(tag, i), {
         ...LEER, einspeiseErloesEur: (Math.max(0, -w.gridKw) / 4) * VERGUETUNG_EUR,
         eigenverbrauchsWertEur: Math.max(0, w.loadKw / 4 - bezug) * p, stromkostenEur: bezug * p,

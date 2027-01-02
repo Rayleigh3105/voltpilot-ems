@@ -14,7 +14,7 @@
  * Viertelstunden unter der Preisgrenze) und die drei Zahlen.
  */
 import { useId, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
-import { LADEQUELLE, LADEQUELLE_GUT_WENN, LADEQUELLE_VERSPRECHEN } from '../glossar';
+import { GUENSTIG_GUT_WENN_NETZ, LADEQUELLE, LADEQUELLE_GUT_WENN, LADEQUELLE_VERSPRECHEN } from '../glossar';
 import { Recht } from '../components/Recht';
 import { useIsPhone } from '../useIsPhone';
 import type { SteuerartWunsch } from '../steuerartDialog';
@@ -27,6 +27,7 @@ import {
   LADE_QUELLEN, ctText, kwhText, mitAuto, quantil, uhrKurz, vorschauFuer, vorschauSaetze,
   type LadeWahlEntwurf, type Vorschau, type VorschauAnlage,
 } from './ladeVorschau';
+import { ohneGuenstigSatz } from '../netzentgelt';
 import { liste } from './liste';
 import { TAG } from './zeit';
 
@@ -248,7 +249,7 @@ function LadeWahlInhalt({ k, g, anlage, rahmenMinKw, onSoLaden }: Omit<LadeWahlB
   const gewaehlt = alle.find(([q]) => q === w.modus)?.[1] ?? rechne(w.modus);
   const zielUhr = uhrKurz(Math.round((Number(w.zielBis.slice(0, 2)) * 60 + Number(w.zielBis.slice(3, 5))) / 15));
   const mengen = [...new Set([...ZIEL_MENGEN, ...(w.zielKwh > 0 ? [w.zielKwh] : []), ...(startEntwurf(g).zielKwh > 0 ? [startEntwurf(g).zielKwh] : [])])].sort((a, b) => a - b);
-  const kannSenden = w.modus !== 'guenstig' || grenze != null;
+  const kannSenden = w.modus !== 'guenstig' || grenze != null || k.bild.reihen.guenstig != null;
 
   const soLaden = async () => {
     if (!geaendert(g, { ...w, preisgrenzeCt: grenze })) { k.zu(); return; }
@@ -268,7 +269,9 @@ function LadeWahlInhalt({ k, g, anlage, rahmenMinKw, onSoLaden }: Omit<LadeWahlB
     </label>
   );
 
-  const preisZeile = w.modus === 'guenstig' && (
+  const preisZeile = w.modus === 'guenstig' && (k.bild.reihen.guenstig ? (
+    <p className="leise">{k.bild.guenstigHeute}. {ohneGuenstigSatz(true)}</p>
+  ) : (
     <div className="lq-grenze">
       <span>Preisgrenze<small>{grenze != null && typeof vorgabe === 'number' && grenze === vorgabe
         ? 'Vorgabe: billigstes Viertel der letzten 7 Tage' : 'Bezugspreis, unter dem das Auto lädt'}</small></span>
@@ -280,7 +283,7 @@ function LadeWahlInhalt({ k, g, anlage, rahmenMinKw, onSoLaden }: Omit<LadeWahlB
           onClick={() => setW((x) => ({ ...x, preisgrenzeCt: Math.min(200, (grenze ?? 0) + 1) }))}><Ic n="plus" s={18} /></button>
       </span>
     </div>
-  );
+  ));
 
   const zielBlock = zielMoeglich && (
     <div className="blk lq-ziel">
@@ -348,7 +351,7 @@ function LadeWahlInhalt({ k, g, anlage, rahmenMinKw, onSoLaden }: Omit<LadeWahlB
                     <DreiZahlen v={r.vorschau} abfahrt={r.abfahrt} />
                     <span className="lq-satz">{mitAuto(satz.jetzt, angesteckt)}{satz.dann && <small>{satz.dann}</small>}</span>
                     {zielSatz(r.vorschau, w, r.abfahrt) && <span className={`lq-zielsatz${zielSatz(r.vorschau, w, r.abfahrt)!.ok ? '' : ' nein'}`}>{zielSatz(r.vorschau, w, r.abfahrt)!.text}</span>}
-                    <span className="leise">Gut, wenn {LADEQUELLE_GUT_WENN[q]}.</span>
+                    <span className="leise">Gut, wenn {q === 'guenstig' && k.bild.reihen.guenstig ? GUENSTIG_GUT_WENN_NETZ : LADEQUELLE_GUT_WENN[q]}.</span>
                   </>
                 ) : (
                   <span className="leise">{gesperrt}</span>

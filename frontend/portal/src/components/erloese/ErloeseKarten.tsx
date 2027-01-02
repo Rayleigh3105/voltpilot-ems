@@ -94,6 +94,15 @@ export function AbrechnungKarte({
           <span className="vp-vr-bill-extra-wert">{a.ausserhalb.betrag}</span>
         </div>
       )}
+      {a.netzentgelt && (
+        <div className="vp-vr-bill-extra">
+          <div className="vp-vr-bill-extra-name">
+            <span>Netzentgelt nach Uhrzeit</span>
+            <span>im Netzbezug schon enthalten</span>
+          </div>
+          <span className="vp-vr-bill-extra-wert">{a.netzentgelt}</span>
+        </div>
+      )}
       <p className="vp-vr-foot">
         {a.grundlage}
         {a.rundung ? ` · ${a.rundung}` : ''}

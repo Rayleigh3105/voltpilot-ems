@@ -20,6 +20,7 @@ import { useRollen } from '../rollen';
 import { RUHE_VERBINDUNG_HINWEIS } from '../ruheHinweis';
 import type { SiteProfile } from '../profiles';
 import { benefitLine } from '../profiles';
+import { ohneGuenstigSatz } from '../netzentgelt';
 import { fehlt, fragen, TAGE_WORT, wunschAus, entwurfAus, type SteuerartEntwurf, type SteuerartWunsch } from '../steuerartDialog';
 import type { FlowSummary } from '../flows/flowsApi';
 import { parseGuidedFlow } from '../flows/guidedBuilder';
@@ -605,8 +606,8 @@ function artenFuer(g: GeraetBild): ArtKarte[] {
   const text: Record<string, [string, string, string]> = {
     ueberschuss: ['sun', 'Mit Sonnenstrom', 'läuft bei Überschuss'],
     freigabe_ueberschuss: ['sun', 'Anheben bei Sonne', 'SG-Ready-Freigabe bei Überschuss'],
-    guenstig: ['euro', 'Günstige Stunden', 'unter einer Preisgrenze'],
-    freigabe_guenstig: ['euro', 'Anheben, wenn günstig', 'unter einer Preisgrenze'],
+    guenstig: ['euro', 'Günstige Stunden', g.nachNetz ? 'wenn Ihr Netz günstig ist' : 'unter einer Preisgrenze'],
+    freigabe_guenstig: ['euro', 'Anheben, wenn günstig', g.nachNetz ? 'wenn Ihr Netz günstig ist' : 'unter einer Preisgrenze'],
     feste_zeiten: ['clock', 'Feste Zeiten', 'täglich von … bis'],
     sofort: ['power', 'Ohne Steuerung', 'VoltPilot schaltet nicht'],
   };
@@ -640,6 +641,17 @@ const minAus = (t: string, fallback: number) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(t);
   return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
 };
+
+/** Statt der Preisgrenze: wann „Günstig“ läuft und was ohne günstige Zeiten geschieht. */
+export function GuenstigNachNetz({ zeiten, ladepunkt }: { zeiten: string | null; ladepunkt: boolean }) {
+  return (
+    <div className="param">
+      <div className="prow">
+        <span>In den günstigen Netzzeiten<small>{zeiten ? `${zeiten}. ` : ''}{ohneGuenstigSatz(ladepunkt)}</small></span>
+      </div>
+    </div>
+  );
+}
 
 export function ArtenWahl({ g, bild, entwurf, setEntwurf }: {
   g: GeraetBild; bild: SeitenBild; entwurf: SteuerartEntwurf; setEntwurf: (e: SteuerartEntwurf) => void;
@@ -693,6 +705,8 @@ export function ArtenWahl({ g, bild, entwurf, setEntwurf }: {
         </div>
       </div>
     );
+  } else if ((aktiv === 'guenstig' || aktiv === 'freigabe_guenstig') && bild.reihen.guenstig) {
+    panel = <GuenstigNachNetz zeiten={bild.guenstigHeute ?? null} ladepunkt={g.eintrag.ladepunkt} />;
   } else if (aktiv === 'guenstig' || aktiv === 'freigabe_guenstig') {
     const grenze = entwurf.preisgrenzeCtKwh;
     let n = 0;

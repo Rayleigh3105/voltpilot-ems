@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * Von Hand eingetragene Stufen vom Preisblatt: ct/kWh netto und die Zeitfenster der teuren und günstigen Stufe im
@@ -22,6 +23,12 @@ public record Modul3Eigen(BigDecimal htCt, BigDecimal stCt, BigDecimal ntCt, Str
         // Ein leeres Fenster steht als "" in der Fassung: die Rechnung je Viertelstunde liest kein Leerzeichen.
         htFenster = htFenster != null && htFenster.isBlank() ? "" : htFenster;
         ntFenster = ntFenster != null && ntFenster.isBlank() ? "" : ntFenster;
+    }
+
+    /** Die vier Quartale des Jahres; ein nicht gewähltes ist ausgesetzt, es gilt die normale Stufe. */
+    public List<Modul3Repository.Quartal> alsQuartale(int jahr) {
+        return IntStream.rangeClosed(1, 4).mapToObj(q -> new Modul3Repository.Quartal(jahr, q, quartale.contains(q),
+                htCt, stCt, ntCt, htFenster, ntFenster, "endgueltig", "", null)).toList();
     }
 
     /** Der Grund, warum die Angaben nicht stimmen können, oder {@code null}. */

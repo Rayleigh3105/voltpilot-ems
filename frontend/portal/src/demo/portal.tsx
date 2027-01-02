@@ -11,6 +11,7 @@ import { registriereUems } from './antworten/uems';
 import { registriereSteuerung } from './antworten/steuerung';
 import { registriereErzeuger } from './antworten/erzeuger';
 import { registriereHochlast } from './antworten/hochlast';
+import { registriereNetzentgelt } from './antworten/netzentgelt';
 import { registriereWerte } from './antworten/werte';
 import { Rahmen } from './Rahmen';
 import { adresse } from './sitzung';
@@ -39,6 +40,7 @@ export function zeigePortal(root: Root, kachel: KachelId, sicht: Sicht): void {
   registriereEinstellungen(w);
   registriereUems(w);
   registriereHochlast(w);
+  registriereNetzentgelt(w);
   // Ein Aufruf mit Kachel beginnt beim ersten Schritt der Führung, sonst sähe man ihren Hinweis nie.
   const beginn = fuehrung(w).find((s) => s.sicht === w.sicht);
   if (!location.hash && beginn) history.replaceState(null, '', beginn.hash);

@@ -28,6 +28,7 @@ import { Recht } from './Recht';
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
+import { fehlerText, NetzentgeltFeld, useNetzentgeltWahl } from './NetzentgeltFeld';
 import { Icon } from '../../designsystem/components/core/Icon';
 import {
   type Site,
@@ -534,7 +535,9 @@ function StromtarifEditor({
   // vp-anlage-s4 (Bericht §6.6): der erste Wert fragt nichts - die Zeile „Gilt
   // ab …“ erscheint erst, sobald schon ein Tarif oder ein Preisblatt bestand.
   const hatteBereitsWert = site.tarifArt !== 'ohne' || site.tarifParamCtKwh != null;
-  const zeigeGiltAb = hatteBereitsWert || storedMode === 'genau';
+  const netzentgelt = useNetzentgeltWahl(site.id);
+  // Ein neu gewähltes Netzentgelt gilt ab einem Tag, auch beim ersten Preis.
+  const zeigeGiltAb = hatteBereitsWert || storedMode === 'genau' || netzentgelt.geaendert;
 
   async function save() {
     const paramValue = tarifArt === 'ohne' ? null : parsePremiumInput(param);
@@ -569,6 +572,11 @@ function StromtarifEditor({
         supplyPatch = clearSupplyPricePatch();
       }
     }
+    const netzFehler = netzentgelt.pruefen();
+    if (netzFehler) {
+      setError(netzFehler);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -582,9 +590,10 @@ function StromtarifEditor({
       if (supplyPatch) {
         await api.updateSupplyPrice(site.id, { ...supplyPatch, gueltigAb });
       }
+      await netzentgelt.speichern(gueltigAb);
       onSaved(updated);
-    } catch {
-      setError(SITE_SAVE_ERROR);
+    } catch (e) {
+      setError(fehlerText(e) ?? SITE_SAVE_ERROR);
     } finally {
       setBusy(false);
     }
@@ -609,6 +618,7 @@ function StromtarifEditor({
             site.tarifParamCtKwh != null ? `Bisher ${fmtNum(site.tarifParamCtKwh, 'ct/kWh', 1)}.` : null
           }
         />
+        <NetzentgeltFeld n={netzentgelt} />
         {zeigeGiltAb && (
           <PreisGiltAbFeld
             idPrefix="setting-tarif"
