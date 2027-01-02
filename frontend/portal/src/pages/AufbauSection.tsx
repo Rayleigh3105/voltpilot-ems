@@ -52,7 +52,7 @@ import { AufbauTabelle } from '../components/AufbauTabelle';
 import { AufbauSymbol } from '../components/AufbauSymbol';
 import type { SiteCharging } from '../ladepunkte';
 import { ZuordnenDialog } from '../components/ZuordnenDialog';
-import { darfSteuern } from '../ebenenNav';
+import { darfSteuern, paketFlaechen } from '../ebenenNav';
 import { usePaket } from '../paketKontext';
 import { SchaltFreigabeDrawer } from '../components/SchaltFreigabeDrawer';
 import { freigabeZustand } from '../schaltFreigabe';
@@ -289,6 +289,7 @@ export function AufbauSection({
   const [steuerungWaehlen, setSteuerungWaehlen] = useState(false);
   const [steuernEinrichten, setSteuernEinrichten] = useState(false);
   const [nurMessenEntschieden, setNurMessenEntschieden] = useState(false);
+  const paketSteuert = paketFlaechen(usePaket()).steuerung;
   const [einspeisung, setEinspeisung] = useState<Einspeiseverguetung | null>(null);
   const [assign, setAssign] = useState<AdoptableSource | null>(null);
   const [rename, setRename] = useState<PlantComponent | null>(null);
@@ -937,6 +938,7 @@ export function AufbauSection({
         strompreisAngegeben: site.tarifArt !== 'ohne',
         einspeisungAngegeben: einspeisung != null && einspeisung.zustand !== 'ohne_angabe',
         steuerungGewaehlt,
+        paketSteuert,
         rolle: 'kunde',
         ausstattung,
         direktvermarktung: site.plantKind === 'direktvermarktung',

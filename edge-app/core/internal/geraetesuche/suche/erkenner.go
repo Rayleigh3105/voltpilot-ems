@@ -79,6 +79,12 @@ func (l *Lauf) erkenne(ctx context.Context, g *geraet) bool {
 				// A device VoltPilot has no reader for may have a profile.
 				if f.Verbindung.Communication == "" {
 					if p, found := l.erkenneProfil(ctx, g, k.port); found {
+						// An SMA profile names no serial register; the
+						// recogniser before it has already read the serial.
+						if p.Seriennummer == "" && f.Seriennummer != "" {
+							p.Seriennummer = f.Seriennummer
+							p.Schluessel = schluessel(geraetesuche.ErkennerProfil, f.Seriennummer, g, k.port)
+						}
 						f = p
 					}
 				}

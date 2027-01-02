@@ -106,4 +106,15 @@ describe('aufbauSchritte · Wörter aus der Ausstattung (Konzept Anlagenarten P4
       expect(labels(aufbauSchritte({ ...ALLE_OFFEN, ausstattung: a }))).toEqual(vorher);
     }
   });
+
+  // Absicht (Auftrag Hybridwechselrichter): ein Paket, das nur misst, bekommt auch mit gelesenem Speicher keine Zeile zur Steuerung.
+  it('Messpaket mit gelesenem Speicher: kein Steuerungs-Schritt, auch nicht als erledigt', () => {
+    const mitSpeicher = { ...ALLE_OFFEN, wechselrichterVerbunden: true };
+    const v = aufbauSchritte({ ...mitSpeicher, paketSteuert: false });
+    expect(v.titel).toBe('Noch 2 Schritte');
+    expect(v.schritte.map((s) => s.label).join(' · ')).not.toContain('Steuerung');
+    expect(aufbauSchritte({ ...mitSpeicher, paketSteuert: false, steuerungGewaehlt: true }).schritte.map((s) => s.key))
+      .toEqual(['box', 'wechselrichter', 'strompreis', 'einspeisung']);
+    expect(aufbauSchritte(mitSpeicher).schritte.map((s) => s.key)).toContain('steuerung');
+  });
 });

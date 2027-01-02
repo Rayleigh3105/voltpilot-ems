@@ -47,6 +47,8 @@ export interface AufbauSchritteInput {
   ausstattung?: AusstattungStand;
   /** Veräußerungsform Direktvermarktung (`site.plantKind`): die Einspeisung ist dann eine Vermarktung. */
   direktvermarktung?: boolean;
+  /** `false`: das Paket misst nur (`ebenenNav.paketFlaechen().steuerung`). */
+  paketSteuert?: boolean;
 }
 
 export interface AufbauSchritteView {
@@ -72,7 +74,8 @@ export function aufbauSchritte(input: AufbauSchritteInput): AufbauSchritteView {
     { key: 'strompreis', done: input.strompreisAngegeben },
     // Ohne Erzeugung gibt es nichts einzuspeisen (Anlagenarten P4).
     ...(speistEin(input.ausstattung) ? [{ key: 'einspeisung' as const, done: input.einspeisungAngegeben }] : []),
-    { key: 'steuerung', done: input.steuerungGewaehlt },
+    // Ein gelesener Speicher macht aus einem Messpaket keinen Steuer-Kunden: der Schritt fehlt ganz, auch nicht als erledigt.
+    ...(input.paketSteuert === false ? [] : [{ key: 'steuerung' as const, done: input.steuerungGewaehlt }]),
   ];
   if (input.rolle === 'installateur' && input.netzanschlussEintragenNoetig) {
     basis.push({ key: 'netzanschluss', done: false });

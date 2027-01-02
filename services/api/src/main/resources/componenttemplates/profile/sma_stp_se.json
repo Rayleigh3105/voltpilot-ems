@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "brand": "sma",
+  "brandLabel": "SMA",
+  "model": "stp_se",
+  "modelLabel": "Sunny Tripower Smart Energy (STP 5.0 bis 10.0 SE)",
+  "communication": "modbus_profil",
+  "communicationLabel": "Modbus TCP",
+  "certificationStatus": "in_certification",
+  "certificationNote": "Noch an keinem echten Gerät geprüft.",
+  "note": "Nur Lesen. Modbus TCP am Wechselrichter einschalten. Netzwerte nur mit SMA Energy Meter oder Home Manager.",
+  "profile": {
+    "schema_version": "1.0",
+    "blocks": [
+      {
+        "kind": "holding",
+        "address": 30865,
+        "count": 4
+      },
+      {
+        "kind": "holding",
+        "address": 31393,
+        "count": 4
+      }
+    ],
+    "channels": [
+      {
+        "slug": "pv_a",
+        "label": "Solarleistung Eingang A",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 30773,
+          "data_type": "s32"
+        },
+        "meaning": "solar",
+        "no_value": [
+          2147483648
+        ]
+      },
+      {
+        "slug": "pv_b",
+        "label": "Solarleistung Eingang B",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 30961,
+          "data_type": "s32"
+        },
+        "meaning": "solar",
+        "no_value": [
+          2147483648
+        ]
+      },
+      {
+        "slug": "netz_bezug",
+        "label": "Netzbezug",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 30865,
+          "data_type": "s32"
+        },
+        "meaning": "grid",
+        "positive": "import",
+        "no_value": [
+          2147483648
+        ]
+      },
+      {
+        "slug": "netz_einspeisung",
+        "label": "Einspeisung",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 30867,
+          "data_type": "s32"
+        },
+        "meaning": "grid",
+        "positive": "export",
+        "no_value": [
+          2147483648
+        ]
+      },
+      {
+        "slug": "speicher_laden",
+        "label": "Speicher laden",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 31393,
+          "data_type": "u32"
+        },
+        "meaning": "battery",
+        "positive": "charge",
+        "no_value": [
+          4294967295
+        ]
+      },
+      {
+        "slug": "speicher_entladen",
+        "label": "Speicher entladen",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 31395,
+          "data_type": "u32"
+        },
+        "meaning": "battery",
+        "positive": "discharge",
+        "no_value": [
+          4294967295
+        ]
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "register": {
+          "kind": "holding",
+          "address": 30845,
+          "data_type": "u32"
+        },
+        "meaning": "soc",
+        "no_value": [
+          4294967295
+        ]
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 3,
+      "checks": [
+        {
+          "kind": "holding",
+          "address": 30053,
+          "data_type": "u32",
+          "equals": [
+            19048,
+            19049,
+            19050,
+            19051
+          ]
+        }
+      ]
+    }
+  }
+}

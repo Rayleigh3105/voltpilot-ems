@@ -35,6 +35,20 @@ type Takt struct {
 	// HuaweiRuhe is how long the Huawei recogniser waits after the connect
 	// before its first request (HuaweiRuhe, 1 s).
 	HuaweiRuhe time.Duration
+	// ProfilRuhe is the pause between two requests of the profile recogniser to
+	// one device (ProfilRuhe, 1 s).
+	ProfilRuhe time.Duration
+}
+
+// ProfilRuhe: a series may allow one request a second (Sungrow's protocol), and
+// the search does not know which series it talks to before one matched.
+const ProfilRuhe = time.Second
+
+func (t Takt) profilRuhe() time.Duration {
+	if t.ProfilRuhe <= 0 {
+		return ProfilRuhe
+	}
+	return t.ProfilRuhe
 }
 
 // HuaweiRuhe: a Huawei Smart Dongle leaves a request unanswered that arrives

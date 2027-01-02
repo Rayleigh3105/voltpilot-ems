@@ -65,6 +65,7 @@ Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` un
 `detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count`, `text` als Anfang und wahlweise `ends_with[]` mit höchstens 4 erlaubten Enden, Groß- und Kleinschreibung egal) und wahlweise `model` und `serial` als Textregister.
 Alle Bedingungen müssen zutreffen.
 Port und `unit_id` der Erkennung schlägt auch das Verbindungsformular vor.
+Zwischen zwei Anfragen der Gerätesuche liegt eine Sekunde.
 
 ## FOX ESS: H3 Smart, P3 Smart, H3-M
 

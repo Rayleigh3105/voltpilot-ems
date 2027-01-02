@@ -47,6 +47,9 @@ func (l *Lauf) erkenneProfil(ctx context.Context, g *geraet, port int) (geraetes
 		if regs, ok := gelesen[key]; ok || stumm[key.unit] || ctx.Err() != nil {
 			return regs
 		}
+		if len(gelesen) > 0 && !ruhe(ctx, l.u.Takt.profilRuhe()) {
+			return nil
+		}
 		regs, err := mb.liesArt(ctx, g.budget(), key.fc, key.unit, uint16(address), uint16(count))
 		var ausnahme *modbusAusnahme
 		if err != nil && !errors.As(err, &ausnahme) {

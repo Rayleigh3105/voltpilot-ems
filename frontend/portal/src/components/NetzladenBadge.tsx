@@ -1,5 +1,7 @@
 import { Badge } from '../../designsystem/components/core/Badge';
+import { paketFlaechen } from '../ebenenNav';
 import { netzladenBadge } from '../fleet';
+import { usePaket } from '../paketKontext';
 
 /**
  * The grid-charging mode badge, one look everywhere a site shows its mode
@@ -8,8 +10,12 @@ import { netzladenBadge } from '../fleet';
  * grid arbitrage. Wording/derivation is the pure `netzladenBadge` in fleet.ts;
  * the cyan colorway extends the design-system Badge the same way the plan's
  * mock does (the ok variant already matches the EEG green).
+ *
+ * Die Lade-Regel ist eine Aussage zur Steuerung: ein Messpaket zeigt sie auch mit gelesenem Speicher nicht.
  */
 export function NetzladenBadge({ erlaubt, small = false }: { erlaubt: boolean; small?: boolean }) {
+  const paket = usePaket();
+  if (!paketFlaechen(paket).steuerung) return null;
   const badge = netzladenBadge(erlaubt);
   const style: React.CSSProperties = {
     ...(badge.kind === 'netzladen'

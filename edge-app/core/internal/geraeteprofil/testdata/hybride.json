@@ -1,0 +1,303 @@
+{
+ "sungrow_sh": {
+  "serial": "A2231234567",
+  "registers": [
+   {
+    "kind": "input",
+    "address": 4989,
+    "words": [
+     16690,
+     12851,
+     12594,
+     13108,
+     13622,
+     14080,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 4999,
+    "words": [
+     3587
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 5016,
+    "words": [
+     6400,
+     0
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 5213,
+    "words": [
+     2100,
+     0
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 13000,
+    "words": [
+     2
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 13007,
+    "words": [
+     1100,
+     0
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 13009,
+    "words": [
+     3200,
+     0
+    ]
+   },
+   {
+    "kind": "input",
+    "address": 13022,
+    "words": [
+     640
+    ]
+   }
+  ]
+ },
+ "goodwe_hybrid": {
+  "serial": "9010KETU218W0001",
+  "registers": [
+   {
+    "kind": "holding",
+    "address": 35003,
+    "words": [
+     14640,
+     12592,
+     19269,
+     21589,
+     12849,
+     14423,
+     12336,
+     12337
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 35011,
+    "words": [
+     18263,
+     12592,
+     19245,
+     17748,
+     0
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 35169,
+    "words": [
+     0,
+     100
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 35171,
+    "words": [
+     0,
+     1000
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 35182,
+    "words": [
+     65535,
+     63436
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 35301,
+    "words": [
+     0,
+     6400
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 36025,
+    "words": [
+     0,
+     3200
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 37007,
+    "words": [
+     64
+    ]
+   }
+  ]
+ },
+ "victron_gx": {
+  "serial": "c0619ab1234f",
+  "registers": [
+   {
+    "kind": "holding",
+    "address": 800,
+    "words": [
+     25392,
+     13873,
+     14689,
+     25137,
+     12851,
+     13414
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 808,
+    "words": [
+     500,
+     500,
+     400,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 817,
+    "words": [
+     400,
+     400,
+     300
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 820,
+    "words": [
+     64436,
+     64436,
+     64536
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 842,
+    "words": [
+     2100,
+     64
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 850,
+    "words": [
+     5000
+    ]
+   }
+  ]
+ },
+ "sma_stp_se": {
+  "serial": "3012345678",
+  "registers": [
+   {
+    "kind": "holding",
+    "address": 30051,
+    "words": [
+     0,
+     8001
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30053,
+    "words": [
+     0,
+     19049
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30057,
+    "words": [
+     45964,
+     48974
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30773,
+    "words": [
+     0,
+     3400
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30845,
+    "words": [
+     0,
+     64
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30865,
+    "words": [
+     0,
+     0
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30867,
+    "words": [
+     0,
+     3200
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 30961,
+    "words": [
+     0,
+     3000
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 31393,
+    "words": [
+     0,
+     2100
+    ]
+   },
+   {
+    "kind": "holding",
+    "address": 31395,
+    "words": [
+     0,
+     0
+    ]
+   }
+  ]
+ }
+}

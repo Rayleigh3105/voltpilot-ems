@@ -18,6 +18,7 @@ Starten Sie mit der Frage, die Sie beantworten möchten. Jede Erklärung hat ein
 | Gerätewissen | [Messpunktkatalog](../catalog/measurement-points/README.md), [Wechselrichter-Konfiguration](../edge-app/INVERTER-CONFIG.md), [Steuerungsprüfstand](../edge-app/nodered/CONTROL-BENCH.md) |
 | Gebäudeautomation | [Modbus-Datenspiegel](../edge-app/MODBUS-SPIEGEL.md), [Loxone-Zuordnung](loxone-voltpilot-map.md) |
 | Wallboxen | [Wallboxen nach Marke und Nachweisliste](wallbox-marken.md) |
+| Hybridwechselrichter | [Quellen und offene Punkte der Profile für Sungrow, GoodWe, Victron und SMA](geraeteprofile-hybride.md) |
 | Außendarstellung | [Videos: Werkzeug, Aussehen, Bewegung, Regeln](videos.md) |
 
 ## Dokumentation pflegen

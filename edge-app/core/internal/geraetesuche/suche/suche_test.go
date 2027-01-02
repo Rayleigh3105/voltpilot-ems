@@ -27,7 +27,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5/v5sim"
 )
 
-var testTakt = Takt{JeSekunde: 100000, Zeitlimit: time.Second, Nachlauf: 10 * time.Millisecond}
+var testTakt = Takt{JeSekunde: 100000, Zeitlimit: time.Second, Nachlauf: 10 * time.Millisecond, ProfilRuhe: time.Millisecond}
 
 // testnetz maps the addresses of a customer network onto simulators on the
 // loopback. An address that "answers" refuses the connection (RST); every

@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "brand": "goodwe",
+  "brandLabel": "GoodWe",
+  "model": "hybrid",
+  "modelLabel": "Hybrid mit einem Speicher (ET, EH, BT, BH)",
+  "communication": "modbus_profil",
+  "communicationLabel": "Modbus TCP",
+  "certificationStatus": "in_certification",
+  "certificationNote": "Noch an keinem echten Gerät geprüft.",
+  "note": "Nur Lesen. Über das LAN-Modul; Modbus TCP vorher in SEMS+ einschalten. Der WLAN-Stick (UDP 8899) wird nicht gelesen.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 200,
+    "blocks": [
+      {
+        "kind": "holding",
+        "address": 35169,
+        "count": 15
+      }
+    ],
+    "channels": [
+      {
+        "slug": "pv",
+        "label": "Solarleistung",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 35301,
+          "data_type": "u32"
+        },
+        "meaning": "solar",
+        "no_value": [
+          4294967295
+        ]
+      },
+      {
+        "slug": "verbrauch_haus",
+        "label": "Verbrauch",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 35171,
+          "data_type": "s32"
+        },
+        "meaning": "consumption",
+        "no_value": [
+          2147483647,
+          4294967295
+        ]
+      },
+      {
+        "slug": "verbrauch_ersatzstrom",
+        "label": "Verbrauch am Ersatzstrom",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 35169,
+          "data_type": "s32"
+        },
+        "meaning": "consumption",
+        "no_value": [
+          2147483647,
+          4294967295
+        ]
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 36025,
+          "data_type": "s32"
+        },
+        "meaning": "grid",
+        "positive": "export",
+        "no_value": [
+          2147483647,
+          4294967295
+        ]
+      },
+      {
+        "slug": "batterie",
+        "label": "Speicherleistung",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 35182,
+          "data_type": "s32"
+        },
+        "meaning": "battery",
+        "positive": "discharge",
+        "no_value": [
+          2147483647,
+          4294967295
+        ]
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "register": {
+          "kind": "holding",
+          "address": 37007,
+          "data_type": "u16"
+        },
+        "meaning": "soc",
+        "no_value": [
+          65535
+        ]
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 247,
+      "checks": [
+        {
+          "kind": "holding",
+          "address": 35011,
+          "count": 5,
+          "text": "GW"
+        }
+      ],
+      "model": {
+        "kind": "holding",
+        "address": 35011,
+        "count": 5
+      },
+      "serial": {
+        "kind": "holding",
+        "address": 35003,
+        "count": 8
+      }
+    }
+  }
+}

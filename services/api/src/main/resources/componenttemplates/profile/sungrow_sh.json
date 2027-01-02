@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "brand": "sungrow",
+  "brandLabel": "Sungrow",
+  "model": "sh",
+  "modelLabel": "SH-Hybridwechselrichter",
+  "communication": "modbus_profil",
+  "communicationLabel": "Modbus TCP",
+  "certificationStatus": "in_certification",
+  "certificationNote": "Noch an keinem echten Gerät geprüft.",
+  "note": "Nur Lesen. Über LAN am Wechselrichter oder am WiNet-S, nicht über den iHomeManager. Netz und Verbrauch nur mit Smart Meter.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 1000,
+    "blocks": [
+      {
+        "kind": "input",
+        "address": 5016,
+        "count": 2
+      },
+      {
+        "kind": "input",
+        "address": 5213,
+        "count": 2
+      },
+      {
+        "kind": "input",
+        "address": 13000,
+        "count": 23
+      }
+    ],
+    "channels": [
+      {
+        "slug": "pv",
+        "label": "Solarleistung",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 5016,
+          "data_type": "u32",
+          "word_order": "little"
+        },
+        "meaning": "solar",
+        "no_value": [
+          4294967295
+        ]
+      },
+      {
+        "slug": "verbrauch",
+        "label": "Verbrauch",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 13007,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "meaning": "consumption",
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 13009,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "meaning": "grid",
+        "positive": "export",
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "batterie",
+        "label": "Speicherleistung",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 5213,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "meaning": "battery",
+        "positive": "charge",
+        "no_value": [
+          2147483647
+        ],
+        "direction": {
+          "register": {
+            "kind": "input",
+            "address": 13000,
+            "data_type": "u16",
+            "bit": 2
+          },
+          "positive_when": [
+            0
+          ],
+          "negative_when": [
+            1
+          ]
+        }
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "register": {
+          "kind": "input",
+          "address": 13022,
+          "data_type": "u16"
+        },
+        "meaning": "soc",
+        "scale": 0.1,
+        "no_value": [
+          65535
+        ]
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [
+        {
+          "kind": "input",
+          "address": 4999,
+          "data_type": "u16",
+          "equals": [
+            3351,
+            3341,
+            3352,
+            3343,
+            3344,
+            3354,
+            3355,
+            3584,
+            3585,
+            3586,
+            3587,
+            3600,
+            3601,
+            3602,
+            3603,
+            3596,
+            3597,
+            3598,
+            3599,
+            3592,
+            3593,
+            3594,
+            3595,
+            3616,
+            3617,
+            3618,
+            3619,
+            3620,
+            3621,
+            3622,
+            3624,
+            3393,
+            3394,
+            3395,
+            3371,
+            3372,
+            3373,
+            3374,
+            3665,
+            3666,
+            3641,
+            3642,
+            3645
+          ]
+        }
+      ],
+      "serial": {
+        "kind": "input",
+        "address": 4989,
+        "count": 10
+      }
+    }
+  }
+}
