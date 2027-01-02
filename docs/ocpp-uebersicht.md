@@ -53,7 +53,7 @@ Quellen: [SteuerungSection.tsx](../frontend/portal/src/pages/SteuerungSection.ts
 
 **Tun:** Je Säule Sofort laden, Solar-Überschuss oder Günstige Stunden wählen. Bei Überschuss zwischen Pausieren und Mindestleistung bei zu wenig Sonne wählen. Ein Energieziel bis Uhrzeit kann ergänzt werden, etwa 20 kWh bis 06:00.
 
-**Grenzen und Besonderheiten:** Solar setzt PV voraus; Günstige Stunden einen hinterlegten dynamischen Tarif. Das kWh-Ziel braucht einen passenden Leistungsmesskanal und eine aktivierbare Verbraucher-Policy; bei Sofort ist das Ziel gesperrt. Feste Zeiten ist für Ladepunkte keine eigenständige Quellenoption. Die Anlagen-Standard-Zeile ist hier eine Anzeige. Ein Ladeziel gehört zur Säule, nicht zur Fahrzeugkarte.
+**Grenzen und Besonderheiten:** Solar setzt PV voraus; Günstige Stunden einen hinterlegten dynamischen Tarif oder einen festen Preis mit Netzentgelt nach Uhrzeit (§ 14a Modul 3). Das kWh-Ziel braucht einen passenden Leistungsmesskanal und eine aktivierbare Verbraucher-Policy; bei Sofort ist das Ziel gesperrt. Feste Zeiten ist für Ladepunkte keine eigenständige Quellenoption. Die Anlagen-Standard-Zeile ist hier eine Anzeige. Ein Ladeziel gehört zur Säule, nicht zur Fahrzeugkarte.
 
 Quellen: [VerbraucherZone.tsx](../frontend/portal/src/components/VerbraucherZone.tsx) · [SteuerartDialog.tsx](../frontend/portal/src/components/SteuerartDialog.tsx) · [SteuerartSatz.java](../services/api/src/main/java/com/voltpilot/api/verbraucher/SteuerartSatz.java) · [SteuerartService.java](../services/api/src/main/java/com/voltpilot/api/verbraucher/SteuerartService.java) · [ocpp_bridge.go](../edge-app/core/internal/agent/ocpp_bridge.go)
 

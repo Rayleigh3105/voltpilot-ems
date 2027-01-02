@@ -1643,7 +1643,7 @@ Die Mindestleistung ist die der Steuerart oder die des Ladepark-Rahmens (Vorgabe
 
 **Eine Ladequelle unter „Womit laden?“ mit dem Versprechen „Netzstrom, wenn er billig ist“: das Auto lädt mit voller Leistung, solange der Bezugspreis unter der Preisgrenze liegt.**
 
-Verglichen wird der BEZUGSPREIS der Anlage (was eine kWh aus dem Netz kostet), nie der Börsenpreis. Die Preisgrenze steht sichtbar im Blatt und lässt sich mit − / + ändern; ihre Vorgabe ist das billigste Viertel des Bezugspreises der letzten 7 Tage. Das Preisfenster führt der Fahrplan aus; ohne frischen Plan fährt die Box die Bahn `nur_sonne`, und die Karte sagt „Wartet auf günstigen Preis“. Gut, wenn der Tarif stündlich wechselt.
+Verglichen wird der BEZUGSPREIS der Anlage (was eine kWh aus dem Netz kostet), nie der Börsenpreis. Die Preisgrenze steht sichtbar im Blatt und lässt sich mit − / + ändern; ihre Vorgabe ist das billigste Viertel des Bezugspreises der letzten 7 Tage. Das Preisfenster führt der Fahrplan aus; ohne frischen Plan fährt die Box die Bahn `nur_sonne`, und die Karte sagt „Wartet auf günstigen Preis“. Gut, wenn der Tarif stündlich wechselt. Beim festen Preis mit Netzentgelt nach Uhrzeit (§ 14a Modul 3) zählt die Grenze nicht: der Fahrplan lädt in der billigsten Stufe des Quartals, ohne günstige Stufe auch zum normalen Preis.
 
 **Beispiel (Referenzunternehmen Ahrenberg).** Wallbox Werkstatt mit Grenze 30 ct/kWh: von 13:00 bis 16:00 voll, danach Pause, weil der Abendpreis darüber liegt - 33 kWh bis 7:00, davon 14 kWh Netzstrom, Ø 14 ct/kWh (Schätzung).
 

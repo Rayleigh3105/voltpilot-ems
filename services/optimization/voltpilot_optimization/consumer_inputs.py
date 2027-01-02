@@ -30,7 +30,9 @@ Compilation rules (all deterministic, all unit-tested offline):
   (the edge compiler builds no artifact for it), so it compiles the same way:
   the slots where the price holds become its window. Where the price does
   not hold - or no slot of the horizon qualifies at all - the consumer is
-  planned OFF, explicitly: a missing price is never "go".
+  planned OFF, explicitly: a missing price is never "go". A fixed price with
+  § 14a Modul 3 replaces the price limit by the cheapest level per quarter
+  hour (:func:`~.pricing.guenstige_slots`).
 - **Skipped honestly, never guessed:** every other ``opportunistic``
   requirement (§5.5, later increment), ``mode`` targets (not plannable),
   off-targets and inactive requirements compile to nothing.

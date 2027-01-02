@@ -174,7 +174,7 @@ public final class SteuerartSatz {
              * meldende Edge Light ODER unbekannt - unbekannt sperrt nie still.
              */
             boolean boxOhneVerbraucherregeln,
-            /* Fester Tarif mit Netzentgelt nach Uhrzeit (§ 14a Modul 3): es gibt günstigere Viertelstunden. */
+            /* Fester Tarif mit gewähltem Netzentgelt nach Uhrzeit (§ 14a Modul 3). */
             boolean netzentgeltGuenstig) {
 
         /** Der Kontext ohne zeitabhängiges Netzentgelt. */

@@ -162,7 +162,7 @@ public class SteuerartService {
                 site == null ? null : site.tarifArt(), hatPv, preisVorgabe,
                 speicher.vorhanden(), speicher.kapazitaetKwh(),
                 boxOhneVerbraucherregeln(row),
-                // Bei festem Tarif gibt es eine Preisgrenze nur, wenn das Netzentgelt günstigere Zeiten hat.
+                // Bei festem Tarif nennt SteuerartPreisVorgabe nur mit gewähltem Modul 3 eine Grenze.
                 site != null && "fest".equals(site.tarifArt()) && preisVorgabe != null);
     }
 
