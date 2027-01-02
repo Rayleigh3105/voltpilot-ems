@@ -1,7 +1,7 @@
 /** Das Speicher-Ziel in der Demo: Vorschau aus dem Tagesgang der Anlage, das Ziel bleibt bis zum Neuladen. */
 import type { Intervention, InterventionOutcome, SteuerungVorschau, ZielSlot } from '../../api';
 import { route } from '../netz';
-import { lage, tagesgang, type Anlage, type Wert } from '../modell';
+import { lage, speicherGesteuert, tagesgang, type Anlage, type Wert } from '../modell';
 import { heute, mitternacht, plusTage } from '../zeit';
 
 const VIERTEL_MS = 15 * 60_000;
@@ -9,7 +9,7 @@ const HOECHSTSTAND_PCT = 95;
 const ziele = new Map<string, { socPct: number; endsAt: string; erreichbar: number }>();
 
 export function zielBand(a: Anlage) {
-  return a.akkuKwh > 0 && a.stillSeitMin == null ? { minSocPct: 15, maxSocPct: HOECHSTSTAND_PCT } : null;
+  return speicherGesteuert(a) && a.stillSeitMin == null ? { minSocPct: 15, maxSocPct: HOECHSTSTAND_PCT } : null;
 }
 
 /** Wie im Kundenbereich: ohne Netzladen (kein Lastspitzenziel) lädt nur Sonnenstrom. */
