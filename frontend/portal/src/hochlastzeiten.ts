@@ -248,7 +248,9 @@ export function naechsteZeit(b: Betrieb, now: Date): string {
 export const modellSatz = (b: Betrieb, now: Date) =>
   `Hält den Netzbezug in den Hochlastzeiten niedrig. ${naechsteZeit(b, now)}, höchstens ${kw(b.grenzeKw)}.`;
 
-export function modellHinweis(b: Betrieb): string {
+export function modellHinweis(b: Betrieb, now: Date): string {
   const basis = 'Außerhalb der Hochlastzeiten arbeitet der Speicher für Ihren Eigenverbrauch.';
-  return b.naechstes ? `${basis} Für ${uhr(b.naechstes.beginn)} hält er genug Strom bereit.` : basis;
+  // `naechstes` ist bis zu seinem Ende auch das laufende Fenster; „Für 17:00“ läge dann in der Vergangenheit.
+  const n = b.naechstes;
+  return n && Date.parse(n.beginn) > now.getTime() ? `${basis} Für ${uhr(n.beginn)} hält er genug Strom bereit.` : basis;
 }

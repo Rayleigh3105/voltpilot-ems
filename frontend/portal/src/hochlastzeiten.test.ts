@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ergebnis, fensterAus, fensterText, zeitZeilen, type Fenster, type Pruefung } from './hochlastzeiten';
+import { ergebnis, fensterAus, fensterText, modellHinweis, zeitZeilen, type Betrieb, type Fenster, type Pruefung } from './hochlastzeiten';
 import { uebersichtBrauchtDich } from './plattformUebersicht';
 
 // Quelle: freigegebenes Konzept zur atypischen Netznutzung (Zahlen des Entwurfsbilds) und der Auftrag.
@@ -59,5 +59,17 @@ describe('Hochlastzeiten: Meldung an VoltPilot', () => {
     expect(zeile.box).toBe('Netz Ellerbrück');
     expect(zeile.grund).toBe('Hochlastzeiten 2028 fehlen · Umspannung Mittel-/Niederspannung');
     expect(zeile.route).toMatchObject({ page: 'katalog', katalogSektion: 'hochlast' });
+  });
+});
+
+describe('Hochlastzeiten: Satz im Speicher-Blatt', () => {
+  // VOE-616: das Blatt sagt nur, was zur Uhrzeit noch stimmt.
+  const betrieb = { naechstes: { beginn: '2027-01-18T16:00:00Z', ende: '2027-01-18T18:00:00Z' } } as Betrieb;
+
+  it('kündigt die Vorsorge nur vor dem Fenster an', () => {
+    expect(modellHinweis(betrieb, new Date('2027-01-18T15:59:00Z'))).toContain('Für 17:00 hält er genug Strom bereit.');
+    expect(modellHinweis(betrieb, new Date('2027-01-18T17:10:00Z'))).toBe(
+      'Außerhalb der Hochlastzeiten arbeitet der Speicher für Ihren Eigenverbrauch.',
+    );
   });
 });

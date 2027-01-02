@@ -935,7 +935,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
           ))}
         </div>
         {!geaendert && laufend === 'atypische-netznutzung' && meiden && (
-          <p className="warum">{modellHinweis(meiden)}</p>
+          <p className="warum">{modellHinweis(meiden, new Date())}</p>
         )}
         {geaendert && (
           <div className="ok-note" style={{ background: 'var(--c-bg)', border: '1px solid var(--c-border)', color: 'var(--c-fg)' }}>
