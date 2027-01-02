@@ -633,6 +633,12 @@ function isKundentext(text: string): boolean {
 const GERAETE_MODUS = /auf Modus [„"]/g;
 
 /**
+ * Die Ausnahme zu „Site“: der Menüname in SolarEdges SetApp, den der Kunde am Gerät genau so antippt.
+ * An die zitierte Phrase gebunden, damit „Site“ für „Anlage“ weiter durchfällt.
+ */
+const SOLAREDGE_MENUE = /„Site Communication“/g;
+
+/**
  * Alle dokumentierten Ausnahmen an EINER Stelle — so kann kein Fall des
  * Wächters versehentlich eine davon vergessen (und keiner eine zu viel haben).
  */
@@ -640,7 +646,8 @@ function ohneAusnahmen(text: string): string {
   return text
     .replace(GERAETE_MODUS, ' ')
     .replace(ADMIN_EDGE_UPDATES, ' ')
-    .replace(ZEIT_SLOT, ' ');
+    .replace(ZEIT_SLOT, ' ')
+    .replace(SOLAREDGE_MENUE, ' ');
 }
 
 /**
@@ -1029,6 +1036,8 @@ describe('copy guard: the customer surface uses the v3 dictionary', () => {
     // Die Ausnahmen sind ENG: ein anderer Satz mit demselben Wort faellt durch.
     expect(beisst('Die Edge bekommt ein Update')).toContain('\\bEdge\\b');
     expect(beisst('Der Slot der Karte ist belegt')).toContain('\\bSlots?\\b');
+    expect(beisst('Öffnen Sie „Site Communication“ in SetApp')).toEqual([]);
+    expect(beisst('Ihre Site meldet sich nicht')).not.toEqual([]);
     // A forbidden word in a normal string literal IS caught…
     expect(stripComments('const x = "Entität";')).toMatch(/Entität/);
     // …while the same word inside a comment is NOT (it is stripped first).
