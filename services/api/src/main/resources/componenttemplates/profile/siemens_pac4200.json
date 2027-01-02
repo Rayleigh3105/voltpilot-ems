@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "brand": "siemens",
+  "brand_label": "Siemens",
+  "model": "pac4200",
+  "model_label": "SENTRON PAC4200",
+  "device_type": "meter",
+  "certification_status": "in_certification",
+  "note": "Registerlage nach Siemens-Systemhandbuch A5E02316180B-05. Bezug und Einspeisung sind die Summe beider Tarife. Noch nicht an einem Gerät geprüft.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 50,
+    "blocks": [
+      {
+        "kind": "holding",
+        "address": 1,
+        "count": 66
+      },
+      {
+        "kind": "holding",
+        "address": 801,
+        "count": 16
+      }
+    ],
+    "channels": [
+      {
+        "slug": "grid_voltage_l1_v",
+        "label": "Spannung L1",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 1,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "grid_voltage_l2_v",
+        "label": "Spannung L2",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 3,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "grid_voltage_l3_v",
+        "label": "Spannung L3",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 5,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "grid_current_l1_a",
+        "label": "Strom L1",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 13,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "grid_current_l2_a",
+        "label": "Strom L2",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 15,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "grid_current_l3_a",
+        "label": "Strom L3",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 17,
+          "data_type": "float32"
+        },
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "power_l1_kw",
+        "label": "Leistung L1",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 25,
+          "data_type": "float32"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "power_l2_kw",
+        "label": "Leistung L2",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 27,
+          "data_type": "float32"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "power_l3_kw",
+        "label": "Leistung L3",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 29,
+          "data_type": "float32"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5
+      },
+      {
+        "slug": "netzleistung",
+        "label": "Netzleistung",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 65,
+          "data_type": "float32"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5,
+        "meaning": "grid",
+        "positive": "import"
+      },
+      {
+        "slug": "energy_kwh",
+        "label": "Bezug",
+        "unit": "kWh",
+        "register": {
+          "kind": "holding",
+          "address": 801,
+          "data_type": "float64"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 30,
+        "plus": [
+          805
+        ]
+      },
+      {
+        "slug": "energy_export_kwh",
+        "label": "Einspeisung",
+        "unit": "kWh",
+        "register": {
+          "kind": "holding",
+          "address": 809,
+          "data_type": "float64"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 30,
+        "plus": [
+          813
+        ]
+      }
+    ]
+  }
+}

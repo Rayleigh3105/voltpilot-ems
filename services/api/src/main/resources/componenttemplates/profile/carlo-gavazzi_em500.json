@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "brand": "carlo-gavazzi",
+  "brand_label": "Carlo Gavazzi",
+  "model": "em500",
+  "model_label": "EM530 / EM540",
+  "device_type": "meter",
+  "certification_status": "in_certification",
+  "note": "Registerlage nach Carlo-Gavazzi-Protokoll EM500, Version 1.3. Ein Zähler mit RS485 braucht ein Modbus-TCP-Gateway. Noch nicht an einem Gerät geprüft.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 50,
+    "blocks": [
+      {
+        "kind": "holding",
+        "address": 0,
+        "count": 18
+      },
+      {
+        "kind": "holding",
+        "address": 18,
+        "count": 6
+      },
+      {
+        "kind": "holding",
+        "address": 40,
+        "count": 2
+      },
+      {
+        "kind": "holding",
+        "address": 52,
+        "count": 2
+      },
+      {
+        "kind": "holding",
+        "address": 78,
+        "count": 2
+      }
+    ],
+    "channels": [
+      {
+        "slug": "grid_voltage_l1_v",
+        "label": "Spannung L1",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 0,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.1,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "grid_voltage_l2_v",
+        "label": "Spannung L2",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 2,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.1,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "grid_voltage_l3_v",
+        "label": "Spannung L3",
+        "unit": "V",
+        "register": {
+          "kind": "holding",
+          "address": 4,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.1,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "grid_current_l1_a",
+        "label": "Strom L1",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 12,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "grid_current_l2_a",
+        "label": "Strom L2",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 14,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "grid_current_l3_a",
+        "label": "Strom L3",
+        "unit": "A",
+        "register": {
+          "kind": "holding",
+          "address": 16,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "power_l1_kw",
+        "label": "Leistung L1",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 18,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.0001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "power_l2_kw",
+        "label": "Leistung L2",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 20,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.0001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "power_l3_kw",
+        "label": "Leistung L3",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 22,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.0001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "netzleistung",
+        "label": "Netzleistung",
+        "unit": "kW",
+        "register": {
+          "kind": "holding",
+          "address": 40,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.0001,
+        "min_read_interval_s": 5,
+        "no_value": [
+          2147483647
+        ],
+        "meaning": "grid",
+        "positive": "import"
+      },
+      {
+        "slug": "energy_kwh",
+        "label": "Bezug",
+        "unit": "kWh",
+        "register": {
+          "kind": "holding",
+          "address": 52,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.1,
+        "min_read_interval_s": 30,
+        "no_value": [
+          2147483647
+        ]
+      },
+      {
+        "slug": "energy_export_kwh",
+        "label": "Einspeisung",
+        "unit": "kWh",
+        "register": {
+          "kind": "holding",
+          "address": 78,
+          "data_type": "s32",
+          "word_order": "little"
+        },
+        "scale": 0.1,
+        "min_read_interval_s": 30,
+        "no_value": [
+          2147483647
+        ]
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [
+        {
+          "kind": "holding",
+          "address": 11,
+          "data_type": "u16",
+          "equals": [
+            1744,
+            1745,
+            1746,
+            1747,
+            1760,
+            1761,
+            1762,
+            1763
+          ]
+        }
+      ]
+    }
+  }
+}
