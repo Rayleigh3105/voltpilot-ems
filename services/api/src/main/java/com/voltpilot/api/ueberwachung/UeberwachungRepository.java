@@ -659,6 +659,10 @@ public class UeberwachungRepository {
         return n == 0 ? null : id;
     }
 
+    public boolean unternehmensweit() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT uems_zugriff_unternehmensweit()", Boolean.class));
+    }
+
     public List<UUID> alleMessstellen() {
         return jdbc.queryForList("SELECT id FROM messstelle", UUID.class);
     }

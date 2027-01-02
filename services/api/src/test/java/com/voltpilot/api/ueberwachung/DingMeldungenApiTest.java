@@ -536,6 +536,33 @@ class DingMeldungenApiTest {
         assertThat(arten(messkunde)).contains(Fertigmeldungen.PREIS, Fertigmeldungen.NETZ);
     }
 
+    // Kriterium 1: die Schalter sagen auch einer Person mit nur einem Standort die Wahrheit
+    @Test
+    void einZaehlerOhneOrtZeigtWerNurEinenStandortHatNicht() throws Exception {
+        Kunde k = kunde("Zähler ohne Ort");
+        root.update("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, zustand) "
+                + "VALUES (?, 'teil', 'benutzer', 'Teil', 'aktiv')", k.tenant());
+        root.update("INSERT INTO zugriff (tenant_id, benutzer_sub, rolle, standort_id, gueltig_ab, zeitzone) "
+                + "VALUES (?, 'teil', 'bearbeiter', ?, '2024-01-01T00:00:00Z', 'Europe/Berlin')", k.tenant(),
+                k.standort());
+        UUID zaehler = root.queryForObject("INSERT INTO messstelle (tenant_id, kennzeichen, name, art, medium, "
+                + "groesse, richtung, einheit, wertart) VALUES (?, 'MS-1', 'Halle', 'berechnet', 'Strom', "
+                + "'Wirkenergie', 'Bezug', 'kWh', 'Zählerstand') RETURNING id", UUID.class, k.tenant());
+        takt(k, Instant.now());
+
+        assertThat(koerper(ruf(get("/api/v1/meldungen/dinge"), k, "teil"))).doesNotContain(zaehler.toString());
+        MvcResult aendern = ruf(put("/api/v1/meldungen/dinge/messstelle:" + zaehler + "/keine_daten")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"an\":true}"), k, "teil");
+        assertThat(aendern.getResponse().getStatus()).as(koerper(aendern)).isEqualTo(404);
+
+        root.update("INSERT INTO messstelle_ort (tenant_id, messstelle_id, standort_id, gueltig_ab) "
+                + "VALUES (?, ?, ?, '2026-01-01')", k.tenant(), zaehler, k.standort());
+        takt(k, Instant.now());
+
+        JsonNode halle = JSON.readTree(koerper(ruf(get("/api/v1/meldungen/dinge/messstelle:" + zaehler), k, "teil")));
+        assertThat(ereignis(halle, "keine_daten").path("an").asBoolean()).as(halle.toString()).isTrue();
+    }
+
     private List<String> arten(Kunde k) throws Exception {
         MvcResult r = ruf(get("/api/v1/meldungen/dinge").param("anlage", k.anlage().toString()), k);
         return JSON.readTree(koerper(r)).path("dinge").findValuesAsText("art");

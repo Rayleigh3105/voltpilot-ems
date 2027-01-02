@@ -352,7 +352,10 @@ public class DingMeldungenService {
         return dinge.ohneAnlage().stream().filter(t -> {
             UUID id = UUID.fromString(Dinge.kennung(t.ding()));
             return switch (Dinge.art(t.ding())) {
-                case Fertigmeldungen.MESSSTELLE -> rechte.lesbar(RechtZiel.MESSSTELLE, id);
+                // Die Regel eines Zählers ohne Ort gilt unternehmensweit. Wer nur einen Standort hat, sähe sie als
+                // "aus" und könnte sie nicht schalten.
+                case Fertigmeldungen.MESSSTELLE -> rechte.lesbar(RechtZiel.MESSSTELLE, id)
+                        && (repo.unternehmensweit() || standort(Fertigmeldungen.MESSSTELLE, id) != null);
                 case Fertigmeldungen.KENNZAHL -> lesbareKennzahlen.contains(id);
                 default -> lesbareZiele.contains(id);
             };

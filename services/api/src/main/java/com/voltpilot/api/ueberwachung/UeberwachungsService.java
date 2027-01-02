@@ -729,6 +729,11 @@ public class UeberwachungsService {
                         ? orte == null ? null : orte.standortVonMessstelle(id, LocalDate.now(HistoryRange.ZONE))
                                 .orElse(null)
                         : standortDesEnergieziels(id);
+                // Eine Regel behält den Standort, mit dem sie entsteht, und ohne Standort sieht sie dort niemand:
+                // erst mit Ort säen. Ein Zähler ohne Ort ist ohnehin noch ein Entwurf.
+                if (messstelle && standort == null) {
+                    continue;
+                }
                 if (repo.seedEreignis(standort, eintrag.name(), e.wertart(),
                         "{\"" + (messstelle ? "messstelle" : "energieziel") + "\":\"" + id + "\"}",
                         Fertigmeldungen.bedingung(e, eintrag, null), e.wichtigkeit(),
