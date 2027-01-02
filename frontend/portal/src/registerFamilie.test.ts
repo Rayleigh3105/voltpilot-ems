@@ -35,11 +35,11 @@ describe('KATALOG_FAMILIEN ist eine geprüfte Kopie, keine zweite Wahrheit', () 
     expect(katalog.families.map((f) => f.family).sort()).toEqual(alleFamilien);
   });
 
-  it('lässt die Familien weg, die noch an keine Box gehen - sonst stünde dort ein leerer Kasten', () => {
-    // Seit dem Inhaltsstand 2026.10.26.1: kaco_serial (Powador-Altgeräte, seriell) - der
-    // Kern-Lesepfad kennt sie, der generische Mess-Runtime-Adapter fehlt noch.
-    expect(nochNichtAnDerBox).toEqual(['kaco_serial']);
-    expect(KATALOG_FAMILIEN.filter((f) => nochNichtAnDerBox.includes(f))).toEqual([]);
+  it('zeigt für eine Familie, die der Server nicht anbietet, nichts - sonst stünde dort ein leerer Kasten', () => {
+    // Welche Familien das sind und warum, hält der Katalog fest (`NOCH_NICHT_AN_DER_BOX`, test_catalog.py).
+    for (const familie of nochNichtAnDerBox) {
+      expect(geraetFamilien({ soll: familie }), familie).toEqual([]);
+    }
   });
 
   it('führt die WAGO-Karten, seit sie an der Box sind (Laufzeitstand 2026.09.23.3)', () => {
