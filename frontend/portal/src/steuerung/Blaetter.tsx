@@ -6,6 +6,7 @@
  * Schreibweg (Steuerart, Handeingriff, Speicher-Eingriff, Pause,
  * Betriebsmodell). Was die Box vor Ort erzwingt, gilt weiter und steht dabei.
  */
+import { netzanschlussSatz } from '../phasenschutz';
 import { liste } from './liste';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Recht } from '../components/Recht';
@@ -1077,13 +1078,16 @@ export function P14aBlatt({ k }: { k: BlattKontext }) {
  * Ort fürs Laden" Scheibe 4 (E5 = A) nur noch Erklärung, kein Formular mehr.
  * Die Anschlussgrenze SELBST stellt man in den Einstellungen ein.
  */
-export function NetzanschlussBlatt({ k, siteId, netzanschlussKw }: {
-  k: BlattKontext; siteId: string; netzanschlussKw: number;
+export function NetzanschlussBlatt({ k, siteId, netzanschlussKw, sicherungA = null }: {
+  k: BlattKontext; siteId: string; netzanschlussKw: number; sicherungA?: number | null;
 }) {
+  const { titel, satz } = netzanschlussSatz(sicherungA, netzanschlussKw);
   return (
-    <Blatt symbol="gauge" titel={`Netzanschluss ${fKw(netzanschlussKw)}`} unter="läuft immer mit" onClose={k.zu}>
-      <div className="warum">Laden wird gekürzt, bevor die Sicherung fällt.</div>
-      <p className="leise">VoltPilot hält Ihren Netzanschluss ein - auch ohne Cloud. Die Grenze stellen Sie in den{' '}
+    <Blatt symbol="gauge" titel={titel} unter="läuft immer mit" onClose={k.zu}>
+      <div className="warum">{satz}.</div>
+      <p className="leise">
+        VoltPilot hält Ihren Netzanschluss ein - auch ohne Cloud.{sicherungA != null ? ' Eine Sicherung ersetzt VoltPilot nicht.' : ''}{' '}
+        Die Grenze stellen Sie in den{' '}
         <a href={hashForRoute(anlageRoute(siteId, 'modell'))}>Einstellungen</a> ein.</p>
     </Blatt>
   );

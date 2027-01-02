@@ -1,3 +1,4 @@
+import type { Phasenschutz } from '../phasenschutz';
 import { describe, expect, it, vi } from 'vitest';
 import { heuteBerlin } from '../preisGiltAb';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -131,6 +132,58 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
     expect(updateSite).not.toHaveBeenCalled();
     updateSite.mockRestore();
     saveFrame.mockRestore();
+  });
+
+  // Nutzerwunsch: der Kunde entscheidet selbst, ob jede Phase geschützt wird; Vorgabe ist aus.
+  describe('Netzanschluss: „Jede Phase schützen“', () => {
+    const config = { gridLimitKw: 22, priorityChargePointIds: [], chargePoints: [{ chargePointId: 'lp1' }], phaseProtection: false, mainFuseA: null };
+    const blattMit = (schutz: Phasenschutz, onSaved = vi.fn(), misstNur = false) => {
+      vi.spyOn(api, 'chargingConfig').mockResolvedValue(config);
+      vi.spyOn(api, 'phaseProtection').mockResolvedValue(schutz);
+      vi.spyOn(api, 'siteEntities').mockResolvedValue({ registry: null, entities: [], staleOnDevice: [], localSetup: [] });
+      vi.spyOn(api, 'siteChargers').mockResolvedValue({ budget: null, chargers: [] });
+      vi.spyOn(api, 'updateSite').mockResolvedValue(eegSite);
+      render(
+        <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={22} misstNur={misstNur} onCancel={() => {}} onSaved={onSaved} />,
+      );
+      return onSaved;
+    };
+    const gemessen: Phasenschutz = { peak30d: { days: 30, importA: [40, 18, 20] }, boxes: [] };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('ist aus, hilft mit der Spitze, verlangt beim Einschalten die Sicherung und fragt nach', async () => {
+      const save = vi.spyOn(api, 'saveCustomerChargingFrame')
+        .mockResolvedValue({ ...config, phaseProtection: true, mainFuseA: 63, mainFuseHint: 'Passt das zusammen?' });
+      const onSaved = blattMit(gemessen);
+      const schalter = await screen.findByRole('checkbox', { name: 'Jede Phase schützen' });
+      expect(schalter).not.toBeChecked();
+      expect(screen.getByText(/Höchster Strom der letzten 30 Tage/)).toHaveTextContent('L1 mit 40 A');
+      fireEvent.click(schalter);
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText(/Tragen Sie die Hauptsicherung je Phase in A ein/)).toBeInTheDocument();
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Hauptsicherung je Phase (A)'), { target: { value: '63' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Passt das zusammen?')).toBeInTheDocument();
+      // Nur der Schutz hat sich geändert: der Bezug wird nicht neu geschrieben.
+      expect(save.mock.calls).toEqual([['s-1', { phaseProtection: true, mainFuseA: 63, vereinbartKw: 22 }]]);
+      expect(onSaved).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Passt so' }));
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it('steht ohne Messung je Phase als Satz statt als Schalter', async () => {
+      blattMit({ peak30d: { days: 0, importA: [null, null, null] }, boxes: [] });
+      expect(await screen.findByText(/Ihr Zähler misst nur die Summe/)).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'Jede Phase schützen' })).not.toBeInTheDocument();
+    });
+
+    it('fehlt an einer reinen Messanlage', async () => {
+      blattMit(gemessen, vi.fn(), true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.queryByText(/Phase schützen|nur die Summe/)).not.toBeInTheDocument();
+      expect(api.phaseProtection).not.toHaveBeenCalled();
+    });
   });
 
   it('a focused Technik save never blanks the fields the mode containers own', async () => {

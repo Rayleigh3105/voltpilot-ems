@@ -75,6 +75,8 @@ import {
 import { SPEICHER, reihenfolgeRumpf, type GeraetBild } from './bild';
 import { GeraeteReiter } from './GeraeteReiter';
 import { Ic } from './Ic';
+import { aktiveSicherung } from '../phasenschutz';
+import { PhasenBlatt } from './Phasen';
 import { LadenReiter, LadungenBlatt, ZielBlatt } from './LadenReiter';
 import { FahrzeugDialog } from '../components/FahrzeugDialog';
 import { fahrzeugZeilen } from '../fahrzeugProfile';
@@ -596,6 +598,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
         bild={bild}
         rahmen={rahmen}
         config={daten.chargingConfig}
+        phasenschutz={daten.phasenschutz}
         fahrzeuge={daten.fahrzeuge}
         busy={busy}
         oeffne={setBlatt}
@@ -669,6 +672,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
         onReihenfolge={reihenfolge}
         onAnlage={() => onOpenSub('modell')}
         netzanschlussKw={rahmen?.effektivGrenzeKw ?? rahmen?.netzanschlussKw ?? null}
+        sicherungA={aktiveSicherung(daten.phasenschutz, daten.chargingConfig)}
         plantKind={site.plantKind}
         netzladenErlaubt={site.netzladenErlaubt}
         tarifArt={site.tarifArt}
@@ -895,7 +899,10 @@ function BlattWahl({ blatt, k, siteId, ziele, karten, bezug, rahmen, daten, anla
     case 'szene':
       return <SzeneBlatt k={k} id={blatt.id} />;
     case 'netzanschluss':
-      return <NetzanschlussBlatt k={k} siteId={siteId} netzanschlussKw={rahmen?.effektivGrenzeKw ?? rahmen?.netzanschlussKw ?? 0} />;
+      return <NetzanschlussBlatt k={k} siteId={siteId} netzanschlussKw={rahmen?.effektivGrenzeKw ?? rahmen?.netzanschlussKw ?? 0}
+        sicherungA={aktiveSicherung(daten.phasenschutz, daten.chargingConfig)} />;
+    case 'phasen':
+      return <PhasenBlatt schutz={daten.phasenschutz} config={daten.chargingConfig} entities={daten.entities} onClose={k.zu} />;
     case 'ziel':
       return <ZielBlatt k={k} id={blatt.id} anlage={anlage} rahmenMinKw={rahmen?.mindestleistungKw ?? null} onSpeichern={onSteuerart} />;
     case 'womit':

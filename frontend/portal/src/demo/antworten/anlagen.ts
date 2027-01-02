@@ -104,7 +104,11 @@ function entities(a: Anlage): SiteEntities {
       observed: { health: still(a) ? 'stale' : 'ok', lastTelemetryAt: gemeldet, channels: t.measures.map((m) => m.channel), appliedType: t.entityType, reportedAt: gemeldet },
       edgeSourceId: null,
     })),
-    localSetup: [],
+    // Haus Ulmenrain hat den Zähler, der jede Phase misst.
+    localSetup: a.id === 'demo-ulmenrain' ? [{
+      id: `${a.id}-zaehler`, kind: 'source', role: 'grid-meter', brand: 'Shelly', model: 'shelly-pro-3em', label: null,
+      reportedAt: gemeldet, adoptedEntityId: `${a.id}-netz`,
+    }] : [],
     staleOnDevice: [],
   };
 }

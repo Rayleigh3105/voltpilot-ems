@@ -286,6 +286,14 @@ export interface ChargingConfig {
   removedChargePointIds?: string[];
   updatedAt?: string | null;
   updatedBy?: string | null;
+  /** Der Schalter „Jede Phase schützen“. */
+  phaseProtection?: boolean;
+  /** Hauptsicherung je Phase in A; bleibt beim Ausschalten gespeichert. */
+  mainFuseA?: number | null;
+  /** Nachfrage, wenn Sicherung und vereinbarte Leistung nicht zusammenpassen. */
+  mainFuseHint?: string | null;
+  /** Die ans Register gebundenen Wallboxen, die keine OCPP-Kennung brauchen. */
+  wallboxes?: unknown[];
   /**
    * „Sonne + Speicher“: die Reserve dieser Anlage in kWh über dem
    * Reservestapel des Speichers. `null` = keine eigene Angabe, es gilt
@@ -1220,7 +1228,7 @@ export function wahlWartetSatz(wahl: string, bis: 'verbunden' | 'anschluss'): st
 // ---------------------------------------------------------------------------
 
 export const LADEPARK_LINE =
-  'Verteilt die verfügbare Leistung Ihres Netzanschlusses dynamisch und fair auf alle ladenden Fahrzeuge. Was Gebäude und Anlage gerade ziehen, wird laufend abgezogen - Ihr Anschluss bleibt immer geschützt.';
+  'Verteilt die verfügbare Leistung Ihres Netzanschlusses dynamisch und fair auf alle ladenden Fahrzeuge. Was Gebäude und Anlage gerade ziehen, wird laufend abgezogen, damit die Summe am Netzanschluss in der Grenze bleibt.';
 
 export const LADEPARK_SUBLINE = 'Anschlussgrenze und Vorrang stellen Sie unter Steuerung → Laden.';
 
@@ -1900,7 +1908,7 @@ export function aktivierenFolgen(gridLimitKw: number | null): string[] {
     gridLimitKw == null
       ? 'VoltPilot verteilt ab sofort die verfügbare Leistung Ihres Netzanschlusses auf die ladenden Fahrzeuge.'
       : `VoltPilot rechnet ab sofort mit einer Anschlussgrenze von ${KW(gridLimitKw)} und verteilt die verfügbare Leistung auf die ladenden Fahrzeuge.`,
-    'Was Gebäude und Anlage gerade ziehen, wird laufend abgezogen - Ihr Anschluss bleibt geschützt.',
+    'Was Gebäude und Anlage gerade ziehen, wird laufend abgezogen, damit die Summe am Netzanschluss in der Grenze bleibt.',
     'Der Ausfall-Schutz Ihrer Wallboxen gilt unverändert weiter: er ist in der Wallbox gespeichert und wirkt auch, wenn VoltPilot still bleibt.',
     'Sie können die Grenze jederzeit ändern; sie gilt für alle Wallboxen dieser Anlage.',
   ];

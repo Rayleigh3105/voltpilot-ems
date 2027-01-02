@@ -44,6 +44,8 @@ import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
 import type { AnlageAusstattung } from '../ausstattung';
 import { ausstattungApi } from '../ausstattungApi';
+import { nurMessen } from '../ausstattungFlaechen';
+import { usePhasenschutz } from '../components/Phasenschutz';
 import { NetzspannungBlatt } from '../components/NetzspannungBlatt';
 import { useNetzspannung } from '../useNetzspannung';
 import { AUSSTATTUNG_FRAGE, ausstattungFolgeText, ausstattungZeile } from '../ausstattungWahl';
@@ -960,6 +962,7 @@ export function TechnikSection({
             gridLimitKw={gridLimitKw}
             netzanschlussSchutz={netzanschlussSchutz}
             onNetzanschlussSaved={setGridLimitKw}
+            misstNur={nurMessen(ausstattung)}
             onCancel={schliesse}
             onSaved={(updated) => {
               schliesse();
@@ -1753,6 +1756,7 @@ export function StammdatenEditForm({
   onCancel,
   onSaved,
   onNetzanschlussSaved,
+  misstNur = false,
 }: {
   site: Site;
   nur?: StammdatenFeld;
@@ -1766,6 +1770,8 @@ export function StammdatenEditForm({
   onSaved: (updated: Site) => void;
   /** Nur mit `nur === 'netzanschluss'`: der neu gespeicherte „Bezug höchstens" (kW), oder `null`. */
   onNetzanschlussSaved?: (gridLimitKw: number | null) => void;
+  /** Eine reine Messanlage schaltet nichts - dort gibt es auch keinen Phasenschutz. */
+  misstNur?: boolean;
 }) {
   const zeige = (f: StammdatenFeld) => nur == null || nur === f;
   const rollen = useRollen();
@@ -1784,6 +1790,23 @@ export function StammdatenEditForm({
   // fehlenden Recht lesbar und gesperrt, nie ein stiller Halb-Speichern-Versuch.
   const darfBezug = nur !== 'netzanschluss' || rollen.darf('grenze.eintragen');
   const darfEinspeisung = nur !== 'netzanschluss' || rollen.darf('anlage.verwalten');
+  const phasen = usePhasenschutz(site.id, nur === 'netzanschluss' && !misstNur, darfBezug);
+
+  // Bleibt das Blatt für die Nachfrage zur Sicherung offen, ist schon gespeichert: wer es dann
+  // über das Kreuz schließt, darf keinen alten Stand der Anlage zurücklassen.
+  const ungemeldet = useRef<Site | null>(null);
+  const melde = useRef(onSaved);
+  melde.current = onSaved;
+  useEffect(
+    () => () => {
+      if (ungemeldet.current) melde.current(ungemeldet.current);
+    },
+    [],
+  );
+  function fertig(updated: Site) {
+    ungemeldet.current = null;
+    onSaved(updated);
+  }
 
   async function save() {
     if (nur === 'netzanschluss') {
@@ -1797,6 +1820,11 @@ export function StammdatenEditForm({
       const maxFeedInValue = darfEinspeisung ? parseFeedInCapInput(maxFeedIn) : null;
       if (maxFeedInValue === undefined) {
         setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
+        return;
+      }
+      const phasenFehler = phasen.pruefe();
+      if (phasenFehler) {
+        setError(phasenFehler);
         return;
       }
       setBusy(true);
@@ -1819,7 +1847,10 @@ export function StammdatenEditForm({
         }
       }
       let bezugFehler: string | null = null;
-      if (darfBezug && gridLimitValue != null && einspeisungFehler == null) {
+      // Ändert sich nur der Phasenschutz, bleibt der unveränderte Bezug ungeschrieben: seine
+      // Prüfung braucht einen gebundenen Netzanschluss und würde sonst einen Fehler melden.
+      const nurPhasen = phasen.geaendert && gridLimitValue === gridLimitKw;
+      if (darfBezug && gridLimitValue != null && einspeisungFehler == null && !nurPhasen) {
         try {
           await api.saveCustomerChargingFrame(site.id, { gridLimitKw: gridLimitValue });
           onNetzanschlussSaved?.(gridLimitValue);
@@ -1827,15 +1858,29 @@ export function StammdatenEditForm({
           bezugFehler = 'Bezug konnte nicht gespeichert werden.';
         }
       }
+      let phasenSchutzFehler: string | null = null;
+      let fragtNach = false;
+      if (einspeisungFehler == null) {
+        try {
+          fragtNach = await phasen.speichere(gridLimitValue);
+        } catch (e) {
+          phasenSchutzFehler =
+            e instanceof ApiError && e.status === 422 ? e.message : 'Der Phasenschutz konnte nicht gespeichert werden.';
+        }
+      }
       setBusy(false);
-      if (einspeisungFehler || bezugFehler) {
-        setError([einspeisungFehler, bezugFehler].filter(Boolean).join(' ') + ' Bitte erneut versuchen.');
+      if (einspeisungFehler || bezugFehler || phasenSchutzFehler) {
+        setError([einspeisungFehler, bezugFehler, phasenSchutzFehler].filter(Boolean).join(' ') + ' Bitte erneut versuchen.');
+        return;
+      }
+      if (fragtNach) {
+        ungemeldet.current = siteSaved ?? site;
         return;
       }
       // Erfolg: entweder wurde die Seite gespeichert (`siteSaved`), oder es gab mit dem einen
       // vorhandenen Recht (`grenze.eintragen` ohne `anlage.verwalten`) nichts an ihr zu ändern -
       // dann schließt das Blatt mit der unveränderten Seite.
-      onSaved(siteSaved ?? site);
+      fertig(siteSaved ?? site);
       return;
     }
     if (!name.trim()) return;
@@ -1941,6 +1986,7 @@ export function StammdatenEditForm({
                 <small>{TEXTE.recht_fehlt}</small>
               </div>
             )}
+            {phasen.feldBlock}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               {darfEinspeisung ? (
                 <Input
@@ -1975,6 +2021,7 @@ export function StammdatenEditForm({
                 {netzanschlussSchutz.map((p) => (
                   <li key={p.key}>{p.tip}</li>
                 ))}
+                {phasen.sichtbar && <li>VoltPilot verringert nur das Laden und ersetzt keine Sicherung.</li>}
               </ul>
             </Aufklapper>
           </div>
@@ -1982,12 +2029,21 @@ export function StammdatenEditForm({
       </div>
       {error && <div className="vp-alert vp-alert-err">{error}</div>}
       <div className="vp-tech-editactions">
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-          Abbrechen
-        </Button>
-        <Recht aktion="anlage.verwalten"><Button variant="primary" size="sm" onClick={save} disabled={busy || !name.trim()}>
-          {busy ? 'Wird gespeichert…' : nur ? 'Speichern' : 'Änderungen speichern'}
-        </Button></Recht>
+        {phasen.nachfrage ? (
+          <Button variant="primary" size="sm" onClick={() => fertig(ungemeldet.current ?? site)}>
+            Passt so
+          </Button>
+        ) : (
+          <>
+            <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+              Abbrechen
+            </Button>
+            {/* Das Blatt „Netzanschluss“ trägt zwei Rechte (siehe oben) - jedes davon darf speichern. */}
+            <Recht aktion={nur === 'netzanschluss' ? ['anlage.verwalten', 'grenze.eintragen'] : 'anlage.verwalten'}><Button variant="primary" size="sm" onClick={save} disabled={busy || !name.trim()}>
+              {busy ? 'Wird gespeichert…' : nur ? 'Speichern' : 'Änderungen speichern'}
+            </Button></Recht>
+          </>
+        )}
       </div>
     </div>
   );

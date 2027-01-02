@@ -22,7 +22,7 @@ Einstellungen (`pages/AnlageTechnik.tsx`, Zeile „Anschlussgrenze“ neben Eins
 `components/AnschlussgrenzeBlatt.tsx` holt Netzanschluss und `ChargingConfig` selbst und reicht sie an das
 unveränderte `steuerung/LadenReiter.tsx`-`RahmenBlatt` weiter) - nicht mehr im Reiter Steuerung › Laden: der
 zeigt seitdem höchstens EINEN Satz („Mehr lässt Ihr Hausanschluss gerade nicht zu.“, `laden.ts` `bandBremst`),
-nur solange die Grenze tatsächlich bremst, und trägt keinen Rahmen-Knopf mehr. Die Geräte-Seite der Steuerung
+nur solange die Grenze tatsächlich bremst, und trägt keinen Rahmen-Knopf mehr. Kürzt der Phasenschutz, steht dort stattdessen sein Satz (`phasenschutz.ts` `kuerzung`), nie beide. Die Geräte-Seite der Steuerung
 nennt die Grenze weiter in „Was immer gilt“, jetzt als reiner Hinweis mit Link in die Einstellungen
 (`steuerung/Blaetter.tsx` `NetzanschlussBlatt`, `BlattZustand` `'netzanschluss'` statt des früheren `'rahmen'`).
 Netzanschluss und vereinbarte Leistung werden beim Öffnen zum heutigen Tag gelesen, die Prüfung mit dem

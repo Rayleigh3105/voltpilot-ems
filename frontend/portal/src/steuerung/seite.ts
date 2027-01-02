@@ -161,6 +161,7 @@ export type BlattZustand =
    * auf der Geräte-Seite („Was immer gilt"), kein Formular mehr.
    */
   | { art: 'netzanschluss' }
+  | { art: 'phasen' }
   | { art: 'ziel'; id: string }
   /** „Womit laden?“ - das Vorschau-Blatt eines Ladepunkts (Konzept k1, E1=B). */
   | { art: 'womit'; id: string }

@@ -6,10 +6,11 @@ import type { ChargingConfig } from '../../ladepunkte';
 import type { SteuerartErgebnis, SteuerartWunsch } from '../../steuerartDialog';
 import type { RanglisteEintrag, SiteVerbraucher, Steuerart } from '../../verbraucherZone';
 import { get, route } from '../netz';
-import { anschlussKw, bisJetzt, erzeugungKw, ladeArt, ladeWahl, lage, PREISGRENZE_CT, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
+import { anschlussKw, bisJetzt, erzeugungKw, ladeArt, ladeWahl, lage, phaseBremst, phasenschutz, PREISGRENZE_CT, tagesgang, verbrauchGemessen, viertelStart, VIERTEL, type Anlage, type Wert } from '../modell';
 import type { Welt } from '../welten';
 import { heute, plusTage } from '../zeit';
 import { boxId, meldung, teile } from './anlagen';
+import type { Phasenschutz } from '../../phasenschutz';
 import { tageVon } from './werte';
 
 const raenge = new Map<string, string[]>();
@@ -66,6 +67,30 @@ function ladegrenze(a: Anlage): ChargingConfig {
   return {
     gridLimitKw: a.wallboxKw ? anschlussKw(a) : null, priorityChargePointIds: [], surplusPolicy: 'sonne_zuerst',
     storagePriority: 'speicher_vor_auto', ...grenzen.get(a.id),
+    phaseProtection: phasenschutz.get(a.id)?.an ?? false, mainFuseA: phasenschutz.get(a.id)?.sicherungA ?? null, mainFuseHint: null,
+    ...(phasenschutz.has(a.id) ? { chargePoints: [{ chargePointId: `${a.id}-lp1`, ratedKw: a.wallboxKw }] } : {}),
+  };
+}
+
+/** Nur das Haus mit Pro 3EM misst je Phase; alle anderen Anlagen der Demo melden keine Werte. */
+function phasen(a: Anlage): Phasenschutz {
+  const schutz = phasenschutz.get(a.id);
+  if (!schutz) return { peak30d: { days: 0, importA: [null, null, null] }, boxes: [] };
+  const bremst = phaseBremst(a);
+  const auto = Math.round(lage(a).ladenKw / 0.69);
+  const haus = bremst ? [24, 2, 4] : [9, 2, 4];
+  return {
+    peak30d: { days: 30, importA: [40, 18, 20] },
+    boxes: [{
+      deviceId: boxId(a), reportedAt: meldung(a),
+      status: {
+        state: schutz.an ? 'aktiv' : 'aus', fuseA: schutz.an ? schutz.sicherungA : null,
+        gridA: haus.map((h) => h + auto), houseA: haus, carA: [auto, auto, auto],
+        freeA: schutz.an && schutz.sicherungA != null ? haus.map((h) => Math.floor(schutz.sicherungA! * 0.9 - h)) : null,
+        stage: schutz.an ? 'gemessen' : null, limitingPhase: bremst ? 1 : null,
+        assignments: [{ key: `${a.id}-lp1#1`, phases: [1, 2, 3] }],
+      },
+    }],
   };
 }
 
@@ -140,6 +165,18 @@ export function registriereSteuerung(w: Welt): void {
   je('/consumer-overrides', () => []);
   je('/consumers', () => []);
   je('/charging-config', ladegrenze);
+  je('/phase-protection', phasen);
+  route('PUT', '/sites/:site/charging-frame', ({ teile: t, koerper }) => {
+    const a = eine(t.site);
+    if (!a) return undefined;
+    const b = koerper as { gridLimitKw?: number; phaseProtection?: boolean; mainFuseA?: number };
+    if (b.gridLimitKw != null) grenzen.set(a.id, { ...grenzen.get(a.id), gridLimitKw: b.gridLimitKw });
+    if (b.phaseProtection != null || b.mainFuseA != null) {
+      const alt = phasenschutz.get(a.id) ?? { an: false, sicherungA: null };
+      phasenschutz.set(a.id, { an: b.phaseProtection ?? alt.an, sicherungA: b.mainFuseA ?? alt.sicherungA });
+    }
+    return ladegrenze(a);
+  });
   route('PUT', '/sites/:site/charging-config', ({ teile: t, koerper }) => {
     const a = eine(t.site);
     if (!a) return undefined;

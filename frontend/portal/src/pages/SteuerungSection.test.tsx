@@ -698,6 +698,68 @@ describe('Steuerung · Reiter Laden · Sonne + Speicher', () => {
   });
 });
 
+// Nutzerwunsch: kürzt der Schutz je Phase das Laden, sagt die Steuerung warum - und verspricht über
+// die Hauptsicherung nur etwas, solange der Schutz wirklich aktiv ist.
+describe('Steuerung · Phasenschutz am Hausanschluss', () => {
+  beforeEach(() => {
+    // Ein volles Haus: ohne den Phasenschutz stünde der Satz zum Hausanschluss da.
+    vi.spyOn(api, 'siteVerbraucher').mockResolvedValue({
+      ...VERBRAUCHER,
+      ladepunkte: { ...VERBRAUCHER.ladepunkte, rahmen: { ...VERBRAUCHER.ladepunkte.rahmen!, hausLastKw: 21 } },
+    });
+  });
+  const mitSchutz = (an: boolean) => {
+    vi.spyOn(api, 'chargingConfig').mockResolvedValue({
+      gridLimitKw: 22, priorityChargePointIds: [], phaseProtection: an, mainFuseA: 35,
+      chargePoints: [{ chargePointId: 'CP-1', ratedKw: 11 }],
+    });
+    vi.spyOn(api, 'phaseProtection').mockResolvedValue({
+      peak30d: { days: 30, importA: [40, 18, 20] },
+      boxes: [{ deviceId: 'd', reportedAt: new Date().toISOString(), status: {
+        state: an ? 'aktiv' : 'aus', fuseA: 35, gridA: [31, 9, 11], houseA: [24, 2, 4], carA: [7, 7, 7], freeA: [7, 29, 27],
+        stage: 'gemessen', limitingPhase: an ? 1 : null, assignments: [{ key: 'CP-1#1', phases: [1, 2, 3] }],
+      } }],
+    });
+  };
+
+  it('Laden: der Satz zur Phase steht anstelle des Satzes zum Hausanschluss, die Balken hinter „Warum?“', async () => {
+    mitSchutz(true);
+    zeige('laden', vi.fn(), [{ id: 'd', siteId: 's-1', externalRef: 'edge-1', type: 'edge', model: null } as unknown as import('../api').Device]);
+    await screen.findByText('Phase L1 ist fast voll. Ihr Auto lädt mit 3,2 statt 11 kW.');
+    const karte = screen.getByRole('region', { name: 'Netzanschluss' });
+    expect(screen.queryByText(/Mehr lässt Ihr Hausanschluss/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Am Haus auf L1, L2 und L3')).toBeInTheDocument();
+    fireEvent.click(within(karte).getByRole('button', { name: /Warum\?/ }));
+    const blatt = await screen.findByRole('dialog', { name: /Netzanschluss/ });
+    expect(within(blatt).getByRole('img', { name: 'L1: Haus 24 A, Auto 7 A' })).toBeInTheDocument();
+    expect(blatt).toHaveTextContent('Auf L1 braucht das Haus gerade 24 A. Für das Auto bleiben dort 7 A.');
+    expect(blatt).toHaveTextContent('ersetzt keine Sicherung');
+  });
+
+  it('Laden: ohne Schutz bleibt es beim Satz zum Hausanschluss', async () => {
+    mitSchutz(false);
+    zeige('laden');
+    expect(await screen.findByText(/Mehr lässt Ihr Hausanschluss/)).toBeInTheDocument();
+    expect(screen.queryByText(/ist fast voll/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Am Haus auf/)).not.toBeInTheDocument();
+  });
+
+  it('Geräte: „Was immer gilt“ nennt die Hauptsicherung nur bei aktivem Schutz', async () => {
+    mitSchutz(true);
+    zeige();
+    expect(await screen.findByRole('button', { name: /Hauptsicherung 35 A je Phase.*bevor eine Phase voll ist/ })).toBeInTheDocument();
+  });
+
+  it('Geräte: sonst nur die Summe', async () => {
+    mitSchutz(false);
+    zeige();
+    const zeile = await screen.findByRole('button', { name: /Netzanschluss 22 kW/ });
+    expect(zeile).not.toHaveTextContent('Sicherung');
+    fireEvent.click(zeile);
+    expect(await screen.findByRole('dialog', { name: /Netzanschluss 22 kW/ })).not.toHaveTextContent('Sicherung');
+  });
+});
+
 describe('Steuerung · ehrlich ohne Daten', () => {
   it('nennt den Fehler mit Weg, wenn die Geräte-Liste fehlt', async () => {
     vi.spyOn(api, 'siteVerbraucher').mockRejectedValue(new Error('Die Anlage antwortet nicht.'));

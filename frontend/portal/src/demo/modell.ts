@@ -198,11 +198,30 @@ function rechne(a: Anlage, tag: string, anfang: number): { werte: Wert[]; ende: 
 export const jetztIndex = () => Math.min(VIERTEL - 1, Math.max(0, Math.floor((Date.now() - mitternacht(heute())) / 900_000)));
 export const viertelStart = (tag: string, i: number) => new Date(mitternacht(tag) + i * 900_000).toISOString();
 
+/** „Jede Phase schützen“: Haus Ulmenrain hat den Schutz eingeschaltet, damit die Demo das Kürzen zeigen kann. */
+export const phasenschutz = new Map<string, { an: boolean; sicherungA: number | null }>([
+  ['demo-ulmenrain', { an: true, sicherungA: 35 }],
+]);
+
+/** Was das Auto bekommt, solange das Haus L1 fast allein braucht: 7 A je Phase. */
+const PHASEN_GEKUERZT_KW = 4.8;
+
+/** Was laden würde, wenn nichts bremst; `null` = wie im Tagesgang. */
+function gewollt(a: Anlage, w: Wert): number | null {
+  const wahl = ladeWahl.get(a.id);
+  return wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : artKw(a, w);
+}
+
+/** Bremst der Phasenschutz gerade das Laden? */
+export function phaseBremst(a: Anlage): boolean {
+  const w = planLage(a);
+  return phasenschutz.get(a.id)?.an === true && (gewollt(a, w) ?? w.ladenKw) > PHASEN_GEKUERZT_KW;
+}
+
 /** Die laufende Lage; eine stumme Anlage trägt den Stand von vor ihrem Ausfall. */
 export function lage(a: Anlage): Wert {
   const w = planLage(a);
-  const wahl = ladeWahl.get(a.id);
-  const ladenKw = wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : artKw(a, w);
+  const ladenKw = phaseBremst(a) ? PHASEN_GEKUERZT_KW : gewollt(a, w);
   if (ladenKw == null) return w;
   const mehr = ladenKw - w.ladenKw;
   // Wie die Box kappt der Speicher, was durch das Laden über den gehaltenen Wert ginge.

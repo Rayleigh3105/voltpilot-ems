@@ -141,7 +141,7 @@
 .stn-blatt .sh-t { display: flex; align-items: center; gap: 10px; }
 .stn-blatt .sh-t .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--c-muted); color: var(--navy); flex: none; }
 .stn-blatt .sh-t .ico svg { width: 22px; height: 22px; }
-.stn-blatt .sh-t h2 { flex: 1; min-width: 0; margin: 0; font: 800 19px/1.2 var(--font); letter-spacing: -.01em; }
+.stn-blatt .sh-t h2 { flex: 1; min-width: 0; margin: 0; font: 800 19px/1.2 var(--font); letter-spacing: -.01em; text-wrap: balance; }
 .stn-blatt .sh-t h2 small { display: block; font: 600 13px var(--font); color: var(--c-muted-fg); letter-spacing: 0; margin-top: 2px; }
 .stn-blatt .ibtn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; display: grid; place-items: center; color: var(--navy); cursor: pointer; flex: none; }
 .stn-blatt .ibtn svg { width: 22px; height: 22px; }
@@ -791,3 +791,27 @@
 :is(.stn, .stn-blatt) .stw-gruppe{margin:2px 0 -4px;font:700 12px/1.3 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--c-muted-fg)}
 :is(.stn, .stn-blatt) .stw-kopf .stw-name{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 :is(.stn, .stn-blatt) .stw-kopf .stw-art{font:600 12.5px/1.3 var(--font);color:var(--c-muted-fg)}
+
+/* Phasenschutz: der Satz über den Ladepunkten und die Balken hinter „Warum?“ */
+:is(.stn, .stn-blatt) .lq-phase{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:0 12px}
+:is(.stn, .stn-blatt) .lq-phase-ic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--st-wait-soft);color:var(--st-wait)}
+:is(.stn, .stn-blatt) .lq-phase p{min-width:0;margin:0;font:700 14.5px/1.45 var(--font)}
+:is(.stn, .stn-blatt) .lq-phase .lnk{justify-self:end}
+/* Am Handy steht „Warum?“ unter dem Satz, nicht in einer dritten Spalte, die ihn zusammendrückt. */
+@media (max-width:599px){:is(.stn, .stn-blatt) .lq-phase .lnk{grid-column:2;justify-self:start}}
+:is(.stn, .stn-blatt) .lq-phasen{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+:is(.stn, .stn-blatt) .lq-phasen li{display:grid;grid-template-columns:28px minmax(0,1fr) 46px;align-items:center;gap:10px;font:700 14px var(--font);font-variant-numeric:tabular-nums}
+:is(.stn, .stn-blatt) .lq-phasen li.eng :is(b,.wert){color:var(--st-wait-ink)}
+:is(.stn, .stn-blatt) .lq-phasen .bahn{display:flex;gap:2px;height:16px;border-radius:999px;background:var(--c-muted);overflow:hidden}
+:is(.stn, .stn-blatt) .lq-phasen .bahn i{display:block;height:100%;flex:none}
+:is(.stn, .stn-blatt) .lq-phasen .wert{text-align:right}
+:is(.stn, .stn-blatt) .lq-phasen .p-haus{background:var(--load)}
+:is(.stn, .stn-blatt) .lq-phasen .p-auto{background:var(--c-primary)}
+:is(.stn, .stn-blatt) .lq-phasen .p-netz{background:var(--grid)}
+:is(.stn, .stn-blatt) .lq-phasen-legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 12px;font:500 13px var(--font);color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt) .lq-phasen-legende span:last-child{margin-left:auto}
+:is(.stn, .stn-blatt) .lq-phasen-legende :is(.p-haus,.p-auto,.p-netz)::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px}
+:is(.stn, .stn-blatt) .lq-phasen-legende .p-haus::before{background:var(--load)}
+:is(.stn, .stn-blatt) .lq-phasen-legende .p-auto::before{background:var(--c-primary)}
+:is(.stn, .stn-blatt) .lq-phasen-legende .p-netz::before{background:var(--grid)}
+:is(.stn, .stn-blatt) .lq-technik small.lq-zuordnung{color:var(--c-fg)}

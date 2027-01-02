@@ -37,6 +37,7 @@ import type { Consumer } from '../consumers/types';
 import type { ConsumerRuntimeStatus } from '../consumers/status';
 import type { ManualOverride } from '../consumers/fulfillment';
 import type { SiteCharging } from '../ladepunkte';
+import type { Phasenschutz } from '../phasenschutz';
 import type { SiteVerbraucher } from '../verbraucherZone';
 import type { SiteFahrzeuge } from '../fahrzeugProfile';
 import type { SiteProfiles } from '../profiles';
@@ -54,6 +55,8 @@ export interface SteuerungDaten {
   overrides: ManualOverride[] | null;
   charging: SiteCharging | null;
   chargingConfig: ChargingConfig | null;
+  /** Phasenschutz am Hausanschluss; `null` = unbekannt. */
+  phasenschutz: Phasenschutz | null;
   /** „Ladungen" mit Herkunft und Geld (Reiter Laden, Scheibe 2), laufender Monat, alle Ladepunkte. */
   ocppTransactionEconomics: OcppTransactionEconomics[] | null;
   interventions: SiteInterventions | null;
@@ -85,7 +88,7 @@ export interface SteuerungDaten {
 
 const LEER: SteuerungDaten = {
   verbraucher: null, consumers: null, status: null, overrides: null, charging: null,
-  chargingConfig: null, ocppTransactionEconomics: null, interventions: null, plan: null, consumerPlan: null, verlauf: null,
+  chargingConfig: null, phasenschutz: null, ocppTransactionEconomics: null, interventions: null, plan: null, consumerPlan: null, verlauf: null,
   preise: null, wetter: null, live: null, assets: null, profiles: null, fahrzeuge: null,
   flows: null, editorEntities: null, ruleEvents: null, entities: null, vorschlaege: null,
   szene: null, funktionen: null, gemessen: {}, logiken: null, logikListe: null,
@@ -130,6 +133,7 @@ export function useSteuerungDaten(site: Site): SteuerungLaden {
       hole('status', consumersApi.status(id)),
       hole('overrides', consumersApi.overrides(id)),
       hole('charging', api.siteChargers(id)),
+      hole('phasenschutz', api.phaseProtection(id)),
       hole('interventions', api.siteInterventions(id)),
       hole('live', api.telemetry(id, von)),
       hole('logiken', api.siteSteuerlogik(id).then((r) => r.logiken)),

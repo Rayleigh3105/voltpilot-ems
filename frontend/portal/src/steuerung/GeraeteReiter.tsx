@@ -10,6 +10,7 @@
  * Mit Anlagensteuerung (SPS) steht ihre Karte in beiden Ansichten: am Rechner rechts oben über den Geräten, am Telefon
  * über dem Tagesbild. Ohne SPS ist die Seite unverändert.
  */
+import { netzanschlussSatz } from '../phasenschutz';
 import { ModulAngebot } from '../components/ModulAngebot';
 import { forwardRef, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type KeyboardEvent } from 'react';
 import { Recht } from '../components/Recht';
@@ -74,6 +75,8 @@ export interface GeraeteReiterProps {
   onReihenfolge: (ids: string[]) => Promise<void>;
   onAnlage: (g: GeraetBild | null) => void;
   netzanschlussKw: number | null;
+  /** Hauptsicherung je Phase in A, solange wirklich danach gekürzt wird. */
+  sicherungA?: number | null;
   /**
    * N4/S4 (Konzept `vp-fahrplan-eigenverbrauch-konzept` §4.7): zusammen mit
    * `tarifArt` und dem Tagesbild-Lauf entscheiden sie, ob „Was immer gilt"
@@ -224,6 +227,7 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
         bild={bild}
         oeffne={p.oeffne}
         netzanschlussKw={p.netzanschlussKw}
+        sicherungA={p.sicherungA ?? null}
         plantKind={p.plantKind}
         netzladenErlaubt={p.netzladenErlaubt}
         rolle={rolle}
@@ -1130,12 +1134,13 @@ function cssId(id: string): string {
 // Was immer gilt
 // ---------------------------------------------------------------------------
 
-function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt, rolle, schlank = false }: {
+function ImmerKarte({ bild, oeffne, netzanschlussKw, sicherungA, plantKind, netzladenErlaubt, rolle, schlank = false }: {
   /** Basis-Sicht: nur die Schutzgrenzen - der Speicher wird dort nur angezeigt, und über „Wer gewinnt?“ gibt es nichts zu entscheiden. */
   schlank?: boolean;
   bild: SeitenBild;
   oeffne: (b: BlattZustand) => void;
   netzanschlussKw: number | null;
+  sicherungA: number | null;
   plantKind: string | null;
   netzladenErlaubt: boolean | null;
   /** Die EINE Klassen-Regel (§4.7, Scheibe S4) - aus dem heutigen Lauf, siehe {@link GeraeteReiter}. */
@@ -1149,7 +1154,8 @@ function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt
     rows.push(['battery', `Speicher: ${bild.betriebsmodell}`, `Betriebsmodell${bild.speicher.reservePct != null ? ` · Reserve ${fPct(bild.speicher.reservePct)}` : ''}`, { art: 'speicher' }]);
   }
   if (netzanschlussKw != null) {
-    rows.push(['gauge', `Netzanschluss ${fKw(netzanschlussKw)}`, 'Laden wird gekürzt, bevor die Sicherung fällt', { art: 'netzanschluss' }]);
+    const { titel, satz } = netzanschlussSatz(sicherungA, netzanschlussKw);
+    rows.push(['gauge', titel, satz, { art: 'netzanschluss' }]);
   }
   rows.push(['pole', '§ 14a EnWG', 'Grenze Ihres Netzbetreibers für steuerbare Geräte', { art: 'p14a' }]);
   // N4/S4 (Konzept `vp-fahrplan-eigenverbrauch-konzept` §4.7): siehe

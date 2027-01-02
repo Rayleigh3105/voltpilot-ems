@@ -1,0 +1,51 @@
+.vp-phasen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--vp-border);
+  border-bottom: 1px solid var(--vp-border);
+}
+
+.vp-phasen p {
+  margin: 0.35rem 0 0;
+  text-wrap: pretty;
+}
+
+.vp-phasen-spitze p:first-child {
+  margin-top: 0;
+}
+
+.vp-phasen .vp-phasen-nachfrage {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--vp-radius-md);
+  background: var(--vp-warn-flaeche);
+  font-size: 0.9rem;
+}
+
+.vp-phasen .vp-phasen-zustand {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.vp-phasen-zustand > span {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.4em;
+  border-radius: 50%;
+  background: var(--vp-text-light);
+}
+
+.vp-phasen-zustand.ok > span {
+  background: var(--vp-ok-ink);
+}
+
+.vp-phasen-zustand.warn > span {
+  background: var(--vp-warn-ink);
+}

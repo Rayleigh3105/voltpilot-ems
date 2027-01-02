@@ -85,6 +85,7 @@ import type { ErzeugerLage } from '../erzeuger';
 import { fetchGate, readFace, rememberFace } from '../anlageFace';
 import { consumersApi } from '../consumers/consumersApi';
 import { ladeFlussKnoten, ladenKachel } from '../ladenKachel';
+import { useLadeSchutz } from '../components/Phasenschutz';
 import { wallboxBefunde } from '../ladepunkte';
 import type { ConsumerRuntimeStatus } from '../consumers/status';
 import { ControlStrip } from '../components/ControlStrip';
@@ -2027,10 +2028,12 @@ export function AnlageSeite({
   // beantwortet ohne Klick, was die Aufschlüsselung nicht kann - „steckt ein
   // Auto?". Ohne einen einzigen Ladepunkt ist sie null und der Baustein gar
   // nicht erst verfügbar.
+  const ladeSchutz = useLadeSchutz(site.id, (charging?.chargers.length ?? 0) > 0);
   const ladenView = useMemo(
     () =>
       ladenKachel({
         charging,
+        schutz: ladeSchutz,
         links: {
           // Konzept „Ein Ort fürs Laden" e1, §4.2: alle Türen führen zu „Laden".
           uebersicht: () => hashForRoute(anlageRoute(site.id, 'laden')),
@@ -2038,7 +2041,7 @@ export function AnlageSeite({
             boxRef ? geraetSeiteHash(site.id, boxRef, chargerGeraetId(id)) : null,
         },
       }),
-    [charging, site.id, boxRef],
+    [charging, site.id, boxRef, ladeSchutz],
   );
 
   // Die beiden Lade-Kreise des Flussbildes, getrennt nach Anschlusspunkt

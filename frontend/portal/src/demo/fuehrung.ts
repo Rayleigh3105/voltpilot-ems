@@ -42,7 +42,7 @@ export function fuehrung(w: Welt): Schritt[] {
         return `${sonne} ${teile.join(', ')}.`;
       }),
       anlage(a, 'fahrplan', () => 'VoltPilot plant den Tag: Der Speicher lädt mit Sonne und versorgt am Abend das Haus.'),
-      { ...anlage(a, 'laden', () => 'Probieren Sie es aus: Tippen Sie auf „Schnell“. Das wirkt nur hier in Ihrem Browser.'), zeige: '.lmodes' },
+      { ...anlage(a, 'laden', () => 'Probieren Sie es aus: Tippen Sie auf „Schnell“. Weil das Haus gerade viel auf L1 braucht, lädt das Auto etwas langsamer. Das wirkt nur hier in Ihrem Browser.'), zeige: '.lmodes' },
       anlage(a, 'erloese', () => 'Hier steht, was der Tag bringt: gesparter Netzstrom, Einspeisung und die Kosten für den Bezug.'),
     ];
   }

@@ -29,6 +29,7 @@ import {
   type LadeTone,
   type SiteCharging,
 } from './ladepunkte';
+import { autosAmSchutz, kuerzung, nennKwVon, type Phasenschutz, type PhasenschutzEinstellung } from './phasenschutz';
 
 /** E6: bis hierher trägt jede Wallbox ihre volle Zeile. */
 export const VOLLE_ZEILEN = 6;
@@ -101,6 +102,11 @@ export interface LadenKachel {
 
 export interface LadenKachelInput {
   charging: SiteCharging | null | undefined;
+  /** Der Phasenschutz am Hausanschluss mit dem gespeicherten Schalter und den Nennleistungen. */
+  schutz?: {
+    stand: Phasenschutz | null;
+    config: (PhasenschutzEinstellung & { chargePoints?: { chargePointId: string; ratedKw?: number | null }[] }) | null;
+  } | null;
   links?: {
     /** Die Seite „Ladevorgänge" - der Sprung des Kopfes. */
     uebersicht?: () => string | null;
@@ -142,6 +148,11 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
   let ladenKw: number | null = null;
   let ersteLadung: { label: string; note: string | null } | null = null;
   const hinweise: string[] = [];
+  const kurz = input.schutz
+    ? kuerzung(input.schutz.stand, input.schutz.config,
+        autosAmSchutz(input.charging, nennKwVon(input.schutz.config?.chargePoints)))
+    : null;
+  if (kurz) hinweise.push(kurz.satz);
 
   for (const c of chargers) {
     // ⚠ Eine getrennte Wallbox sagt ihr Zeilenwort selbst; der Hinweis gilt den

@@ -30,6 +30,8 @@ import type { BlattKontext } from './Blaetter';
 import { quellenAnteil, type GeraetBild } from './bild';
 import { ladungenCsv, ladungenSumme, ladungenZeilen } from './ladungen';
 import { Ic } from './Ic';
+import { PhasenKarte } from './Phasen';
+import { autoAmSchutz, kuerzung, nennKwVon, zuordnung, type Phasenschutz } from '../phasenschutz';
 import {
   OPTION_SONNE_SPEICHER, band, bandBremst, grenzePruefung, heutigerAnschluss, kwVereinbart, ladebudgetKw,
   ladeModusSperre, ladeQuelle, ladeWahl, lokalesDatum, naechsteUhrzeit, speicherZeile, type AnschlussStand,
@@ -75,6 +77,8 @@ export interface LadenReiterProps {
   economics?: OcppTransactionEconomics[] | null;
   /** Nach der Frage zum Anschluss: die Daten der Seite frisch laden. */
   onNeuLaden?: () => void;
+  /** Phasenschutz am Hausanschluss; `null` = unbekannt. */
+  phasenschutz?: Phasenschutz | null;
 }
 
 export function LadenReiter(p: LadenReiterProps) {
@@ -85,9 +89,20 @@ export function LadenReiter(p: LadenReiterProps) {
   // den Einstellungen - hier bleibt NUR ein Satz, und nur, solange sie
   // tatsächlich bremst (`bandBremst`). Kein Rahmen-Knopf, keine Karte mehr.
   const bremstSatz = bandBremst(band(p.rahmen, bild.ladepunkte, bild.reihen, bild.raster.jetzt));
+  // Bremst eine Phase, sagt der eine Satz das; der zum Hausanschluss steht nie daneben.
+  const ratedKw = nennKwVon(p.config?.chargePoints);
+  const kurz = kuerzung(
+    p.phasenschutz,
+    p.config,
+    lp.flatMap((g) => {
+      const l = g.ladepunkt;
+      return l?.con && ladeWahl(g) !== 'aus' ? autoAmSchutz(l.cp, l.con, ratedKw(l.cp.chargePointId)) ?? [] : [];
+    }),
+  );
   return (
     <>
-      {bremstSatz && (
+      {kurz && <PhasenKarte satz={kurz.satz} onWarum={() => p.oeffne({ art: 'phasen' })} />}
+      {bremstSatz && !kurz && (
         <section className="card" aria-label="Netzanschluss">
           <p className="leise">Mehr lässt Ihr Hausanschluss gerade nicht zu.</p>
         </section>
@@ -98,6 +113,7 @@ export function LadenReiter(p: LadenReiterProps) {
           onSmart={p.onSmart} release={p.release ?? null} releaseGemeldet={p.releaseGemeldet ?? null}
           anlage={p.anlage} gesendet={p.gesendet[g.id] ?? null} siteId={p.siteId} boxRef={boxRef}
           economics={p.economics ?? null} config={p.config} devices={p.devices ?? null} onNeuLaden={p.onNeuLaden ?? null}
+          phasenschutz={p.phasenschutz ?? null}
         />
       ))}
       {!lp.length && (
@@ -124,7 +140,7 @@ export function LadenReiter(p: LadenReiterProps) {
 
 function LadeKarte({
   g, bild, fahrzeuge, busy, oeffne, onSmart, release, releaseGemeldet, anlage, gesendet, siteId, boxRef, economics,
-  config, devices, onNeuLaden,
+  config, devices, onNeuLaden, phasenschutz,
 }: {
   g: GeraetBild; bild: SeitenBild; fahrzeuge: SiteFahrzeuge | null; busy: boolean;
   oeffne: (b: BlattZustand) => void; onSmart: (g: GeraetBild) => void;
@@ -132,11 +148,13 @@ function LadeKarte({
   anlage: VorschauAnlage; gesendet: Gesendet | null;
   siteId: string; boxRef: string | null; economics: OcppTransactionEconomics[] | null;
   config: ChargingConfig | null; devices: Device[] | null; onNeuLaden: (() => void) | null;
+  phasenschutz: Phasenschutz | null;
 }) {
   const rollen = useRollen();
   const r = bild.raster;
   const l = g.ladepunkt;
   const wahl = ladeWahl(g);
+  const phasen = config?.phaseProtection && l ? zuordnung(phasenschutz, `${l.cp.chargePointId}#${l.connectorId}`) : null;
   const q = ladeQuelle(g);
   const an = g.an === true;
   // Der Anlagen-Standard eines Ladepunkts, dessen Kunde nie gewählt hat (E5=A): ehrlich „immer sofort voll“.
@@ -424,7 +442,8 @@ function LadeKarte({
       {technikHref && (
         <a className={`lq-technik${sperre ? ' wz-aus' : ''}`} href={technikHref}>
           <Ic n={sperre ? 'sliders' : 'shield'} s={16} />
-          <span>{sperre ? 'Technik' : 'Anschluss geschützt'} <small>{l ? technikWort(l.cp, l.budget) : ''}{sperre ? '' : ' · Technik'}</small></span>
+          <span>{sperre ? 'Technik' : 'Anschluss geschützt'} <small>{l ? technikWort(l.cp, l.budget) : ''}{sperre ? '' : ' · Technik'}</small>
+            {phasen && <small className="lq-zuordnung">{phasen}</small>}</span>
           <Ic n="chevR" s={16} />
         </a>
       )}
