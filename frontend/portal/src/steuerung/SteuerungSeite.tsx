@@ -581,7 +581,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
   };
   const zahlen: Record<string, number> = {
     steuerung: bild.geraete.filter((g) => g.an === true).length,
-    laden: bild.ladepunkte.filter((g) => g.ladepunkt?.angesteckt).length,
+    laden: bild.ladepunkte.filter((g) => g.ladepunkt?.angesteckt || g.wallbox?.auto === 'laedt' || g.wallbox?.auto === 'angesteckt').length,
     regeln: alleKarten.filter((x) => x.an).length,
   };
 

@@ -24,6 +24,7 @@
  *     was gemeldet ist (`consumer-status`, Ladepunkt-Meldung, Eingriff); ohne
  *     Meldung heißt er „Zustand nicht bestätigt“.
  */
+import { istDirektWallbox, UNBEKANNTE_WALLBOX, type DirektWallbox } from './direktWallbox';
 import { liste } from './liste';
 import type {
   History,
@@ -32,6 +33,7 @@ import type {
   SiteInterventions,
   TelemetryPoint,
   WeatherForecast,
+  SiteEntities,
 } from '../api';
 import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import type { ConsumerSchedule } from '../consumerSchedule';
@@ -327,6 +329,8 @@ export interface GeraetBild {
   typLabel: string;
   form: Form;
   ladepunkt: LadepunktBezug | null;
+  /** Wallbox ohne OCPP; alle Werte `null`, solange die Box nichts Aktuelles meldet. */
+  wallbox?: DirektWallbox | null;
   /** Wird die Leistung gemessen (oder nur angenommen)? */
   gemessen: boolean;
   nennKw: number | null;
@@ -492,6 +496,8 @@ export interface GeraeteInput {
   status?: ConsumerRuntimeStatus[] | null;
   overrides?: ManualOverride[] | null;
   charging?: SiteCharging | null;
+  entities?: SiteEntities | null;
+  wallboxWerte?: Record<string, DirektWallbox> | null;
   interventions?: SiteInterventions | null;
   consumerPlan?: ConsumerSchedule | null;
   /** Gemessene Leistung je Gerät (kW je Viertelstunde heute), wo gelesen. */
@@ -584,6 +590,11 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
     const lp = ladepunktVon(e, i.charging);
     const form = formFuer(e.typ, c, e.ladepunkt);
     const s = e.steuerart ?? null;
+    const entity = liste(i.entities?.entities).find((x) => x.id === e.entityId) ?? null;
+    const wallbox = !lp && istDirektWallbox(entity)
+      ? (entity?.observed?.health === 'ok' ? i.wallboxWerte?.[e.entityId] ?? UNBEKANNTE_WALLBOX : UNBEKANNTE_WALLBOX)
+      : null;
+    const nurGemessen = wallbox != null && e.optionen?.schreibbar === false;
     // Der Heizstab-Regler der Box wertet die gespeicherte Überschuss-Schwelle
     // nicht aus. Solange er lebt, beschreibt nur sein Stufenprofil, was als
     // Nächstes einschaltet; alle anderen Verbraucher behalten ihre Policy.
@@ -592,7 +603,9 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
     const naechsteHeizstabStufe = heizstabReglerAktiv
       ? naechsteReglerStufe(c?.levelsKw, st?.heizstab?.stufe ?? -1)
       : null;
-    const gemessen = e.ladepunkt
+    const gemessen = wallbox
+      ? wallbox.kw != null
+      : e.ladepunkt
       ? lp?.con?.powerKw != null
       : c?.confirmationChannel
         ? c.confirmationChannel === 'power_kw'
@@ -613,7 +626,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
       }
     }
     // Pausiert oder angehalten: kein Plan, keine Erwartung - VoltPilot schaltet das Gerät nicht.
-    const ohnePlan = geraetAus || i.angehalten === true;
+    const ohnePlan = geraetAus || nurGemessen || i.angehalten === true;
     const plan = ohnePlan ? null : liste(i.consumerPlan?.entities).find((x) => x.entityId === e.entityId);
     if (plan) {
       for (const p of plan.slots) {
@@ -645,6 +658,9 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
       // „An“ heisst: es fliesst (oder die Wallbox meldet Charging). `charging` allein ist die SITZUNG - die Box
       // hält es auch für SuspendedEV/SuspendedEVSE wahr; ob geladen wird, sagt das Zustandswort (`ladeZustand`).
       an = ladungLaeuft(lp.con) && LADEPUNKT_AN.has(ladeZustand(lp.con, lp.cp, nowMs).kind);
+    } else if (wallbox) {
+      jetztKw = wallbox.kw;
+      an = wallbox.auto === 'laedt' ? true : wallbox.auto != null ? false : wallbox.kw != null ? wallbox.kw > 0.1 : null;
     } else if (st) {
       jetztKw = num(st.actualKw);
       an = /^running/.test(st.state) ? true : st.state === 'unknown' ? null : false;
@@ -652,15 +668,21 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
     if (jetztKw != null) { kw[r.jetzt] = jetztKw; herkunft[r.jetzt] = 'gemessen'; }
     else if (an === true && !gemessen) { kw[r.jetzt] = nennLeistung(c, e); herkunft[r.jetzt] = 'gemessen'; }
 
-    let zustand = i.angehalten ? ANGEHALTEN_ZUSTAND : zustandVon({ e, form, st, lp, eingriff, pausiert, gemessen, r, an, wartetNetz: i.wartetNetz });
-    if (!i.angehalten && !eingriff && !pausiert && geraetAus) {
+    let zustand = nurGemessen
+      ? wallboxZustand(wallbox, an)
+      : i.angehalten
+        ? ANGEHALTEN_ZUSTAND
+        : wallbox && !eingriff && !pausiert && !geraetAus
+          ? wallboxZustand(wallbox, an)
+          : zustandVon({ e, form, st, lp, eingriff, pausiert, gemessen, r, an, wartetNetz: i.wartetNetz });
+    if (!i.angehalten && !eingriff && !pausiert && geraetAus && !nurGemessen) {
       zustand = durchSzene
         ? { pill: ['lock', 'gesperrt'], kurz: `Szene „${durchSzene}“: aus`, lang: `Die Szene „${durchSzene}“ hat das Gerät pausiert; es gilt sein sicherer Zustand, bis Sie die Szene beenden.` }
         : { pill: ['lock', 'pausiert'], kurz: 'Pausiert', lang: 'Das Gerät ist pausiert; es gilt sein sicherer Zustand.' };
     }
     const sonnig = !!s && QUELLE_SONNIG.has(s.quelle);
     const regelJetzt = i.regelJetzt?.[e.entityId] ?? null;
-    if (!i.angehalten && !eingriff && !pausiert && !geraetAus && !lp && st) {
+    if (!i.angehalten && !eingriff && !pausiert && !geraetAus && !lp && !wallbox && st) {
       const laeuft = zustand.pill[0] === 'on';
       if (regelJetzt && laeuft) {
         zustand = { ...zustand, kurz: `Regel „${regelJetzt}“ greift`, lang: `Die Regel „${regelJetzt}“ schaltet das Gerät gerade ein.` };
@@ -732,6 +754,7 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
             ...boostbarFuer(lp, i.charging, nowMs),
           }
         : null,
+      wallbox,
       gemessen,
       nachNetz: i.reihen.guenstig != null,
       nennKw: nennLeistung(c, e),
@@ -791,6 +814,22 @@ interface ZustandInput {
 export function ladepunktPausenGrund(quelle: string | null | undefined, reasonCode: string | null | undefined,
   netzSatz: string | null = null): string | null {
   return quelle === 'guenstig' && reasonCode === 'kein_ueberschuss' ? netzSatz ?? 'Wartet auf günstigen Preis' : null;
+}
+
+/** Pille und Satz einer Wallbox ohne OCPP - nur aus dem, was die Box gerade liest. */
+function wallboxZustand(w: DirektWallbox | null, an: boolean | null): { pill: [PillArt, string]; kurz: string; lang: string } {
+  const [pill, kurz]: [[PillArt, string], string] = w?.auto === 'stoerung'
+    ? [['lock', 'Störung'], 'Die Wallbox meldet eine Störung']
+    : an === true
+      ? [['on', 'lädt'], 'Lädt']
+      : w?.auto === 'angesteckt'
+        ? [['wait', 'angesteckt'], 'Auto angesteckt']
+        : w?.auto === 'frei'
+          ? [['off', 'kein Auto'], 'Kein Auto angesteckt']
+          : an === false
+            ? [['off', 'aus'], 'Lädt gerade nicht']
+            : [['stale', 'unbekannt'], 'Keine aktuellen Werte'];
+  return { pill, kurz, lang: `${kurz}.` };
 }
 
 /** Pille und Satz eines Geräts - nur aus Gemeldetem. */

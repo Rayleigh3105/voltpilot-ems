@@ -2262,6 +2262,8 @@ export interface ComponentTemplate {
   note?: string | null;
   /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
   neu?: boolean;
+  /** Ob ein Wallbox-Modell ohne OCPP zum Steuern freigegeben ist. */
+  steuernFreigegeben?: boolean;
   /** Die Freigabe für Kunden; `false` = gesperrt (nur das Plattform-Team sieht sie), `null` = Vorgabe. */
   customerSelectable?: boolean | null;
   /** Das Profil liest die Solarleistung der ganzen Anlage, auch die anderer Wechselrichter. */

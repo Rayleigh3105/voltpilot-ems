@@ -41,6 +41,7 @@ import {
   testErgebnis,
   uebernahmeHinweis,
   istProfilGeraet,
+  istWallboxOhneOcpp,
   profilHinweise,
   vergleichAus,
   VERGLEICH_FRAGE,
@@ -641,7 +642,7 @@ export function AnlegenFlow({
         entityId: edit?.id,
       });
       if (lauf !== testLauf.current) return;
-      const ergebnis = testErgebnis(antwort, istProfilGeraet(template));
+      const ergebnis = testErgebnis(antwort, istProfilGeraet(template), istWallboxOhneOcpp(template));
       setTestText(ergebnis);
       setTestZustand(ergebnis.zustand);
       if (ergebnis.override?.channel === 'soc_pct') setSocAngeboten(true);
@@ -1173,6 +1174,8 @@ export function AnlegenFlow({
     const rolleOk = rollen.some((r) => r.rolle === rolle && r.verfuegbar);
     const rollenFrage = rollen.length > 1 || typ === 'zaehler' || !rolleOk;
     const belegt = testZustand === 'bestanden' || Boolean(ohneKanal);
+    const wallboxDirekt = istWallboxOhneOcpp(template);
+    const speichernLabel = wallboxDirekt ? 'Wallbox übernehmen' : 'Speichern';
     const vorWoHaengtEr = (rollenFrage ? 2 : 1) + (zeigeWoHaengtEr ? 1 : 0);
     const nr = { anschluss: vorWoHaengtEr, test: vorWoHaengtEr + 1, name: vorWoHaengtEr + 2 };
     // Kurz: welche Angaben es sind, steht im Kopf („Sie brauchen") und an den Feldern.
@@ -1192,7 +1195,7 @@ export function AnlegenFlow({
       : !rolleOk
         ? rollen.find((r) => !r.verfuegbar)?.grund ?? 'Wählen Sie die Aufgabe in Ihrer Anlage.'
         : fehlend.length > 0
-          ? 'Speichern geht, sobald der Test echte Werte zeigt.'
+          ? `${wallboxDirekt ? 'Übernehmen' : 'Speichern'} geht, sobald der Test echte Werte zeigt.`
           : testZustand === 'fehlgeschlagen' && !ohneKanal
             ? 'Ohne gültige Werte des Geräts wird nicht gespeichert.'
             : !belegt
@@ -1202,6 +1205,140 @@ export function AnlegenFlow({
                 : kwpUngueltig
                   ? 'Geben Sie eine gültige Leistung größer als 0 kWp ein.'
                   : null;
+
+    const testBlock = (
+      <div className="vp-assist-test">
+        {(testZustand === 'laeuft' || testZustand === 'ungeprueft') && (
+          <p className="vp-ein-laeuft" role="status">
+            <span className="vp-spinner vp-ein-spin" aria-hidden="true" />
+            Ihre Box fragt das Gerät ab …
+          </p>
+        )}
+        {testText && (
+          <div
+            className={testText.zustand === 'bestanden' ? 'vp-assist-ok' : 'vp-assist-error'}
+            role="status"
+          >
+            <p>{testText.text}</p>
+            {/* Die VERLETZTE REGEL im Klartext - direkt über den Werten,
+                die wirklich ankamen. */}
+            {testText.regelText && <p className="vp-assist-regel">{testText.regelText}</p>}
+            {testText.messwerte.length > 0 && (
+              <ul className={`vp-assist-readings${wallboxDirekt ? ' is-kacheln' : ''}`}>
+                {testText.messwerte.map((m) => (
+                  <li key={m.label}>
+                    <span>{m.label}</span>
+                    <strong>{m.wert}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {testZustand === 'bestanden' && vergleichFrage}
+        {/* Aus der Gerätesuche (Bericht §4 „Übernehmen"): die Werte kamen an - stimmt auch die Richtung? */}
+        {startHerkunft && testZustand === 'bestanden' && !vergleichFrage && (
+          <p className="vp-ein-notiz" data-testid="richtung-pruefen">
+            <Icon name="info" size={15} />
+            <span>Stimmen Laden/Entladen und Bezug/Einspeisung mit der Anzeige am Gerät überein?</span>
+          </p>
+        )}
+        {(testZustand === 'bestanden' || testZustand === 'fehlgeschlagen') && (
+          <Recht aktion="geraet.einrichten"><Button variant="outline" className="vp-anlegen-nochmal" onClick={testen} disabled={speichern}>
+            Erneut testen
+          </Button></Recht>
+        )}
+        {/* Die HEBEL: konkrete Wege statt eines Fließtexts. Sie erscheinen
+            auch neben einem BESTANDENEN Test - der Faktor-10-Fall verletzt
+            keine Plausibilitätsregel und käme sonst nie zur Sprache. */}
+        {hebelListe.length > 0 && (
+          <div className="vp-assist-hebel" data-testid="test-hebel">
+            <p className="vp-assist-hebel-intro">{HEBEL_INTRO}</p>
+            <ul>
+              {hebelListe.map((h) => (
+                <li key={h.id}>
+                  <div>
+                    <strong>{h.titel}</strong>
+                    <span>{h.satz}</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid={`hebel-${h.id}`}
+                    onClick={() => hebelKlick(h)}
+                  >
+                    {h.aktion}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <p className="vp-assist-hebel-note">{HEBEL_HINWEIS}</p>
+          </div>
+        )}
+        {/* Der Ladestand aus der Batteriespannung - NUR im selben Fall, in
+            dem es überhaupt einen Ausweg gibt („das BMS meldet nichts").
+            Eine Anlage mit funktionierendem BMS sieht die Felder nie. */}
+        {socAngeboten && (
+          <div className="vp-assist-socvolt" data-testid="soc-schaetzung">
+            <strong>{socSchaetzung.SOC_VOLTAGE_TITEL}</strong>
+            <p className="vp-assist-help">{socSchaetzung.SOC_VOLTAGE_INTRO}</p>
+            {socSchaetzung.SOC_VOLTAGE_FELDER.map((f) => (
+              <div className="vp-assist-field" key={f.id}>
+                <label htmlFor={f.id}>{f.label}</label>
+                <Input
+                  id={f.id}
+                  inputMode="decimal"
+                  value={socVolt[f.key]}
+                  placeholder={f.platzhalter}
+                  onChange={(e) => setzeSocVolt({ ...socVolt, [f.key]: e.target.value })}
+                />
+                <p className="vp-assist-help">{f.hilfe}</p>
+              </div>
+            ))}
+            {socSchaetzung.fehler(socVolt) && (
+              <p className="vp-assist-warn" data-testid="soc-schaetzung-fehler">
+                {socSchaetzung.fehler(socVolt)}
+              </p>
+            )}
+            {/* Der BELEG der Box - die Rückmeldung, an der der Kunde seine
+                Angaben kalibriert. Ohne ihn wird nichts behauptet. */}
+            {socSchaetzung.schaetzungSatz(testText?.befund) && (
+              <p className="vp-assist-uebernahme" data-testid="soc-schaetzung-beleg">
+                {socSchaetzung.schaetzungSatz(testText?.befund)}
+              </p>
+            )}
+            {!socSchaetzung.schaetzungSatz(testText?.befund)
+              && !socSchaetzung.istLeer(socVolt)
+              && !socSchaetzung.fehler(socVolt) && (
+              <p className="vp-assist-help" data-testid="soc-schaetzung-erneut">
+                {socSchaetzung.SOC_VOLTAGE_ERNEUT_TESTEN}
+              </p>
+            )}
+            <ul className="vp-assist-folgen">
+              {socSchaetzung.SOC_VOLTAGE_FOLGEN.map((z) => (
+                <li key={z}>{z}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {/* Der Ausweg - NUR wenn der Server ihn als solchen ausweist. */}
+        {testZustand === 'fehlgeschlagen' && testText?.override && !ohneKanal && (
+          <Button
+            variant="outline"
+            onClick={() => setFragOhneKanal(true)}
+            data-testid="override-anbieten"
+          >
+            {testText.override.label}
+          </Button>
+        )}
+        {ohneKanal && (
+          <p className="vp-assist-uebernahme" data-testid="override-aktiv">
+            Sie fahren fort, ohne dass diese Komponente einen Ladestand meldet. Alle anderen
+            Messwerte laufen normal; die Steuerung des Speichers bleibt aus.
+          </p>
+        )}
+      </div>
+    );
 
     return (
       <EinrichtenSeite
@@ -1213,10 +1350,10 @@ export function AnlegenFlow({
           <EinrichtenKopf
             aendern={modellAendern && onZurueck ? { label: 'Modell ändern', onClick: () => onZurueck({ verbindung }) } : undefined}
             titel={modellTitel(template)}
-            unterzeile={einrichtenUnterzeile(template)}
+            unterzeile={wallboxDirekt ? 'Laden · Ihre Box fragt sie ab' : einrichtenUnterzeile(template)}
             kategorie={symbol.kategorie}
             icon={symbol.icon}
-            brauchen={gruppen.pflicht.map((f) => f.label)}
+            brauchen={wallboxDirekt ? ['Netzwerkkabel zur Wallbox', 'Elektrofachkraft'] : gruppen.pflicht.map((f) => f.label)}
           />
         }
         fuss={
@@ -1224,7 +1361,7 @@ export function AnlegenFlow({
             grund={grund}
             onAbbrechen={onClose}
             primaer={{
-              label: speichern ? 'Speichere …' : 'Speichern',
+              label: speichern ? 'Speichere …' : speichernLabel,
               onClick: () => void anlegen(),
               disabled: speichern || !rolleOk || fehlend.length > 0 || !belegt || kwpUngueltig || vergleichOffen,
               testId: 'einrichten-speichern',
@@ -1334,13 +1471,22 @@ export function AnlegenFlow({
             </Abschnitt>
           )}
 
+          {wallboxDirekt && (
+            <Abschnitt nummer={1} zustand={testZustand === 'bestanden' ? 'fertig' : 'aktiv'} titel="Wallbox vorbereiten">
+              {template.brand === 'keba' && <KebaSchalter />}
+              <ProfilHinweise template={template} />
+            </Abschnitt>
+          )}
+
           <Abschnitt
-            nummer={nr.anschluss}
-            zustand={fehlend.length > 0 ? 'aktiv' : 'fertig'}
-            titel="Anschluss"
-            stand={fehlend.length > 0 ? fehlendText : 'vollständig'}
+            nummer={wallboxDirekt ? 2 : nr.anschluss}
+            zustand={wallboxDirekt
+              ? testStand.zustand === 'spaeter' ? 'aktiv' : testStand.zustand
+              : fehlend.length > 0 ? 'aktiv' : 'fertig'}
+            titel={wallboxDirekt ? 'Adresse prüfen' : 'Anschluss'}
+            stand={fehlend.length > 0 ? fehlendText : wallboxDirekt ? testStand.stand : 'vollständig'}
           >
-            <ProfilHinweise template={template} />
+            {!wallboxDirekt && <ProfilHinweise template={template} />}
             {gruppen.pflicht.map((f) => (
               <Feld key={f.key} feld={f} wert={verbindung[f.key]} onChange={setzeFeld} onBlur={feldVerlassen} disabled={speichern} />
             ))}
@@ -1365,152 +1511,23 @@ export function AnlegenFlow({
                 <span>{startHerkunft}</span>
               </p>
             )}
+            {wallboxDirekt && fehlend.length === 0 && testBlock}
           </Abschnitt>
 
-          <Abschnitt
+          {!wallboxDirekt && <Abschnitt
             nummer={nr.test}
             zustand={testStand.zustand}
             titel="Test mit echten Werten"
             stand={testStand.stand}
             spaeter="Startet von selbst, sobald der Anschluss vollständig ist."
           >
-          <div className="vp-assist-test">
-            {(testZustand === 'laeuft' || testZustand === 'ungeprueft') && (
-              <p className="vp-ein-laeuft" role="status">
-                <span className="vp-spinner vp-ein-spin" aria-hidden="true" />
-                Ihre Box fragt das Gerät ab …
-              </p>
-            )}
-            {testText && (
-              <div
-                className={testText.zustand === 'bestanden' ? 'vp-assist-ok' : 'vp-assist-error'}
-                role="status"
-              >
-                <p>{testText.text}</p>
-                {/* Die VERLETZTE REGEL im Klartext - direkt über den Werten,
-                    die wirklich ankamen. */}
-                {testText.regelText && <p className="vp-assist-regel">{testText.regelText}</p>}
-                {testText.messwerte.length > 0 && (
-                  <ul className="vp-assist-readings">
-                    {testText.messwerte.map((m) => (
-                      <li key={m.label}>
-                        <span>{m.label}</span>
-                        <strong>{m.wert}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {testZustand === 'bestanden' && vergleichFrage}
-            {/* Aus der Gerätesuche (Bericht §4 „Übernehmen"): die Werte kamen an - stimmt auch die Richtung? */}
-            {startHerkunft && testZustand === 'bestanden' && !vergleichFrage && (
-              <p className="vp-ein-notiz" data-testid="richtung-pruefen">
-                <Icon name="info" size={15} />
-                <span>Stimmen Laden/Entladen und Bezug/Einspeisung mit der Anzeige am Gerät überein?</span>
-              </p>
-            )}
-            {(testZustand === 'bestanden' || testZustand === 'fehlgeschlagen') && (
-              <Recht aktion="geraet.einrichten"><Button variant="outline" className="vp-anlegen-nochmal" onClick={testen} disabled={speichern}>
-                Erneut testen
-              </Button></Recht>
-            )}
-            {/* Die HEBEL: konkrete Wege statt eines Fließtexts. Sie erscheinen
-                auch neben einem BESTANDENEN Test - der Faktor-10-Fall verletzt
-                keine Plausibilitätsregel und käme sonst nie zur Sprache. */}
-            {hebelListe.length > 0 && (
-              <div className="vp-assist-hebel" data-testid="test-hebel">
-                <p className="vp-assist-hebel-intro">{HEBEL_INTRO}</p>
-                <ul>
-                  {hebelListe.map((h) => (
-                    <li key={h.id}>
-                      <div>
-                        <strong>{h.titel}</strong>
-                        <span>{h.satz}</span>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={`hebel-${h.id}`}
-                        onClick={() => hebelKlick(h)}
-                      >
-                        {h.aktion}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="vp-assist-hebel-note">{HEBEL_HINWEIS}</p>
-              </div>
-            )}
-            {/* Der Ladestand aus der Batteriespannung - NUR im selben Fall, in
-                dem es überhaupt einen Ausweg gibt („das BMS meldet nichts").
-                Eine Anlage mit funktionierendem BMS sieht die Felder nie. */}
-            {socAngeboten && (
-              <div className="vp-assist-socvolt" data-testid="soc-schaetzung">
-                <strong>{socSchaetzung.SOC_VOLTAGE_TITEL}</strong>
-                <p className="vp-assist-help">{socSchaetzung.SOC_VOLTAGE_INTRO}</p>
-                {socSchaetzung.SOC_VOLTAGE_FELDER.map((f) => (
-                  <div className="vp-assist-field" key={f.id}>
-                    <label htmlFor={f.id}>{f.label}</label>
-                    <Input
-                      id={f.id}
-                      inputMode="decimal"
-                      value={socVolt[f.key]}
-                      placeholder={f.platzhalter}
-                      onChange={(e) => setzeSocVolt({ ...socVolt, [f.key]: e.target.value })}
-                    />
-                    <p className="vp-assist-help">{f.hilfe}</p>
-                  </div>
-                ))}
-                {socSchaetzung.fehler(socVolt) && (
-                  <p className="vp-assist-warn" data-testid="soc-schaetzung-fehler">
-                    {socSchaetzung.fehler(socVolt)}
-                  </p>
-                )}
-                {/* Der BELEG der Box - die Rückmeldung, an der der Kunde seine
-                    Angaben kalibriert. Ohne ihn wird nichts behauptet. */}
-                {socSchaetzung.schaetzungSatz(testText?.befund) && (
-                  <p className="vp-assist-uebernahme" data-testid="soc-schaetzung-beleg">
-                    {socSchaetzung.schaetzungSatz(testText?.befund)}
-                  </p>
-                )}
-                {!socSchaetzung.schaetzungSatz(testText?.befund)
-                  && !socSchaetzung.istLeer(socVolt)
-                  && !socSchaetzung.fehler(socVolt) && (
-                  <p className="vp-assist-help" data-testid="soc-schaetzung-erneut">
-                    {socSchaetzung.SOC_VOLTAGE_ERNEUT_TESTEN}
-                  </p>
-                )}
-                <ul className="vp-assist-folgen">
-                  {socSchaetzung.SOC_VOLTAGE_FOLGEN.map((z) => (
-                    <li key={z}>{z}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {/* Der Ausweg - NUR wenn der Server ihn als solchen ausweist. */}
-            {testZustand === 'fehlgeschlagen' && testText?.override && !ohneKanal && (
-              <Button
-                variant="outline"
-                onClick={() => setFragOhneKanal(true)}
-                data-testid="override-anbieten"
-              >
-                {testText.override.label}
-              </Button>
-            )}
-            {ohneKanal && (
-              <p className="vp-assist-uebernahme" data-testid="override-aktiv">
-                Sie fahren fort, ohne dass diese Komponente einen Ladestand meldet. Alle anderen
-                Messwerte laufen normal; die Steuerung des Speichers bleibt aus.
-              </p>
-            )}
-          </div>
-          </Abschnitt>
+          {testBlock}
+          </Abschnitt>}
 
           <Abschnitt
-            nummer={nr.name}
+            nummer={wallboxDirekt ? 3 : nr.name}
             zustand={belegt ? 'aktiv' : 'spaeter'}
-            titel="Name"
+            titel={wallboxDirekt ? 'Übernehmen' : 'Name'}
             spaeter="Nach dem Test."
           >
             {uebernahmeHinweis(uebernahme, template) && (
@@ -1638,6 +1655,20 @@ export function AnlegenFlow({
   }
 
   return null;
+}
+
+/** Schalterblock 1 der KEBA P30: nur Schalter 3 steht oben (DSW1.3 = Modbus TCP). */
+function KebaSchalter() {
+  return (
+    <div className="vp-anlegen-schalter" role="img" aria-label="Schalterblock 1: nur Schalter 3 steht auf ON">
+      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+        <span key={n} className={n === 3 ? 'is-on' : undefined}>
+          <i />
+          {n}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function ProfilHinweise({ template }: { template: ComponentTemplate | null | undefined }) {

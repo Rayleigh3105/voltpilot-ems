@@ -1,3 +1,4 @@
+import { wallboxWerte, type DirektWallbox } from './direktWallbox';
 /**
  * Die DATEN der Steuerung: jede Quelle einzeln und fehlertolerant geladen.
  *
@@ -80,6 +81,8 @@ export interface SteuerungDaten {
   funktionen: Funktionen | null;
   /** Gemessene Leistung je Gerät heute (kW je Viertelstunde). */
   gemessen: Record<string, (number | null)[]>;
+  /** Letzte Messwerte je Gerät, für die ohne OCPP gelesene Wallbox. */
+  wallboxWerte: Record<string, DirektWallbox>;
   /** Die scharfen Steuerlogiken der Anlage als Karten (Stufe 3); `null` = unbekannt. */
   logiken: SteuerlogikKarte[] | null;
   /** Alle Logiken der Anlage für den Reiter „Regeln“ (Stufe 4), mit den Rechten des Aufrufers; `null` = unbekannt. */
@@ -91,7 +94,7 @@ const LEER: SteuerungDaten = {
   chargingConfig: null, phasenschutz: null, ocppTransactionEconomics: null, interventions: null, plan: null, consumerPlan: null, verlauf: null,
   preise: null, wetter: null, live: null, assets: null, profiles: null, fahrzeuge: null,
   flows: null, editorEntities: null, ruleEvents: null, entities: null, vorschlaege: null,
-  szene: null, funktionen: null, gemessen: {}, logiken: null, logikListe: null,
+  szene: null, funktionen: null, gemessen: {}, wallboxWerte: {}, logiken: null, logikListe: null,
 };
 
 const heuteIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -201,6 +204,7 @@ export function useSteuerungDaten(site: Site): SteuerungLaden {
       api.entityHistory(id, e.entityId, 'day').then(
         (h) => {
           if (siteRef.current !== id) return;
+          setDaten((d) => ({ ...d, wallboxWerte: { ...d.wallboxWerte, [e.entityId]: wallboxWerte(h.channels, Date.now()) } }));
           const kanal = h.channels.power_kw ?? h.channels.charge_power_kw ?? null;
           if (!kanal) return;
           const reihe: (number | null)[] = Array.from({ length: N }, () => null);

@@ -17,6 +17,8 @@ import com.voltpilot.api.flows.FlowService;
 import com.voltpilot.api.repo.ConsumerRequirementStateRepository;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
 import com.voltpilot.api.repo.SiteRepository;
+import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.WallboxDatenblatt;
 import com.voltpilot.api.web.dto.ChargingConfigDto;
 import com.voltpilot.api.web.dto.ConsumerFulfillmentDto;
 import com.voltpilot.api.web.dto.SiteChargingDto;
@@ -102,6 +104,22 @@ public class VerbraucherService {
         this.steuerarten = steuerarten;
         this.jdbc = jdbc;
         this.mapper = mapper;
+    }
+
+    static final String WALLBOX_NUR_GEMESSEN =
+            "Steuern ist für dieses Modell noch nicht freigegeben. Sie lädt, sobald ein Auto steckt.";
+
+    /**
+     * Eine direkt gelesene Wallbox ohne Freigabe zum Steuern (Modell ohne Freigabe, oder go-e über HTTP, deren
+     * Box die Vorgabe nicht anwendet): keine Wahl, auch keine gespeicherte.
+     */
+    static boolean nurGemesseneWallbox(EntityRow row) {
+        if (!TYPE_WALLBOX.equals(row.entityType())) {
+            return false;
+        }
+        return "goe_http_api".equals(row.communication())
+                || Geraeteprofil.COMMUNICATION.equals(row.communication())
+                        && !WallboxDatenblatt.steuernFreigegeben(row.templateRef());
     }
 
     /** true = dieser Katalog-Typ ist fuer den Kunden ein „Ladepunkt". */
@@ -223,6 +241,11 @@ public class VerbraucherService {
      */
     private Optionen optionen(EntityRow row, ConsumerRow profil, SiteDto anlage, boolean hatPv,
             BigDecimal preisVorgabe, Steuerart aktuell, SteuerartService.Speicher speicher) {
+        if (nurGemesseneWallbox(row)) {
+            return new Optionen(false, WALLBOX_NUR_GEMESSEN,
+                    List.of(), List.of(),
+                    new VerbraucherDto.Vorgaben(null, null, null, null, null, null, null, null, null, 0));
+        }
         SteuerartSatz.Kontext k =
                 steuerarten.kontext(row, profil, anlage, hatPv, preisVorgabe, speicher);
         SteuerartSatz.Vorgaben v = SteuerartSatz.vorgaben(k);

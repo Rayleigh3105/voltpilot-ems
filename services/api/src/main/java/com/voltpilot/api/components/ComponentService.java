@@ -18,6 +18,7 @@ import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.ComponentTemplateRepository;
 import com.voltpilot.api.templates.Geraeteprofil;
 import com.voltpilot.api.templates.VorlagenFreigabe;
+import com.voltpilot.api.templates.WallboxDatenblatt;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.uems.QuelleEinstellungService;
@@ -309,7 +310,9 @@ public class ComponentService {
         if ("switch".equals(template.deviceType())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, SCHALTER_OHNE_ROLLE);
         }
-        if ("wallbox".equals(template.deviceType())) {
+        if ("wallbox".equals(template.deviceType())
+                && !WallboxDatenblatt.hatDatenblatt(template.templateRef())
+                && !"goe_http_api".equals(template.communication())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, WALLBOX_NUR_UEBER_OCPP);
         }
     }

@@ -351,4 +351,8 @@
   .vp-ein-knoepfe > * {
     width: 100%;
   }
+  /* Ohne den schmaleren Innenabstand klebt ein langer Text wie „Wallbox übernehmen“ am Rand. */
+  .vp-ein-knoepfe > button {
+    padding-inline: var(--vp-space-3);
+  }
 }

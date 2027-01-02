@@ -258,6 +258,15 @@ describe('Wallbox nach Marke', () => {
     expect(wahlFuer(c, 'laden')).toBeNull();
   });
 
+  // VOE-620: ein Modell mit Datenblatt wird ohne OCPP wählbar.
+  it('macht ein Modell ohne OCPP wählbar, sobald es für das Modell ein Datenblatt gibt', () => {
+    const p30c = tpl({ templateRef: 'certified:keba:kecontact-p30-c-series', brand: 'keba', brandLabel: 'KEBA', modelLabel: 'P30 c-series', deviceType: 'wallbox', communication: 'modbus_profil' });
+    const a = katalogAnsicht({ templates: [p30c], vorlagen: [], funde: [], q: '', chip: 'laden', marke: `${WALLBOX_MARKE_PRAEFIX}keba` });
+    const c = a.gruppen[0].eintraege.find((e) => e.titel === 'KEBA P30 c-series')!;
+    expect(c.zusatz).toBe('Ihre Box fragt sie ab, Netzwerkkabel nötig');
+    expect(wahlFuer(c, 'laden')).toMatchObject({ art: 'modell' });
+  });
+
   it('findet ein Modell über seinen Namen', () => {
     expect(gruppen(ansicht({ q: 'eve double' }))).toEqual(['Laden: Alfen Eve Double']);
   });

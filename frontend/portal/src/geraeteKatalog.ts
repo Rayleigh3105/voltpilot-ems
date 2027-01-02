@@ -296,6 +296,7 @@ function fundEintrag(f: KatalogFund): KatalogEintrag {
 export const WALLBOX_MARKE_PRAEFIX = 'wallbox:';
 
 export const WALLBOX_MODELL_ZUSATZ = 'Meldet sich selbst bei Ihrer Box';
+export const WALLBOX_MODELL_DATENBLATT = 'Ihre Box fragt sie ab, Netzwerkkabel nötig';
 export const WALLBOX_MODELL_OFFEN = 'Ohne OCPP: geht noch nicht';
 export const WALLBOX_MODELL_HINWEIS = 'Die genaue Bezeichnung steht auf dem Typenschild.';
 
@@ -310,10 +311,21 @@ function wallboxMarkeEintrag(m: WallboxMarke): KatalogEintrag {
   };
 }
 
-function wallboxModellEintrag(m: WallboxModell): KatalogEintrag {
-  return m.anleitung
-    ? { art: 'wallbox', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_ZUSATZ, modellId: m.id }
-    : { art: 'wallbox-offen', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_OFFEN };
+function wallboxModellEintrag(m: WallboxModell, templates: readonly ComponentTemplate[] = []): KatalogEintrag {
+  if (m.anleitung) {
+    return { art: 'wallbox', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_ZUSATZ, modellId: m.id };
+  }
+  const tpl = m.templateRef ? templates.find((t) => t.templateRef === m.templateRef) : undefined;
+  if (tpl) {
+    return {
+      art: 'modell',
+      key: tpl.templateRef,
+      titel: m.name,
+      zusatz: WALLBOX_MODELL_DATENBLATT,
+      template: tpl,
+    };
+  }
+  return { art: 'wallbox-offen', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_OFFEN };
 }
 
 const andereWallbox = (): KatalogEintrag => ({
@@ -324,17 +336,23 @@ const andereWallbox = (): KatalogEintrag => ({
   weg: 'ocpp',
 });
 
-function wallboxGruppe(): KatalogGruppe[] {
-  return gruppe('wallbox-marken', 'Wallbox nach Marke', [...WALLBOX_MARKEN.map(wallboxMarkeEintrag), andereWallbox()]);
+function wallboxGruppe(extraTemplates: readonly ComponentTemplate[] = []): KatalogGruppe[] {
+  const erfassteRefs = new Set(WALLBOX_MARKEN.flatMap((mk) => mk.modelle.map((x) => x.templateRef).filter(Boolean)));
+  const extra = extraTemplates.filter((t) => kategorieVon(t) === 'laden' && !erfassteRefs.has(t.templateRef));
+  return gruppe('wallbox-marken', 'Wallbox nach Marke', [
+    ...WALLBOX_MARKEN.map(wallboxMarkeEintrag),
+    ...markenEintraege(extra),
+    andereWallbox(),
+  ]);
 }
 
 /** Marken und Modelle, die zur Suche passen; ein Markenname allein nennt nur die Marke. */
-function wallboxTreffer(begriffe: string[]): KatalogEintrag[] {
+function wallboxTreffer(begriffe: string[], templates: readonly ComponentTemplate[]): KatalogEintrag[] {
   return WALLBOX_MARKEN.flatMap((marke) => {
     if (passt(normalisiereSuche(marke.name), begriffe)) return [wallboxMarkeEintrag(marke)];
     return marke.modelle
       .filter((x) => passt(normalisiereSuche(`${marke.name} ${x.name}`), begriffe))
-      .map(wallboxModellEintrag);
+      .map((x) => wallboxModellEintrag(x, templates));
   });
 }
 
@@ -383,7 +401,7 @@ export interface KatalogChipInfo {
  */
 export function alsModellAngeboten(t: ComponentTemplate, chip: KatalogChip): boolean {
   const typ = (t.deviceType ?? '').trim();
-  if (typ === 'wallbox') return false;
+  if (typ === 'wallbox') return t.communication === 'modbus_profil';
   return chip === 'zaehler' || typ !== 'switch';
 }
 
@@ -486,7 +504,8 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
     if ((e.chip === 'alle' || e.chip === 'schalten') && modellSuche(schalter, e.q).treffer.length > 0) {
       out.hinweis = SCHALTER_HINWEIS;
     }
-    const wallboxen = inArt('laden') ? wallboxTreffer(begriffe) : [];
+    const wallboxen = inArt('laden') ? wallboxTreffer(begriffe, templates) : [];
+    const wallboxKeys = new Set(wallboxen.map((w) => w.key));
     const wegTreffer = (Object.keys(WEGE) as KatalogWeg[]).filter(
       (w) => inArt(WEGE[w].kategorie) && passt(normalisiereSuche(`${WEGE[w].titel} ${WEGE[w].zusatz} ${WEGE[w].stichworte}`), begriffe),
     );
@@ -498,7 +517,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       );
     } else {
       for (const k of ORDNUNG) {
-        const modelle = suche.treffer.map((t) => t.template).filter((t) => kategorieVon(t) === k);
+        const modelle = suche.treffer.map((t) => t.template).filter((t) => kategorieVon(t) === k && !wallboxKeys.has(t.templateRef));
         const eintraege = [
           ...(k === 'laden' ? wallboxen : []),
           ...modelle.map(modellEintrag),
@@ -521,7 +540,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
   if (e.marke?.startsWith(WALLBOX_MARKE_PRAEFIX)) {
     const marke = wallboxMarke(e.marke.slice(WALLBOX_MARKE_PRAEFIX.length));
     if (marke) {
-      out.gruppen.push(...gruppe(e.marke, marke.name, marke.modelle.map(wallboxModellEintrag)));
+      out.gruppen.push(...gruppe(e.marke, marke.name, marke.modelle.map((m) => wallboxModellEintrag(m, templates))));
       out.zurueck = KATEGORIE_LABEL.laden;
       out.hinweis = WALLBOX_MODELL_HINWEIS;
       return out;
@@ -554,7 +573,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       out.gruppen.push(
         ...gruppe('gemeldet', 'Von Ihrer Box gemeldet', e.funde.map(fundEintrag), 'schon eingerichtet'),
         ...gruppe('wr', KATEGORIE_LABEL.wr, markenEintraege(wr), `${wr.length} ${wr.length === 1 ? 'Modell' : 'Modelle'}`),
-        ...wallboxGruppe(),
+        ...wallboxGruppe(templates),
         ...gruppe('schalten', KATEGORIE_LABEL.schalten, modelleUndWege('schalten')),
         ...gruppe('batterie', KATEGORIE_LABEL.batterie, modelleUndWege('batterie')),
         ...gruppe('zaehler', KATEGORIE_LABEL.zaehler, modelleUndWege('zaehler')),
@@ -585,7 +604,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       out.gruppen.push(...gruppe('zaehler', 'Gerät wählen, über das gemessen wird', markenEintraege(templates)));
       return out;
     case 'laden':
-      out.gruppen.push(...wallboxGruppe());
+      out.gruppen.push(...wallboxGruppe(templates));
       return out;
     case 'schalten':
       out.gruppen.push(...gruppe('schalten', KATEGORIE_LABEL.schalten, modelleUndWege('schalten')));

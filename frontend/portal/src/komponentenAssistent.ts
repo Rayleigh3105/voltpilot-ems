@@ -84,6 +84,8 @@ export type ComponentTemplate = {
   certificationStatus?: string | null;
   /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
   neu?: boolean;
+  /** Ob ein Wallbox-Modell ohne OCPP zum Steuern freigegeben ist. */
+  steuernFreigegeben?: boolean;
   /** Die Freigabe für Kunden; `false` = gesperrt (nur das Plattform-Team sieht sie), `null` = Vorgabe. */
   customerSelectable?: boolean | null;
 };
@@ -328,6 +330,37 @@ export function schaltzustand(samples: TestKanal[] | null | undefined): TestMess
 }
 
 /**
+ * Was eine Wallbox auch an ihrer Anzeige zeigt: Auto, Ladeleistung, Zähler. Die
+ * Zahlen zu `charge_state` und `plug_state` sind die Stellen der Wörter im
+ * Geräteprofil (`docs/contracts/v2/geraeteprofil.md`).
+ */
+export function wallboxMesswerte(
+  reading: Record<string, unknown> | null | undefined,
+  samples: TestKanal[] | null | undefined,
+): TestMesswert[] {
+  const wert = (channel: string) => {
+    const s = samples?.find((x) => x.channel === channel);
+    return s && s.count && typeof s.value === 'number' && Number.isFinite(s.value) ? s.value : null;
+  };
+  const rows: TestMesswert[] = [];
+  const zustand = wert('charge_state');
+  const stecker = wert('plug_state');
+  const auto = zustand === 3 ? 'lädt'
+    : zustand === 4 ? 'Störung'
+      : stecker === 2 ? 'angesteckt'
+        : stecker === 0 || stecker === 1 ? 'nicht angesteckt'
+          : null;
+  if (auto) rows.push({ label: 'Auto', wert: auto });
+  const kw = reading?.loadKw;
+  if (typeof kw === 'number' && Number.isFinite(kw)) {
+    rows.push({ label: 'Leistung', wert: `${kw.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kW` });
+  }
+  const kwh = wert('energy_kwh');
+  if (kwh != null) rows.push({ label: 'Zähler', wert: `${kwh.toLocaleString('de-DE', { maximumFractionDigits: 1 })} kWh` });
+  return rows;
+}
+
+/**
  * Die deutschen Sätze zu den Fehlerklassen des Tests. Sie sind bewusst hier und
  * nicht im Server: dieselbe Klasse braucht am Gerät und im Portal denselben
  * Satz, und der Server schickt die Klasse, nicht die Formulierung.
@@ -496,7 +529,11 @@ function overrideFuer(befund: ProbeBefund): TestOverride | undefined {
   };
 }
 
-export function testErgebnis(antwort: ProbeAntwort | null | undefined, mitRichtung = false): TestErgebnis {
+export function testErgebnis(
+  antwort: ProbeAntwort | null | undefined,
+  mitRichtung = false,
+  wallbox = false,
+): TestErgebnis {
   if (!antwort) {
     return { zustand: 'fehlgeschlagen', text: testFehlerText(null, null), messwerte: [] };
   }
@@ -526,11 +563,15 @@ export function testErgebnis(antwort: ProbeAntwort | null | undefined, mitRichtu
       override: befund ? overrideFuer(befund) : undefined,
     };
   }
-  const rows = [...messwerte(line.reading, mitRichtung), ...schaltzustand(line.samples)];
+  const rows = wallbox
+    ? wallboxMesswerte(line.reading, line.samples)
+    : [...messwerte(line.reading, mitRichtung), ...schaltzustand(line.samples)];
   return {
     zustand: 'bestanden',
     text:
-      rows.length > 0
+      wallbox && rows.length > 0
+        ? 'Verbunden'
+        : rows.length > 0
         ? 'Das Gerät antwortet. Diese Messwerte kommen gerade an:'
         : 'Das Gerät antwortet.',
     messwerte: rows,
@@ -1099,6 +1140,13 @@ export type Vergleich = 'ja' | 'nein';
 /** Ein Gerät, das die Box aus einem Geräteprofil liest: seine Werte lassen sich mit der Anzeige vergleichen. */
 export function istProfilGeraet(t: { communication?: string | null } | null | undefined): boolean {
   return t?.communication === 'modbus_profil';
+}
+
+/** Eine Wallbox ohne OCPP, die über ein Datenblatt und Geräteprofil angebunden wird. */
+export function istWallboxOhneOcpp(
+  t: { deviceType?: string | null; communication?: string | null } | null | undefined,
+): boolean {
+  return t?.deviceType === 'wallbox' && t?.communication === 'modbus_profil';
 }
 
 /** Was der Kunde zu einem Profil-Gerät wissen muss, bevor die Box es liest. */

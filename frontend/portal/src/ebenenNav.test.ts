@@ -1258,3 +1258,17 @@ describe('AP-09 IP-9 · Bezugsgrößen', () => {
     expect(ebenenAktiv('portfolio-bezugsgroessen')).toBe('bezugsgroessen');
   });
 });
+
+// VOE-620: eine Wallbox ohne OCPP bekommt den Reiter „Laden“, aber keine Ladevorgänge (die gibt es nur aus OCPP).
+describe('Wallbox ohne OCPP', () => {
+  it('führt unter Steuerung den Reiter Laden, ohne Ladevorgänge zu versprechen', () => {
+    const surface = anlageSurface({
+      entities: [...ENTITIES, { id: 'wb', entityType: 'wallbox', communication: 'modbus_profil', capabilities: { measure: [{ channel: 'power_kw' }] } }],
+      signals: { hasStorage: true, hasPv: true, activeStrategyNodeTypes: [] },
+      config: { plantKind: 'eigenverbrauch', tarifArt: 'fest' },
+    });
+    expect(tabsOf(anlageBereiche(surface), 'steuerung')).toContain('laden');
+    expect(surface.deepViews).not.toContain('ladevorgaenge');
+    expect(tabsOf(anlageBereiche(PRIVAT), 'steuerung')).not.toContain('laden');
+  });
+});

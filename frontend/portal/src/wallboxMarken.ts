@@ -36,6 +36,8 @@ export interface WallboxModell {
   name: string;
   /** `null` = nicht über OCPP anbindbar. */
   anleitung: WallboxAnleitung | null;
+  /** Zugehörige Vorlage mit Datenblatt, falls das Modell ohne OCPP über Modbus angebunden wird. */
+  templateRef?: string;
 }
 
 export interface WallboxMarke {
@@ -261,7 +263,12 @@ const webastoNext: WallboxAnleitung = {
   ],
 };
 
-const m = (id: string, name: string, anleitung: WallboxAnleitung | null): WallboxModell => ({ id, name, anleitung });
+const m = (
+  id: string,
+  name: string,
+  anleitung: WallboxAnleitung | null,
+  templateRef?: string,
+): WallboxModell => ({ id, name, anleitung, ...(templateRef ? { templateRef } : {}) });
 
 export const WALLBOX_MARKEN: readonly WallboxMarke[] = [
   {
@@ -295,8 +302,8 @@ export const WALLBOX_MARKEN: readonly WallboxMarke[] = [
     modelle: [
       m('keba-p40', 'KEBA P40, P40 Pro', kebaP40),
       m('keba-p30-x', 'KEBA P30 x-series', kebaP30),
-      m('keba-p30-c', 'KEBA P30 c-series', null),
-      m('keba-p20', 'KEBA P20', null),
+      m('keba-p30-c', 'KEBA P30 c-series', null, 'certified:keba:kecontact-p30-c-series'),
+      m('keba-p20', 'KEBA P20', null, 'certified:keba:kecontact-p20'),
     ],
   },
   {

@@ -62,6 +62,7 @@ import {
   isLeistungspreisActive,
   marktoptimierungLine,
 } from './moduleSurface';
+import { istDirektWallbox } from './steuerung/direktWallbox';
 import { EV_CHARGER, LADEPARK_LINE, LADEPARK_SUBLINE } from './ladepunkte';
 import { defaultRole } from './topology';
 import { NODE_ATYPICAL_GRID, NODE_MARKET, NODE_PEAKSHAVING } from './usageProfile';
@@ -207,6 +208,7 @@ export interface SurfaceEntity {
   id: string;
   entityType: string;
   label?: string | null;
+  communication?: string | null;
   capabilities?: {
     measure?: { channel: string }[];
     actuate?: { command: string }[];
@@ -358,6 +360,8 @@ export interface AnlageSurface {
    * um Reiter und Bereiche ohne Seite im Paket wegzulassen. Fehlt es, gilt alles wie vorher.
    */
   paket?: Paket;
+  /** Eine Wallbox ohne OCPP: sie braucht den Reiter „Laden“, aber keine Ladevorgänge und kein Lastmanagement. */
+  direkteWallbox?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1075,6 +1079,7 @@ export function anlageSurface(site: AnlageSurfaceInput): AnlageSurface {
     cockpitBlocks: cockpitBlocks(base, modes),
     moneyStreams: moneyStreams(modes),
     deepViews: deepViews(base, modes),
+    ...((site?.entities ?? []).some(istDirektWallbox) ? { direkteWallbox: true } : {}),
   };
 }
 

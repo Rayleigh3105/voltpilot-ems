@@ -495,6 +495,11 @@ function componentSummary(
   if (entityType === 'ev-charger') {
     return 'Ladepunkt — die Ladeleistung verteilt das Lastmanagement';
   }
+  if (entityType === 'wallbox') {
+    return control
+      ? 'Ladepunkt - steuerbar durch VoltPilot'
+      : 'Ladepunkt - wird nur gelesen';
+  }
   // Ein Unterzähler misst einen Teil des Hauses (eine Unterverteilung) und wird nie geschaltet.
   if (entityType === 'sub-meter') {
     return 'Unterzähler — misst einen Teil des Verbrauchs';

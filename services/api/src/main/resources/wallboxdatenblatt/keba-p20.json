@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "hersteller": "KEBA",
+  "freigabe": {
+    "pruefen": false,
+    "steuern": false
+  },
+  "anschluss": {
+    "port": 502,
+    "unit_id": 255,
+    "lese_abstand_ms": 500,
+    "schreib_abstand_s": 5
+  },
+  "firmware": {
+    "register": 1018,
+    "mindestens": "3.10.16"
+  },
+  "stromgrenze": {
+    "register": 5004,
+    "rueck_register": 1100,
+    "min_ma": 6000,
+    "max_ma": 32000
+  },
+  "freigabe_register": {
+    "register": 5014,
+    "aus": 0,
+    "ein": 1
+  },
+  "zustand": {
+    "register": 1000,
+    "laedt": 3
+  },
+  "ausfall": {
+    "ohne_signal": "laedt_weiter",
+    "strom_register": 5016,
+    "strom_rueck": 1600,
+    "zeit_register": 5018,
+    "zeit_rueck": 1602,
+    "speichern_register": 5020,
+    "zeit_s": 60,
+    "min_ma": 6000,
+    "max_ma": 32000
+  },
+  "phasenumschaltung": {
+    "moeglich": false,
+    "hinweis": "Nur mit dem Zusatzgerät KeContact S10, nicht angebunden."
+  },
+  "ladepunkte": 1,
+  "phasen": 3,
+  "id": "keba-p20",
+  "modell": "KeContact P20",
+  "vorlage": [
+    "certified:keba:kecontact-p20"
+  ],
+  "quellen": [
+    {
+      "titel": "KEBA KeContact P30 Modbus TCP Programmers Guide",
+      "fassung": "V 1.07 (12.2025), Dokument 132578",
+      "link": "https://a.storyblok.com/f/40131/x/44932c2bc8/kecontactp30modbustcp_pgen.pdf",
+      "seiten": "7 (die Anleitung nennt nur P30 c-series und x-series, P20 nicht)"
+    }
+  ],
+  "sicherheit": {
+    "messwerte": "D",
+    "stromgrenze": "D",
+    "ausfall": "D",
+    "phasenumschaltung": "D"
+  }
+}

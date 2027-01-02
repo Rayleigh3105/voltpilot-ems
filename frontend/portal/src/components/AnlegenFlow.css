@@ -272,3 +272,63 @@
     min-height: 44px;
   }
 }
+
+/* --- Wallbox ohne OCPP: Schalterbild und Messwert-Kacheln ---------------- */
+
+.vp-anlegen-schalter {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--vp-radius-md, 10px);
+  background: var(--c-primary, #2c5282);
+  color: #fff;
+  font-size: 0.72rem;
+}
+
+.vp-anlegen-schalter span {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+
+.vp-anlegen-schalter i {
+  position: relative;
+  width: 0.7rem;
+  height: 2rem;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.vp-anlegen-schalter i::after {
+  content: '';
+  position: absolute;
+  inset: auto 2px 2px;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: #64748b;
+}
+
+.vp-anlegen-schalter .is-on {
+  font-weight: 700;
+}
+
+.vp-anlegen-schalter .is-on i::after {
+  inset: 2px 2px auto;
+  background: #ed8936;
+}
+
+.vp-assist-readings.is-kacheln {
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.vp-assist-readings.is-kacheln li {
+  display: grid;
+  justify-content: start;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.55rem 0.4rem;
+  white-space: nowrap;
+  border-radius: var(--vp-radius-md, 10px);
+  background: var(--vp-surface-2, #f4f6fb);
+}

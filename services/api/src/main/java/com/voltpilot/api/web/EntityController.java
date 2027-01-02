@@ -18,6 +18,7 @@ import com.voltpilot.api.repo.EntityHistoryRepository;
 import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.ComponentTemplateRepository;
 import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.WallboxDatenblatt;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -280,9 +281,13 @@ public class EntityController {
         return new SiteEntitiesDto(summary, entities, localSetup, staleOnDevice);
     }
 
-    /** Steuer-Stufe 0 gilt nur für Wechselrichter: Wallbox und Relais stehen bei 0 und werden doch geschaltet. */
+    /** Steuer-Stufe 0 gilt nur für Wechselrichter: Wallbox und Relais stehen bei 0 und werden doch geschaltet.
+     * Geräteprofile bleiben nur gelesen, außer ein Wallbox-Modell ist im Datenblatt zum Steuern freigegeben. */
     private boolean nurGelesen(EntityRow row) {
         if (Geraeteprofil.COMMUNICATION.equals(row.communication())) {
+            return !WallboxDatenblatt.steuernFreigegeben(row.templateRef());
+        }
+        if ("wallbox".equals(row.entityType()) && "goe_http_api".equals(row.communication())) {
             return true;
         }
         if (templates == null || row.templateRef() == null) {

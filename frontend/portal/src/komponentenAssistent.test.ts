@@ -29,6 +29,7 @@ import {
   type ComponentTemplate,
   type ProbeAntwort,
   verwaltungsHinweis,
+  wallboxMesswerte,
 } from './komponentenAssistent';
 
 const deye: ComponentTemplate = {
@@ -635,5 +636,25 @@ describe('ohneMesswertHinweis: die Ausnahme bleibt an der Komponente sichtbar', 
     expect(ohneMesswertHinweis(null)).toBeNull();
     expect(ohneMesswertHinweis({ ip: '10.0.0.1' })).toBeNull();
     expect(ohneMesswertHinweis({ reading_override: { channel: 'temperatur' } })).toBeNull();
+  });
+});
+
+// VOE-620: der Test zeigt, was man an der Wallbox selbst vergleichen kann.
+describe('wallboxMesswerte', () => {
+  const s = (channel: string, value: number) => ({ channel, value, count: 1 });
+  it('zeigt Auto, Leistung und Zähler', () => {
+    expect(testErgebnis(
+      { results: [{ id: 'verbindung', ok: true, reading: { loadKw: 7.4 }, samples: [s('charge_state', 3), s('plug_state', 2), s('energy_kwh', 1284)] }] },
+      false,
+      true,
+    )).toMatchObject({
+      zustand: 'bestanden',
+      text: 'Verbunden',
+      messwerte: [{ label: 'Auto', wert: 'lädt' }, { label: 'Leistung', wert: '7,4 kW' }, { label: 'Zähler', wert: '1.284 kWh' }],
+    });
+  });
+
+  it('lässt weg, was die Wallbox nicht gesagt hat', () => {
+    expect(wallboxMesswerte({}, [s('plug_state', 0)])).toEqual([{ label: 'Auto', wert: 'nicht angesteckt' }]);
   });
 });

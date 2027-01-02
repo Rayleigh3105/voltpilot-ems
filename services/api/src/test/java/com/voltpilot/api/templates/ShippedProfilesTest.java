@@ -20,7 +20,7 @@ class ShippedProfilesTest {
         for (ShippedProfile p : profiles) {
             var checked = ComponentTemplateDefinition.validate(p.input());
             assertThat(checked.errors()).as(p.file()).isEmpty();
-            assertThat(p.deviceType()).as(p.file()).isIn("inverter", "meter");
+            assertThat(p.deviceType()).as(p.file()).isIn("inverter", "meter", "wallbox");
             assertThat(p.input().brand() + "_" + p.input().model() + ".json").isEqualTo(p.file());
         }
         assertThat(profiles).extracting(ShippedProfile::templateRef).doesNotHaveDuplicates();
@@ -32,8 +32,13 @@ class ShippedProfilesTest {
             var profile = Geraeteprofil.lies(p.input().profile()).profile();
             if (!profile.proven()) {
                 var checked = ComponentTemplateDefinition.validate(p.input());
-                assertThat(Geraeteprofil.waehlbar(p.input().customerSelectable(), Geraeteprofil.COMMUNICATION,
-                        checked.profileJson())).as(p.file()).isFalse();
+                if (!"wallbox".equals(p.deviceType())) {
+                    assertThat(Geraeteprofil.waehlbar(p.input().customerSelectable(), Geraeteprofil.COMMUNICATION,
+                            checked.profileJson())).as(p.file()).isFalse();
+                } else {
+                    assertThat(WallboxDatenblatt.hatDatenblatt(p.templateRef())).as(p.file()).isTrue();
+                    assertThat(WallboxDatenblatt.steuernFreigegeben(p.templateRef())).as(p.file()).isFalse();
+                }
                 assertThat(p.input().certificationStatus()).as(p.file()).isNotEqualTo("certified");
             }
         }

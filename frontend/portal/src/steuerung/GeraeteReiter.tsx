@@ -841,7 +841,9 @@ function GeraetKarte({ g, bild, platz, oeffne, zuLaden, logik, schlank = false }
   if (nx && nx.t - t <= 16 && !g.eingriff) {
     erste += ` · ${nx.an ? 'startet' : 'endet'} ${inZeit(r, nx.t)}`;
   }
-  const zweite = g.eingriff
+  const zweite = g.wallbox && !g.schreibbar
+    ? <>Nur gemessen</>
+    : g.eingriff
     ? <>Eingriff{g.eingriff.bisMs != null ? ` bis ${uhrVon(r, g.eingriff.bisMs)}` : ''} · dann wieder Smart</>
     : logik
       ? <>Smart: <em>Logik „{logik}“</em></>
@@ -966,6 +968,7 @@ function OffenZeilen({ bild, oeffne, onAnlage }: { bild: SeitenBild; oeffne: (b:
           <span className="ico"><Ic n={g.symbol} s={23} /></span>
           <span className="d-mid">
             <span className="d-name"><b>{g.name}</b></span>
+            {g.wallbox && <span className="d-satz">{g.warum} · VoltPilot misst diese Wallbox</span>}
             <span className="d-satz">{g.nichtSchreibbarGrund ?? 'Schalten ist für dieses Gerät noch nicht freigegeben.'}</span>
             <span className="d-satz">{g.typLabel}</span>
             <AnliegenKnopf art="schalten-freigabe" bezug={g.id} />

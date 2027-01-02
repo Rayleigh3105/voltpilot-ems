@@ -135,7 +135,10 @@ public final class ComponentTemplateDefinition {
 
         requireSlug(in.brand(), "Die Marke", errors);
         requireText(in.brandLabel(), "Der Anzeigename der Marke", errors);
-        requireSlug(in.model(), "Das Modell", errors);
+        // Eine Wallbox mit Datenblatt trägt die Kennung, unter der die Box sie führt - auch mit Bindestrich.
+        if (!WallboxDatenblatt.hatDatenblatt(refFor(in.brand(), in.model()))) {
+            requireSlug(in.model(), "Das Modell", errors);
+        }
         requireText(in.modelLabel(), "Der Anzeigename des Modells", errors);
 
         if (in.family() != null && !in.family().isBlank() && !KEY.matcher(in.family()).matches()) {
@@ -172,7 +175,7 @@ public final class ComponentTemplateDefinition {
         String profile = null;
         if (Geraeteprofil.COMMUNICATION.equals(comm)) {
             channels = checkProfile(in, errors);
-            schema = channels == null ? null : profilFelder(in.profile());
+            schema = channels == null ? null : profilFelder(in.profile(), refFor(in.brand(), in.model()));
             profile = in.profile() == null ? null : in.profile().toString();
         } else {
             schema = checkTransportSchema(in.transportSchema(), errors);
@@ -260,13 +263,19 @@ public final class ComponentTemplateDefinition {
      * Die Verbindungsfelder jeder Profil-Vorlage; Register und Richtung stehen im Profil.
      * Port und Unit-ID sind vorbelegt, wie das Profil sie kennt: nicht jedes Gerät antwortet unter Unit-ID 1.
      */
-    private static String profilFelder(JsonNode profile) {
+    private static String profilFelder(JsonNode profile, String templateRef) {
         Geraeteprofil.Detect detect = Geraeteprofil.lies(profile).profile().detect();
+        WallboxDatenblatt.Anschluss wb = WallboxDatenblatt.anschluss(templateRef);
+        int port = detect != null ? detect.port() : wb != null ? wb.port() : 502;
+        int unitId = detect != null ? detect.unitId() : wb != null ? wb.unitId() : 1;
+        String adresse = wb == null
+                ? "\"label\":\"IP-Adresse des Geräts\""
+                : "\"label\":\"IP-Adresse der Wallbox\",\"help\":\"Steht in Ihrem Router.\"";
         return """
-                [{"key":"ip","label":"IP-Adresse des Geräts","type":"text","required":true},\
+                [{"key":"ip",%s,"type":"text","required":true},\
                 {"key":"port","label":"Port","type":"number","default":%d},\
                 {"key":"unit_id","label":"Modbus-Unit-ID","type":"number","default":%d}]"""
-                .formatted(detect == null ? 502 : detect.port(), detect == null ? 1 : detect.unitId());
+                .formatted(adresse, port, unitId);
     }
 
     private static String checkTransportSchema(JsonNode node, List<String> errors) {

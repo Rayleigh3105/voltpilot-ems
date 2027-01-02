@@ -267,6 +267,10 @@ public class SteuerartService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Diese Komponente lässt sich nicht steuern.");
         }
+        if (VerbraucherService.nurGemesseneWallbox(row)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    VerbraucherService.WALLBOX_NUR_GEMESSEN);
+        }
 
         // Erst das Profil - ohne es gibt es weder Nennleistung noch
         // Nachweiskanal, und beide entscheiden, was ueberhaupt waehlbar ist.

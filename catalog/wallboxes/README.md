@@ -8,7 +8,16 @@ Ein Treiber im Go-Kern der Box, ein Datenblatt je Modell in zwei Teilen.
 | `<modell>/steuern.json` | Das Steuer-Datenblatt: Stromgrenze, Freigabe, Ausfallverhalten, Phasenumschaltung, Ladepunkte, Quellen und Sicherheit. Es wird mit dem Box-Programm ausgeliefert und kommt nie aus der Cloud. |
 
 Eine Kopie von `steuern.json` liegt unter `edge-app/core/internal/wallbox/datenblatt/`; ein Test hält beide gleich.
+Die API liest eine zweite Kopie unter `services/api/src/main/resources/wallboxdatenblatt/`; `WallboxDatenblattTest` hält sie gleich.
 Die Komponente nennt ihr Datenblatt über die `vorlage` der Verbindung.
+
+## Im Portal
+
+Ein Modell mit Datenblatt und Profil unter `services/api/src/main/resources/componenttemplates/profile/` lässt sich anlegen und wird als Ladepunkt geführt.
+Ohne `freigabe.steuern` misst VoltPilot nur: keine Wahlknöpfe, und die API nimmt keine Steuerart an.
+Mit der Freigabe erscheint die Karte mit Aus, Smart und Schnell.
+Die go-e über HTTP wird ebenfalls als Ladepunkt geführt und nur gemessen.
+Ladevorgänge und Energie je Ladung gibt es nur über OCPP.
 
 ## Sicherheit der Angaben
 

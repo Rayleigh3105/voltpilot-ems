@@ -639,5 +639,20 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	}
 	out := probe.SucceededReading(op.ID, reading)
 	out.Switched, out.Message = geprueft, hinweis
+	out.Samples = wallboxSamples(def.Profile, values)
 	return out, true
+}
+
+// wallboxSamples are the rows a wallbox test adds to its reading: state, plug
+// and meter have no place in the four-channel Reading.
+func wallboxSamples(p geraeteprofil.Profile, values map[string]float64) []probe.Sample {
+	named := map[string]float64{}
+	p.WallboxChannels(named, values)
+	var out []probe.Sample
+	for _, ch := range []string{"charge_state", "plug_state", "energy_kwh"} {
+		if v, ok := named[ch]; ok {
+			out = append(out, probe.Sample{Channel: ch, Value: &v, Count: 1})
+		}
+	}
+	return out
 }

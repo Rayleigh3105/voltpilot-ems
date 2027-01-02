@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.WallboxDatenblatt;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -101,6 +102,13 @@ public record ComponentTemplateDto(
     public boolean anlagensumme() {
         Geraeteprofil.Profile p = Geraeteprofil.gespeichert(profile);
         return p != null && p.channels().stream().anyMatch(Geraeteprofil.Channel::siteTotal);
+    }
+
+    /** Ob ein Wallbox-Modell ohne OCPP zum Steuern freigegeben ist. */
+    @JsonProperty("steuernFreigegeben")
+    public boolean steuernFreigegeben() {
+        return !Geraeteprofil.COMMUNICATION.equals(communication)
+                || WallboxDatenblatt.steuernFreigegeben(templateRef);
     }
 
     /** Ob Kunden diese Vorlage wählen dürfen. */

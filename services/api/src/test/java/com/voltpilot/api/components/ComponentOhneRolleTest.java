@@ -19,17 +19,31 @@ import org.springframework.web.server.ResponseStatusException;
 class ComponentOhneRolleTest {
 
     private static ComponentTemplateDto vorlage(String deviceType) {
-        return new ComponentTemplateDto("builtin:x:y", "builtin", 1, "x", "X", "y", "Y", null, deviceType, null,
-                "fam", "Fam", "comm", "Comm", null, null, null, BigDecimal.ONE, 0, "builtin", null, null, null, null);
+        return vorlage("builtin:x:y", deviceType, "comm");
+    }
+
+    private static ComponentTemplateDto vorlage(String ref, String deviceType, String communication) {
+        return new ComponentTemplateDto(ref, "builtin", 1, "x", "X", "y", "Y", null, deviceType, null,
+                "fam", "Fam", communication, "Comm", null, null, null, BigDecimal.ONE, 0, "builtin", null, null, null, null);
     }
 
     @Test
-    void eineWallboxUeberIhreHttpSchnittstelleWirdAlsVerbraucherMitHinweisAufOcppAbgelehnt() {
+    void eineWallboxOhneDatenblattWirdAlsVerbraucherMitHinweisAufOcppAbgelehnt() {
         assertThatThrownBy(() -> ComponentService.requireNoRolelessSwitch("consumer", vorlage("wallbox"), false))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
                     assertThat(e.getReason()).contains("OCPP").contains("Ladesäule mit OCPP 1.6");
                 });
+    }
+
+    @Test
+    void eineWallboxMitDatenblattUndGoeUeberHttpSindAlsVerbraucherZugelassen() {
+        assertThatCode(() -> ComponentService.requireNoRolelessSwitch("consumer",
+                vorlage("certified:keba:kecontact-p30-c-series", "wallbox", "modbus_profil"), false))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> ComponentService.requireNoRolelessSwitch("consumer",
+                vorlage("builtin:go-e:goe_http_api", "wallbox", "goe_http_api"), false))
+                .doesNotThrowAnyException();
     }
 
     @Test

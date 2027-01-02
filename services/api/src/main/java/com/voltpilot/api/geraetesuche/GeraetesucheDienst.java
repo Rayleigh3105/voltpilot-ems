@@ -241,14 +241,18 @@ public class GeraetesucheDienst {
     }
 
     /**
-     * Was das Portal als Anbindung eines Fundes sieht. Die go-e meldet die Box als {@code uebernehmen}
-     * (sie liest die HTTP-Schnittstelle), aber der Anlege-Weg lehnt sie als Verbraucher ab: nur lesend, keine
-     * Rolle für die Box ({@code ComponentService#requireNoRolelessSwitch}). Das Portal bietet sie darum nicht
-     * zum Übernehmen an, sondern als „nicht anbindbar" mit dem Weg über OCPP. Der Vertrag mit der Box bleibt
-     * unberührt, gespeichert ist, was sie gemeldet hat.
+     * Was das Portal als Anbindung eines Fundes sieht. Eine Wallbox über HTTP (go-e) oder ein
+     * Geräteprofil mit Datenblatt wird als Ladepunkt übernommen; nur unbekannte Wege ohne
+     * Treiber fallen auf {@code kein_leseweg} zurück.
      */
     static GeraetesucheBericht.Fund fuerPortal(GeraetesucheBericht.Fund f) {
         if (!"wallbox".equals(f.art()) || !GeraetesucheVertrag.UEBERNEHMEN.equals(f.anbindung())) {
+            return f;
+        }
+        String comm = f.verbindung() == null ? null : f.verbindung().communication();
+        if ("goe_http_api".equals(comm)
+                || (com.voltpilot.api.templates.Geraeteprofil.COMMUNICATION.equals(comm)
+                        && com.voltpilot.api.templates.WallboxDatenblatt.hatDatenblatt(f.vorlage()))) {
             return f;
         }
         return ohneLeseweg(f);

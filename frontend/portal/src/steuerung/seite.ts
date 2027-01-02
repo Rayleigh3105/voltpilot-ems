@@ -86,6 +86,8 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung:
     status: d.status,
     overrides: d.overrides,
     charging: d.charging,
+    entities: d.entities,
+    wallboxWerte: d.wallboxWerte,
     interventions: d.interventions,
     consumerPlan: d.consumerPlan,
     gemessen: d.gemessen,

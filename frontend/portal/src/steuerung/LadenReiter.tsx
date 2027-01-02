@@ -23,7 +23,7 @@ import type { LadeparkRahmen } from '../verbraucherZone';
 import type { SteuerartWunsch } from '../steuerartDialog';
 import { parseDecimal } from '../zahl';
 import { ladeCsv } from '../ladeCsv';
-import { boxRefOf, chargerGeraetId } from '../geraetAdresse';
+import { profilGeraetId, boxRefOf, chargerGeraetId } from '../geraetAdresse';
 import { geraetSeiteHash } from '../nav';
 import { Blatt } from './Blatt';
 import type { BlattKontext } from './Blaetter';
@@ -128,13 +128,14 @@ export function LadenReiter(p: LadenReiterProps) {
           busy={p.busy === 'reserve'} onReserve={p.onReserve} />
       )}
       <FahrzeugKarte fahrzeuge={p.fahrzeuge} oeffne={p.oeffne} bild={bild} />
-      <section className="card immer">
+      {/* Ladevorgänge entstehen nur aus OCPP. */}
+      {(!lp.length || lp.some((g) => !g.wallbox)) && <section className="card immer">
         <button type="button" className="immer-r" onClick={p.onLadevorgaenge}>
           <span className="li"><Ic n="history" s={18} /></span>
           <span className="lt">Ladevorgänge<small>Was gerade lädt, mit Leistung und Karte</small></span>
           <Ic n="chevR" s={18} />
         </button>
-      </section>
+      </section>}
     </>
   );
 }
@@ -154,6 +155,11 @@ function LadeKarte({
   const rollen = useRollen();
   const r = bild.raster;
   const l = g.ladepunkt;
+  // Ohne OCPP gibt es keinen Ladepunkt-Bericht: Stecker und Leistung kommen aus den Messwerten.
+  const direkt = g.wallbox ?? null;
+  const angesteckt = l ? l.angesteckt : direkt?.auto === 'angesteckt' || direkt?.auto === 'laedt';
+  const nurGemessen = direkt != null && !g.schreibbar;
+  const ohneWerte = direkt != null && g.an == null && direkt.auto == null;
   const wahl = ladeWahl(g);
   const phasen = config?.phaseProtection && l ? zuordnung(phasenschutz, `${l.cp.chargePointId}#${l.connectorId}`) : null;
   const q = ladeQuelle(g);
@@ -183,6 +189,7 @@ function LadeKarte({
   const autoPausiert = l?.zustand?.kind === 'auto_pausiert' ? l.zustand : null;
   let sub: string;
   if (stumm) sub = 'Ob ein Auto steckt, ist unbekannt';
+  else if (direkt) sub = ohneWerte ? 'Keine aktuellen Werte' : angesteckt ? 'Ein Auto · angesteckt' : direkt.auto === 'frei' ? 'Kein Auto angesteckt' : 'Ohne Steckerangabe';
   else if (l?.angesteckt) {
     const kurzKarte = l.karte ? kartenKurz(l.karte) : '';
     const wer = [karte?.name?.trim() || null, kurzKarte ? `Karte ${kurzKarte}…` : null].filter(Boolean).join(' · ') || (karte ? fahrzeugName(karte) : 'Ein Auto');
@@ -230,11 +237,15 @@ function LadeKarte({
       ? 'Wartet auf Sonne'
       : ohneAnschluss && an
         ? 'Lädt ungesteuert'
-        : !l?.angesteckt
+        : direkt && (ohneWerte || (!an && direkt.auto == null))
+          ? g.warum
+          : direkt?.auto === 'stoerung'
+            ? 'Störung'
+            : !angesteckt && !an
       ? 'Kein Auto angesteckt'
       : an
         ? (hw === 'lädt' ? 'Lädt' : `Lädt ${hw}`)
-        : l.keinLadevorgang
+        : l?.keinLadevorgang
           ? 'Kein Ladevorgang'
           : wahl === 'aus'
             ? 'Pausiert'
@@ -242,7 +253,9 @@ function LadeKarte({
   const ladungenMonat = ladungenZeilen(economics, l ? [l.chargePointId, ...l.fruehereKennungen] : '');
   const ladungen = ladungenMonat.slice(0, 3);
   const summe = ladungenSumme(ladungenMonat);
-  const technikHref = boxRef ? geraetSeiteHash(siteId, boxRef, chargerGeraetId(l?.chargePointId ?? '')) : null;
+  const technikHref = boxRef
+    ? geraetSeiteHash(siteId, boxRef, direkt ? profilGeraetId(g.id) : chargerGeraetId(l?.chargePointId ?? ''))
+    : null;
   return (
     <section className={`card lp-card${bild.funktion.angehalten ? ' matt' : ''}`} aria-label={g.name}>
       {/* ⚠ Die Sperre sagt `SperreHinweis` gleich darunter mit Satz UND Folge als
@@ -251,8 +264,8 @@ function LadeKarte({
       <GeraetBuehne
         zahl={an && g.jetztKw != null ? { zahl: String(Math.round(g.jetztKw * 10) / 10).replace('.', ','), einheit: 'kW', wort: null, ton: 'ok', key: 'kw' } : null}
         satz={buehneSatz}
-        satzTon={sperre || l?.keinLadevorgang ? 'warn' : 'ok'}
-        grafik={{ art: 'wallbox', kw: g.jetztKw ?? null, laedt: an, herkunft, angesteckt: !!l?.angesteckt, stumm }}
+        satzTon={sperre || l?.keinLadevorgang || direkt?.auto === 'stoerung' ? 'warn' : 'ok'}
+        grafik={{ art: 'wallbox', kw: g.jetztKw ?? null, laedt: an, herkunft, angesteckt, stumm: stumm || ohneWerte }}
       />
       <div className="lp-h">
         <span className={`ico${an ? ' on' : ''}`}><Ic n="car" s={26} /></span>
@@ -263,11 +276,11 @@ function LadeKarte({
         {!stumm && (
           <span className="lp-kw">
             {an && g.jetztKw != null ? fKw(g.jetztKw) : '—'}
-            <small>{ohneAnschluss && an ? 'ungesteuert' : sonne ? 'wartet' : an ? herkunftWort(bild, r.jetzt) : l?.angesteckt ? g.pill[1] : 'kein Auto'}</small>
+            <small>{ohneAnschluss && an ? 'ungesteuert' : sonne ? 'wartet' : an ? herkunftWort(bild, r.jetzt) : angesteckt || direkt ? g.pill[1] : 'kein Auto'}</small>
           </span>
         )}
       </div>
-      {stumm || ohneAnschluss ? null : <Recht aktion="handeingriff.setzen"><div className="lmodes" role="group" aria-label="Lademodus" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+      {stumm || ohneAnschluss || nurGemessen ? null : <Recht aktion="handeingriff.setzen"><div className="lmodes" role="group" aria-label="Lademodus" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
         {([['aus', 'pause', LADEPUNKT_MODUS.aus], ['smart', 'sun', LADEPUNKT_MODUS.smart], ['schnell', 'rocket', LADEPUNKT_MODUS.schnell]] as const).map(([k, i, label]) => (
           <button
             type="button"
@@ -292,6 +305,15 @@ function LadeKarte({
           </button>
         ))}
       </div></Recht>}
+      {nurGemessen && (
+        <div className="konflikt" role="note">
+          <Ic n="info" s={18} />
+          <span><b>VoltPilot misst diese Wallbox</b><br />{g.nichtSchreibbarGrund}</span>
+        </div>
+      )}
+      {nurGemessen && direkt.zaehlerKwh != null && (
+        <p className="leise">Zählerstand: {fKwh(direkt.zaehlerKwh)}</p>
+      )}
       {/* Der Grund statt eines stummen grauen Knopfs; Sperre, Ruhe und „kein Auto“
           sagen ihre eigenen Flächen darunter bzw. die Bühne. */}
       {schnellWirktNicht && <p className="leise" role="note" id={schnellGrundId}>{sperreSchnell?.satz}</p>}
@@ -312,9 +334,9 @@ function LadeKarte({
         : l && haeltGrenzeNicht(l.cp) && <SperreHinweis sperre={{ kind: 'grenze', ...GRENZE_NICHT_GEHALTEN }} />}
       {(stumm || ohneAnschluss) && <WahlBleibt wahl={gespeicherteWahl} bis={stumm ? 'verbunden' : 'anschluss'} />}
       {sonne && <WartetAufSonneBlock w={sonne} />}
-      {bild.funktion.sperre && <p className="leise" role="note">{bild.funktion.sperre}</p>}
-      {ansage && <p className="leise" style={{ color: 'var(--c-fg)', fontWeight: 600 }}>{ansage}</p>}
-      {ungesteuert && (
+      {bild.funktion.sperre && !nurGemessen && <p className="leise" role="note">{bild.funktion.sperre}</p>}
+      {ansage && !nurGemessen && <p className="leise" style={{ color: 'var(--c-fg)', fontWeight: 600 }}>{ansage}</p>}
+      {ungesteuert && !nurGemessen && (
         <>
           <p className="lq-zustand"><i aria-hidden="true" />{LADEPUNKT_UNGESTEUERT.satz}</p>
           <p className="leise">{LADEPUNKT_UNGESTEUERT.folge}</p>
@@ -336,7 +358,7 @@ function LadeKarte({
           </div>
         </div>
       )}
-      {wahl === 'smart' && !stumm && !ohneAnschluss && (
+      {wahl === 'smart' && !stumm && !ohneAnschluss && !nurGemessen && (
         <>
           <div className="blk">
             {/* h2, nicht h3: die Seite trägt bereits ein h1, kein h2 dazwischen (1.3.1). */}
@@ -413,7 +435,7 @@ function LadeKarte({
       {/* „Ladungen" (§4.1 Punkt 5 / §4.4, Scheibe 2): drei Zahlen des Monats,
           darunter die letzten drei mit Sonnenanteil und Euro; „Alle" öffnet
           Monat, Auto-Filter und die CSV „für die Abrechnung". */}
-      <div className="blk">
+      {!direkt && <div className="blk">
         <div className="card-h" style={{ margin: 0 }}>
           <h3 style={{ margin: 0 }}>Ladungen · {monatsName()}</h3>
           <button type="button" className="tbtn" onClick={(e) => { e.currentTarget.focus(); oeffne({ art: 'ladungen', id: g.id }); }}>
@@ -439,10 +461,17 @@ function LadeKarte({
         ) : (
           <p className="leise">Noch keine abgeschlossene Ladung.</p>
         )}
-      </div>
+      </div>}
       {/* Technik-Zeile (§4.3): Kennung, Sicherheitsprofil und Ausfall-Schutz
           wohnen an der Geräteseite - hier nur die ruhige Zeile, die hinführt. */}
-      {technikHref && (
+      {technikHref && direkt && (
+        <a className="lq-technik" href={technikHref}>
+          <Ic n="sliders" s={16} />
+          <span>{ohneWerte ? 'Wallbox' : 'Wallbox verbunden'} <small>{nurGemessen ? 'Nur gemessen · ' : ''}Technik</small></span>
+          <Ic n="chevR" s={16} />
+        </a>
+      )}
+      {technikHref && !direkt && (
         <a className={`lq-technik${sperre ? ' wz-aus' : ''}`} href={technikHref}>
           <Ic n={sperre ? 'sliders' : 'shield'} s={16} />
           <span>{sperre ? 'Technik' : 'Anschluss geschützt'} <small>{l ? technikWort(l.cp, l.budget) : ''}{sperre ? '' : ' · Technik'}</small>

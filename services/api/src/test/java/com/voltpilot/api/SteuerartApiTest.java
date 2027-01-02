@@ -211,6 +211,36 @@ class SteuerartApiTest {
         }
     }
 
+    // VOE-620: eine direkt gelesene Wallbox ist ein Ladepunkt; ohne Freigabe nimmt der Server keine Steuerart an.
+    @Test
+    void eineDirektGeleseneWallboxOhneFreigabeIstLadepunktUndNimmtKeineSteuerart() throws Exception {
+        String customer = token("demo", "demo");
+        UUID site = createSite(customer, "Wallbox nur gemessen");
+        try {
+            for (String[] fall : new String[][] {
+                    {"KEBA", "modbus_profil", "certified:keba:kecontact-p30-c-series"},
+                    {"go-e", "goe_http_api", "builtin:go-e:goe_http_api"}}) {
+                UUID wallbox = UUID.randomUUID();
+                exec("INSERT INTO measurement_point (id, tenant_id, site_id, role, label, entity_type, control, "
+                        + "communication, template_ref, template_version, capabilities) VALUES ('" + wallbox + "', '" + TENANT_A + "', '"
+                        + site + "', 'consumer', '" + fall[0] + "', 'wallbox', true, '" + fall[1] + "', '" + fall[2]
+                        + "', 1, '{\"measure\":[{\"channel\":\"power_kw\"}]}'::jsonb)");
+
+                JsonNode zeile = eintrag(getJson(zone(site), customer), fall[0]);
+                assertThat(zeile.path("ladepunkt").asBoolean()).as(fall[0]).isTrue();
+                assertThat(zeile.path("optionen").path("schreibbar").asBoolean()).as(fall[0]).isFalse();
+
+                ResponseEntity<String> res = rest.exchange(url(pfad(site, wallbox)), HttpMethod.PUT,
+                        new HttpEntity<>(Map.of("quelle", "sofort"), bearer(customer)), String.class);
+                assertThat(res.getStatusCode()).as(res.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+                assertThat(nachricht(res))
+                        .startsWith("Steuern ist für dieses Modell noch nicht freigegeben.");
+            }
+        } finally {
+            deleteSite(site);
+        }
+    }
+
     @Test
     void dieSteuerartZaehltSichSelbstNichtAlsRegel() throws Exception {
         // ⚠ Eine Steuerart mit LOKALEM Signal erzeugt einen generierten

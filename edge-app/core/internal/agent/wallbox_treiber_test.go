@@ -455,3 +455,28 @@ func TestAWallboxThatContradictsIsReported(t *testing.T) {
 		return slices.Contains(gemeldet(), "charge=false")
 	})
 }
+
+// VOE-620: before a wallbox is saved, the portal shows what can be compared
+// with the device itself - car, plug and meter.
+func TestTheConnectionTestOfAWallboxShowsCarPlugAndMeter(t *testing.T) {
+	sim, err := kebasim.Start("127.0.0.1:0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	a := newGateTestAgent(t)
+
+	res := a.runProbeTestConnection(probe.Op{ID: "w1", Op: probe.OpTestConnection, Brand: "keba",
+		Connection: kebaVerbindung(t, sim, nil)})
+
+	got := map[string]float64{}
+	for _, s := range res.Samples {
+		if s.Value != nil && s.Count == 1 {
+			got[s.Channel] = *s.Value
+		}
+	}
+	want := map[string]float64{"charge_state": 3, "plug_state": 2, "energy_kwh": 123.456}
+	if !res.OK || fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("ok=%v samples=%v, want %v", res.OK, got, want)
+	}
+}

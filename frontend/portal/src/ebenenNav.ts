@@ -543,7 +543,7 @@ export function anlageBereiche(
   // „Laden" nur, wo es Ladepunkte gibt (dasselbe Signal wie die Ladevorgänge),
   // und „Regeln". Das Ziel des Bereichs bleibt `steuerung`.
   const steuerungTabs: BereichTab[] = [{ key: 'steuerung', label: 'Geräte', sub: 'steuerung' }];
-  if (hatLade && fl.laden) steuerungTabs.push({ key: 'laden', label: 'Laden', sub: 'laden' });
+  if ((hatLade || surface?.direkteWallbox) && fl.laden) steuerungTabs.push({ key: 'laden', label: 'Laden', sub: 'laden' });
   if (fl.regeln) steuerungTabs.push({ key: 'regeln', label: 'Regeln', sub: 'regeln' });
   if (fl.steuerung && !nurMessen(surface?.ausstattung)) {
     out.push(
