@@ -40,7 +40,7 @@ public final class Geraeteprofil {
     private static final Pattern SLUG = Pattern.compile("^[a-z][a-z0-9_]{0,63}$");
     private static final Pattern DATE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
     private static final Set<String> RESERVED = Set.of("power_kw", "pv_power_kw", "battery_power_kw", "soc_pct",
-            "load_kw", "grid_limit_kw", "charge_state", "plug_state", "energy_kwh", "charge_current_l1_a",
+            "load_kw", "grid_limit_kw", "charge_state", "plug_state", "charge_current_l1_a",
             "charge_current_l2_a", "charge_current_l3_a");
     private static final Set<String> DATA_TYPES = Set.of("u16", "s16", "u32", "s32", "float32", "float64");
     private static final Set<String> POWER =
@@ -188,6 +188,9 @@ public final class Geraeteprofil {
         if (channels.isEmpty() || channels.size() > 64) {
             out.add("channel_count");
         }
+        // energy_kwh ist der Bezugszählerstand eines Zählers. Vergeben ist er nur dort, wo die Box ihn selbst aus dem
+        // energy_total einer Wallbox bildet.
+        boolean composesEnergy = channels.stream().anyMatch(c -> c != null && "energy_total".equals(c.meaning()));
         Set<String> slugs = new HashSet<>();
         Set<String> meanings = new HashSet<>();
         for (Channel c : channels) {
@@ -196,7 +199,8 @@ public final class Geraeteprofil {
                 continue;
             }
             String slug = c.slug() == null ? "" : c.slug();
-            if (!SLUG.matcher(slug).matches() || !slugs.add(slug) || RESERVED.contains(slug)) {
+            if (!SLUG.matcher(slug).matches() || !slugs.add(slug) || RESERVED.contains(slug)
+                    || composesEnergy && "energy_kwh".equals(slug)) {
                 out.add("channel_slug");
             }
             if (!validRegister(c.register())) {

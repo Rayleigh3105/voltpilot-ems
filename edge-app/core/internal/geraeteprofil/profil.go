@@ -141,7 +141,7 @@ var (
 // components; a profile slug must not shadow them.
 var reserved = map[string]bool{"power_kw": true, "pv_power_kw": true, "battery_power_kw": true,
 	"soc_pct": true, "load_kw": true, "grid_limit_kw": true,
-	"charge_state": true, "plug_state": true, "energy_kwh": true,
+	"charge_state": true, "plug_state": true,
 	"charge_current_l1_a": true, "charge_current_l2_a": true, "charge_current_l3_a": true}
 
 // Richtung is the direction of a value read from a second register.
@@ -375,11 +375,15 @@ func Pruefe(p Profile) []Fehler {
 	if len(p.Channels) < 1 || len(p.Channels) > MaxChannels {
 		fehl(ErrCount, "channels")
 	}
+	// energy_kwh is the import counter of a meter. It is taken only where the box
+	// composes it itself, from a charging point's energy_total.
+	composesEnergy := slices.ContainsFunc(p.Channels, func(c Channel) bool { return c.Meaning == EnergyTotal })
 	slugs := map[string]bool{}
 	single := map[string]bool{}
 	for i, c := range p.Channels {
 		wo := fmt.Sprintf("channels[%d]", i)
-		if !slugRe.MatchString(c.Slug) || slugs[c.Slug] || reserved[c.Slug] {
+		if !slugRe.MatchString(c.Slug) || slugs[c.Slug] || reserved[c.Slug] ||
+			composesEnergy && c.Slug == componentChannels[EnergyTotal] {
 			fehl(ErrSlug, wo)
 		}
 		slugs[c.Slug] = true

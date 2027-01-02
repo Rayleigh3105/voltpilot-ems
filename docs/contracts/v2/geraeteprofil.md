@@ -61,7 +61,8 @@ Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`
 - `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0. Bei `float64` ist `no_value` verboten; dort ist NaN kein Messwert.
 
 Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
-Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` und `grid_limit_kw` sind für die Standortmessung vergeben, `charge_state`, `plug_state`, `charge_current_l1_a` bis `charge_current_l3_a` und `energy_kwh` für die Wallbox-Komponente.
+Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` und `grid_limit_kw` sind für die Standortmessung vergeben, `charge_state`, `plug_state`, `charge_current_l1_a` bis `charge_current_l3_a` für die Wallbox-Komponente.
+`energy_kwh` ist der Bezugszählerstand; vergeben ist er nur in einem Profil mit `energy_total`, weil die Box ihn dort selbst bildet.
 
 `detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count`, `text` als Anfang und wahlweise `ends_with[]` mit höchstens 4 erlaubten Enden, Groß- und Kleinschreibung egal) und wahlweise `model` und `serial` als Textregister.
 Alle Bedingungen müssen zutreffen.

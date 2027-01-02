@@ -5520,6 +5520,37 @@
    "codes": [
     "states"
    ]
+  },
+  {
+   "name": "energy_kwh ist ohne Wallbox der Bezugszählerstand",
+   "profile": {
+    "schema_version": "1.0",
+    "channels": [
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "import",
+      "register": {
+       "kind": "holding",
+       "address": 19026,
+       "data_type": "float32"
+      }
+     },
+     {
+      "slug": "energy_kwh",
+      "label": "Bezug",
+      "unit": "kWh",
+      "register": {
+       "kind": "holding",
+       "address": 19068,
+       "data_type": "float32"
+      }
+     }
+    ]
+   },
+   "codes": []
   }
  ],
  "plan": [
