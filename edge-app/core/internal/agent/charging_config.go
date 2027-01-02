@@ -24,6 +24,7 @@ import (
 // ⚠ PATCH semantics: an ABSENT field keeps what the box has. The safety margin,
 // the minimum power and the highest known building load remain :8484 settings,
 // and a document that silently reset them would be a data loss nobody asked for.
+// The one exception is main_fuse_a: absent switches phase protection off.
 func (a *Agent) onChargingConfig(payload []byte) {
 	cfg, err := chargingcfg.Parse(payload)
 	if errors.Is(err, chargingcfg.ErrEmpty) {

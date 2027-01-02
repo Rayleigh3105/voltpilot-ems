@@ -21,14 +21,11 @@ func plugged(current [3]float64) CarPhases {
 }
 
 func feedGuard(g *PhaseGuard, at time.Duration, house [3]float64, cars ...CarPhases) (urgent bool) {
+	// Station phase n sits on house phase n for every car given here.
 	grid := house
 	for _, c := range cars {
-		on, ok := g.onGrid(c)
-		if !ok {
-			on = c.CurrentA
-		}
 		for p := range grid {
-			grid[p] += on[p]
+			grid[p] += c.CurrentA[p]
 		}
 	}
 	urgent, _ = g.Observe(GridPhases{At: phaseT0.Add(at), CurrentA: grid}, cars)
@@ -68,8 +65,8 @@ func TestACooktopOnL1LeavesSevenAmpsAndNeverSwitchesTheCarOff(t *testing.T) {
 	// 31.5 - 24 = 7.5 A, whole amps downwards.
 	wantFree(t, g, 70*time.Second, [3]float64{7, 29, 27}, PhaseMeasured)
 	free, _ := g.Free(phaseT0.Add(70 * time.Second))
-	amps, limiting := SharePhases(free.A, []PhaseClaim{{Key: car, Phases: AllPhases, MaxA: 16}})
-	if amps[car] != 7 || limiting != 1 {
+	amps := SharePhases(free.A, []PhaseClaim{{Key: car, Phases: AllPhases, MaxA: 16}})
+	if limiting := LimitingPhase(free.A, []PhaseMask{AllPhases}); amps[car] != 7 || limiting != 1 {
 		t.Errorf("car gets %v A limited by L%d, want 7 A limited by L1", amps[car], limiting)
 	}
 }
@@ -134,13 +131,17 @@ func TestAOnePhaseCarIsFoundOnTheHousePhaseThatRose(t *testing.T) {
 			g.Observe(GridPhases{At: phaseT0.Add(10 * time.Second), CurrentA: grid}, []CarPhases{plugged([3]float64{16, 0, 0})})
 			want := PhaseMask{}
 			want[phase] = true
-			if got := g.PhasesOf(car); got != want || !g.Active() {
+			if got := g.PhasesOf(car, PhaseMask{true, false, false}); got != want || !g.Active() {
 				t.Fatalf("phases = %v active=%v, want %v active", got, g.Active(), want)
 			}
 			// The cooktop on L1 holds a car there to 7 A, a car on L2 not at all.
-			feedGuard(g, 70*time.Second, [3]float64{24, 2, 4}, plugged([3]float64{16, 0, 0}))
+			loaded := [3]float64{24, 2, 4}
+			loaded[phase] += 16
+			g.Observe(GridPhases{At: phaseT0.Add(70 * time.Second), CurrentA: loaded},
+				[]CarPhases{plugged([3]float64{16, 0, 0})})
 			free, _ := g.Free(phaseT0.Add(70 * time.Second))
-			amps, _ := SharePhases(free.A, []PhaseClaim{{Key: car, Phases: g.PhasesOf(car), MaxA: 16}})
+			amps := SharePhases(free.A, []PhaseClaim{{Key: car,
+				Phases: g.PhasesOf(car, PhaseMask{true, false, false}), MaxA: 16}})
 			if wantA := []float64{7, 16}[phase]; amps[car] != wantA {
 				t.Errorf("car on %s gets %v A, want %v A (free %v)", name, amps[car], wantA, free.A)
 			}
@@ -190,9 +191,63 @@ func TestTwoWallboxesShareEachPhaseAndTheSecondPausesBelowSixAmps(t *testing.T) 
 			{Key: "a", Phases: PhaseMask{true, false, false}, MaxA: 16},
 			{Key: "b", Phases: PhaseMask{false, true, false}, MaxA: 16}}, 7, 16, 1},
 	} {
-		amps, limiting := SharePhases(c.free, c.claims)
+		amps := SharePhases(c.free, c.claims)
+		var held []PhaseMask
+		for _, claim := range c.claims {
+			if amps[claim.Key] < claim.MaxA {
+				held = append(held, claim.Phases)
+			}
+		}
+		limiting := LimitingPhase(c.free, held)
 		if amps["a"] != c.a || amps["b"] != c.b || limiting != c.phase {
 			t.Errorf("free %v: a=%v b=%v L%d, want a=%v b=%v L%d", c.free, amps["a"], amps["b"], limiting, c.a, c.b, c.phase)
 		}
+	}
+}
+
+// Until the start jump shows the phase, a one-phase car counts on the fullest
+// one, and a cooktop switching on meanwhile is still seen.
+func TestACooktopIsSeenWhileTheCarsPhaseIsUnknown(t *testing.T) {
+	// Restarted into a running charge: no idle reading to measure a jump from.
+	g := NewPhaseGuard(proven(t).Memory())
+	g.SetFuse(35)
+	one := plugged([3]float64{16, 0, 0})
+	g.Observe(GridPhases{At: phaseT0.Add(70 * time.Second), CurrentA: [3]float64{19, 2, 4}}, []CarPhases{one})
+	g.Observe(GridPhases{At: phaseT0.Add(80 * time.Second), CurrentA: [3]float64{40, 2, 4}}, []CarPhases{one})
+	// 31.5 - 40 + 16 = 7.5 A for the car, on every phase.
+	wantFree(t, g, 80*time.Second, [3]float64{7, 7, 7}, PhaseMeasured)
+	if max := g.Memory().HouseMax; *max[0] != 3 {
+		t.Errorf("house maximum L1 = %v, learned from a car nobody could place", *max[0])
+	}
+}
+
+func TestAnUnreachableStationNeverRaisesTheHouseMaximum(t *testing.T) {
+	g := proven(t)
+	g.Observe(GridPhases{At: phaseT0.Add(70 * time.Second), CurrentA: [3]float64{19, 18, 20}},
+		[]CarPhases{plugged([3]float64{}), {Key: "gone", Unsure: true}})
+	for p, want := range idleHouse {
+		if got := *g.Memory().HouseMax[p]; got != want {
+			t.Errorf("house maximum L%d = %v, want %v", p+1, got, want)
+		}
+	}
+}
+
+// A hob switching off as the car starts looks like a reversed clamp once.
+func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
+	g := proven(t)
+	start := func(at time.Duration) {
+		feedGuard(g, at, [3]float64{23, 2, 4}, plugged([3]float64{}))
+		g.Observe(GridPhases{At: phaseT0.Add(at + 10*time.Second), CurrentA: [3]float64{12, 11, 13}},
+			[]CarPhases{plugged([3]float64{9, 9, 9})})
+	}
+	start(2 * time.Minute)
+	if s := g.State(); s.Reversed != (PhaseMask{}) || !s.Active {
+		t.Fatalf("one coincidence turned the protection off: %+v", s)
+	}
+	// 31.5 - 23 = 8.5 A, the value that holds without the meter.
+	wantFree(t, g, 2*time.Minute+10*time.Second, [3]float64{8, 29, 27}, PhaseSafe)
+	start(4 * time.Minute)
+	if s := g.State(); s.Reversed != (PhaseMask{true, false, false}) || s.Active {
+		t.Fatalf("two agreeing starts did not name L1: %+v", s)
 	}
 }

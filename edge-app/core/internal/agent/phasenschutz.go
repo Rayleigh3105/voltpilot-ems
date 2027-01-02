@@ -65,10 +65,16 @@ type wallboxPhases struct {
 	settled  bool
 }
 
-// phaseDraw is the share of its phases a session was last seen drawing on.
+// phaseDraw is what a session was last seen drawing: on which of its station's
+// phases, and the highest of those currents.
 type phaseDraw struct {
 	transaction int
+	mask        lastmgmt.PhaseMask
 	count       int
+	amps        float64
+	// forced: the station itself was on one phase, so the pattern says nothing
+	// about the car.
+	forced bool
 }
 
 type phaseRuntime struct {
@@ -83,7 +89,7 @@ type phaseRuntime struct {
 	gridV     [3]float64
 	wallbox   map[string]wallboxPhases
 	draws     map[string]phaseDraw
-	maxA      map[string]int
+	maxA      map[string]wallboxCeiling
 	meterless bool
 	limiting  int
 	free      *lastmgmt.PhaseFree
@@ -264,10 +270,14 @@ func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, at time.Time)
 	p.wallbox[entityID] = wallboxPhases{currentA: current, at: at, settled: settled}
 }
 
+// wallboxCeiling is a wallbox's current ceiling per phase; Three binds it
+// while it charges on three.
+type wallboxCeiling struct{ One, Three *int }
+
 func drawCount(currentA [3]float64) int {
 	n := 0
-	for _, a := range currentA {
-		if a >= 1 {
+	for _, on := range lastmgmt.DrawMask(currentA) {
+		if on {
 			n++
 		}
 	}
@@ -286,9 +296,16 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 	var cars []lastmgmt.CarPhases
 	meterless := false
 	noteDraw := func(key string, transaction int, currentA [3]float64) {
-		if n := drawCount(currentA); n > 0 {
-			p.draws[key] = phaseDraw{transaction: transaction, count: n}
+		d := phaseDraw{transaction: transaction, mask: lastmgmt.DrawMask(currentA), count: drawCount(currentA),
+			amps: max(currentA[0], currentA[1], currentA[2])}
+		if d.count == 0 {
+			// The pattern outlives a pause, the current does not.
+			d.mask, d.count, d.forced = p.draws[key].mask, p.draws[key].count, p.draws[key].forced
+			if p.draws[key].transaction != transaction {
+				d.mask, d.count, d.forced = lastmgmt.PhaseMask{}, 0, false
+			}
 		}
+		p.draws[key] = d
 	}
 	claims, _ := a.wallboxClaims(rt.currentSettings(), at)
 	claimed := map[string]bool{}
@@ -299,7 +316,15 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, c := range snap.Chargers {
-		if !c.Connected || c.OwnConnection() {
+		if c.OwnConnection() {
+			continue
+		}
+		if !c.Connected {
+			// A station that was here before may still be charging on its
+			// fixed profile.
+			if !c.LastSeen.IsZero() {
+				cars = append(cars, lastmgmt.CarPhases{Key: c.ID, Unsure: true})
+			}
 			continue
 		}
 		for _, con := range c.Connectors {
@@ -312,6 +337,7 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 				(con.PowerKw != nil || at.Sub(con.DrawChangedAt) > phaseMeterlessAfter) {
 				meterless = true
 			}
+			car.Unsure = !car.Known && !con.PowerSettled(at)
 			if car.Known && con.Session != nil {
 				noteDraw(car.Key, con.Session.TransactionID, current)
 			}
@@ -328,6 +354,7 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 		switch {
 		case claimed[w.EntityID] && fresh:
 			car.CurrentA, car.Known, car.Drawing = reading.currentA, reading.settled, !idle
+			car.Unsure = !reading.settled
 			if car.Known {
 				noteDraw(car.Key, 0, car.CurrentA)
 			}
@@ -345,9 +372,48 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 	return cars
 }
 
-// phaseLimit lowers each session to what its fullest phase leaves, and hands a
-// wallbox the same figure as a current ceiling. Without a statement of the
-// guard nothing changes.
+// phasePlug is what phaseLimit needs to turn a share of amps back into the
+// session's kW.
+type phasePlug struct {
+	session *lastmgmt.Session
+	volts   float64
+	// phases converts the claimed amps into kW the way the command path
+	// converts back.
+	phases int
+	// ceilA is what the plug could take per phase in the claimed mode, oneA
+	// and threeA what it could take in the other modes of a switching plug.
+	ceilA, oneA, threeA float64
+	oneMask             lastmgmt.PhaseMask
+	switching, three    bool
+	drawA               float64
+}
+
+// phaseRoom is the whole amps every phase of the mask has left once the other
+// charge points took their share, 0 below what an AC vehicle needs.
+func phaseRoom(free [3]float64, mask lastmgmt.PhaseMask, claims []lastmgmt.PhaseClaim,
+	amps map[string]float64, self string) float64 {
+	room := math.Inf(1)
+	for p := range free {
+		if !mask[p] {
+			continue
+		}
+		rest := free[p]
+		for _, c := range claims {
+			if c.Key != self && c.Phases[p] {
+				rest -= amps[c.Key]
+			}
+		}
+		room = math.Min(room, rest)
+	}
+	if room < lastmgmt.FloorCurrentA {
+		return 0
+	}
+	return math.Floor(room)
+}
+
+// phaseLimit lowers each session where a phase lacks room for what its plug
+// could take, and hands a wallbox the same figure as a current ceiling. Without
+// a statement of the guard nothing changes.
 func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppClaim, banded map[string]bool,
 	snap csms.Snapshot, set lastmgmt.Settings, now time.Time) {
 	rt := a.ocpp
@@ -370,15 +436,8 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		return
 	}
 	p.free = &free
-	roomA := math.Min(free.A[0], math.Min(free.A[1], free.A[2]))
 
-	type plug struct {
-		session *lastmgmt.Session
-		volts   float64
-		// phases converts amps into kW the way the command path converts back.
-		phases int
-	}
-	plugs := map[string]plug{}
+	plugs := map[string]phasePlug{}
 	var claims []lastmgmt.PhaseClaim
 	byOrder := map[string]*lastmgmt.Session{}
 	for i := range sessions {
@@ -391,14 +450,24 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		if drawn.transaction != claim.transactionID {
 			drawn = phaseDraw{}
 		}
+		if active[key] == 1 && drawn.count > 0 {
+			drawn.forced = true
+			p.draws[key] = drawn
+		}
 		mask, n, volts := lastmgmt.AllPhases, 3, lastmgmt.FloorVoltageV
 		if drawn.count > 0 && drawn.count < 3 {
-			mask, n = p.guard.PhasesOf(key), drawn.count
+			mask, n = p.guard.PhasesOf(key, drawn.mask), drawn.count
 		}
 		var con csms.Connector
+		wiredA := math.Inf(1)
 		if isStation {
-			if w, ok := rt.srv.ControlPolicy().Wiring(claim.chargerID, claim.connectorID); ok && w.VoltageV > 0 {
-				volts = w.VoltageV
+			if w, ok := rt.srv.ControlPolicy().Wiring(claim.chargerID, claim.connectorID); ok {
+				if w.VoltageV > 0 {
+					volts = w.VoltageV
+				}
+				if w.MaxCurrentA > 0 {
+					wiredA = w.MaxCurrentA
+				}
 			}
 			if amps := rt.srv.AmpPhases(claim.chargerID, claim.connectorID); amps > 0 {
 				n = amps
@@ -416,83 +485,147 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 				}
 			}
 		}
-		switching := banded[key]
+		pl := phasePlug{session: s, volts: volts, switching: banded[key], drawA: drawn.amps}
+		onOne := active[key] == 1
 		if entityID, ok := lastmgmt.WallboxEntityID(key); ok {
 			cfg := a.wallboxDriver(entityID)
-			switching = cfg.PhaseSwitching
+			pl.switching = cfg.PhaseSwitching
 			// go-e converts kW at its configured phase count.
 			if cfg.Phases > 0 {
 				n = cfg.Phases
 			}
-			if switching && drawn.count == 1 {
-				n = 1
+			wiredA = float64(goe.DefaultMaxCurrentA)
+			if cfg.MaxCurrentA > 0 {
+				wiredA = float64(cfg.MaxCurrentA)
 			}
-		}
-		// A full phase never makes a switching plug drop to one phase: while
-		// it charges on three, all three count. One that charges on one phase
-		// may only go to three when all have room.
-		onOne := switching && (active[key] == 1 || (!isStation && drawn.count == 1))
-		if switching && !onOne {
-			mask = lastmgmt.AllPhases
-		}
-		if onOne && roomA >= lastmgmt.FloorCurrentA {
-			mask = lastmgmt.AllPhases
+			onOne = pl.switching && drawn.count == 1
 		}
 
 		maxKw := s.MaxKw
 		if s.CapKw != nil {
 			maxKw = math.Min(maxKw, *s.CapKw)
 		}
-		perA := volts * float64(n) / 1000
-		if onOne {
-			perA = volts / 1000
+		ampsAt := func(phases int) float64 {
+			return math.Min(wiredA, maxKw/(volts*float64(phases)/1000))
 		}
-		maxA := math.Floor(maxKw/perA + 1e-6)
-		// A hold (zero cap) claims nothing; a car that does not take current
-		// keeps its place with the minimum.
+		if pl.switching {
+			pl.oneA, pl.threeA = ampsAt(1), ampsAt(3)
+			pl.oneMask = p.guard.PhasesOf(key, lastmgmt.PhaseMask{true, false, false})
+			// A limit too small for three phases leaves the plug its one.
+			pl.three = !onOne && pl.threeA >= lastmgmt.FloorCurrentA-1e-6
+			if pl.three {
+				mask, n = lastmgmt.AllPhases, 3
+				// A car seen to use fewer phases than the station offers takes
+				// only those.
+				if drawn.count > 0 && drawn.count < 3 && !drawn.forced {
+					mask = p.guard.PhasesOf(key, drawn.mask)
+				}
+			} else {
+				mask, n = pl.oneMask, 1
+			}
+		}
+		pl.phases, pl.ceilA = n, ampsAt(n)
+		// A hold or a limit below the minimum claims nothing: the plug cannot
+		// draw, whatever the phases have left.
+		if pl.ceilA < lastmgmt.FloorCurrentA-1e-6 {
+			continue
+		}
+		maxA := math.Ceil(pl.ceilA - 1e-6)
+		// A car that does not take current keeps its place with the minimum.
 		if con.Status == csms.StatusSuspendedEV {
 			maxA = math.Min(maxA, lastmgmt.FloorCurrentA)
 		}
 		claims = append(claims, lastmgmt.PhaseClaim{Key: key, Phases: mask, MaxA: maxA})
-		plugs[key] = plug{session: s, volts: volts, phases: n}
+		plugs[key] = pl
 	}
 
-	amps, limiting := lastmgmt.SharePhases(free.A, claims)
-	p.maxA = map[string]int{}
+	amps := lastmgmt.SharePhases(free.A, claims)
+	p.maxA = map[string]wallboxCeiling{}
+	var held []lastmgmt.PhaseMask
 	for _, claim := range claims {
 		pl, allowed := plugs[claim.Key], amps[claim.Key]
 		s := pl.session
-		if _, ok := lastmgmt.WallboxEntityID(claim.Key); ok {
-			p.maxA[claim.Key] = int(allowed)
-		}
-		cut := allowed < claim.MaxA || claim.MaxA < lastmgmt.FloorCurrentA
-		if !cut {
-			continue
-		}
-		p.limiting = limiting
-		capKw := allowed * pl.volts * float64(pl.phases) / 1000
-		if banded[claim.Key] {
-			oneKw := allowed * pl.volts / 1000
-			if active[claim.Key] == 1 && roomA < lastmgmt.FloorCurrentA {
-				s.Ranges = s.Ranges.OnlyActive(1)
-				capKw = oneKw
+		cut := allowed < math.Min(claim.MaxA, pl.ceilA-1e-6)
+		// The ceilings of both modes of a switching plug; +Inf = not cut.
+		one, three := math.Inf(1), math.Inf(1)
+		switch {
+		case !pl.switching:
+			if cut {
+				one = allowed
 			}
+		case pl.three:
+			// A full phase never makes the plug drop to one phase.
+			if cut {
+				three = allowed
+			}
+			room := phaseRoom(free.A, pl.oneMask, claims, amps, claim.Key)
+			if phaseRoom(free.A, claim.Phases, claims, amps, claim.Key) == 0 {
+				room = 0
+			}
+			if room < pl.oneA-1e-6 {
+				one = room
+			}
+		default:
+			if cut {
+				one = allowed
+			}
+			if room := phaseRoom(free.A, lastmgmt.AllPhases, claims, amps, claim.Key); room < pl.threeA-1e-6 {
+				three = room
+			}
+		}
+		if _, ok := lastmgmt.WallboxEntityID(claim.Key); ok {
+			whole := func(v float64) *int {
+				if math.IsInf(v, 1) {
+					return nil
+				}
+				n := int(v)
+				return &n
+			}
+			p.maxA[claim.Key] = wallboxCeiling{One: whole(one), Three: whole(three)}
+		}
+		kw := func(a float64, phases int) float64 { return a * pl.volts * float64(phases) / 1000 }
+		if banded[claim.Key] {
 			for i := range s.Ranges {
-				if s.Ranges[i].Phases == 1 {
-					s.Ranges[i].MaxKw = math.Min(s.Ranges[i].MaxKw, oneKw)
+				limit := one
+				if s.Ranges[i].Phases == 3 {
+					limit = three
+				}
+				if !math.IsInf(limit, 1) {
+					s.Ranges[i].MaxKw = math.Min(s.Ranges[i].MaxKw, kw(limit, s.Ranges[i].Phases))
 				}
 			}
 		}
+		if !cut {
+			continue
+		}
+		// Held back: paused, or drawing all it was given.
+		isHeld := allowed < lastmgmt.FloorCurrentA || pl.drawA >= allowed-1
+		if isHeld {
+			held = append(held, claim.Phases)
+		}
+		capKw := kw(allowed, pl.phases)
+		if pl.switching {
+			// The session's cap must leave the other mode its own ceiling.
+			if pl.three && !math.IsInf(one, 1) {
+				capKw = math.Max(capKw, kw(one, 1))
+			}
+			if !pl.three {
+				capKw = math.Max(capKw, kw(math.Min(three, pl.threeA), 3))
+			}
+		}
 		if pl.phases == 1 {
-			one := lastmgmt.ChargeFloorKw(1, pl.volts)
-			if s.FloorKw > one {
-				s.FloorKw = one
+			if floor := lastmgmt.ChargeFloorKw(1, pl.volts); s.FloorKw > floor {
+				s.FloorKw = floor
 			}
 		}
 		if s.CapKw == nil || capKw < *s.CapKw {
-			s.CapKw, s.CapReason = &capKw, lastmgmt.ReasonPhaseFull
+			s.CapKw = &capKw
+			if isHeld {
+				s.CapReason = lastmgmt.ReasonPhaseFull
+			}
 		}
 	}
+	p.limiting = lastmgmt.LimitingPhase(free.A, held)
 }
 
 // wallboxDriver is the go-e driver of a wallbox entity, zero for other ones.
@@ -507,15 +640,12 @@ func (a *Agent) wallboxDriver(entityID string) goe.Config {
 	return cfg
 }
 
-// wallboxMaxA is the phase ceiling of a wallbox's current, nil = none.
-func (a *Agent) wallboxMaxA(entityID string) *int {
+// wallboxMaxA is the phase ceiling of a wallbox's current.
+func (a *Agent) wallboxMaxA(entityID string) wallboxCeiling {
 	p := a.phaseProtection()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if v, ok := p.maxA[lastmgmt.WallboxKey(entityID)]; ok {
-		return &v
-	}
-	return nil
+	return p.maxA[lastmgmt.WallboxKey(entityID)]
 }
 
 // phaseSafeDefault lowers a station's permanent fallback to what holds without
@@ -537,17 +667,19 @@ func (a *Agent) phaseSafeDefault(chargerID string, safe lastmgmt.SafeDefault, co
 	phases := a.ocpp.srv.AmpPhases(chargerID, 1)
 	if phases == 0 {
 		phases = 3
-		for key, m := range p.guard.Memory().Mapping {
+		for key, patterns := range p.guard.Memory().Mapping {
 			if !strings.HasPrefix(key, chargerID+"#") {
 				continue
 			}
-			n := 0
-			for _, on := range m.Own {
-				if on {
-					n++
+			for _, m := range patterns {
+				n := 0
+				for _, on := range m.Own {
+					if on {
+						n++
+					}
 				}
+				phases = min(phases, n)
 			}
-			phases = min(phases, n)
 		}
 	}
 	safe.PerConnectorKw = math.Min(safe.PerConnectorKw, per*lastmgmt.FloorVoltageV*float64(phases)/1000)
@@ -611,8 +743,9 @@ func (a *Agent) phaseProtectionSummary() *cloud.PhaseProtectionSummary {
 	if !snap.GridAt.IsZero() && time.Since(snap.GridAt) <= lastmgmt.BudgetFreshWindow {
 		out.GridA, out.HouseA, out.CarA = tenth(snap.Grid), tenth(snap.House), tenth(snap.Car)
 	}
-	for key, m := range memory.Mapping {
-		out.Assignments = append(out.Assignments, cloud.PhaseAssignment{Key: key, Phases: phaseList(m.Grid)})
+	for key, patterns := range memory.Mapping {
+		out.Assignments = append(out.Assignments,
+			cloud.PhaseAssignment{Key: key, Phases: phaseList(patterns[len(patterns)-1].Grid)})
 	}
 	sort.Slice(out.Assignments, func(i, j int) bool { return out.Assignments[i].Key < out.Assignments[j].Key })
 	if out.State == phaseActive && p.free != nil {

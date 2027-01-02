@@ -89,6 +89,9 @@ und am Mandanten-Umschalter der Plattform. `SetChargingProfile` und
 - `ocpp_control` ist ein additives Feld im retained `v2/charging-config`-Dokument.
   Es wird mit monotoner Revision lokal gespeichert. Abwesend bewahrt den bisherigen
   Zustand. Gleiche Revision mit anderem Inhalt und ältere Revisionen werden abgelehnt.
+- Mit `main_fuse_a` im selben Dokument (Schalter »Jede Phase schützen«) senkt die Box
+  das Laden zusätzlich je Phase an der Hauptsicherung; ohne das Feld ändert sich nichts
+  ([Vertrag](contracts/status-phase-protection.md)).
 - Schutz- und Live-Profile gehören dem Verteiler. Rohe `SetChargingProfile`,
   `ClearChargingProfile` und eingebettete Profile in `RemoteStartTransaction`
   werden an API und Box abgelehnt. Beim Einrichten werden fremde Tx-, Default-

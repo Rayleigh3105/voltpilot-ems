@@ -252,7 +252,8 @@ func (a *Agent) goeCommandFor(entityID string) goe.Command {
 	// ocpp_wallbox.go). It can only ever LOWER the arbiter's granted value -
 	// the distributor protects the connection, it never widens a command.
 	cmd = a.capWallboxCommand(entityID, cmd)
-	cmd.MaxCurrentA = a.wallboxMaxA(entityID)
+	ceiling := a.wallboxMaxA(entityID)
+	cmd.MaxCurrentA, cmd.MaxThreePhaseA = ceiling.One, ceiling.Three
 	return cmd
 }
 

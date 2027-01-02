@@ -144,8 +144,10 @@ type Command struct {
 	// the fixed-phase behavior byte-identical.
 	Phase *PhaseState
 	// MaxCurrentA is a ceiling per phase from the box's phase protection,
-	// whatever the phase count. Below the minimum current it means off.
-	MaxCurrentA *int
+	// whatever the phase count; MaxThreePhaseA binds three-phase charging on
+	// top. Below the minimum current it means off.
+	MaxCurrentA    *int
+	MaxThreePhaseA *int
 }
 
 // HoldCodePhaseSwitch is the machine-readable reason while the driver holds a
@@ -358,6 +360,10 @@ func PlanFor(cfg Config, cmd Command) Plan {
 				active = cmd.Phase.Active
 				switchAllowed = cmd.Phase.SwitchAllowed
 			}
+			// No switch up onto a phase without room for the minimum.
+			if desired == 3 && active == 1 && cmd.MaxThreePhaseA != nil && *cmd.MaxThreePhaseA < minA {
+				desired = 1
+			}
 			switch {
 			case desired == 0:
 				// Below the smallest range minimum: off (no phase question).
@@ -396,6 +402,9 @@ func PlanFor(cfg Config, cmd Command) Plan {
 		}
 		if cmd.MaxCurrentA != nil && wishA > *cmd.MaxCurrentA {
 			wishA = *cmd.MaxCurrentA
+		}
+		if convPhases == 3 && cmd.MaxThreePhaseA != nil && wishA > *cmd.MaxThreePhaseA {
+			wishA = *cmd.MaxThreePhaseA
 		}
 		if wishA < minA {
 			mode, frc = "off", FrcOff

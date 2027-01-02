@@ -2,6 +2,7 @@ package lastmgmt
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"time"
 )
@@ -66,6 +67,9 @@ type CarPhases struct {
 	// Drawing: the station says it is charging. false with no current is the
 	// baseline a start jump is measured against.
 	Drawing bool
+	// Unsure: the plug may carry a current this entry does not show, because
+	// its station is out of reach or it has only just stopped.
+	Unsure bool
 }
 
 // PhaseMapping is where a station's phases sit on the house connection. Own is
@@ -79,10 +83,14 @@ type PhaseMapping struct {
 // over a restart: a clamp that was proven, a station's phase, and the worst
 // house current (the only safe figure once the meter goes silent).
 type PhaseMemory struct {
-	Verified PhaseMask               `json:"verified"`
-	Reversed PhaseMask               `json:"reversed"`
-	HouseMax [3]*float64             `json:"house_max_a"`
-	Mapping  map[string]PhaseMapping `json:"mapping,omitempty"`
+	Verified PhaseMask `json:"verified"`
+	Reversed PhaseMask `json:"reversed"`
+	// Suspect: a proven phase fell once. A load switching off at a charge
+	// start looks the same, so a second start has to agree.
+	Suspect  PhaseMask   `json:"suspect"`
+	HouseMax [3]*float64 `json:"house_max_a"`
+	// Mapping holds one entry per draw pattern of a plug, the newest last.
+	Mapping map[string][]PhaseMapping `json:"mapping,omitempty"`
 }
 
 // PhaseStage mirrors the stages of the sum budget (budget.go).
@@ -124,8 +132,8 @@ type PhaseGuard struct {
 	last      time.Time
 	frozen    [3]float64
 	baselines map[string]phaseBaseline
-	// judged marks the cars whose current charge start was already evaluated.
-	judged map[string]bool
+	// judged is the draw pattern already evaluated since a car's last idle.
+	judged map[string]PhaseMask
 	grid   *GridPhases
 	house  *[3]float64
 	car    [3]float64
@@ -134,9 +142,9 @@ type PhaseGuard struct {
 // NewPhaseGuard starts from what was learned before.
 func NewPhaseGuard(memory PhaseMemory) *PhaseGuard {
 	if memory.Mapping == nil {
-		memory.Mapping = map[string]PhaseMapping{}
+		memory.Mapping = map[string][]PhaseMapping{}
 	}
-	return &PhaseGuard{memory: memory, baselines: map[string]phaseBaseline{}, judged: map[string]bool{}}
+	return &PhaseGuard{memory: memory, baselines: map[string]phaseBaseline{}, judged: map[string]PhaseMask{}}
 }
 
 // SetFuse switches the guard on with the main fuse in amps, or off with 0.
@@ -152,7 +160,7 @@ func (g *PhaseGuard) SetFuse(a float64) {
 	}
 	g.fuseA = a
 	g.window, g.last, g.grid, g.house = nil, time.Time{}, nil, nil
-	g.baselines, g.judged = map[string]phaseBaseline{}, map[string]bool{}
+	g.baselines, g.judged = map[string]phaseBaseline{}, map[string]PhaseMask{}
 }
 
 // Fuse returns the main fuse in amps, 0 while off.
@@ -167,9 +175,9 @@ func (g *PhaseGuard) Memory() PhaseMemory {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	out := g.memory
-	out.Mapping = make(map[string]PhaseMapping, len(g.memory.Mapping))
+	out.Mapping = make(map[string][]PhaseMapping, len(g.memory.Mapping))
 	for k, v := range g.memory.Mapping {
-		out.Mapping[k] = v
+		out.Mapping[k] = slices.Clone(v)
 	}
 	for p, v := range g.memory.HouseMax {
 		if v != nil {
@@ -180,14 +188,15 @@ func (g *PhaseGuard) Memory() PhaseMemory {
 	return out
 }
 
-func drawMask(a [3]float64) PhaseMask {
+// DrawMask is the set of a station's own phases that carry current.
+func DrawMask(a [3]float64) PhaseMask {
 	return PhaseMask{a[0] >= phaseDrawA, a[1] >= phaseDrawA, a[2] >= phaseDrawA}
 }
 
 // onGrid places a car's own currents on the house phases. ok=false: it draws
 // on fewer than three phases and nobody knows which ones yet.
 func (g *PhaseGuard) onGrid(c CarPhases) (out [3]float64, ok bool) {
-	own := drawMask(c.CurrentA)
+	own := DrawMask(c.CurrentA)
 	switch own.count() {
 	case 0:
 		return out, true
@@ -195,8 +204,8 @@ func (g *PhaseGuard) onGrid(c CarPhases) (out [3]float64, ok bool) {
 		// A rotated three-phase station draws about the same on every phase.
 		return c.CurrentA, true
 	}
-	m, known := g.memory.Mapping[c.Key]
-	if !known || m.Own != own {
+	m, known := g.mappingLocked(c.Key, own)
+	if !known {
 		return out, false
 	}
 	next := 0
@@ -215,6 +224,15 @@ func (g *PhaseGuard) onGrid(c CarPhases) (out [3]float64, ok bool) {
 	return out, true
 }
 
+func (g *PhaseGuard) mappingLocked(key string, own PhaseMask) (PhaseMapping, bool) {
+	for _, m := range g.memory.Mapping[key] {
+		if m.Own == own {
+			return m, true
+		}
+	}
+	return PhaseMapping{}, false
+}
+
 // Observe folds one grid reading paired with the charge points of the same
 // moment. urgent = some phase now has at least one amp less free than before;
 // changed = Memory must be persisted.
@@ -226,10 +244,15 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 	}
 	sample := grid
 	g.grid = &sample
+	before, had := g.freeLocked(grid.At)
 	changed = g.learn(grid, cars)
 
 	var car [3]float64
+	// unplaced is the draw of a car whose house phase is not known, the
+	// smallest one when there are several.
+	unplaced, complete := math.Inf(1), true
 	for _, c := range cars {
+		complete = complete && !c.Unsure
 		if !c.Known {
 			if c.Drawing {
 				return false, changed
@@ -238,7 +261,8 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 		}
 		on, ok := g.onGrid(c)
 		if !ok {
-			return false, changed
+			unplaced = math.Min(unplaced, max(c.CurrentA[0], c.CurrentA[1], c.CurrentA[2]))
+			continue
 		}
 		for p := range car {
 			car[p] += on[p]
@@ -248,23 +272,30 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 	for p := range house {
 		house[p] = grid.CurrentA[p] - car[p]
 	}
-	before, had := g.freeLocked(grid.At)
 	g.car, g.house = car, &house
+	if !math.IsInf(unplaced, 1) {
+		// Every phase counts as the fullest one: the car may sit on any.
+		worst := max(house[0], house[1], house[2]) - unplaced
+		house = [3]float64{worst, worst, worst}
+		g.house, complete = nil, false
+	}
 	g.window = append(g.window, houseSample{at: grid.At, house: house})
 	g.trim(grid.At)
 	g.last = grid.At
+	// The remembered maximum never falls again, so only a reading that shows
+	// every car may raise it.
 	for p := range house {
 		// Only a whole amp more is worth a write to the store.
-		if old := g.memory.HouseMax[p]; old == nil || math.Ceil(house[p]) > *old {
+		if old := g.memory.HouseMax[p]; complete && (old == nil || math.Ceil(house[p]) > *old) {
 			v := math.Ceil(house[p])
 			g.memory.HouseMax[p] = &v
 			changed = true
 		}
 	}
 	g.frozen = g.windowFree()
-	if had {
+	if after, ok := g.freeLocked(grid.At); had && ok {
 		for p := range house {
-			if g.frozen[p] < before.A[p] {
+			if after.A[p] < before.A[p] {
 				urgent = true
 			}
 		}
@@ -276,6 +307,9 @@ func (g *PhaseGuard) Observe(grid GridPhases, cars []CarPhases) (urgent, changed
 // which fell (a clamp mounted the wrong way round).
 func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 	for _, c := range cars {
+		if c.Unsure {
+			continue
+		}
 		// Everything the OTHER cars draw: the jump only proves something about
 		// this car while they stayed put.
 		var others [3]float64
@@ -287,14 +321,14 @@ func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 				others[p] += o.CurrentA[p]
 			}
 		}
-		own := drawMask(c.CurrentA)
-		if !c.Drawing && own.count() == 0 {
+		own := DrawMask(c.CurrentA)
+		if own.count() == 0 && (!c.Drawing || c.Known) {
 			g.baselines[c.Key] = phaseBaseline{at: grid.At, grid: grid.CurrentA, others: others}
 			delete(g.judged, c.Key)
 			continue
 		}
 		base, have := g.baselines[c.Key]
-		if !c.Known || !have || g.judged[c.Key] || grid.At.Sub(base.at) > phaseBaselineMaxAge {
+		if !c.Known || !have || g.judged[c.Key] == own || grid.At.Sub(base.at) > phaseBaselineMaxAge {
 			continue
 		}
 		n, sum, moved := own.count(), 0.0, false
@@ -326,19 +360,25 @@ func (g *PhaseGuard) learn(grid GridPhases, cars []CarPhases) (changed bool) {
 		default:
 			continue
 		}
+		doubted := false
 		for p := range on {
 			if !on[p] {
 				continue
 			}
 			switch {
 			case rose[p]:
-				g.memory.Verified[p], g.memory.Reversed[p] = true, false
+				g.memory.Verified[p], g.memory.Reversed[p], g.memory.Suspect[p] = true, false, false
+			case fell[p] && g.memory.Verified[p] && !g.memory.Suspect[p]:
+				g.memory.Suspect[p], doubted = true, true
 			case fell[p]:
-				g.memory.Verified[p], g.memory.Reversed[p] = false, true
+				g.memory.Verified[p], g.memory.Reversed[p], g.memory.Suspect[p] = false, true, false
 			}
 		}
-		g.memory.Mapping[c.Key] = PhaseMapping{Own: own, Grid: on}
-		g.judged[c.Key] = true
+		if !doubted {
+			rest := slices.DeleteFunc(g.memory.Mapping[c.Key], func(m PhaseMapping) bool { return m.Own == own })
+			g.memory.Mapping[c.Key] = append(rest, PhaseMapping{Own: own, Grid: on})
+		}
+		g.judged[c.Key] = own
 		changed = true
 	}
 	return changed
@@ -356,22 +396,24 @@ func (g *PhaseGuard) activeLocked() bool {
 	if g.fuseA <= 0 || g.memory.Reversed.count() > 0 || g.memory.Verified.count() == 0 {
 		return false
 	}
-	for _, m := range g.memory.Mapping {
-		for p := range m.Grid {
-			if m.Grid[p] && !g.memory.Verified[p] {
-				return false
+	for _, patterns := range g.memory.Mapping {
+		for _, m := range patterns {
+			for p := range m.Grid {
+				if m.Grid[p] && !g.memory.Verified[p] {
+					return false
+				}
 			}
 		}
 	}
 	return true
 }
 
-// PhasesOf is what a charge point claims: the house phases of its last known
-// draw, else all three.
-func (g *PhaseGuard) PhasesOf(key string) PhaseMask {
+// PhasesOf is what a charge point claims while it draws on the own phases:
+// the house phases learned for that pattern, else all three.
+func (g *PhaseGuard) PhasesOf(key string, own PhaseMask) PhaseMask {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if m, ok := g.memory.Mapping[key]; ok {
+	if m, ok := g.mappingLocked(key, own); ok {
 		return m.Grid
 	}
 	return AllPhases
@@ -440,6 +482,19 @@ func (g *PhaseGuard) Free(now time.Time) (PhaseFree, bool) {
 }
 
 func (g *PhaseGuard) freeLocked(now time.Time) (PhaseFree, bool) {
+	out, ok := g.stagedLocked(now)
+	// A doubted clamp: hand out no more than what holds without the meter.
+	if safe, have := g.safeLocked(); ok && have && g.memory.Suspect.count() > 0 {
+		for p := range out.A {
+			out.A[p] = math.Min(out.A[p], safe[p])
+		}
+		out.Stage = PhaseSafe
+	}
+	return out, ok
+}
+
+// stagedLocked ages the measured figure down to the safe one.
+func (g *PhaseGuard) stagedLocked(now time.Time) (PhaseFree, bool) {
 	safe, haveSafe := g.safeLocked()
 	if g.last.IsZero() {
 		// Restarted and nothing measured yet: only the safe figure is honest.
@@ -504,8 +559,8 @@ type PhaseClaim struct {
 // SharePhases hands out the free current per phase in whole amps, in the order
 // of claims: first 6 A to everybody it fits for, then one amp at a time in
 // turns. A claim without 6 A on every phase it uses gets 0 (pause, never a
-// lower value). limiting is the phase (1..3) that cut somebody short, 0 = none.
-func SharePhases(free [3]float64, claims []PhaseClaim) (amps map[string]float64, limiting int) {
+// lower value).
+func SharePhases(free [3]float64, claims []PhaseClaim) (amps map[string]float64) {
 	amps = make(map[string]float64, len(claims))
 	rest := free
 	fits := func(c PhaseClaim, a float64) bool {
@@ -541,18 +596,21 @@ func SharePhases(free [3]float64, claims []PhaseClaim) (amps map[string]float64,
 			}
 		}
 	}
+	return amps
+}
+
+// LimitingPhase is the phase (1..3) with the least free current among those the
+// held charge points use, 0 = none is held.
+func LimitingPhase(free [3]float64, held []PhaseMask) (limiting int) {
 	tightest := math.Inf(1)
-	for _, c := range claims {
-		if amps[c.Key]+1 > c.MaxA {
-			continue
-		}
-		for p := range rest {
-			if c.Phases[p] && rest[p] < tightest {
-				tightest, limiting = rest[p], p+1
+	for _, m := range held {
+		for p := range free {
+			if m[p] && free[p] < tightest {
+				tightest, limiting = free[p], p+1
 			}
 		}
 	}
-	return amps, limiting
+	return limiting
 }
 
 // PhaseOrder is the order claimants of a phase are served in: the Rangliste

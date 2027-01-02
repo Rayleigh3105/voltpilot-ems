@@ -492,3 +492,14 @@ func TestReadbackPayloadShape(t *testing.T) {
 		t.Fatalf("unexpected payload: %v", m)
 	}
 }
+
+// Phase protection: a second or third house phase without room for 6 A must not
+// be switched onto; the car keeps charging on one.
+func TestNoSwitchUpOntoAFullPhase(t *testing.T) {
+	full := 0
+	plan := PlanFor(Config{IP: "192.168.1.20", PhaseSwitching: true}, Command{SetpointKw: ptrF(11), ControlEnabled: true,
+		MaxThreePhaseA: &full, Phase: &PhaseState{Active: 1, SwitchAllowed: true}})
+	if plan.Psm != nil || plan.Amp == nil || *plan.Amp != 16 {
+		t.Fatalf("want 16 A on one phase without a psm write, got %+v", plan)
+	}
+}

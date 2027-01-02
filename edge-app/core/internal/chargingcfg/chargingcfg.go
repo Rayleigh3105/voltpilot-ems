@@ -16,7 +16,8 @@
 // box has. The portal owns the connection limit and the priority choice today;
 // the safety margin, the minimum power and the highest known building load stay
 // settings of this box (:8484). A document that silently reset them would be a
-// data loss nobody asked for.
+// data loss nobody asked for. The one exception is main_fuse_a, the customer's
+// switch for phase protection: absent means off.
 package chargingcfg
 
 import (

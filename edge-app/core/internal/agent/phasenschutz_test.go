@@ -257,3 +257,85 @@ func TestTheDayPeakSurvivesARestart(t *testing.T) {
 		}
 	}
 }
+
+// chargingAt35A starts a three-phase car on a proven 35 A connection.
+func chargingAt35A(t *testing.T, switching bool, phases int) (*Agent, *ocppsim.Station) {
+	t.Helper()
+	a, st := phaseSite(t, switching)
+	a.ocpp.mu.Lock()
+	a.ocpp.phaseDwell, a.ocpp.phasePause = rigPhaseWait, rigPhaseWait
+	a.ocpp.mu.Unlock()
+	setMainFuse(t, a, 35)
+	meterReads(t, a, 3, 2, 4)
+	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 1.3, Phases: phases}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the car is charging", func() bool {
+		c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		con := c.ConnectorByID(1)
+		return con != nil && con.Status == csms.StatusCharging
+	})
+	a.ocppStep(context.Background())
+	return a, st
+}
+
+// A 3 kW limit set by hand is no full phase: a switching plug charges it on one.
+func TestALimitBelowThreePhasesIsNotAFullPhase(t *testing.T) {
+	a, st := chargingAt35A(t, true, 3)
+	reports(t, a, st, 11)
+	meterReads(t, a, 19, 18, 20)
+	policy := a.ocpp.srv.ControlPolicy()
+	policy.Revision++
+	policy.Limits = []ocppcontrol.Limit{{ChargePointID: phaseWallbox, ConnectorID: 1, LimitKw: 3,
+		RequestedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour)}}
+	if err := a.ocpp.srv.SetControlPolicy(policy); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		a.ocppStep(context.Background())
+		time.Sleep(rigPhaseWait + 50*time.Millisecond)
+	}
+	a.ocppStep(context.Background())
+	waitUntil(t, "the plug charges on one phase", func() bool { return txPhases(st) == 1 && st.DrawKw(1) > 2.5 })
+	if sum := a.phaseProtectionSummary(); sum.LimitingPhase != 0 {
+		t.Errorf("names L%d as full although none is", sum.LimitingPhase)
+	}
+}
+
+// 15 A free is less than the 16 A the plug could take: it has to be capped.
+func TestAPlugIsCappedWhenLessThanItsMaximumIsFree(t *testing.T) {
+	a, st := chargingAt35A(t, false, 3)
+	reports(t, a, st, 11)
+	meterReads(t, a, 19, 18, 20)
+	// 16 A of house on L1: 31.5 - 16 = 15.5, whole 15 A.
+	meterReads(t, a, 32, 18, 20)
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "capped at 15 A on three phases", drawOf(st, 1), 10.35)
+}
+
+// A one-phase car with its 16 A on a phase with room is held by nothing.
+func TestNoLimitingPhaseIsNamedWhileNoCarIsHeldBack(t *testing.T) {
+	a, st := chargingAt35A(t, false, 1)
+	reports(t, a, st, 3.68)
+	meterReads(t, a, 19, 2, 4)
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "the draw", drawOf(st, 1), 3.68)
+	if sum := a.phaseProtectionSummary(); sum.State != "aktiv" || sum.LimitingPhase != 0 {
+		t.Errorf("heartbeat = %+v, want active without a limiting phase", sum)
+	}
+}
+
+// The car hangs on L1; a fuller L2 must not slow it.
+func TestAOnePhaseCarIsNotSlowedByAFullerSecondPhase(t *testing.T) {
+	a, st := chargingAt35A(t, true, 1)
+	reports(t, a, st, 3.68)
+	meterReads(t, a, 19, 2, 4)
+	// 24 A of house on L2 leave 7 A there; L1 has room for the car's 16 A.
+	meterReads(t, a, 19, 24, 4)
+	for range 2 {
+		a.ocppStep(context.Background())
+		time.Sleep(rigPhaseWait + 50*time.Millisecond)
+		reports(t, a, st, 3.68)
+	}
+	nearKwSoon(t, "the draw on L1", drawOf(st, 1), 3.68)
+}

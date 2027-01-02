@@ -15,8 +15,8 @@ Alle Listen sind L1, L2, L3 in Ampere.
 | `fuse_a` | Hauptsicherung in Kraft; fehlt bei `aus` |
 | `reversed_phases` | Phasen, deren Klemme verkehrt herum sitzt (1 bis 3) |
 | `grid_a` | Netzstrom mit Vorzeichen, positiv ist Bezug; nur solange frisch |
-| `house_a` | Netzstrom ohne die Ladepunkte |
-| `car_a` | Ladestrom auf den Hausphasen |
+| `house_a` | Netzstrom ohne die Ladepunkte; fehlt, solange die Hausphase eines ladenden Autos unbekannt ist |
+| `car_a` | Ladestrom auf den Hausphasen; fehlt wie `house_a` |
 | `free_a` | ganze Ampere, die dem Laden bleiben; nur bei `aktiv` |
 | `stage` | Alter der Grundlage von `free_a`: `gemessen`, `haelt`, `zieht_zusammen`, `sicherheitswert` |
 | `limiting_phase` | Phase (1 bis 3), die gerade einen Ladepunkt bremst |
@@ -29,6 +29,8 @@ Hausstrom je Phase ist der Netzstrom ohne den Ladestrom, zeitgleich gepaart.
 Frei sind 90 % der Sicherung minus der höchste Hausstrom der letzten 60 s, in ganzen Ampere, unter 6 A Pause.
 Die Grenze senkt nur: Anschlussgrenze, Schaltschrank-Grenzen, § 14a und Quellenwahl gelten daneben, die strengste gewinnt.
 Aktiv ist sie erst, wenn jede genutzte Phase beim Ladestart um den Ladestrom stieg.
+Solange die Hausphase eines ein- oder zweiphasig ladenden Autos unbekannt ist, zählt die vollste Phase.
+Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Zähler; erst ein zweiter Ladestart mit demselben Bild meldet `klemme_verkehrt`.
 Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
 
