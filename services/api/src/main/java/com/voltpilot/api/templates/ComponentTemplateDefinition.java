@@ -61,7 +61,7 @@ public final class ComponentTemplateDefinition {
                     "sunspec_tcp", "kaco_http", "kaco_modbus", "kaco_serial", "goe_http_api", "shelly_http",
                     Geraeteprofil.COMMUNICATION);
 
-    /** Die Verbindungsfelder jeder Profil-Vorlage; Register und Richtung stehen im Profil. */
+    /** Feld-Arten des Verbindungs-Formulars (das Vokabular der `:8484`-Seite). */
     private static final List<String> FIELD_TYPES = List.of("text", "number", "select", "checkbox");
 
     private static final List<String> REGISTER_KINDS = List.of("holding", "input");
@@ -256,7 +256,10 @@ public final class ComponentTemplateDefinition {
         return channels.toString();
     }
 
-    /** Port und Unit-ID sind vorbelegt, wie das Profil sie kennt: nicht jedes Gerät antwortet unter Unit-ID 1. */
+    /**
+     * Die Verbindungsfelder jeder Profil-Vorlage; Register und Richtung stehen im Profil.
+     * Port und Unit-ID sind vorbelegt, wie das Profil sie kennt: nicht jedes Gerät antwortet unter Unit-ID 1.
+     */
     private static String profilFelder(JsonNode profile) {
         Geraeteprofil.Detect detect = Geraeteprofil.lies(profile).profile().detect();
         return """
