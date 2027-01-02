@@ -77,6 +77,9 @@ export interface UeberwachungsRegel {
   vertretungNachS?: number | null;
   /** Nur in `regeln()`: warum diese Regel nie melden kann (ihre Prüfung läuft nicht), sonst `null`. */
   nichtVerfuegbar?: string | null;
+  /** Nur in `regeln()` für Zähler und Ziele ab Werk: das Ereignis in Alltagsworten und wessen es ist. */
+  ereignisName?: string | null;
+  dingName?: string | null;
 }
 
 /**

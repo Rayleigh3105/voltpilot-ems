@@ -157,6 +157,22 @@ describe('Kunden-Alarmierung P3 · ein Ort', () => {
   });
 });
 
+describe('VOE-598 · Zeilen ab Werk je Zähler', () => {
+  it('nennen das Ereignis in Alltagsworten und stehen nach Zählern getrennt', async () => {
+    const { regelName, sortiereRegeln } = await import('./meldungen');
+    const zaehler = (id: string, dingName: string) => ({
+      id, name: 'Zähler liefert keine Daten', wertart: 'messstelle.liefert_daten', schwere: 'warnung' as const,
+      herkunft: 'ab_werk', aktiv: true, probelaufBis: null, bezugJson: '{"messstelle":"m"}',
+      ereignisName: 'Liefert keine Daten', dingName,
+    });
+    const liste = sortiereRegeln([zaehler('b', 'Werkstatt'), zaehler('a', 'Halle')]);
+    expect(liste.map((r) => [regelName(r), r.dingName])).toEqual([
+      ['Liefert keine Daten', 'Halle'],
+      ['Liefert keine Daten', 'Werkstatt'],
+    ]);
+  });
+});
+
 describe('eine Aussage: was als offene Meldung zählt (Kunden-Alarmierung P4, B9)', () => {
   it('Glocke, Übersicht und Cockpit zählen nach derselben Regel: offen und kein Hinweis', async () => {
     const { zaehltAlsOffen } = await import('./meldungenApi');

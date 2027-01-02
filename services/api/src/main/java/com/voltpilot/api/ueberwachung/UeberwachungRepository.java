@@ -659,6 +659,13 @@ public class UeberwachungRepository {
         return n == 0 ? null : id;
     }
 
+    public boolean wartetAufOrt(UUID messstelle) {
+        return !jdbc.queryForList("SELECT 1 FROM messstelle m WHERE m.id = ? AND m.art = 'gemessen' AND NOT EXISTS "
+                + "(SELECT 1 FROM messstelle_ort o WHERE o.messstelle_id = m.id AND o.aufgehoben_am IS NULL "
+                + "AND daterange(o.gueltig_ab, o.gueltig_bis, '[]') @> ?::date)", Integer.class, messstelle,
+                java.sql.Date.valueOf(java.time.LocalDate.now(com.voltpilot.api.history.HistoryRange.ZONE))).isEmpty();
+    }
+
     public boolean unternehmensweit() {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT uems_zugriff_unternehmensweit()", Boolean.class));
     }

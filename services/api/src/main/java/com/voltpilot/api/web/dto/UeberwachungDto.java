@@ -17,26 +17,32 @@ import java.util.List;
 public record UeberwachungDto(String id, String name, String wertart, String schwere, String herkunft,
         boolean aktiv, Instant probelaufBis, String bezugJson, String standortId, JsonNode bedingung,
         List<EmpfaengerAnzeige> empfaenger, Integer fassung, List<EmpfaengerAnzeige> vertretung,
-        Integer vertretungNachS, String nichtVerfuegbar) {
+        Integer vertretungNachS, String nichtVerfuegbar, String ereignisName, String dingName) {
 
     /** Die Form vor der Vertretung: ohne Vertretung und mit der Vorgabefrist unbelegt ({@code null}). */
     public UeberwachungDto(String id, String name, String wertart, String schwere, String herkunft,
             boolean aktiv, Instant probelaufBis, String bezugJson, String standortId, JsonNode bedingung,
             List<EmpfaengerAnzeige> empfaenger, Integer fassung) {
         this(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId, bedingung, empfaenger,
-                fassung, null, null, null);
+                fassung, null, null, null, null, null);
     }
 
     /** Dieselbe Regel mit ihrer Vertretung ({@code vertretung} leer = keine) und der Frist in Sekunden. */
     public UeberwachungDto mitVertretung(List<EmpfaengerAnzeige> vertretung, int nachS) {
         return new UeberwachungDto(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId,
-                bedingung, empfaenger, fassung, vertretung, nachS, nichtVerfuegbar);
+                bedingung, empfaenger, fassung, vertretung, nachS, nichtVerfuegbar, ereignisName, dingName);
     }
 
     /** Dieselbe Regel mit dem Grund, aus dem sie nie melden kann; {@code null}, wenn sie melden kann. */
     public UeberwachungDto mitNichtVerfuegbar(String grund) {
         return new UeberwachungDto(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId,
-                bedingung, empfaenger, fassung, vertretung, vertretungNachS, grund);
+                bedingung, empfaenger, fassung, vertretung, vertretungNachS, grund, ereignisName, dingName);
+    }
+
+    /** Dieselbe Regel eines Zählers oder Ziels mit dem Ereignis und dem Namen, an dem man ihre Zeile erkennt. */
+    public UeberwachungDto mitZeile(String ereignis, String ding) {
+        return new UeberwachungDto(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId,
+                bedingung, empfaenger, fassung, vertretung, vertretungNachS, nichtVerfuegbar, ereignis, ding);
     }
 
     /**

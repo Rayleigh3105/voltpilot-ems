@@ -102,6 +102,27 @@ public class DingMeldungenService {
         return new DingMeldungDto.Liste(out);
     }
 
+    /** Was eine Zeile ab Werk ohne Anlage in "Das melden wir" heißt: ihr Ereignis und ihr Zähler oder Ziel. */
+    public record Zeile(String ereignis, String ding) {}
+
+    public Map<UUID, Zeile> zeilenOhneAnlage(List<RegelMitSchalter> regeln) {
+        Map<String, String> namen = dinge.ohneAnlage().stream()
+                .collect(java.util.stream.Collectors.toMap(Dinge.Teil::ding, Dinge.Teil::name));
+        Map<UUID, Zeile> out = new LinkedHashMap<>();
+        for (RegelMitSchalter r : regeln) {
+            for (Fertigmeldungen.Ereignis e : Fertigmeldungen.ALLE) {
+                if (!passt(r.regel(), e) || !r.regel().bezug().hasNonNull(e.ding())) {
+                    continue;
+                }
+                String name = namen.get(Dinge.schluessel(e.ding(), r.regel().bezug().path(e.ding()).asText()));
+                if (name != null) {
+                    out.put(r.regel().id(), new Zeile(e.name(), name));
+                }
+            }
+        }
+        return out;
+    }
+
     public DingMeldungDto.Ding eines(String ding, UUID anlageId) {
         return liste(anlageId).dinge().stream().filter(d -> d.ding().equals(ding)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dieses Ding gibt es nicht."));
@@ -352,8 +373,8 @@ public class DingMeldungenService {
         return dinge.ohneAnlage().stream().filter(t -> {
             UUID id = UUID.fromString(Dinge.kennung(t.ding()));
             return switch (Dinge.art(t.ding())) {
-                // Die Regel eines Zählers ohne Ort gilt unternehmensweit. Wer nur einen Standort hat, sähe sie als
-                // "aus" und könnte sie nicht schalten.
+                // Die Regel eines Zählers ohne Standort gilt unternehmensweit. Wer nur einen Standort hat, sähe sie
+                // als "aus" und könnte sie nicht schalten.
                 case Fertigmeldungen.MESSSTELLE -> rechte.lesbar(RechtZiel.MESSSTELLE, id)
                         && (repo.unternehmensweit() || standort(Fertigmeldungen.MESSSTELLE, id) != null);
                 case Fertigmeldungen.KENNZAHL -> lesbareKennzahlen.contains(id);

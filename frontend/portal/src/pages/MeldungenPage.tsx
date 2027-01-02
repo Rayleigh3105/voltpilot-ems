@@ -790,7 +790,8 @@ function DasMeldenWir({
             const ruht = !laeuft(r);
             // Läuft die Prüfung nicht, gibt es nichts zu schalten: der Grund steht an Stelle von Schalter und Zeiten.
             const grund = ruht ? null : (r.nichtVerfuegbar ?? null);
-            const unter = grund ? [grund] : [
+            const unter = grund ? [r.dingName, grund].filter(Boolean) : [
+              r.dingName,
               ruht ? 'Pausiert' : null,
               wallboxInDatenquelle && r.herkunft === 'ab_werk' && r.wertart === 'datenquelle.liefert_daten' ? 'auch Wallboxen' : null,
               r.wertart === 'anlage.preis.jetzt' && r.herkunft === 'ab_werk' ? 'leise, höchstens einmal am Tag' : null,
@@ -818,7 +819,7 @@ function DasMeldenWir({
                     checked={r.aktiv}
                     disabled={busy === r.id}
                     onChange={(e) => onSchalten(r, e.target.checked)}
-                    label={<span className="vp-sr-only">{name}</span>}
+                    label={<span className="vp-sr-only">{r.dingName ? `${name}, ${r.dingName}` : name}</span>}
                   />
                   )}
                 </div>

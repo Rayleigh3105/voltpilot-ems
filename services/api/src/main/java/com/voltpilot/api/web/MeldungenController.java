@@ -19,12 +19,14 @@ import com.voltpilot.api.zugriff.RechtZiel;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -273,11 +275,16 @@ public class MeldungenController {
                                 : UeberwachungAnlegenService.personen(vertretungen.get(r.regel().id()).vertretung())
                                         .stream()))
                 .collect(java.util.stream.Collectors.toSet()));
+        var zeilen = jeDing.zeilenOhneAnlage(regeln);
         List<UeberwachungDto> liste = regeln.stream()
                 .map(r -> UeberwachungAnlegenService.mitVertretung(
                         UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen),
                         vertretungen.get(r.regel().id()), namen)
                         .mitNichtVerfuegbar(dienst.ruhtGrund(r.regel().herkunft(), r.regel().wertart())))
+                .map(dto -> {
+                    var zeile = zeilen.get(UUID.fromString(dto.id()));
+                    return zeile == null ? dto : dto.mitZeile(zeile.ereignis(), zeile.ding());
+                })
                 .toList();
         return new UeberwachungDto.Liste(liste);
     }
@@ -500,6 +507,14 @@ public class MeldungenController {
                 a.standortId() == null ? null : a.standortId().toString(), a.ausgeloestAm(), a.zustand(),
                 a.wiederNormalAm(), a.gesehenVon(), a.gesehenAm(), a.erledigtAm(), a.bezugKennung(),
                 dienst.textEingabe(a, angaben), a.ueberwachungId().toString());
+    }
+
+    /** Jede Ablehnung erreicht die Oberfläche als deutscher {@code {message}}-Körper. */
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<Object> handle(ResponseStatusException e) {
+        HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+        String message = e.getReason() == null ? status.getReasonPhrase() : e.getReason();
+        return ResponseEntity.status(status).body(Map.of("message", message));
     }
 
     private static String anlageId(AlarmZeile a) {

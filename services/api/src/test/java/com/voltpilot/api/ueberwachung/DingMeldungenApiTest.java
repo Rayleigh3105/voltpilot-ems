@@ -83,6 +83,9 @@ class DingMeldungenApiTest {
         registry.add("voltpilot.ueberwachung.enabled", () -> "false");
         registry.add("voltpilot.pv-befund.enabled", () -> "true");
         registry.add("voltpilot.geraete-stoerung.enabled", () -> "false");
+        // Motor und Gasspeicher gelten nur mit laufender Prüfung; der Läufer selbst soll hier nicht mitlaufen.
+        registry.add("voltpilot.biogas-befund.enabled", () -> "true");
+        registry.add("voltpilot.biogas-befund.interval-ms", () -> "3600000");
     }
 
     @Autowired MockMvc mvc;
@@ -131,6 +134,12 @@ class DingMeldungenApiTest {
 
         assertThat(offeneMeldungen(k, "ladepunkt.wallbox_meldet_sich_nicht")).containsExactlyInAnyOrder(
                 "anlage:" + k.anlage() + ";ding=wallbox:WB-1", "anlage:" + k.anlage() + ";ding=wallbox:WB-2");
+        assertThat(offeneMeldungen(k, "box.erreichbar")).as("keine Box-Meldung hält die Wallboxen zurück").isEmpty();
+        assertThat(root.queryForList("SELECT DISTINCT a.bezug_kennung FROM alarm a JOIN alarm_verlauf v "
+                + "ON v.alarm_id = a.id WHERE a.tenant_id = ? AND a.wertart = 'ladepunkt.wallbox_meldet_sich_nicht' "
+                + "AND v.art = 'versand'", String.class, k.tenant())).as("jede Wallbox geht selbst in den Versand")
+                .containsExactlyInAnyOrder("anlage:" + k.anlage() + ";ding=wallbox:WB-1",
+                        "anlage:" + k.anlage() + ";ding=wallbox:WB-2");
 
         MvcResult a = ruf(put("/api/v1/meldungen/dinge/wallbox:WB-2/meldet_sich_nicht")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -190,6 +199,8 @@ class DingMeldungenApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"anlage\":\"" + k.anlage() + "\",\"an\":true}"), k);
         assertThat(an.getResponse().getStatus()).as(koerper(an)).isEqualTo(409);
+        assertThat(JSON.readTree(koerper(an)).path("message").asText()).as(koerper(an))
+                .isEqualTo(stoerung.path("grund").asText());
     }
 
     // Kriterium 5: „Box startet immer wieder neu“ meint eine Häufung, nicht jeden Neustart
@@ -514,6 +525,7 @@ class DingMeldungenApiTest {
                         + "\"bedingung\":{\"art\":\"ereignis\"},\"schwere\":\"warnung\"}"), k);
 
         assertThat(r.getResponse().getStatus()).as(koerper(r)).isEqualTo(409);
+        assertThat(JSON.readTree(koerper(r)).path("message").asText()).as(koerper(r)).isNotBlank();
         assertThat(regeln(k)).isZero();
     }
 
@@ -546,7 +558,7 @@ class DingMeldungenApiTest {
                 + "VALUES (?, 'teil', 'bearbeiter', ?, '2024-01-01T00:00:00Z', 'Europe/Berlin')", k.tenant(),
                 k.standort());
         UUID zaehler = root.queryForObject("INSERT INTO messstelle (tenant_id, kennzeichen, name, art, medium, "
-                + "groesse, richtung, einheit, wertart) VALUES (?, 'MS-1', 'Halle', 'berechnet', 'Strom', "
+                + "groesse, richtung, einheit, wertart) VALUES (?, 'MS-1', 'Halle', 'gemessen', 'Strom', "
                 + "'Wirkenergie', 'Bezug', 'kWh', 'Zählerstand') RETURNING id", UUID.class, k.tenant());
         takt(k, Instant.now());
 
@@ -561,6 +573,119 @@ class DingMeldungenApiTest {
 
         JsonNode halle = JSON.readTree(koerper(ruf(get("/api/v1/meldungen/dinge/messstelle:" + zaehler), k, "teil")));
         assertThat(ereignis(halle, "keine_daten").path("an").asBoolean()).as(halle.toString()).isTrue();
+    }
+
+    // Kriterium 1 und 8: ein berechneter Zähler ist ohne Ort aktiv, und einer am Unternehmen hat keinen Standort
+    @Test
+    void berechneteUndUnternehmensZaehlerEinesNeuenKundenBekommenDieVorgaben() throws Exception {
+        Kunde k = kunde("Summe");
+        UUID summe = zaehler(k, "MS-1", "Gesamtverbrauch", "berechnet");
+        UUID unternehmen = zaehler(k, "MS-2", "Bezug Unternehmen", "berechnet");
+        root.update("INSERT INTO messstelle_ort (tenant_id, messstelle_id, unternehmen_id, gueltig_ab) "
+                + "SELECT ?, ?, id, '2026-01-01' FROM unternehmen WHERE tenant_id = ?", k.tenant(), unternehmen,
+                k.tenant());
+
+        takt(k, Instant.now());
+
+        for (UUID z : List.of(summe, unternehmen)) {
+            JsonNode d = JSON.readTree(koerper(ruf(get("/api/v1/meldungen/dinge/messstelle:" + z), k)));
+            assertEreignis(d, "keine_daten", true, "warnung", 3600);
+            assertEreignis(d, "ungewoehnlich", true, "hinweis", 0);
+            assertEreignis(d, "monat_luecke", false, "hinweis", 0);
+        }
+        JsonNode zeilen = JSON.readTree(koerper(ruf(get("/api/v1/meldungen/regeln"), k)));
+        List<String> namen = new java.util.ArrayList<>();
+        zeilen.path("ueberwachungen").forEach(r -> {
+            if (r.path("wertart").asText().startsWith("messstelle.") && r.path("aktiv").asBoolean()) {
+                namen.add(r.path("ereignisName").asText() + " | " + r.path("dingName").asText());
+            }
+        });
+        assertThat(namen).containsExactlyInAnyOrder("Liefert keine Daten | Gesamtverbrauch",
+                "Verbrauch ungewöhnlich hoch | Gesamtverbrauch", "Liefert keine Daten | Bezug Unternehmen",
+                "Verbrauch ungewöhnlich hoch | Bezug Unternehmen");
+    }
+
+    // Kriterium 1 und 8
+    @Test
+    void motorGasspeicherDirektvermarktungUndEnergiezielNennenIhreEreignisse() throws Exception {
+        Kunde k = kunde("Vier Dinge");
+        motor(k);
+        root.update("INSERT INTO direktvermarktung (id, tenant_id, site_id, partner, zustand, zustimmung_am, "
+                + "zustimmung_von, zustimmung_rolle, startdatum) VALUES (gen_random_uuid(), ?, ?, 'luox', "
+                + "'verbunden', now(), 'kunde', 'kundenadministrator', CURRENT_DATE)", k.tenant(), k.anlage());
+        UUID ziel = energieziel(k);
+        takt(k, Instant.now());
+
+        JsonNode liste = JSON.readTree(koerper(ruf(get("/api/v1/meldungen/dinge").param("anlage",
+                k.anlage().toString()), k)));
+
+        // Die Störungsmeldung der Steuerung braucht die Störungs-Prüfung, die in dieser Klasse nicht läuft: ihre
+        // Vorgaben stehen an der Zeile, der Schalter sagt trotzdem "aus".
+        assertDing(liste, "motor", "Steht, obwohl Gas da ist|an|dringend|900", "Meldet eine Störung|aus|warnung|900");
+        assertDing(liste, "gas", "Läuft voll|an|warnung|0", "Läuft voll, ein Motor steht|an|dringend|0",
+                "Fast leer|aus|hinweis|0");
+        assertDing(liste, "dv", "Verbindung unterbrochen|an|warnung|900", "Anlage folgt nicht|an|warnung|900",
+                "Zugang läuft bald ab|an|hinweis|0");
+        assertDing(JSON.readTree("{\"dinge\":[" + koerper(ruf(get("/api/v1/meldungen/dinge/energieziel:" + ziel), k))
+                + "]}"), "energieziel", "Ziel gerät in Gefahr|an|hinweis|0");
+    }
+
+    private static void assertDing(JsonNode liste, String art, String... erwartet) {
+        List<String> zeilen = new java.util.ArrayList<>();
+        int gefunden = 0;
+        for (JsonNode d : liste.path("dinge")) {
+            if (!d.path("art").asText().equals(art)) {
+                continue;
+            }
+            gefunden++;
+            for (JsonNode e : d.path("ereignisse")) {
+                zeilen.add(e.path("name").asText() + "|" + (e.path("an").asBoolean() ? "an" : "aus") + "|"
+                        + e.path("wichtigkeit").asText() + "|" + e.path("wartezeitS").asInt());
+                if (e.path("an").asBoolean()) {
+                    assertThat(e.path("empfaenger").findValuesAsText("rolle")).as(e.toString())
+                            .contains("kundenadministrator", "bearbeiter");
+                }
+            }
+        }
+        assertThat(gefunden).as(liste.toString()).isEqualTo(1);
+        assertThat(zeilen).containsExactly(erwartet);
+    }
+
+    private void motor(Kunde k) {
+        UUID geraet = root.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, einbau_kennzeichen, "
+                + "geraeteart, hersteller, typ, eingebaut_am) VALUES (?, ?, uems_geraet_kennzeichen(?), 'PFC200', "
+                + "'controller', 'WAGO', 'PFC200 750-8212', date_trunc('minute', now()) - interval '2 days') "
+                + "RETURNING id", UUID.class, k.tenant(), k.anlage(), k.tenant());
+        root.update("INSERT INTO geraet_teil (tenant_id, geraet_id, teilart, te_nr, bezeichnung, eingebaut_am, "
+                + "einheit_art, nennleistung_kw) VALUES (?, ?, 'erzeugungseinheit', 1, 'BHKW 1', "
+                + "date_trunc('minute', now()) - interval '2 days', 'bhkw_motor', 400)", k.tenant(), geraet);
+    }
+
+    private UUID energieziel(Kunde k) {
+        UUID kennzahl = kennzahl(k, "KZ-0001", k.standort());
+        UUID basis = root.queryForObject("INSERT INTO bezugsbasis (tenant_id, kennzahl_id, verantwortlich_name, "
+                + "actor_sub, actor_name, actor_art) VALUES (?, ?, 'Chefin', 'chef', 'Chefin', 'kunde') "
+                + "RETURNING id", UUID.class, k.tenant(), kennzahl);
+        root.update("INSERT INTO bezugsbasis_fassung (tenant_id, bezugsbasis_id, fassung, referenzperiode, methode, "
+                + "datenlage, gilt_ab, toleranz_prozent, anpassungsgruende, begruendung, basiswert, actor_sub, "
+                + "actor_name, actor_rolle, actor_art, freigabe_status, freigabe_sub, freigabe_name, freigabe_rolle, "
+                + "freigabe_art, freigabe_am, freigegeben_am) VALUES (?, ?, 1, '2026-01/2026-12', 'verhaeltnis', "
+                + "'vorlaeufig', '2027-01-01', 2.0, '{}', 'Freigabe im Meldungs-Test.', 1.0, 'chef', 'Chefin', "
+                + "'kundenadministrator', 'kunde', 'freigegeben', 'chef', 'Chefin', 'kundenadministrator', 'kunde', "
+                + "now(), now())", k.tenant(), basis);
+        java.time.YearMonth monat = java.time.YearMonth.now().plusMonths(2);
+        return root.queryForObject("INSERT INTO energieziel (tenant_id, kennzahl_id, bezugsbasis_id, fassung, "
+                + "zielwert_prozent, zielperiode, wortlaut, begruendung, verantwortlich_sub, verantwortlich_name, "
+                + "verantwortlich_konto, standort_id, actor_sub, actor_name, actor_rolle, actor_art) VALUES (?, ?, ?, 1, "
+                + "-3.0, ?, '3 % weniger', 'Beschluss der Managementbewertung.', 'chef', 'Chefin', 'benutzer', ?, "
+                + "'chef', 'Chefin', 'kundenadministrator', 'kunde') RETURNING id", UUID.class, k.tenant(), kennzahl,
+                basis, monat + "/" + monat, k.standort());
+    }
+
+    private UUID zaehler(Kunde k, String kennzeichen, String name, String art) {
+        return root.queryForObject("INSERT INTO messstelle (tenant_id, kennzeichen, name, art, medium, groesse, "
+                + "richtung, einheit, wertart) VALUES (?, ?, ?, ?, 'Strom', 'Wirkenergie', 'Bezug', 'kWh', "
+                + "'Zählerstand') RETURNING id", UUID.class, k.tenant(), kennzeichen, name, art);
     }
 
     private List<String> arten(Kunde k) throws Exception {

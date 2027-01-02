@@ -247,6 +247,7 @@ const MELDUNGSART_RANG = Object.keys(MELDUNGSART_WORT);
 
 /** Der Name einer Regel in „Das melden wir“. */
 export function regelName(r: UeberwachungsRegel): string {
+  if (r.ereignisName) return r.ereignisName;
   if (r.herkunft === 'ab_werk' && MELDUNGSART_WORT[r.wertart]) return MELDUNGSART_WORT[r.wertart];
   return r.name ?? MELDUNGSART_WORT[r.wertart] ?? wertartSatzname(r.wertart);
 }
@@ -268,7 +269,7 @@ export function sortiereRegeln(regeln: readonly UeberwachungsRegel[]): Ueberwach
     const i = MELDUNGSART_RANG.indexOf(r.wertart);
     return r.herkunft === 'ab_werk' ? (i < 0 ? MELDUNGSART_RANG.length : i) : MELDUNGSART_RANG.length + 1;
   };
-  return [...regeln].sort((a, b) => rang(a) - rang(b) || regelName(a).localeCompare(regelName(b), 'de'));
+  return [...regeln].sort((a, b) => rang(a) - rang(b) || regelName(a).localeCompare(regelName(b), 'de') || (a.dingName ?? '').localeCompare(b.dingName ?? '', 'de'));
 }
 
 /** Minuten in Kundenwörtern: „sofort“, „15 Minuten“, „1 Stunde“, „2 Stunden“. */
