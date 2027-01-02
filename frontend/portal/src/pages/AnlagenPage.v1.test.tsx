@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { AnlageSeite } from './AnlagenPage';
 import { type Site } from '../api';
@@ -40,6 +40,9 @@ class RO {
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO;
 vi.mock('../useEChart', () => ({ useEChart: () => ({ current: null }) }));
+
+// Die Seite lädt den Einrichtungspfad per `lazy` nach; unter Last dauert das länger als die eine Sekunde von `waitFor`.
+beforeAll(async () => { await import('../components/AnlageSetup'); }, 60_000);
 
 const site: Site = {
   id: 's-alt',
