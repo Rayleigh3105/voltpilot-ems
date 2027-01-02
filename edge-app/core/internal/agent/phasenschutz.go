@@ -422,6 +422,10 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 		case claimed[w.EntityID]:
 			car.Drawing, car.Unsure = true, true
 			meterless = meterless || !has
+		case has && !fresh && drawCount(reading.currentA) > 0 && a.wallboxCommanded(w.EntityID):
+			// Its reading is late while our command stands: nobody knows what of
+			// the meter's current is the car, as for a station without currents.
+			car.Drawing, car.Unsure = true, true
 		case idle:
 			car.CurrentA, car.Known = reading.currentA, true
 		case fresh && !runningOut:
@@ -497,6 +501,7 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	last := p.maxA
 	p.free, p.limiting, p.maxA = nil, 0, nil
 	if !ok || p.meterless {
 		return
@@ -508,6 +513,12 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 	byOrder := map[string]*lastmgmt.Session{}
 	for i := range sessions {
 		byOrder[sessions[i].Key] = &sessions[i]
+	}
+	// First, because they are drawing already.
+	claims = a.lateWallboxClaims(set, byOrder, last, now)
+	late := map[string]bool{}
+	for _, c := range claims {
+		late[c.Key] = true
 	}
 	for _, key := range lastmgmt.PhaseOrder(sessions, set, now) {
 		s := byOrder[key]
@@ -609,6 +620,11 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 	p.maxA = map[string]wallboxCeiling{}
 	var held []lastmgmt.PhaseMask
 	for _, claim := range claims {
+		if late[claim.Key] {
+			n := int(amps[claim.Key])
+			p.maxA[claim.Key] = wallboxCeiling{One: &n, Three: &n}
+			continue
+		}
 		pl, allowed := plugs[claim.Key], amps[claim.Key]
 		s := pl.session
 		cut := allowed < math.Min(claim.MaxA, pl.ceilA-1e-6)
@@ -692,6 +708,44 @@ func (a *Agent) phaseLimit(sessions []lastmgmt.Session, byKey map[string]ocppCla
 		}
 	}
 	p.limiting = lastmgmt.LimitingPhase(free.A, held)
+}
+
+// lateWallboxClaims keeps the wallboxes we still command whose reading is late,
+// and which therefore have no session: each claims no more than its last
+// setting, out of a free figure that ages like that of a silent meter. The
+// caller holds p.mu.
+func (a *Agent) lateWallboxClaims(set lastmgmt.Settings, sessions map[string]*lastmgmt.Session,
+	last map[string]wallboxCeiling, now time.Time) (out []lastmgmt.PhaseClaim) {
+	p := a.phaseProtection()
+	for _, w := range set.Wallboxes {
+		key := lastmgmt.WallboxKey(w.EntityID)
+		r, has := p.wallbox[w.EntityID]
+		if sessions[key] != nil || !has || now.Sub(r.at) <= wallboxMeterMaxAge || !a.wallboxCommanded(w.EntityID) {
+			continue
+		}
+		drawn, mask := drawCount(r.currentA), lastmgmt.AllPhases
+		maxA := math.Inf(1)
+		if drawn > 0 {
+			maxA = math.Ceil(max(r.currentA[0], r.currentA[1], r.currentA[2]))
+			if drawn < 3 {
+				mask = p.guard.PhasesOf(key, lastmgmt.DrawMask(r.currentA))
+			}
+		}
+		ceilings := []*int{last[key].One, last[key].Three}
+		if drawn == 1 || drawn == 2 {
+			ceilings = ceilings[:1]
+		}
+		for _, c := range ceilings {
+			if c != nil {
+				maxA = math.Min(maxA, float64(*c))
+			}
+		}
+		// Neither a draw nor a limit: there is nothing to hold.
+		if !math.IsInf(maxA, 1) {
+			out = append(out, lastmgmt.PhaseClaim{Key: key, Phases: mask, MaxA: maxA})
+		}
+	}
+	return out
 }
 
 // wallboxDriver is the go-e driver of a wallbox entity, zero for other ones.

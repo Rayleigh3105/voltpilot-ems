@@ -435,6 +435,25 @@ func TestTheCooktopOnL1LowersAGoeReadFromItsSource(t *testing.T) {
 		t.Errorf("go-e told frc=%d amp=%d, want on at 7 A", frc, amp)
 	}
 
+	// Its reading is late: the meter's current is no longer house or car, and the
+	// go-e keeps what it was last told.
+	p := a.phaseProtection()
+	p.mu.Lock()
+	late := p.wallbox[wid]
+	late.currentA, late.at = [3]float64{7, 7, 7}, late.at.Add(-2*wallboxMeterMaxAge)
+	p.wallbox[wid] = late
+	p.mu.Unlock()
+	a.srcMu.Lock()
+	delete(a.srcReadings, "src-goe")
+	a.srcMu.Unlock()
+	meterReads(t, a, 39.9, 18, 20)
+	for range 2 {
+		control()
+		if frc, amp, _ := fake.snapshot(); frc != goe.FrcOn || amp != 7 {
+			t.Errorf("reading late: go-e told frc=%d amp=%d, want it kept on at 7 A", frc, amp)
+		}
+	}
+
 	setMainFuse(t, a, 0)
 	if kw := a.wallboxChargingKw(a.ocpp.currentSettings(), time.Now()); kw != 0 {
 		t.Errorf("without the fuse the go-e takes part with %v kW, want building load as before", kw)
