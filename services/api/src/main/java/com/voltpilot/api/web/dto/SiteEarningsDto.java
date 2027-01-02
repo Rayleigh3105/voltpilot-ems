@@ -37,7 +37,7 @@ import java.util.UUID;
  * self-consumed energy valued at the SAME import price as
  * {@code stromkostenEur} (captain decision E7 of 2026-09-02 - one card, one
  * price), so {@code tarifPriced} labels it too; {@code marktpraemieEur} is null without an
- * anzulegender Wert; {@code peakShaving} is null unless the module is active.
+ * anzulegender Wert; {@code peakShaving} is null unless the module is active without Hochlastzeiten meiden.
  *
  * @param range the echoed period vocabulary ({@code day|week|month|year|all})
  * @param from window start - for {@code all} the first covered Berlin day

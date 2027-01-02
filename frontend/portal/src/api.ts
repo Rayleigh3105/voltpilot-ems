@@ -8590,8 +8590,8 @@ export interface EarningsSite extends CockpitMoney {
   monthlyStrip: EarningsMonth[];
   /**
    * The Lastspitzenkappung proof (PS-4): present exactly when the site's
-   * peak-shaving module is active (a Leistungspreis is configured); null
-   * otherwise. Range-independent - always the RUNNING billing period.
+   * peak-shaving module is active (a Leistungspreis is configured) and
+   * Hochlastzeiten meiden is not switched on; null otherwise. Range-independent - always the RUNNING billing period.
    * Optional so the portal ships against an older backend (absent reads the
    * same as null - no proof shown).
    */

@@ -307,7 +307,8 @@ public class SiteEarningsController {
      * vp-alerting-konzept-m1 §6.10 Punkt 3): dieselbe Zahl wie die "Lastspitze droht"-Überwachung
      * ({@link AnlagenflussWerteLeser#netzLastspitzeLaufendKw}) - EIN Live-Wert je Anfrage dieser
      * EINEN Anlage, anders als die Flotten-Erlöse (§6.7, kein Live-Wert über viele Anlagen).
-     * {@code null}, wenn das Modul gar nicht aktiv ist (kein Leistungspreis - {@code basis == null}).
+     * {@code null}, wenn es keinen Lastspitzen-Block gibt (kein Leistungspreis oder
+     * Hochlastzeiten meiden eingeschaltet - {@code basis == null}).
      */
     private PeakShavingDto mitLaufendemViertelstundenMittel(PeakShavingDto basis, UUID siteId) {
         if (basis == null) {
