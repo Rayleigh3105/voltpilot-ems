@@ -18,7 +18,7 @@ import type { ControlStatus, SchedulePlan, ScheduleSlot, Site, TelemetryPoint } 
  */
 
 vi.mock('../ScheduleChart', () => ({
-  ScheduleChart: () => <div data-testid="chart" />,
+  ScheduleChart: (p: { peakTargetKw?: number | null }) => <div data-testid="chart" data-ziel={p.peakTargetKw ?? ''} />,
 }));
 
 const controlStatus = vi.fn();
@@ -198,6 +198,20 @@ afterEach(() => {
 });
 
 describe('FahrplanSection · das Seitengerüst', () => {
+  it.each([
+    [false, '190'],
+    [true, ''],
+  ])('nennt das Lastspitzen-Ziel nur ohne „Hochlastzeiten meiden“ (gewählt: %s; Auftrag: Hochlastzeit statt Lastspitze)', async (meidenAn, ziel) => {
+    schedule.mockResolvedValue(plan({ peakTargetKw: 190 }));
+    const { container } = render(<FahrplanSection site={SITE} meidenAn={meidenAn} />);
+    await waitFor(() => expect(container.querySelector('.vp-uhr')).toBeTruthy());
+    aufklappen('Gut zu wissen');
+    expect(container.textContent?.includes('höchstens 190')).toBe(!meidenAn);
+    fireEvent.click(screen.getByRole('button', { name: /Alle Werte im Diagramm/ }));
+    expect(screen.getByTestId('chart').getAttribute('data-ziel')).toBe(ziel);
+  });
+
+
   it('beantwortet „was macht meine Batterie gerade" ganz oben, dann Uhr, Kacheln und eingeklappt der Rest', async () => {
     // Um 17 Uhr reicht der Plan (zwei Stunden ab jetzt) in den Abend: die
     // Kachel „Heute Abend" steht. Vor 14:15 stünde sie nie (siehe unten,

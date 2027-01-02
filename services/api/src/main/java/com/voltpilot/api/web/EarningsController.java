@@ -2,6 +2,7 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.repo.EarningsRepository;
+import com.voltpilot.api.hochlast.HochlastBetriebService;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.SiteRepository;
 import com.voltpilot.api.repo.SteuerungGrund;
@@ -73,13 +74,14 @@ public class EarningsController {
     private final SiteRepository sites;
     private final EarningsRepository earnings;
     private final PeakShavingRepository peaks;
+    private final HochlastBetriebService hochlast;
     private final StandortLesemodellService standortLesemodell;
     private final Geltungsbereich geltungsbereich;
     private final TeilansichtDienst teilansicht;
     private final String activePvModel;
 
     public EarningsController(SiteRepository sites, EarningsRepository earnings,
-            PeakShavingRepository peaks,
+            PeakShavingRepository peaks, HochlastBetriebService hochlast,
             StandortLesemodellService standortLesemodell,
             Geltungsbereich geltungsbereich, TeilansichtDienst teilansicht,
             @org.springframework.beans.factory.annotation.Value(
@@ -87,6 +89,7 @@ public class EarningsController {
         this.sites = sites;
         this.earnings = earnings;
         this.peaks = peaks;
+        this.hochlast = hochlast;
         this.standortLesemodell = standortLesemodell;
         this.geltungsbereich = geltungsbereich;
         this.teilansicht = teilansicht;
@@ -199,6 +202,7 @@ public class EarningsController {
         // market value: always the RUNNING billing period, anchored on today.
         Map<UUID, List<PeakShavingRepository.PeriodPeak>> peakPeriods =
                 peaks.peaksByPeriod(today);
+        Set<UUID> hochlastMeiden = hochlast.eingeschalteteAnlagen();
 
         // The Ertrag chart series over the SELECTED range: hourly for a day,
         // daily for a month, monthly for a year / "Gesamt".
@@ -364,7 +368,8 @@ public class EarningsController {
                     exp == null ? null : exp.slots(),
                     siteSeries,
                     siteStrip,
-                    peakShaving(site, today, peakPeriods.get(site.id())),
+                    peakShaving(site, today, peakPeriods.get(site.id()),
+                            hochlastMeiden.contains(site.id())),
                     einordnung == null ? null : einordnung.vergleichSocStartKwh(),
                     einordnung == null ? null : einordnung.vergleichSocEndKwh(),
                     einordnung == null ? null : einordnung.speicherVorsprungKwh(),
@@ -538,7 +543,7 @@ public class EarningsController {
     /**
      * The peak-shaving proof block of one site (PS-4): null unless the site's
      * module is active (non-NULL Leistungspreis - the module flag, migration
-     * V20260716020000). The running Europe/Berlin billing period is derived
+     * V20260716020000) and it does not run Hochlastzeiten meiden. The running Europe/Berlin billing period is derived
      * from {@code abrechnung_leistung} (first of the current month resp.
      * year); its measured/counterfactual peaks come from the repository rows,
      * and stay null when the period has no measured import bucket yet. The
@@ -546,9 +551,10 @@ public class EarningsController {
      * {@link PeakShavingDto}.
      */
     static PeakShavingDto peakShaving(SiteDto site, LocalDate today,
-            List<PeakShavingRepository.PeriodPeak> rows) {
+            List<PeakShavingRepository.PeriodPeak> rows, boolean hochlastMeiden) {
         BigDecimal leistungspreis = site.leistungspreisEurKw();
-        if (leistungspreis == null) {
+        // „Hochlastzeiten meiden“ kappt keine Spitze und verspricht keine Ersparnis.
+        if (leistungspreis == null || hochlastMeiden) {
             return null;
         }
         boolean monthly = "monat".equals(site.abrechnungLeistung());

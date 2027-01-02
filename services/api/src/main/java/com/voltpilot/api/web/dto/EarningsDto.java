@@ -148,7 +148,7 @@ public record EarningsDto(
      *
      * <p><b>Peak shaving (PS-4).</b> {@code peakShaving} is the
      * Lastspitzenkappung proof block - present exactly when the site's
-     * peak-shaving module is active ({@code site.leistungspreis_eur_kw}
+     * peak-shaving module is active without Hochlastzeiten meiden ({@code site.leistungspreis_eur_kw}
      * non-NULL); null for every other site. Like the forward benchmark it is
      * RANGE-INDEPENDENT: it always describes the RUNNING Europe/Berlin billing
      * period (per {@code abrechnung}), never the selected earnings window. See

@@ -24,8 +24,10 @@ import java.util.UUID;
  *
  * <p>{@code peakTargetKw} is the run's planned billing-period grid-import peak
  * target (PS-1, {@code schedule.peak_target_kw}): the "Ziel" a Lastspitzen
- * (peak-shaving) Anlage defends. Null when the site runs no peak-shaving module
- * (no Leistungspreis configured) or on a run that predates the column - the
+ * (peak-shaving) Anlage defends. With Hochlastzeiten meiden switched on it is only
+ * the charging cap at the yearly peak, not a target, and the portal does not show it.
+ * Null when the site runs neither (no Leistungspreis configured, model off) or on a
+ * run that predates the column - the
  * portal's Peak-Band then shows no target line, never a fabricated 0.
  *
  * <p>{@code fallback14a} (Fahrplan-Warum, {@code schedule.fallback_14a},

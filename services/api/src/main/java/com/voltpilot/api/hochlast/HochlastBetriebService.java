@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -96,6 +98,12 @@ public class HochlastBetriebService {
 
     public boolean eingeschaltet(UUID siteId) {
         return laufend(siteId).isPresent();
+    }
+
+    /** Alle Anlagen des Kundenbereichs, auf denen {@link #eingeschaltet} gilt. */
+    public Set<UUID> eingeschalteteAnlagen() {
+        return repo.betriebe().stream().filter(b -> b.beendet() == null)
+                .map(HochlastBetriebRepository.Betrieb::siteId).collect(Collectors.toSet());
     }
 
     private Optional<HochlastBetriebRepository.Betrieb> laufend(UUID siteId) {

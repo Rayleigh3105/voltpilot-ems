@@ -860,7 +860,10 @@ function AnlagenSubPage({
         />
       )}
       <LazyBoundary>
-        {sub === 'fahrplan' && <FahrplanSection site={site} ladepunkte={ladepunktAnzahl} />}
+        {sub === 'fahrplan' && (
+          <FahrplanSection site={site} ladepunkte={ladepunktAnzahl}
+            meidenAn={surface ? hasMode(surface.modes, 'atypische-netznutzung') : null} />
+        )}
         {sub === 'messwerte' && (
           <MesswerteSection
             site={site}

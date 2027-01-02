@@ -325,22 +325,33 @@ function vorhersageZeile(
   };
 }
 
-export function FahrplanSection({ site, ladepunkte = null }: { site: Site; ladepunkte?: number | null }) {
+export function FahrplanSection({ site, ladepunkte = null, meidenAn = false }: {
+  site: Site;
+  ladepunkte?: number | null;
+  /** „Hochlastzeiten meiden“ ist gewählt; `null`, solange das noch offen ist. */
+  meidenAn?: boolean | null;
+}) {
   return (
     <>
       <VerlaufKopf titel="Fahrplan" />
-      <FahrplanInhalt site={site} ladepunkte={ladepunkte} />
+      <FahrplanInhalt site={site} ladepunkte={ladepunkte} meidenAn={meidenAn} />
     </>
   );
 }
 
-function FahrplanInhalt({ site, ladepunkte }: { site: Site; ladepunkte: number | null }) {
+function FahrplanInhalt({ site, ladepunkte, meidenAn }: {
+  site: Site;
+  ladepunkte: number | null;
+  meidenAn: boolean | null;
+}) {
   const { data: plan, loading, err, reload } = useSiteData<SchedulePlan>(site, (id) => api.schedule(id));
   // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `site.id` (die Anlage):
   // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
   const rollen = useRollen();
   const [selSlot, setSelSlot] = useState<number | null>(null);
   const [selPhase, setSelPhase] = useState<number | null>(null);
+  // Mit „Hochlastzeiten meiden“ ist der Wert des Plans nur der Ladedeckel an der Jahresspitze, kein Ziel.
+  const spitzenZielKw = meidenAn === false ? plan?.peakTargetKw ?? null : null;
   // Der Held braucht zwei weitere Wahrheiten neben dem Plan: das Rücklesen des
   // Geräts (Ausführung) und die Live-Telemetrie (Messung). Beide werden
   // FAIL-SOFT geholt - fehlt eine, sagt der Held das ehrlich, statt zu raten.
@@ -939,7 +950,7 @@ function FahrplanInhalt({ site, ladepunkte }: { site: Site; ladepunkte: number |
         netzladenErlaubt: site.netzladenErlaubt ?? null,
         untergrenzePct: plan?.effectiveFloorSocPct ?? null,
         einspeisegrenzeKw: site.maxFeedInKw ?? null,
-        lastspitzeZielKw: plan?.peakTargetKw ?? null,
+        lastspitzeZielKw: spitzenZielKw,
         fallback14a: hasWhy && plan?.fallback14a === true,
         lage,
         horizont: horizonNote,
@@ -1126,8 +1137,8 @@ function FahrplanInhalt({ site, ladepunkte }: { site: Site; ladepunkte: number |
         consumers={verbraucherAktiv ? verbraucher : undefined}
         plantKind={site.plantKind}
         // Der Zielwert der Lastspitzen-Kappung gehört zum Plan, den er
-        // begrenzt (Verlauf-Rework E1) — ohne Modul bleibt er null, nie 0.
-        peakTargetKw={plan?.peakTargetKw ?? null}
+        // begrenzt (Verlauf-Rework E1) — ohne Ziel bleibt er null, nie 0.
+        peakTargetKw={spitzenZielKw}
         ohneGeld={hasTagesbild}
       />
       {selSlot != null && slotPanel}

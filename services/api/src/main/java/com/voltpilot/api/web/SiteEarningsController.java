@@ -2,6 +2,7 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.repo.EarningsRepository;
+import com.voltpilot.api.hochlast.HochlastBetriebService;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.SiteRepository;
 import com.voltpilot.api.repo.SpeicherBank;
@@ -66,16 +67,18 @@ public class SiteEarningsController {
     private final SiteRepository sites;
     private final EarningsRepository earnings;
     private final PeakShavingRepository peaks;
+    private final HochlastBetriebService hochlast;
     private final AnlagenflussWerteLeser anlagenfluss;
     private final String activePvModel;
 
     public SiteEarningsController(SiteRepository sites, EarningsRepository earnings,
-            PeakShavingRepository peaks, AnlagenflussWerteLeser anlagenfluss,
+            PeakShavingRepository peaks, HochlastBetriebService hochlast, AnlagenflussWerteLeser anlagenfluss,
             @org.springframework.beans.factory.annotation.Value(
                     "${voltpilot.forecast.active-pv-model}") String activePvModel) {
         this.sites = sites;
         this.earnings = earnings;
         this.peaks = peaks;
+        this.hochlast = hochlast;
         this.anlagenfluss = anlagenfluss;
         this.activePvModel = activePvModel;
     }
@@ -293,7 +296,8 @@ public class SiteEarningsController {
                 geplant,
                 SteuerungGrund.fuer(savedSteuerung, einordnung, geplant),
                 series,
-                mitLaufendemViertelstundenMittel(EarningsController.peakShaving(site, today, peakRows), siteId),
+                mitLaufendemViertelstundenMittel(EarningsController.peakShaving(site, today, peakRows, hochlast.eingeschaltet(siteId)),
+                        siteId),
                 savedSteuerungMitBestand,
                 steuerungZeitraum(zeitraum));
     }

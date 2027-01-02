@@ -27,3 +27,4 @@
 - Anzeige bis 30.09. des ersten Jahres (beginnt die Anlage danach, ist das erste Jahr das folgende), Nachweis bis 30.06. danach.
 - Kein Portaltext nennt eine Ersparnis; für das Netzentgelt zählt der Zähler des Netzbetreibers.
 Im Portal entscheidet das gewählte Betriebsmodell, nicht die Antwort zur Grenze: ohne Grenze stehen weder Lastspitze noch Ziel noch Ersparnis da, sondern ein Satz (`ohneGrenzeSatz`).
+Solange es eingeschaltet ist, liefern die Erlös-Routen kein `peakShaving`, und der Fahrplan zeigt kein Lastspitzen-Ziel.

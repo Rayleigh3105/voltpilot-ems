@@ -29778,7 +29778,8 @@ components:
           description: >
             The Lastspitzenkappung proof (PS-4) - present exactly when the
             site's peak-shaving module is active (non-null
-            site.leistungspreis_eur_kw); null otherwise. Range-independent:
+            site.leistungspreis_eur_kw) and it does not run Hochlastzeiten
+            meiden; null otherwise. Range-independent:
             always describes the RUNNING Europe/Berlin billing period.
         vergleichSocStartKwh:
           type: number
@@ -31493,8 +31494,9 @@ components:
           description: >-
             The run's planned billing-period grid-import peak target (PS-1,
             schedule.peak_target_kw) - the "Ziel" a Lastspitzen (peak-shaving)
-            Anlage defends. Null when the site runs no peak-shaving module or on
-            a run that predates the column.
+            Anlage defends. With Hochlastzeiten meiden switched on it is only
+            the charging cap at the yearly peak, not a target. Null when the
+            site runs neither or on a run that predates the column.
         effectiveFloorSocPct:
           type: number
           nullable: true

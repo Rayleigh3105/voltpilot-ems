@@ -135,6 +135,9 @@ class HochlastBetriebApiTest {
         assertThat(modell(an).get("blockedReason").isNull()).isTrue();
         assertThat(karte(an, "lastspitzenkappung").get("active").asBoolean()).isFalse();
 
+        // Eingeschaltet zeigen die Erlöse keine vermiedene Spitze, weder an der Anlage noch in der Übersicht.
+        assertThat(spitzenNachweise(kunde)).containsExactly(true, true);
+
         JsonNode ansicht = get(betrieb, kunde);
         // Jahresspitze 244,596 kW, nötiger Abstand 100 kW, Reserve 10 kW.
         assertThat(ansicht.get("grenzeKw").asDouble()).isBetween(134.595, 134.597);
@@ -195,6 +198,9 @@ class HochlastBetriebApiTest {
         assertThat(nachweis.findValuesAsText("art")).containsExactly("nachweis");
         assertThat(nachweis.get(0).get("werte").get("grenzeKw").asDouble()).isEqualTo(140);
         assertThat(modell(get(profile, kunde)).get("active").asBoolean()).isFalse();
+        body(schalten(profile, "lastspitzenkappung", "an", kunde));
+        assertThat(spitzenNachweise(kunde)).as("ausgeschaltet wieder da").containsExactly(false, false);
+        body(schalten(profile, "lastspitzenkappung", "aus", kunde));
 
         // Vor Beginn des ersten Jahres bleibt nichts zurück.
         body(schalten(profile, "atypische-netznutzung", "an", kunde));
@@ -208,6 +214,17 @@ class HochlastBetriebApiTest {
 
     private ResponseEntity<String> schalten(String profile, String id, String state, String token) {
         return call(HttpMethod.PUT, profile, token, Map.of("profile", id, "state", state));
+    }
+
+    /** Ob {@code peakShaving} fehlt: erst an der Anlage, dann in der Übersicht. */
+    private List<Boolean> spitzenNachweise(String token) throws Exception {
+        JsonNode anlage = get("/api/v1/sites/" + BERLIN_SITE + "/earnings", token);
+        for (JsonNode s : get("/api/v1/earnings", token).get("sites")) {
+            if (s.get("id").asText().equals(BERLIN_SITE)) {
+                return List.of(anlage.path("peakShaving").isNull(), s.path("peakShaving").isNull());
+            }
+        }
+        throw new AssertionError("Anlage fehlt in der Übersicht");
     }
 
     private static JsonNode modell(JsonNode regal) {
