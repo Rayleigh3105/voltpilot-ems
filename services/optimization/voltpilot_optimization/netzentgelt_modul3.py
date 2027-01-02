@@ -1,7 +1,7 @@
 """Zeitvariables Netzentgelt (§ 14a EnWG, Modul 3) als Aufschlag je Viertelstunde.
 
 Preis = heutiger Preis + (Stufe - normale Stufe) x (1 + USt). Zwilling: ``netz_modul3_aufschlag_ct`` (SQL,
-V20270102100000, rechnet alle Werte der api); gemeinsame Prüfwerte in ``docs/contracts/netzentgelt-modul3-vectors.json``.
+V20270102150000, rechnet alle Werte der api); gemeinsame Prüfwerte in ``docs/contracts/netzentgelt-modul3-vectors.json``.
 
 Die Wahl einer Anlage kommt aus ihren Preisfassungen (``anlage_preiszeitraum``), nicht aus ``site``: so plant der
 Optimierer jede Viertelstunde mit derselben Wahl, mit der die api sie bewertet, auch ab einem künftigen Tag.
