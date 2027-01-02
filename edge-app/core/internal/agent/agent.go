@@ -4984,7 +4984,7 @@ func (a *Agent) onSourceTelemetry(topic string, payload []byte) {
 			a.notePhaseGrid(now, current, voltage)
 		}
 	}
-	a.noteWallboxPhases(id, payload, now)
+	a.noteWallboxPhases(id, payload, load, now)
 	a.plantControllerSample(id, pv, grid, m.Ts, now)
 	// A box without an inverter (and without an Anlagensteuerung): the
 	// Erzeuger reading is its component's telemetry, and the sources fold the

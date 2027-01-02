@@ -6,14 +6,18 @@ package agent
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/desired"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/goe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppsim"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 const phaseWallbox = "WB"
@@ -371,6 +375,69 @@ func TestAPlugTheBoxCannotPlaceIsMarkedUnsure(t *testing.T) {
 		if len(cars) != 1 || !cars[0].Unsure || cars[0].Known || cars[0].Drawing || cars[0].CurrentA != [3]float64{} {
 			t.Errorf("%s: %+v, want unsure and no current of its own", name, cars)
 		}
+	}
+}
+
+// A go-e over its HTTP API has no recorded power_kw: its own source reading
+// carries the power and the currents per phase, and only the main fuse lets it
+// count.
+func TestTheCooktopOnL1LowersAGoeReadFromItsSource(t *testing.T) {
+	fake := &fakeGoeServer{amp: 6}
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	host, port := splitHostPort(t, srv.URL)
+	reg, wid := wallboxRegistry(t, host, port)
+	reg.Entities[0].EdgeSourceID = "src-goe"
+
+	a := ocppAgent(t, nil)
+	a.Cfg.ControlEnabled, a.Cfg.ConsumerControlEnabled = true, true
+	wallboxSite(t, a, lastmgmt.Wallbox{EntityID: wid, RatedKw: 11, MinKw: 4.1, Rank: 1}, 0)
+	setMainFuse(t, a, 35)
+	a.srcMu.Lock()
+	a.srcs = []sources.Source{{ID: "src-goe", Role: sources.RoleConsumer}}
+	a.srcReadings = map[string]sourceReading{}
+	a.srcMu.Unlock()
+	a.entMu.Lock()
+	a.entRegistry = reg
+	a.entMu.Unlock()
+	a.arb.SetEntities(reg)
+	a.arb.SubmitInternal(&desired.Desired{
+		EntityID: wid, RequestID: "req-goe",
+		Source:   desired.Source{Kind: desired.SourceFlow, FlowID: "f1", NodeID: "n1"},
+		Priority: desired.ClassFlow, TTL: time.Hour, IssuedAt: time.Now().UTC(),
+		Commands: entities.Commands{SetpointKw: ptr(11)}, RequestedType: entities.CmdSetpointKw,
+	})
+	a.arb.Tick()
+	goeReads := func(kw, amps float64) {
+		a.onSourceTelemetry("edge/sources/src-goe/telemetry", []byte(fmt.Sprintf(
+			`{"load_kw":%g,"charge_current_l1_a":%g,"charge_current_l2_a":%g,"charge_current_l3_a":%g}`,
+			kw, amps, amps, amps)))
+	}
+	control := func() {
+		a.ocppStep(context.Background())
+		a.runGoeControlPass(context.Background(), goeHTTPDoer{c: srv.Client()}, map[string]string{},
+			map[string]time.Time{}, map[string]*goe.PhaseSwitcher{}, time.Now())
+	}
+
+	goeReads(0, 0)
+	goeReads(0, 0)
+	meterReadsIdle(t, a, 3, 2, 4)
+	goeReads(11, 16)
+	goeReads(11, 16)
+	meterReads(t, a, 19, 18, 20)
+	if got := a.phaseProtectionSummary(); got == nil || got.State != "aktiv" {
+		t.Fatalf("the go-e's start jump did not prove the clamps: %+v", got)
+	}
+	// 31.5 - 24 A of house on L1 leave 7 A.
+	meterReads(t, a, 39.9, 18, 20)
+	control()
+	if frc, amp, _ := fake.snapshot(); frc != goe.FrcOn || amp != 7 {
+		t.Errorf("go-e told frc=%d amp=%d, want on at 7 A", frc, amp)
+	}
+
+	setMainFuse(t, a, 0)
+	if kw := a.wallboxChargingKw(a.ocpp.currentSettings(), time.Now()); kw != 0 {
+		t.Errorf("without the fuse the go-e takes part with %v kW, want building load as before", kw)
 	}
 }
 

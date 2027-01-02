@@ -38,6 +38,6 @@ Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minu
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
 
 Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase.
-Eine über ihre HTTP-API gesteuerte go-e liefert ebenfalls Werte je Phase, zählt aber nur, wenn die Box für sie eine gemessene Leistung führt.
-Edge Light und Edge Industrie zeichnen diese noch nicht auf: Dort zählt eine solche go-e als Hausstrom und wird vom Phasenschutz nicht gebremst.
+Eine über ihre HTTP-API gesteuerte go-e liefert die Werte je Phase aus `nrg`.
+Solange die Hauptsicherung eingetragen ist, gilt ihre eigene Messung, und der Phasenschutz bremst sie.
 Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.

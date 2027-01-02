@@ -72,6 +72,10 @@ func (a *Agent) wallboxClaims(set lastmgmt.Settings, now time.Time) ([]wallboxCl
 	out := make([]wallboxClaim, 0, len(set.Wallboxes))
 	for _, w := range set.Wallboxes {
 		kw, measured := a.wallboxMeasuredKw(w.EntityID, now)
+		// Only while the main fuse is set: without it everything stays as before.
+		if !measured && set.MainFuseA > 0 {
+			kw, measured = a.wallboxPhaseKw(w.EntityID, now)
+		}
 		if !measured {
 			// ⚠ The honest half of §4.3: without a measurement it contributes
 			// NO budget and is not capped by the distributor - its draw stays

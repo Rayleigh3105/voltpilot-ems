@@ -62,8 +62,10 @@ type phaseStored struct {
 
 type wallboxPhases struct {
 	currentA [3]float64
-	at       time.Time
-	settled  bool
+	// kw is the same reading's power, nil when it has none.
+	kw      *float64
+	at      time.Time
+	settled bool
 }
 
 // phaseDraw is what a session was last seen drawing: on which of its station's
@@ -244,7 +246,7 @@ func (a *Agent) hasGridSource() bool {
 }
 
 // noteWallboxPhases takes one reading of a wallbox source's charge currents.
-func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, at time.Time) {
+func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, kw *float64, at time.Time) {
 	var m map[string]json.RawMessage
 	if json.Unmarshal(payload, &m) != nil {
 		return
@@ -272,7 +274,21 @@ func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, at time.Time)
 	for n := range current {
 		settled = settled && math.Abs(current[n]-prev.currentA[n]) <= wallboxPhaseSettledA
 	}
-	p.wallbox[entityID] = wallboxPhases{currentA: current, at: at, settled: settled}
+	p.wallbox[entityID] = wallboxPhases{currentA: current, kw: kw, at: at, settled: settled}
+}
+
+// wallboxPhaseKw is the power of the reading that gave a wallbox's currents.
+// No program records a measured power_kw for a go-e, so this is what lets the
+// phase protection count and limit one.
+func (a *Agent) wallboxPhaseKw(entityID string, now time.Time) (float64, bool) {
+	p := a.phaseProtection()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r, ok := p.wallbox[entityID]
+	if !ok || r.kw == nil || *r.kw < 0 || now.Sub(r.at) > wallboxMeterMaxAge {
+		return 0, false
+	}
+	return *r.kw, true
 }
 
 // wallboxCeiling is a wallbox's current ceiling per phase; Three binds it

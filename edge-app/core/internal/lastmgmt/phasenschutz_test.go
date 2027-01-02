@@ -187,6 +187,25 @@ func TestAStartReportedBeforeItsCurrentStillProvesTheClamps(t *testing.T) {
 	}
 }
 
+// The reading at 30 s holds the car while the wallbox still said 0 A. A restart
+// right after a stop, at 6 A, must not be compared with it.
+func TestAQuickRestartAtALowerCurrentKeepsTheProvenClamp(t *testing.T) {
+	g := NewPhaseGuard(PhaseMemory{})
+	g.SetFuse(35)
+	charging := [3]float64{19, 18, 20}
+	for at := time.Duration(0); at <= 25*time.Second; at += 5 * time.Second {
+		feedGuard(g, at, idleHouse, plugged([3]float64{}))
+	}
+	g.Observe(GridPhases{At: phaseT0.Add(30 * time.Second), CurrentA: charging}, []CarPhases{plugged([3]float64{})})
+	g.Observe(GridPhases{At: phaseT0.Add(35 * time.Second), CurrentA: charging},
+		[]CarPhases{plugged([3]float64{16, 16, 16})})
+	feedGuard(g, 40*time.Second, idleHouse, plugged([3]float64{}))
+	feedGuard(g, 45*time.Second, idleHouse, plugged([3]float64{6, 6, 6}))
+	if s, m := g.State(), g.Memory(); !s.Active || m.Suspect != (PhaseMask{}) || m.Reversed != (PhaseMask{}) {
+		t.Fatalf("a quick restart doubted the clamps: %+v", m)
+	}
+}
+
 func TestAClampTheWrongWayRoundNeverLimitsAndIsNamed(t *testing.T) {
 	g := NewPhaseGuard(PhaseMemory{})
 	g.SetFuse(35)
