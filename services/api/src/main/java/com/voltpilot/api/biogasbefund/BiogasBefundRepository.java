@@ -156,6 +156,24 @@ public class BiogasBefundRepository {
 
     private static final int RUECKBLICK_TAGE = 7;
 
+    /** Eine gute Probe eines Punkts. */
+    public record PunktProbe(Instant zeit, String pointKey, double wert) {}
+
+    /** Die guten Proben dieser Punkte von {@code von} bis {@code bis}, älteste zuerst. */
+    public List<PunktProbe> proben(UUID tenantId, UUID entityId, List<String> pointKeys, Instant von, Instant bis) {
+        List<Object> args = new java.util.ArrayList<>(List.of(tenantId, entityId));
+        args.addAll(pointKeys);
+        args.add(Timestamp.from(von));
+        args.add(Timestamp.from(bis));
+        return jdbc.query("SELECT d.time, d.point_key, coalesce(d.decoded_numeric, d.raw_numeric) "
+                + "FROM device_measurement_sample d WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key IN ("
+                + String.join(",", java.util.Collections.nCopies(pointKeys.size(), "?")) + ") AND d.time >= ? "
+                + "AND d.time <= ? AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' "
+                + "AND coalesce(d.decoded_numeric, d.raw_numeric) IS NOT NULL ORDER BY d.time",
+                (rs, n) -> new PunktProbe(rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getDouble(3)),
+                args.toArray());
+    }
+
     /** Anlagen, deren Anlagensteuerung diesen Punkt des Biogas-Bilds je gesendet hat (Behälter 1, Antrieb 1). */
     public List<UUID> anlagenMitPunkt(String pointKey) {
         return jdbc.queryForList("SELECT DISTINCT m.site_id FROM measurement_point m WHERE m.entity_type = '"

@@ -173,7 +173,7 @@ export function BehaelterSeiteSection({ site, boxRef, entityId, nr }: { site: Si
         <dl className="vp-geraet-kv" data-testid="behaelter-aktivitaet">
           {view.befunde.map((b) => (
             <div key={b.key} className="is-warn">
-              <dt>seit {b.seit} Uhr</dt>
+              <dt>{b.seit.includes(',') ? 'seit dem' : 'seit'} {b.seit} Uhr</dt>
               <dd>
                 <span>{b.titel}</span>
                 {b.sub && <small>{b.sub}</small>}

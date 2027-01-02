@@ -5,7 +5,7 @@
  * gelesen; die Seite hat keinen Weg, einen zu schalten.
  */
 import type { BiogasBefund } from './biogasBefundApi';
-import { biogasBefundZeile } from './biogasBefund';
+import { beginnText, biogasBefundZeile } from './biogasBefund';
 import type { BiogasAntrieb, BiogasBehaelter, BiogasBehaelterHeute, BiogasLage } from './biogasLageApi';
 import { altersText, antriebName, BEHAELTER_ART, behaelterName, istBekannt, UNBEKANNT, vollInText } from './biogasLage';
 import { fmtNum, NBSP } from './format';
@@ -197,8 +197,8 @@ export function behaelterSeite(lage: BiogasLage | null, befunde: readonly Biogas
     zeilen,
     antriebe: antriebe.map((a) => antriebImBehaelterZeile(a, jetzt)),
     befunde: meine
-      .map((x) => ({ x, z: biogasBefundZeile([x])! }))
-      .map(({ x, z }) => ({ key: `${x.art}:${x.einheitNr}`, seit: UHR.format(new Date(x.seit)), titel: z.marke.text, sub: z.satz.replace(/^Seit \d\d:\d\d Uhr\.\s*/, '') || null })),
+      .map((x) => ({ x, z: biogasBefundZeile([x], new Date(jetzt))! }))
+      .map(({ x, z }) => ({ key: `${x.art}:${x.einheitNr}`, seit: beginnText(x.seit, new Date(jetzt)), titel: z.marke.text, sub: z.satz.replace(/^Seit .*?\d\d:\d\d Uhr\.\s*/, '') || null })),
     details: [
       { label: 'Art', wert: 'Behälter' },
       { label: 'Typ', wert: art ?? UNBEKANNT },

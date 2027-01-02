@@ -16,6 +16,23 @@ export interface BiogasBefundZeile {
 
 const UHR = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 
+const TAG = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Berlin' });
+
+/** Der Beginn: heute die Uhrzeit, sonst „23.12., 11:40“, aus einem anderen Jahr „23.12.2026, 11:40“. */
+export function beginnText(seit: string, jetzt: Date): string {
+  const d = new Date(seit);
+  const [tag, heute] = [TAG.format(d), TAG.format(jetzt)];
+  if (tag === heute) return UHR.format(d);
+  const jahr = String(d.getFullYear());
+  return `${tag.endsWith(jahr) && heute.endsWith(jahr) ? tag.slice(0, -jahr.length) : tag}, ${UHR.format(d)}`;
+}
+
+/** „seit 11:40“ am selben Tag, sonst „seit dem 23.12., 11:40“. */
+const seitWorte = (seit: string, jetzt: Date) => {
+  const t = beginnText(seit, jetzt);
+  return `${t.includes(',') ? 'seit dem' : 'seit'} ${t}`;
+};
+
 const VORRANG: Record<BiogasBefund['art'], number> = {
   motor_steht: 0,
   ueberdruck: 1,
@@ -51,10 +68,10 @@ function fallbackName(b: BiogasBefund): string {
   return 'Ein Motor';
 }
 
-export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | undefined): BiogasBefundZeile | null {
+export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | undefined, jetzt = new Date()): BiogasBefundZeile | null {
   const b = befunde && [...befunde].sort((x, y) => VORRANG[x.art] - VORRANG[y.art])[0];
   if (!b) return null;
-  const seit = `Seit ${UHR.format(new Date(b.seit))} Uhr.`;
+  const seit = `S${seitWorte(b.seit, jetzt).slice(1)} Uhr.`;
   const link = { text: 'Meldung ansehen', hash: '#/meldungen' };
   const name = b.einheitName ?? fallbackName(b);
   switch (b.art) {
@@ -119,11 +136,11 @@ export interface BiogasStatus {
 }
 
 /** Der wichtigste offene Befund als Zeile der Statuskarte; ohne Befund `null` (dann bleibt es bei „Alles in Ordnung“). */
-export function biogasStatus(befunde: readonly BiogasBefund[] | null | undefined): BiogasStatus | null {
+export function biogasStatus(befunde: readonly BiogasBefund[] | null | undefined, jetzt = new Date()): BiogasStatus | null {
   const b = befunde && [...befunde].sort((x, y) => VORRANG[x.art] - VORRANG[y.art])[0];
-  const z = biogasBefundZeile(b ? [b] : null);
+  const z = biogasBefundZeile(b ? [b] : null, jetzt);
   if (!b || !z) return null;
-  const uhr = `seit ${UHR.format(new Date(b.seit))}`;
+  const uhr = seitWorte(b.seit, jetzt);
   const name = b.einheitName ?? 'Ein Motor';
   const text =
     b.art === 'motor_steht' ? `${name} steht ${uhr}.`

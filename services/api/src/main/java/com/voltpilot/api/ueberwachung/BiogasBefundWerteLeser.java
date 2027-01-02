@@ -14,7 +14,6 @@ import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.web.dto.LageDto;
 import java.text.NumberFormat;
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,8 +52,6 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     public static final String OK = "ok";
     private static final String ANALYSE_ALTER = "biogas.gas.analyse_alter_s";
 
-    private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
-            .withZone(HistoryRange.ZONE);
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -302,18 +299,14 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         };
     }
 
-    String satz(String feld, List<Befund> befunde) {
-        return satz(feld, befunde, null);
-    }
-
     String satz(String feld, List<Befund> befunde, Instant jetzt) {
         Befund erster = befunde.get(0);
         switch (feld) {
             case FELD_MOTOR_STEHT, FELD_MOTOR_STEHT_OHNE_GRUND -> {
                 boolean mehrere = befunde.size() > 1;
                 StringBuilder s = new StringBuilder(aufzaehlen(befunde.stream().map(Befund::einheitName).toList()))
-                        .append(mehrere ? " stehen" : " steht").append(" seit ").append(UHR.format(erster.seit()))
-                        .append(" Uhr");
+                        .append(mehrere ? " stehen" : " steht").append(" seit dem ")
+                        .append(PvBefundWerteLeser.beginn(erster.seit(), jetzt));
                 if (FELD_MOTOR_STEHT.equals(feld)) {
                     s.append(", obwohl Gas da ist");
                     if (erster.fuellstandPct() != null) {
@@ -323,7 +316,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                 } else {
                     s.append(" ohne erkannten Grund. VoltPilot liegt kein Gasspeicher-Signal vor.");
                 }
-                if (jetzt != null) {
+                {
                     Map<Integer, String> grund = ursachen(erster.siteId(), jetzt);
                     List<String> meldet = new java.util.ArrayList<>();
                     for (Befund b : befunde) {
@@ -360,27 +353,27 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                 return s.toString();
             }
             case FELD_GASSPEICHER_FAST_LEER -> {
-                return "Der Gasspeicher liegt seit " + UHR.format(erster.seit()) + " Uhr unter "
+                return "Der Gasspeicher liegt " + seit(erster, jetzt) + " unter "
                         + zahl(BiogasBefundRegel.LEER_PROZENT) + " % (jetzt " + zahl(erster.fuellstandPct()) + " %).";
             }
             case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> {
                 String wort = FELD_UEBERDRUCK.equals(feld) ? "Überdruck" : "Unterdruck";
                 Double mbar = erster.zahlen().druckMbar();
-                return "Die Anlage meldet seit " + UHR.format(erster.seit()) + " Uhr " + wort + " im Gassystem"
+                return "Die Anlage meldet " + seit(erster, jetzt) + " " + wort + " im Gassystem"
                         + (mbar == null ? "." : " (Druck im Gasspeicher " + zahl(mbar) + " mbar).");
             }
             case FELD_FACKEL -> {
                 Double h = erster.zahlen().fackelStunden();
-                return "Die Fackel brennt seit " + UHR.format(erster.seit()) + " Uhr."
+                return "Die Fackel brennt " + seit(erster, jetzt) + "."
                         + (h == null ? "" : " Zählerstand: " + zahl1(h) + " Fackelstunden.");
             }
             case FELD_GASQUALITAET -> {
-                return gasSatz(erster);
+                return gasSatz(erster, jetzt);
             }
             case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> {
                 List<String> teile = befunde.stream().map(BiogasBefundWerteLeser::temperaturTeil).toList();
-                return aufzaehlen(teile) + (befunde.size() > 1 ? " sind" : " ist") + " seit " + UHR.format(erster.seit())
-                        + " Uhr " + (FELD_BEHAELTER_ZU_WARM.equals(feld) ? "zu warm" : "zu kalt") + ".";
+                return aufzaehlen(teile) + (befunde.size() > 1 ? " sind" : " ist") + " " + seit(erster, jetzt)
+                        + " " + (FELD_BEHAELTER_ZU_WARM.equals(feld) ? "zu warm" : "zu kalt") + ".";
             }
             case FELD_BEHAELTER_FAST_VOLL -> {
                 List<String> teile = befunde.stream().map(b -> b.einheitName() + " (" + zahl(b.fuellstandPct())
@@ -389,20 +382,25 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             }
             case FELD_ANTRIEB_GESTOERT -> {
                 return aufzaehlen(befunde.stream().map(Befund::einheitName).toList())
-                        + (befunde.size() > 1 ? " melden" : " meldet") + " seit " + UHR.format(erster.seit())
-                        + " Uhr eine Störung.";
+                        + (befunde.size() > 1 ? " melden" : " meldet") + " " + seit(erster, jetzt)
+                        + " eine Störung.";
             }
             case FELD_ANTRIEB_STEHT_LANG -> {
                 List<String> teile = befunde.stream().map(b -> b.einheitName() + (b.zahlen().dauerMin() == null ? ""
                         : " (" + dauer(b.zahlen().dauerMin()) + (b.zahlen().ueblichMaxMin() == null ? ""
                                 : ", sonst längstens " + dauer(b.zahlen().ueblichMaxMin())) + ")")).toList();
-                return aufzaehlen(teile) + (befunde.size() > 1 ? " stehen" : " steht") + " seit "
-                        + UHR.format(erster.seit()) + " Uhr, länger als in den letzten 7 Tagen.";
+                return aufzaehlen(teile) + (befunde.size() > 1 ? " stehen" : " steht") + " "
+                        + seit(erster, jetzt) + ", länger als in den letzten 7 Tagen.";
             }
             default -> {
-                return "Die Anlagensteuerung meldet seit " + UHR.format(erster.seit()) + " Uhr eine Sammelstörung.";
+                return "Die Anlagensteuerung meldet " + seit(erster, jetzt) + " eine Sammelstörung.";
             }
         }
+    }
+
+    /** Mit Tag, aus demselben Grund wie bei den PV-Befunden ({@link PvBefundWerteLeser#beginn}). */
+    private static String seit(Befund b, Instant jetzt) {
+        return "seit dem " + PvBefundWerteLeser.beginn(b.seit(), jetzt);
     }
 
     /** „Fermenter (44,1 °C, üblich 41,5 bis 42,2 °C)“; ein unbekannter Wert wird nicht genannt. */
@@ -425,7 +423,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     }
 
     /** Nennt nur die Werte, die außerhalb stehen, mit ihrer Grenze; ein unbekannter Wert wird nicht genannt. */
-    private static String gasSatz(Befund b) {
+    private static String gasSatz(Befund b, Instant jetzt) {
         BiogasBefundRepository.Zahlen z = b.zahlen();
         List<String> teile = new java.util.ArrayList<>();
         String gruende = z.gruende() == null ? "" : z.gruende();
@@ -453,7 +451,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                             ? "über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
                             : "wieder in Ordnung bis " + zahl(BiogasBefundRegel.SAUERSTOFF_SCHLIESSEN_PROZENT)) + " %)");
         }
-        return "Das Biogas ist seit " + UHR.format(b.seit()) + " Uhr nicht in Ordnung"
+        return "Das Biogas ist " + seit(b, jetzt) + " nicht in Ordnung"
                 + (teile.isEmpty() ? "." : ": " + aufzaehlen(teile) + ".");
     }
 

@@ -17,6 +17,8 @@ Ohne Bestätigung seit 6 Stunden liest die Meldung „unbekannt“ und hält ein
 Ein Befund entsteht, wenn der Motor fünf Minuten hintereinander in einem der Zustände aus, bereit oder Störung ist und nichts ihn hält.
 Es hält (Grund, in dieser Reihenfolge): `not_aus` (Zustand Not-Aus, Anlagenbit `not_aus_vor_ort`, Quelle der Grenze Not-Aus), `wartung` (Zustand Hand/Wartung, Motorbits Hand oder Wartung, Anlagenbits Hand oder Wartung, Quelle Hand), `halt` (Vorgabe des Netzbetreibers am Motor; ein Abruf des Direktvermarkters hält nicht, der Motor soll dann laufen; Grenze von Netzbetreiber oder Direktvermarkter unter 20 % der installierten Leistung, ohne Wert im Zweifel Halt), `gas_leer` (Bit `gasspeicher_leer` oder Füllstand unter 10 %), `kein_soll` (Soll 0, außer bei Störung: dort setzt die Steuerung das Soll auf 0, und der Verlust bleibt unbekannt).
 Mit gültigem Füllstand heißt der Befund `motor_steht` („obwohl Gas da ist", Dringend), ohne Gasspeicher-Signal `motor_steht_ohne_grund` („Motor steht ohne erkannten Grund", Warnung).
+Der Beginn kommt aus den aufbewahrten Proben der letzten 7 Tage: so weit zurück, wie der Motor ununterbrochen in einem dieser Zustände war (bei Störung: in Störung) und ihn nichts davon gehalten hat.
+Jeder Stand dieser Zeit wird mit denselben Halt-Gründen beurteilt wie der aktuelle; nach dem letzten Halt beginnt der Stillstand neu.
 Der Verlust in kWh ist Soll mal Dauer seit dem Beginn; ohne Soll `null`.
 Euro folgt mit VOE-100, die Tabelle hat dafür keine Spalte.
 Der Befund endet nur, wenn der Motor läuft.

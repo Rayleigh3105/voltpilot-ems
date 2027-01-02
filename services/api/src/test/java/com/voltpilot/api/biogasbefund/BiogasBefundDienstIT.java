@@ -280,7 +280,7 @@ class BiogasBefundDienstIT {
         assertThat(arten(w)).containsExactly("motor_steht_ohne_grund");
         WerteLeser.Lesung l = lies(w, "biogas.motor_steht_ohne_grund", JETZT);
         assertThat(l.zustandswort()).isEqualTo("steht_ohne_grund");
-        assertThat(l.text()).startsWith("BHKW 1 steht seit 12:55 Uhr ohne erkannten Grund");
+        assertThat(l.text()).startsWith("BHKW 1 steht seit dem 23.12., 12:55 Uhr ohne erkannten Grund");
         assertThat(lies(w, "biogas.motor_steht", JETZT).zustandswort()).as("die andere Art ist ok").isEqualTo("ok");
 
         st.motor(2, 3, 400_000);
@@ -306,7 +306,7 @@ class BiogasBefundDienstIT {
                 + "AND zustand = 'offen' AND art = 'motor_steht'", w.site()))
                 .containsExactly(Map.of("einheit_nr", 2, "einheit_name", "Motor 2"));
         assertThat(lies(w, "biogas.motor_steht", JETZT).text())
-                .startsWith("Motor 2 steht seit 12:55 Uhr, obwohl Gas da ist (Gasspeicher 62 %).");
+                .startsWith("Motor 2 steht seit dem 23.12., 12:55 Uhr, obwohl Gas da ist (Gasspeicher 62 %).");
     }
 
     /**
@@ -323,13 +323,13 @@ class BiogasBefundDienstIT {
         root.update("UPDATE biogas_befund SET einheit_name = 'MAN E0836LE' WHERE site_id = ?", w.site());
 
         lauf(w, JETZT.plusSeconds(60));
-        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(60)).text()).startsWith("Motor 1 steht seit 12:55 Uhr");
+        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(60)).text()).startsWith("Motor 1 steht seit dem 23.12., 12:55 Uhr");
 
         motoren = List.of(motor(1, "BHKW Nord"));
         lauf(w, JETZT.plusSeconds(120));
         assertThat(root.queryForObject("SELECT einheit_name FROM biogas_befund WHERE site_id = ? AND zustand = 'offen'",
                 String.class, w.site())).isEqualTo("BHKW Nord");
-        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(120)).text()).startsWith("BHKW Nord steht seit 12:55 Uhr");
+        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(120)).text()).startsWith("BHKW Nord steht seit dem 23.12., 12:55 Uhr");
     }
 
     @Test
@@ -344,6 +344,25 @@ class BiogasBefundDienstIT {
         assertThat(root.queryForObject("SELECT verlust_kwh FROM biogas_befund WHERE site_id = ?", Double.class,
                 w.site())).isEqualTo(100.0);
         assertThat(lies(w, "biogas.motor_steht", JETZT).text()).contains("obwohl Gas da ist (Gasspeicher 62 %)");
+    }
+
+    // Befund der Prüfung zu VOE-598: Zeit, in der Wartung oder Netzbetreiber den Motor hielten, ist kein Stillstand.
+    @Test
+    void motorBleibtNachWartungAus_derBeginnLiegtNachDemLetztenHalt() {
+        Welt w = welt(new Stand[] {new Stand().motor(0, 3, 400_000).anlage(0, 62.0)});
+        Instant von = JETZT.minus(4, ChronoUnit.DAYS);
+        verlauf(w, "erzeuger.te[1].t_zustand", von, JETZT, "0");
+        // Motorbit 6 (Wartung) bis 20.12. 09:00 UTC, danach eine Grenze des Netzbetreibers von 10 bis 11 Uhr.
+        verlauf(w, "erzeuger.te[1].t_bits", von, JETZT, "CASE WHEN g.m < '2026-12-20T09:00:00Z' THEN 67 ELSE 3 END");
+        String begrenzt = "g.m >= '2026-12-20T10:00:00Z' AND g.m < '2026-12-20T11:00:00Z'";
+        verlauf(w, "erzeuger.wirkung.quelle_p", von, JETZT, "CASE WHEN " + begrenzt + " THEN 1 ELSE 0 END");
+        verlauf(w, "erzeuger.wirkung.p_grenze_w", von, JETZT, "0");
+
+        lauf(w, JETZT);
+
+        assertThat(root.queryForObject("SELECT seit FROM biogas_befund WHERE site_id = ?", java.sql.Timestamp.class,
+                w.site()).toInstant()).isEqualTo(Instant.parse("2026-12-20T11:00:30Z"));
+        assertThat(lies(w, "biogas.motor_steht", JETZT).text()).startsWith("BHKW 1 steht seit dem 20.12., 12:00 Uhr");
     }
 
     @Test
@@ -467,7 +486,7 @@ class BiogasBefundDienstIT {
         assertThat(arten(w)).containsExactly("ueberdruck");
         WerteLeser.Lesung l = lies(w, "biogas.ueberdruck", JETZT);
         assertThat(l.zustandswort()).isEqualTo("ueberdruck");
-        assertThat(l.text()).isEqualTo("Die Anlage meldet seit 13:00 Uhr Überdruck im Gassystem (Druck im Gasspeicher 8 mbar).");
+        assertThat(l.text()).isEqualTo("Die Anlage meldet seit dem 23.12., 13:00 Uhr Überdruck im Gassystem (Druck im Gasspeicher 8 mbar).");
         belege(w, "biogas.gas.gas_bits", JETZT.minusSeconds(10));
         assertThat(lies(w, "biogas.unterdruck", JETZT).zustandswort()).isEqualTo("ok");
 
@@ -503,7 +522,7 @@ class BiogasBefundDienstIT {
 
         assertThat(arten(w)).containsExactly("unterdruck");
         assertThat(lies(w, "biogas.unterdruck", JETZT).text())
-                .isEqualTo("Die Anlage meldet seit 13:00 Uhr Unterdruck im Gassystem.");
+                .isEqualTo("Die Anlage meldet seit dem 23.12., 13:00 Uhr Unterdruck im Gassystem.");
     }
 
     @Test
@@ -522,7 +541,7 @@ class BiogasBefundDienstIT {
         assertThat(arten(w)).containsExactly("fackel");
         WerteLeser.Lesung l = lies(w, "biogas.fackel", JETZT.plusSeconds(60));
         assertThat(l.zustandswort()).isEqualTo("brennt");
-        assertThat(l.text()).isEqualTo("Die Fackel brennt seit 12:56 Uhr. Zählerstand: 1.873,4 Fackelstunden.");
+        assertThat(l.text()).isEqualTo("Die Fackel brennt seit dem 23.12., 12:56 Uhr. Zählerstand: 1.873,4 Fackelstunden.");
 
         st.gas("fackel", 0);
         lauf(w, JETZT.plusSeconds(120));
@@ -536,7 +555,7 @@ class BiogasBefundDienstIT {
 
         lauf(w, JETZT);
 
-        assertThat(lies(w, "biogas.fackel", JETZT).text()).isEqualTo("Die Fackel brennt seit 12:55 Uhr.");
+        assertThat(lies(w, "biogas.fackel", JETZT).text()).isEqualTo("Die Fackel brennt seit dem 23.12., 12:55 Uhr.");
     }
 
     @Test
@@ -550,7 +569,7 @@ class BiogasBefundDienstIT {
         assertThat(arten(w)).containsExactly("gasqualitaet");
         WerteLeser.Lesung l = lies(w, "biogas.gasqualitaet", JETZT);
         assertThat(l.zustandswort()).isEqualTo("nicht_in_ordnung");
-        assertThat(l.text()).isEqualTo("Das Biogas ist seit 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 250 ppm "
+        assertThat(l.text()).isEqualTo("Das Biogas ist seit dem 23.12., 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 250 ppm "
                 + "(Motorgrenze 200 ppm, seit über einer Stunde).");
         assertThat(root.queryForObject("SELECT gruende FROM biogas_befund WHERE site_id = ?", String.class, w.site()))
                 .isEqualTo("h2s");
@@ -575,7 +594,7 @@ class BiogasBefundDienstIT {
         lauf(w, JETZT);
 
         assertThat(arten(w)).containsExactly("gasqualitaet");
-        assertThat(lies(w, "biogas.gasqualitaet", JETZT).text()).isEqualTo("Das Biogas ist seit 12:50 Uhr nicht in Ordnung: "
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT).text()).isEqualTo("Das Biogas ist seit dem 23.12., 12:50 Uhr nicht in Ordnung: "
                 + "Methan 44,2 % (unter 45 %) und Sauerstoff 1,2 % (über 1 %).");
     }
 
@@ -658,7 +677,7 @@ class BiogasBefundDienstIT {
         lauf(w, JETZT.plusSeconds(120));
         assertThat(arten(w)).containsExactly("gasqualitaet");
         assertThat(lies(w, "biogas.gasqualitaet", JETZT.plusSeconds(120)).text()).isEqualTo(
-                "Das Biogas ist seit 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 190 ppm (Motorgrenze 200 ppm, wieder "
+                "Das Biogas ist seit dem 23.12., 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 190 ppm (Motorgrenze 200 ppm, wieder "
                         + "in Ordnung bis 180 ppm), Methan 46 % (wieder in Ordnung ab 47 %) und Sauerstoff 0,9 % (wieder in "
                         + "Ordnung bis 0,8 %).");
     }
@@ -669,7 +688,7 @@ class BiogasBefundDienstIT {
                 .gas("methan", 52).gas("sauerstoff", 1.04).gas("schwefelwasserstoff", 50)});
         lauf(w, JETZT);
         assertThat(lies(w, "biogas.gasqualitaet", JETZT).text()).isEqualTo(
-                "Das Biogas ist seit 12:50 Uhr nicht in Ordnung: Sauerstoff 1,04 % (über 1 %).");
+                "Das Biogas ist seit dem 23.12., 12:50 Uhr nicht in Ordnung: Sauerstoff 1,04 % (über 1 %).");
     }
 
     @Test
@@ -734,7 +753,7 @@ class BiogasBefundDienstIT {
         assertThat(((BigDecimal) zeile.get("ueblich_bis_c")).doubleValue()).isEqualTo(42.5);
         WerteLeser.Lesung l = lies(w2, "biogas.behaelter_zu_warm", JETZT);
         assertThat(l.zustandswort()).isEqualTo("zu_warm");
-        assertThat(l.text()).isEqualTo("Fermenter (44,0 °C, üblich 41,5 bis 42,5 °C) ist seit 11:01 Uhr zu warm.");
+        assertThat(l.text()).isEqualTo("Fermenter (44,0 °C, üblich 41,5 bis 42,5 °C) ist seit dem 23.12., 11:01 Uhr zu warm.");
 
         st.jetzt.put("biogas.b[1].temperatur", 42.0);
         st.reihe.put("biogas.b[1].temperatur", m -> 42.0);
@@ -822,7 +841,7 @@ class BiogasBefundDienstIT {
         assertThat(root.queryForObject("SELECT einheit_name FROM biogas_befund WHERE site_id = ? AND art = 'antrieb_gestoert'",
                 String.class, w.site())).isEqualTo("Rührwerk 1");
         assertThat(lies(w, "biogas.antrieb_gestoert", JETZT).text())
-                .isEqualTo("Rührwerk 1 meldet seit 12:55 Uhr eine Störung.");
+                .isEqualTo("Rührwerk 1 meldet seit dem 23.12., 12:55 Uhr eine Störung.");
 
         bild(st, 42.0, 50, 1);
         lauf(w, JETZT.plusSeconds(60));
@@ -954,7 +973,7 @@ class BiogasBefundDienstIT {
                 w.mandant())).containsExactly("nur im Portal: der Zustand bestand schon vorher");
         assertThat(root.queryForObject("SELECT seit FROM biogas_befund WHERE site_id = ?", java.sql.Timestamp.class,
                 w.site()).toInstant()).isEqualTo(Instant.parse("2026-12-23T09:00:30Z"));
-        assertThat(lies(w, "biogas.motor_steht", JETZT).text()).startsWith("BHKW 1 steht seit 10:00 Uhr");
+        assertThat(lies(w, "biogas.motor_steht", JETZT).text()).startsWith("BHKW 1 steht seit dem 23.12., 10:00 Uhr");
     }
 
     private void ueberwache(Welt w, Instant jetzt) {

@@ -12,6 +12,8 @@ test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
 
 async function oeffne(page: Page, breite: number, url: string) {
   await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
+  // Die Fixtures rechnen ab der Browserzeit: kurz nach Mitternacht hätte „heute“ sonst noch keinen Verlauf.
+  await page.clock.setFixedTime(new Date('2026-09-10T12:00:00+02:00'));
   const fehler: string[] = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });

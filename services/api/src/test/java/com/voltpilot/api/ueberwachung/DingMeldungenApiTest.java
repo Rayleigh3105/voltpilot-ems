@@ -422,6 +422,23 @@ class DingMeldungenApiTest {
         assertThat(regel.hasNonNull("nichtVerfuegbar")).isFalse();
     }
 
+    // Kriterium 4: auch unter „weitere“ liest sich eine Regel nicht als laufend, deren Prüfung aus ist
+    @Test
+    void eineEigeneRegelOhneLaufendePruefungNenntUnterWeitereDenGrund() throws Exception {
+        Kunde k = kunde("Weitere ohne Prüfung");
+        root.update("INSERT INTO ueberwachung (tenant_id, name, wertart, bezug, bedingung, schwere, empfaenger, "
+                + "herkunft, angelegt_von) VALUES (?, 'Meine Störung', 'geraet.meldet_stoerung', "
+                + "jsonb_build_object('anlage', ?::text), '{\"art\":\"ereignis\"}', 'warnung', '[]', 'eigen', 'chef')",
+                k.tenant(), k.anlage().toString());
+
+        JsonNode weitere = ding(k, "anlage").path("weitere").get(0);
+        MvcResult regeln = ruf(get("/api/v1/meldungen/regeln"), k);
+
+        assertThat(weitere.path("name").asText()).isEqualTo("Meine Störung");
+        assertThat(weitere.path("nichtVerfuegbar").asText()).isNotBlank().isEqualTo(
+                JSON.readTree(koerper(regeln)).path("ueberwachungen").get(0).path("nichtVerfuegbar").asText());
+    }
+
     // Kriterium 3 und 7: eine selbst angelegte Regel der Anlage überwacht auch das Gerät mit eigener Zeile weiter
     @Test
     void eineEigeneRegelLaesstKeinGeraetAus() throws Exception {

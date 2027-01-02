@@ -388,7 +388,7 @@ public class DingMeldungenService {
                 if (teile.isEmpty()) {
                     schluessel = Fertigmeldungen.ANLAGE;
                 } else {
-                    var dto = UeberwachungAnlegenService.listenDto(regel, r.aktiv(), namen);
+                    var dto = mitGrund(r, namen);
                     teile.forEach(t -> out.computeIfAbsent(t.ding(), k -> new ArrayList<>()).add(dto));
                 }
             } else if (bezug.hasNonNull("komponente")) {
@@ -401,10 +401,17 @@ public class DingMeldungenService {
             }
             if (schluessel != null) {
                 out.computeIfAbsent(schluessel, k -> new ArrayList<>())
-                        .add(UeberwachungAnlegenService.listenDto(regel, r.aktiv(), namen));
+                        .add(mitGrund(r, namen));
             }
         }
         return out;
+    }
+
+    /** Eine eigene oder ältere Regel mit demselben Grund, den {@code GET /regeln} nennt. */
+    private UeberwachungDto mitGrund(RegelMitSchalter r, Map<String, String> namen) {
+        UeberwachungZeile regel = r.regel();
+        return UeberwachungAnlegenService.listenDto(regel, r.aktiv(), namen)
+                .mitNichtVerfuegbar(dienst.ruhtGrund(regel.herkunft(), regel.wertart()));
     }
 
     private static List<UeberwachungDto.EmpfaengerAnzeige> rollenAbWerk() {

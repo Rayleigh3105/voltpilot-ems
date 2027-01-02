@@ -108,6 +108,14 @@ describe('behaelterSeite', () => {
     expect(v.kopf.zustand.ton).toBe('off');
   });
 
+  // Befund der Prüfung zu VOE-598: Spalte und Satz eines Befunds von früher.
+  it('ein Befund von vor Tagen nennt den Tag in der Spalte und schneidet den Satz sauber ab', () => {
+    const l = lage();
+    const warm = befund('behaelter_zu_warm', { einheitName: 'Fermenter', einheitNr: 1, temperaturC: 44.1, ueblichVonC: 41.5, ueblichBisC: 42.2, seit: '2026-12-20T10:40:00Z' });
+    const v = behaelterSeite(l, [warm], 1, 'Anlagensteuerung', JETZT)!;
+    expect(v.befunde[0]).toMatchObject({ seit: '20.12., 11:40', sub: 'Jetzt 44,1\u00a0°C, üblich 41,5 bis 42,2\u00a0°C.' });
+  });
+
   it('fast voll nennt „voll in etwa“; ein Behälter, den das Bild nicht trägt, hat keine Seite', () => {
     const voll = befund('behaelter_fast_voll', { einheitName: 'Fermenter', einheitNr: 1, fuellstandPct: 96, vollInMin: 20 * 1440 });
     expect(behaelterSeite(lage(), [voll], 1, 'Anlagensteuerung', JETZT)!.zeilen[0]).toBe('Füllstand 82\u00a0% · voll in etwa 20 Tagen');

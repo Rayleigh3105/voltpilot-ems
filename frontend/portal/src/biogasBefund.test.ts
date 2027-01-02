@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { biogasBefundZeile, biogasStatus } from './biogasBefund';
 import type { BiogasBefund } from './biogasBefundApi';
 
@@ -9,7 +9,19 @@ import type { BiogasBefund } from './biogasBefundApi';
 const basis: BiogasBefund = { art: 'motor_steht', einheitName: 'BHKW 1', seit: '2026-12-23T10:40:00Z', sollKw: 400, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 133.3,
   druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null };
 
+// Die Zeilen nennen nur die Uhrzeit, solange der Beginn am selben Tag liegt.
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-23T12:00:00Z')); });
+afterAll(() => { vi.useRealTimers(); });
+
 describe('biogasBefundZeile', () => {
+  // Befund der Prüfung zu VOE-598: ein Bestandszustand kann Tage alt sein und nennt dann seinen Tag.
+  it('ein Beginn vor Tagen nennt den Tag, nach dem Jahreswechsel mit Jahr', () => {
+    const spaeter = new Date('2026-12-26T08:00:00Z');
+    expect(biogasBefundZeile([basis], spaeter)!.satz).toBe('Seit dem 23.12., 11:40 Uhr. Bisher fehlen etwa 133\u00a0kWh Strom.');
+    expect(biogasStatus([basis], spaeter)!.text).toBe('BHKW 1 steht seit dem 23.12., 11:40.');
+    expect(biogasStatus([basis], new Date('2027-01-02T08:00:00Z'))!.text).toBe('BHKW 1 steht seit dem 23.12.2026, 11:40.');
+  });
+
   it('ohne Befund keine Zeile', () => {
     expect(biogasBefundZeile([])).toBeNull();
     expect(biogasBefundZeile(null)).toBeNull();

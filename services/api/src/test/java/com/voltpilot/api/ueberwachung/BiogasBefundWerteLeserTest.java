@@ -41,9 +41,19 @@ class BiogasBefundWerteLeserTest {
     void motorSteht_nenntUhrzeitGasUndVerlustInKwh() {
         // 10:40 UTC = 11:40 Uhr in Berlin (Winterzeit); 400 kW x 20 min / 60 = 133,3 kWh -> "133".
         String satz = leser.satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT,
-                List.of(motor("motor_steht", 55.0, 133.3333)));
-        assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+                List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
+        assertThat(satz).isEqualTo("BHKW 1 steht seit dem 23.12., 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
                 + "Bisher fehlen etwa 133 kWh Strom.");
+    }
+
+    // Befund der Prüfung zu VOE-598: ein Bestandszustand kann Tage alt sein, der Satz nennt dann seinen Tag.
+    @Test
+    void beginnVorTagen_nenntDenTagUndNachDemJahreswechselDasJahr() {
+        var befunde = List.of(motor("motor_steht", null, null));
+        assertThat(leser.satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, befunde, Instant.parse("2026-12-26T08:00:00Z")))
+                .startsWith("BHKW 1 steht seit dem 23.12., 11:40 Uhr");
+        assertThat(leser.satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, befunde, Instant.parse("2027-01-02T08:00:00Z")))
+                .startsWith("BHKW 1 steht seit dem 23.12.2026, 11:40 Uhr");
     }
 
     private static GeraeteMeldungenService.Zeile zeile(String lage, String titel, Integer einheit) {
@@ -86,7 +96,7 @@ class BiogasBefundWerteLeserTest {
         String satz = mitMotorMeldung(zeile("stoerung", "Kühlwasser zu heiß", 1), zeile("stoerung", "Öldruck", 2))
                 .satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
         assertThat(satz).as("die Störung der anderen Steuerung mit derselben TE-Nummer wird nicht genannt")
-                .isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+                .isEqualTo("BHKW 1 steht seit dem 23.12., 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
                 + "Der Motor meldet „Kühlwasser zu heiß“. Bisher fehlen etwa 133 kWh Strom.");
     }
 
@@ -94,16 +104,16 @@ class BiogasBefundWerteLeserTest {
     void motorSteht_ohneAnliegendeStoerungDesMotorsRaetVoltPilotKeineUrsache() {
         String satz = mitMotorMeldung(zeile("hinweis", "Wartung fällig", 1), zeile("stoerung", "Öldruck", 2))
                 .satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
-        assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+        assertThat(satz).isEqualTo("BHKW 1 steht seit dem 23.12., 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
                 + "Bisher fehlen etwa 133 kWh Strom.");
     }
 
     @Test
     void ohneGasspeicherSignalSagtDerSatzMotorStehtOhneErkanntenGrund_undRechnetNichtMitNull() {
         String satz = leser.satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT_OHNE_GRUND,
-                List.of(motor("motor_steht_ohne_grund", null, null)));
+                List.of(motor("motor_steht_ohne_grund", null, null)), JETZT);
         assertThat(satz).isEqualTo(
-                "BHKW 1 steht seit 11:40 Uhr ohne erkannten Grund. VoltPilot liegt kein Gasspeicher-Signal vor.");
+                "BHKW 1 steht seit dem 23.12., 11:40 Uhr ohne erkannten Grund. VoltPilot liegt kein Gasspeicher-Signal vor.");
     }
 
     @Test
@@ -124,7 +134,7 @@ class BiogasBefundWerteLeserTest {
         for (String feld : felder) {
             Befund b = new Befund(UUID.randomUUID(), SITE, "gasspeicher_voll", null, "Anlage",
                     Instant.parse("2026-12-23T10:40:00Z"), JETZT, null, 93.0, 40, true, null);
-            String satz = leser.satz(feld, List.of(b)).toLowerCase();
+            String satz = leser.satz(feld, List.of(b), JETZT).toLowerCase();
             assertThat(satz).as(feld).doesNotContain("sicher", "schütz", "schutz", "garant", "verhind", "abschalt", "sil",
                     "plt", "gaswarn", "pflicht");
         }

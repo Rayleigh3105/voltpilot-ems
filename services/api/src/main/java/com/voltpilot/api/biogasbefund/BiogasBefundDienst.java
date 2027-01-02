@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -175,12 +176,8 @@ public class BiogasBefundDienst {
             String p = "erzeuger.te[" + t.teNr() + "].";
             Integer zustand = b.zahlI(p + "t_zustand");
             Long tBits = b.ganz(p + "t_bits");
-            Double soll = tBits != null && BiogasBefundRegel.bit(tBits, 1) ? b.jetzt.get(p + "t_p_soll_w") : null;
-            Integer quelle = b.zahlI("erzeuger.wirkung.quelle_p");
-            BiogasBefundRegel.Motor m = new BiogasBefundRegel.Motor(zustand, tBits, aBits, quelle,
-                    b.jetzt.get("erzeuger.wirkung.p_grenze_w"), b.jetzt.get("erzeuger.a.p_installiert_kw"), soll,
-                    fuellstand, b.reihe(p + "t_zustand", BiogasBefundRegel.STEHT_MINUTEN).stream()
-                            .map(d -> d == null ? null : d.intValue()).toList());
+            BiogasBefundRegel.Motor m = motor(b.jetzt, p, b.reihe(p + "t_zustand", BiogasBefundRegel.STEHT_MINUTEN)
+                    .stream().map(d -> d == null ? null : d.intValue()).toList());
             if (zustand == null) {
                 zustandUnbekannt = true;
             } else if (!BiogasBefundRegel.istLaufzustand(zustand)) {
@@ -207,9 +204,7 @@ public class BiogasBefundDienst {
                 Instant steht = belegt(mandant, s, p + "t_zustand",
                         z -> gestoert ? z == BiogasBefundRegel.ZUSTAND_STOERUNG
                                 : BiogasBefundRegel.STEHT.contains((int) z), jetzt);
-                // Ein gewollter Halt davor (Soll 0) gehört nicht zum Stillstand, den der Befund meldet.
-                Instant gewollt = u.sollKw() == null ? null : belegt(mandant, s, p + "t_p_soll_w", w -> w > 0, jetzt);
-                return frueher(steht == null || gewollt == null || steht.isAfter(gewollt) ? steht : gewollt, fenster);
+                return steht == null ? fenster : ohneHalt(mandant, s, p, b.jetzt, steht, fenster, jetzt);
             };
             anwenden(mandant, siteId, art, t.teNr(), name, jetzt, u.steht(), seit, u.sollKw(), fuellstand, null, false,
                     true);
@@ -256,6 +251,65 @@ public class BiogasBefundDienst {
         }
         gasBefunde(mandant, siteId, s, jetzt);
         behaelterBefunde(mandant, siteId, s, jetzt);
+    }
+
+    /** Die Eingaben der Regel aus einem Stand der Werte (Punktschlüssel → Zahl). */
+    private static BiogasBefundRegel.Motor motor(Map<String, Double> werte, String p, List<Integer> minuten) {
+        Integer zustand = ganzzahl(werte, p + "t_zustand");
+        Integer tBits = ganzzahl(werte, p + "t_bits");
+        Integer aGueltig = ganzzahl(werte, "erzeuger.a.a_gueltig");
+        Integer aBits = ganzzahl(werte, "erzeuger.a.a_bits");
+        return new BiogasBefundRegel.Motor(zustand, tBits == null ? null : tBits.longValue(),
+                aBits == null ? null : aBits.longValue(), ganzzahl(werte, "erzeuger.wirkung.quelle_p"),
+                werte.get("erzeuger.wirkung.p_grenze_w"), werte.get("erzeuger.a.p_installiert_kw"),
+                tBits != null && BiogasBefundRegel.bit(tBits, 1) ? werte.get(p + "t_p_soll_w") : null,
+                aGueltig != null && BiogasBefundRegel.bit(aGueltig, 4) ? werte.get("erzeuger.a.speicher_fuellstand")
+                        : null,
+                minuten);
+    }
+
+    private static Integer ganzzahl(Map<String, Double> werte, String key) {
+        Double d = werte.get(key);
+        return d == null ? null : d.intValue();
+    }
+
+    /**
+     * Der Beginn des Stillstands ohne die Zeit, in der etwas den Motor gehalten hat: die Regel beurteilt jeden Stand
+     * seit {@code steht} wie den aktuellen, nach ihrem letzten Nein beginnt der Stillstand neu. Ein Wert ohne ältere
+     * Probe gilt wie heute. Ohne Halt reicht der Beginn mindestens bis {@code fenster}.
+     */
+    private Instant ohneHalt(UUID mandant, Steuerung s, String p, Map<String, Double> heute, Instant steht,
+            Instant fenster, Instant jetzt) {
+        List<BiogasBefundRepository.PunktProbe> proben = repo.proben(mandant, s.entityId(),
+                List.of(p + "t_zustand", p + "t_bits", p + "t_p_soll_w", "erzeuger.a.a_bits", "erzeuger.a.a_gueltig",
+                        "erzeuger.a.speicher_fuellstand", "erzeuger.wirkung.quelle_p", "erzeuger.wirkung.p_grenze_w",
+                        "erzeuger.a.p_installiert_kw"),
+                steht.minusSeconds(BiogasBefundRepository.LUECKE_MIN * 60L), jetzt);
+        Map<String, Double> werte = new HashMap<>(heute);
+        Instant seit = steht;
+        boolean gehalten = false;
+        for (int i = 0; i < proben.size(); i++) {
+            BiogasBefundRepository.PunktProbe probe = proben.get(i);
+            werte.put(probe.pointKey(), probe.wert());
+            // Erst mit allen Werten desselben Zeitpunkts urteilen.
+            if (probe.zeit().isBefore(steht)
+                    || i + 1 < proben.size() && proben.get(i + 1).zeit().equals(probe.zeit())) {
+                continue;
+            }
+            Integer zustand = ganzzahl(werte, p + "t_zustand");
+            BiogasBefundRegel.MotorUrteil u = BiogasBefundRegel.motorSteht(true,
+                    motor(werte, p, Collections.nCopies(BiogasBefundRegel.STEHT_MINUTEN, zustand)));
+            if (u.grund() != null) {
+                seit = null;
+                gehalten = true;
+            } else if (seit == null) {
+                seit = probe.zeit();
+            }
+        }
+        if (!gehalten) {
+            return frueher(steht, fenster);
+        }
+        return seit == null ? jetzt : seit;
     }
 
     /**
