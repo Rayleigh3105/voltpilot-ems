@@ -463,7 +463,7 @@ describe('Speicher-Ziel im Verlauf', () => {
       ereignisChronik(ereignisSpur(hist([local(2026, 12, 15)], events, range))!, range)[0].zeilen[0];
 
     expect(zeile('day', ziel(17, 50))).toMatchObject({ meta: 'Ziel 80 % um 17:00', zahl: '50\u00a0%' });
-    expect(zeile('day', ziel(17, null)).zahl).toBe('—');
+    expect(zeile('day', ziel(17, null)).zahl).toBe('nicht gemessen');
     // Zwei Ziele eines Tages: Ladestände werden nicht addiert.
     expect(zeile('month', ziel(12, 60), ziel(17, 80)).zahl).toBe('80\u00a0%');
   });

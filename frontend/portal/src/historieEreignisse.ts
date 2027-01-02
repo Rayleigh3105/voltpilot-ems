@@ -507,7 +507,7 @@ export function ereignisZahl(
   }
   // Netzbetreiber und Direktvermarkter: die geschätzt nicht erzeugte Energie, ohne Grundlage „—“, nie 0.
   if (art === 'netzbetreiber' || art === 'direktvermarkter') return energieText(wert);
-  if (art === 'speicher-ziel') return wert == null ? '—' : `${zahlDe(wert, 0)}${NB}%`;
+  if (art === 'speicher-ziel') return wert == null ? 'nicht gemessen' : `${zahlDe(wert, 0)}${NB}%`;
   if (art === 'datenluecke' || wert == null) return dauerText(minuten);
   if (art === 'negativpreis') {
     const t = centText(wert);
