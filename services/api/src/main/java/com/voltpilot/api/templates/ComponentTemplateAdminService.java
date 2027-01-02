@@ -41,8 +41,9 @@ public class ComponentTemplateAdminService {
     /** Alle Fassungen aller Herkunftsarten, mit der Nutzungszahl je Schlüssel. */
     public List<AdminComponentTemplateDto> list() {
         Map<String, Integer> usage = repo.usageByRef();
+        Map<String, Map<String, Integer>> vergleich = repo.vergleichByRef();
         return repo.findAll().stream()
-                .map(t -> t.withUsage(usage.getOrDefault(t.templateRef(), 0)))
+                .map(t -> mitZahlen(t, usage, vergleich))
                 .toList();
     }
 
@@ -140,10 +141,15 @@ public class ComponentTemplateAdminService {
     }
 
     private AdminComponentTemplateDto one(String templateRef, int version) {
-        Map<String, Integer> usage = repo.usageByRef();
-        return repo.find(templateRef, version)
-                .orElseThrow(ComponentTemplateAdminService::notFound)
-                .withUsage(usage.getOrDefault(templateRef, 0));
+        return mitZahlen(repo.find(templateRef, version)
+                .orElseThrow(ComponentTemplateAdminService::notFound), repo.usageByRef(), repo.vergleichByRef());
+    }
+
+    private static AdminComponentTemplateDto mitZahlen(AdminComponentTemplateDto t, Map<String, Integer> usage,
+            Map<String, Map<String, Integer>> vergleich) {
+        Map<String, Integer> antworten = vergleich.getOrDefault(t.templateRef(), Map.of());
+        return t.withUsage(usage.getOrDefault(t.templateRef(), 0),
+                antworten.getOrDefault(Geraeteprofil.JA, 0), antworten.getOrDefault(Geraeteprofil.NEIN, 0));
     }
 
     private static ResponseStatusException notFound() {

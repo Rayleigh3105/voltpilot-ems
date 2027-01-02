@@ -40,12 +40,17 @@ import {
   nameHilfe,
   testErgebnis,
   uebernahmeHinweis,
+  istProfilGeraet,
+  vergleichAus,
+  VERGLEICH_FRAGE,
+  VERGLEICH_NEIN_SATZ,
   type ComponentMatch,
   type KomponentenRolle,
   type TemplateField,
   type TestErgebnis,
   type TestOverride,
   type TestZustand,
+  type Vergleich,
 } from '../komponentenAssistent';
 import {
   AUTO_TEST_MS,
@@ -247,6 +252,8 @@ export function AnlegenFlow({
   const [technikOffen, setTechnikOffen] = useState(false);
   const [testZustand, setTestZustand] = useState<TestZustand>('ungeprueft');
   const [testText, setTestText] = useState<TestErgebnis | null>(null);
+  /** Die Antwort auf den Vergleich mit der Geräteanzeige; nur Geräteprofile stellen die Frage. */
+  const [vergleich, setVergleich] = useState<Vergleich | null>(() => vergleichAus(edit?.connection));
   /**
    * Der abgenickte Kanal („Trotzdem fortfahren (nur Lesen)"). Er reist beim
    * Speichern mit und NENNT den Kanal - der Server prüft, dass genau dieser
@@ -432,7 +439,11 @@ export function AnlegenFlow({
     || kundenRolle(edit) !== rolle
     || (edit.capacityKwp ?? null) !== kwpWert
   ));
-  const hatAenderungen = Boolean(edit && (aenderungen.length > 0 || einfachGeaendert));
+  const vergleichGeaendert = Boolean(edit && vergleich !== vergleichAus(edit.connection));
+  const hatAenderungen = Boolean(edit && (aenderungen.length > 0 || einfachGeaendert || vergleichGeaendert));
+  // Gefragt wird bei einer neuen Baureihe und solange ein „Nein“ offen ist.
+  const vergleichFragen = istProfilGeraet(template) && (template?.neu === true || vergleichAus(edit?.connection) === 'nein');
+  const vergleichOffen = vergleichFragen && template?.neu === true && testNoetig && vergleich === null;
   const rollenwechsel = aenderungen.some((row) => row.feld === 'Elektrische Rolle');
   const technischeAenderung = aenderungen.some((row) => ![
     'Anzeigename', 'Nennleistung', 'Elektrische Rolle',
@@ -517,6 +528,7 @@ export function AnlegenFlow({
     setTestZustand('ungeprueft');
     setTestText(null);
     setOhneKanal(null);
+    setVergleich(istBisherige ? vergleichAus(edit.connection) : null);
   }
 
   /**
@@ -607,6 +619,8 @@ export function AnlegenFlow({
     // Ein neuer Lauf beantwortet die Frage neu - eine Ausnahme aus dem vorigen
     // gilt nicht weiter.
     setOhneKanal(null);
+    // Neue Werte brauchen eine neue Antwort; beim Bearbeiten bleibt die gegebene stehen, bis sie geändert wird.
+    if (!edit) setVergleich(null);
     try {
       const antwort = await api.testComponentConnection(siteId, {
         deviceId: box?.id,
@@ -617,7 +631,7 @@ export function AnlegenFlow({
         entityId: edit?.id,
       });
       if (lauf !== testLauf.current) return;
-      const ergebnis = testErgebnis(antwort);
+      const ergebnis = testErgebnis(antwort, istProfilGeraet(template));
       setTestText(ergebnis);
       setTestZustand(ergebnis.zustand);
       if (ergebnis.override?.channel === 'soc_pct') setSocAngeboten(true);
@@ -665,12 +679,13 @@ export function AnlegenFlow({
     setSpeichern(true);
     setFehler(null);
     try {
+      const verbindungNeu = verbindungFuerSpeichern(template, verbindung);
       const body = {
         templateRef: template.templateRef,
         templateVersion: templateVersion ?? undefined,
         label: edit ? name.trim() : (name.trim() || undefined),
         role: rolle,
-        connection: verbindungFuerSpeichern(template, verbindung),
+        connection: istProfilGeraet(template) && vergleich ? { ...verbindungNeu, vergleich } : verbindungNeu,
         capacityKwp: rolle === 'pv-generation' && kwpWert !== null ? kwpWert : undefined,
         acceptMissingChannel: ohneKanal?.channel,
         expectedRevision: edit?.definitionVersion,
@@ -720,6 +735,29 @@ export function AnlegenFlow({
   }
 
   /** Der Inline-Speicherweg erklärt jede Sperre an der betroffenen Stelle. */
+  const vergleichFrage = vergleichFragen && template ? (
+    <div className="vp-assist-vergleich" role="group" aria-label={VERGLEICH_FRAGE}>
+      <strong>{VERGLEICH_FRAGE}</strong>
+      {template.neu && <p>{template.modelLabel} ist neu bei VoltPilot. Ihre Antwort hilft allen mit diesem Gerät.</p>}
+      <div>
+        {([['ja', 'Ja, stimmt'], ['nein', 'Nein']] as const).map(([wert, wort]) => (
+          <Recht key={wert} aktion="geraet.einrichten">
+            <Button
+              variant={vergleich === wert ? 'primary' : 'outline'}
+              size="sm"
+              aria-pressed={vergleich === wert}
+              onClick={() => setVergleich(wert)}
+              disabled={speichern}
+            >
+              {wort}
+            </Button>
+          </Recht>
+        ))}
+      </div>
+      {vergleich === 'nein' && <p role="status">{VERGLEICH_NEIN_SATZ}</p>}
+    </div>
+  ) : null;
+
   function inlineSpeichern() {
     if (speichern) return;
     setFehler(null);
@@ -742,6 +780,11 @@ export function AnlegenFlow({
       setTechnikOffen(true);
       setFehler('Prüfen Sie die geänderte Verbindung, bevor Sie speichern.');
       fokussiere('geraet-edit-test');
+      return;
+    }
+    if (vergleichOffen) {
+      setTechnikOffen(true);
+      setFehler('Bitte vergleichen Sie zuerst die Werte mit der Anzeige am Gerät.');
       return;
     }
     if (rollenwechsel) {
@@ -962,6 +1005,7 @@ export function AnlegenFlow({
                     )}
                   </div>
                 )}
+                {(!testNoetig || testZustand === 'bestanden') && vergleichFrage}
                 {testNoetig && testZustand !== 'laeuft' && (
                   <Recht aktion="geraet.einrichten"><Button id="geraet-edit-test" variant="outline" onClick={testen} disabled={editorBusy || fehlend.length > 0 || !template}>
                     {testZustand === 'ungeprueft' ? 'Verbindung prüfen' : 'Erneut prüfen'}
@@ -1129,9 +1173,11 @@ export function AnlegenFlow({
             ? 'Ohne gültige Werte des Geräts wird nicht gespeichert.'
             : !belegt
               ? 'Der Test läuft …'
-              : kwpUngueltig
-                ? 'Geben Sie eine gültige Leistung größer als 0 kWp ein.'
-                : null;
+              : vergleichOffen
+                ? 'Bitte vergleichen Sie zuerst die Werte mit der Anzeige am Gerät.'
+                : kwpUngueltig
+                  ? 'Geben Sie eine gültige Leistung größer als 0 kWp ein.'
+                  : null;
 
     return (
       <EinrichtenSeite
@@ -1156,7 +1202,7 @@ export function AnlegenFlow({
             primaer={{
               label: speichern ? 'Speichere …' : 'Speichern',
               onClick: () => void anlegen(),
-              disabled: speichern || !rolleOk || fehlend.length > 0 || !belegt || kwpUngueltig,
+              disabled: speichern || !rolleOk || fehlend.length > 0 || !belegt || kwpUngueltig || vergleichOffen,
               testId: 'einrichten-speichern',
               aktion: 'geraet.einrichten',
             }}
@@ -1331,8 +1377,9 @@ export function AnlegenFlow({
                 )}
               </div>
             )}
+            {testZustand === 'bestanden' && vergleichFrage}
             {/* Aus der Gerätesuche (Bericht §4 „Übernehmen"): die Werte kamen an - stimmt auch die Richtung? */}
-            {startHerkunft && testZustand === 'bestanden' && (
+            {startHerkunft && testZustand === 'bestanden' && !vergleichFrage && (
               <p className="vp-ein-notiz" data-testid="richtung-pruefen">
                 <Icon name="info" size={15} />
                 <span>Stimmen Laden/Entladen und Bezug/Einspeisung mit der Anzeige am Gerät überein?</span>

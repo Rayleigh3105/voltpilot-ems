@@ -724,6 +724,11 @@ type Agent struct {
 	mbAbgelehnt map[string]string // entity -> refused definition (logged once)
 	mbDial      modbustcp.Dialer
 
+	// gpGeraete are the devices read by a Geräteprofil (geraeteprofil.go).
+	gpMu        sync.Mutex
+	gpGeraete   map[string]*profilGeraet
+	gpAbgelehnt map[string]string // entity -> refused definition (logged once)
+
 	// logik runs delivered Steuerlogiken along (agent/steuerlogik.go): it
 	// computes and reports, it never switches. logikIn are its inputs.
 	logik   *logiklauf.Laufzeit
@@ -1302,6 +1307,7 @@ func (a *Agent) Start(ctx context.Context) error {
 	// Self-built Modbus devices with write values (K3): the core reads and
 	// writes them itself on both box kinds; idles without such a device.
 	a.startModbusGeraetPoll(ctx)
+	a.startGeraeteprofilPoll(ctx)
 	// OCPP charge points: the CSMS the stations dial + the load-management
 	// executor. A no-op while VP_OCPP_ENABLED is off (the default), so a box
 	// without charge points pays nothing for it.
@@ -1984,8 +1990,14 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 	// despiker acts on the site total). A stale/absent source contributes
 	// nothing (never a fabricated 0), so with zero sources this is a no-op and
 	// the single-source path stays byte-for-byte unchanged.
+	// Profile devices (geraeteprofil.go) join each step like a further source.
+	gp := a.profilBeitrag(time.Now())
 	extraPv, pvMix := a.aggregateSourcePv()
-	if extraPv > 0 {
+	if gp.pv != nil {
+		extraPv += *gp.pv
+		pvMix = strings.Join(append(gp.pvMix, pvMix), ",")
+	}
+	if extraPv > 0 || gp.pv != nil {
 		base := measurements["pv_power_kw"] // 0 when the primary reports no PV
 		measurements["pv_power_kw"] = base + extraPv
 	}
@@ -2003,6 +2015,9 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 	// withdraws the primary's reading from site-grid duty (the raw-load
 	// fallback path below applies then).
 	g, gridMix := a.authoritativeGrid()
+	if g == nil && gp.meterGrid != nil {
+		g, gridMix = gp.meterGrid, strings.Join(gp.meterMix, ",")
+	}
 	if g != nil {
 		measurements["power_kw"] = *g
 	}
@@ -2020,6 +2035,20 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 			grid := grid
 			siteGrid = &grid
 		}
+	}
+	// A hybrid's own profile meter serves only where nothing else measures the
+	// connection point.
+	if _, own := primary["power_kw"]; siteGrid == nil && gp.hybridGrid != nil && !own {
+		measurements["power_kw"] = *gp.hybridGrid
+		siteGrid = gp.hybridGrid
+	}
+	if gp.battery != nil {
+		if battKw != nil || a.primaryBatteryless() {
+			battKw = addKw(battKw, gp.battery)
+		}
+	}
+	if gp.storageUnknown {
+		battKw = nil
 	}
 	// Steps 3+4, measured battery → house: with a site-authoritative grid the
 	// house consumption is THE standard
@@ -2051,6 +2080,12 @@ func (a *Agent) foldSiteSample(ts time.Time, measurements, primary map[string]fl
 		}
 	} else {
 		a.fallbackLoad(measurements, extraPv)
+	}
+	if gp.storageUnknown || (gp.battery != nil && battKw == nil) {
+		delete(measurements, "load_kw")
+	}
+	if _, has := measurements["soc_pct"]; !has && gp.soc != nil {
+		measurements["soc_pct"] = *gp.soc
 	}
 	// A changed source composition (added/removed source, fresh<->stale flip)
 	// resets the spike-gate baselines of the folded channels BEFORE the gates
@@ -4779,6 +4814,9 @@ func (a *Agent) SetInverter(req inverter.SelectionRequest) (inverter.Selection, 
 	if err != nil {
 		return inverter.Selection{}, err
 	}
+	if err := a.invCat.CustomerCheck(sel.Brand, sel.Model); err != nil {
+		return inverter.Selection{}, err
+	}
 	if err := a.withdrawUnprovenFirstLight(sel); err != nil {
 		return inverter.Selection{}, fmt.Errorf("First-Light grant not withdrawn, selection kept: %w", err)
 	}
@@ -4848,8 +4886,12 @@ func (a *Agent) applyEnvelope(sel *inverter.Selection) {
 	}
 	nSrc := len(a.srcs)
 	a.srcMu.Unlock()
+	profilPv, profilStorage := a.profilEnergie()
+	if profilStorage {
+		maxBatt = 0
+	}
 	maxPv := guards.EnvelopePvBound(pvRated)
-	if unknownKwp {
+	if unknownKwp || profilPv {
 		maxPv = 0
 	}
 	a.envelope.SetBounds(maxPv, maxBatt)
@@ -5740,6 +5782,9 @@ func (a *Agent) AddSource(req sources.Request) (sources.Source, error) {
 	}
 	src, err := sources.Normalize(a.invCat, req, time.Now())
 	if err != nil {
+		return sources.Source{}, err
+	}
+	if err := a.invCat.CustomerCheck(src.Brand, src.Model); err != nil {
 		return sources.Source{}, err
 	}
 	// Deterministic id from the transport identity: deleting + re-adding the

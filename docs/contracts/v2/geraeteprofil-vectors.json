@@ -1,0 +1,4572 @@
+{
+ "$comment": "Geräteprofil (geraeteprofil.md): gemeinsame Vektoren für Box (Go) und API (Java).",
+ "profile": {
+  "schema_version": "1.0",
+  "min_request_gap_ms": 20,
+  "blocks": [
+   {
+    "kind": "input",
+    "address": 13000,
+    "count": 24
+   }
+  ],
+  "channels": [
+   {
+    "slug": "pv",
+    "label": "Solarleistung",
+    "unit": "W",
+    "meaning": "solar",
+    "register": {
+     "kind": "input",
+     "address": 13000,
+     "data_type": "u32",
+     "word_order": "little"
+    },
+    "no_value": [
+     4294967295
+    ]
+   },
+   {
+    "slug": "last",
+    "label": "Verbrauch",
+    "unit": "W",
+    "meaning": "consumption",
+    "register": {
+     "kind": "input",
+     "address": 13007,
+     "data_type": "s32",
+     "word_order": "little"
+    }
+   },
+   {
+    "slug": "netz",
+    "label": "Netzleistung",
+    "unit": "W",
+    "meaning": "grid",
+    "positive": "export",
+    "register": {
+     "kind": "input",
+     "address": 13009,
+     "data_type": "s32",
+     "word_order": "little"
+    },
+    "no_value": [
+     2147483647
+    ]
+   },
+   {
+    "slug": "batterie",
+    "label": "Batterieleistung",
+    "unit": "W",
+    "meaning": "battery",
+    "positive": "charge",
+    "register": {
+     "kind": "input",
+     "address": 13021,
+     "data_type": "u16"
+    },
+    "no_value": [
+     65535
+    ],
+    "direction": {
+     "register": {
+      "kind": "input",
+      "address": 13020,
+      "data_type": "u16"
+     },
+     "positive_when": [
+      1
+     ],
+     "negative_when": [
+      2
+     ]
+    }
+   },
+   {
+    "slug": "ladestand",
+    "label": "Ladestand",
+    "unit": "%",
+    "meaning": "soc",
+    "register": {
+     "kind": "input",
+     "address": 13023,
+     "data_type": "u16"
+    },
+    "scale": 0.1,
+    "no_value": [
+     65535
+    ]
+   },
+   {
+    "slug": "temperatur",
+    "label": "Temperatur",
+    "unit": "°C",
+    "meaning": "temperature",
+    "register": {
+     "kind": "holding",
+     "address": 5007,
+     "data_type": "s16"
+    },
+    "scale": 0.1,
+    "no_value": [
+     32768
+    ]
+   }
+  ],
+  "detect": {
+   "port": 502,
+   "unit_id": 1,
+   "checks": [
+    {
+     "kind": "input",
+     "address": 4999,
+     "data_type": "u16",
+     "equals": [
+      3598,
+      3599
+     ]
+    }
+   ],
+   "model": {
+    "kind": "input",
+    "address": 5100,
+    "count": 8
+   },
+   "serial": {
+    "kind": "input",
+    "address": 4989,
+    "count": 10
+   }
+  }
+ },
+ "rules": [
+  {
+   "name": "Beispiel ist gültig",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": []
+  },
+  {
+   "name": "mehr als 16 Werte",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "wert_0",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 100,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_1",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 101,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_2",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 102,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_3",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 103,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_4",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 104,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_5",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 105,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_6",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 106,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_7",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 107,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_8",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 108,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_9",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 109,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_10",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 110,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_11",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 111,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_12",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 112,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_13",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 113,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_14",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 114,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_15",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 115,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_16",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 116,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_17",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 117,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_18",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 118,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_19",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 119,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_20",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 120,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_21",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 121,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_22",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 122,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_23",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 123,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_24",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 124,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_25",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 125,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_26",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 126,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_27",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 127,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_28",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 128,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_29",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 129,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_30",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 130,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_31",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 131,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_32",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 132,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_33",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 133,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_34",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 134,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_35",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 135,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_36",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 136,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_37",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 137,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_38",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 138,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_39",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 139,
+       "data_type": "u16"
+      }
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": []
+  },
+  {
+   "name": "höchstens 64 Werte",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "wert_0",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 100,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_1",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 101,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_2",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 102,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_3",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 103,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_4",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 104,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_5",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 105,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_6",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 106,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_7",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 107,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_8",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 108,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_9",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 109,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_10",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 110,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_11",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 111,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_12",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 112,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_13",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 113,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_14",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 114,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_15",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 115,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_16",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 116,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_17",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 117,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_18",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 118,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_19",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 119,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_20",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 120,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_21",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 121,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_22",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 122,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_23",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 123,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_24",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 124,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_25",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 125,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_26",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 126,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_27",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 127,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_28",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 128,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_29",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 129,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_30",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 130,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_31",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 131,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_32",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 132,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_33",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 133,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_34",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 134,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_35",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 135,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_36",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 136,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_37",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 137,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_38",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 138,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_39",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 139,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_40",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 140,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_41",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 141,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_42",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 142,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_43",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 143,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_44",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 144,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_45",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 145,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_46",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 146,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_47",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 147,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_48",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 148,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_49",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 149,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_50",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 150,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_51",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 151,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_52",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 152,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_53",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 153,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_54",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 154,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_55",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 155,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_56",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 156,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_57",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 157,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_58",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 158,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_59",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 159,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_60",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 160,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_61",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 161,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_62",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 162,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_63",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 163,
+       "data_type": "u16"
+      }
+     },
+     {
+      "slug": "wert_64",
+      "label": "Wert",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 164,
+       "data_type": "u16"
+      }
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "channel_count"
+   ]
+  },
+  {
+   "name": "ohne Werte",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "channel_count"
+   ]
+  },
+  {
+   "name": "Schreibwerte kennt das Format nicht",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    },
+    "controls": {
+     "values": []
+    }
+   },
+   "codes": [
+    "format"
+   ]
+  },
+  {
+   "name": "Schreibadresse am Wert kennt das Format nicht",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ],
+      "write_address": 13049
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "format"
+   ]
+  },
+  {
+   "name": "Schreibfunktion am Register kennt das Format nicht",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little",
+       "write_fc": 6
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "format"
+   ]
+  },
+  {
+   "name": "Spule ist kein Messregister",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "coil",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "register"
+   ]
+  },
+  {
+   "name": "falsche Fassung",
+   "profile": {
+    "schema_version": "2.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "version"
+   ]
+  },
+  {
+   "name": "Abstand über 10 s",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 10001,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "gap"
+   ]
+  },
+  {
+   "name": "Block größer als eine Anfrage",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 126
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "block"
+   ]
+  },
+  {
+   "name": "Slug der Standortmessung",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv_power_kw",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "channel_slug"
+   ]
+  },
+  {
+   "name": "Faktor 0",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "scale"
+   ]
+  },
+  {
+   "name": "unbekannte Bedeutung",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "wind",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "meaning"
+   ]
+  },
+  {
+   "name": "Netz ohne Richtung",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "positive"
+   ]
+  },
+  {
+   "name": "Richtungswort passt nicht",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "positive"
+   ]
+  },
+  {
+   "name": "Leistung in der falschen Einheit",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "kWh",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "unit"
+   ]
+  },
+  {
+   "name": "zwei Ladestände",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     },
+     {
+      "slug": "ladestand_2",
+      "label": "Ladestand 2",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13024,
+       "data_type": "u16"
+      }
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "meaning_twice"
+   ]
+  },
+  {
+   "name": "Richtungsregister mit gleichem Wort",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        1
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "direction"
+   ]
+  },
+  {
+   "name": "Kennwert passt nicht ins Register",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65536
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "no_value"
+   ]
+  },
+  {
+   "name": "Erkennung ohne Bedingung",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "detect"
+   ]
+  },
+  {
+   "name": "Prüfstand ohne Firmware",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "pv",
+      "label": "Solarleistung",
+      "unit": "W",
+      "meaning": "solar",
+      "register": {
+       "kind": "input",
+       "address": 13000,
+       "data_type": "u32",
+       "word_order": "little"
+      },
+      "no_value": [
+       4294967295
+      ]
+     },
+     {
+      "slug": "last",
+      "label": "Verbrauch",
+      "unit": "W",
+      "meaning": "consumption",
+      "register": {
+       "kind": "input",
+       "address": 13007,
+       "data_type": "s32",
+       "word_order": "little"
+      }
+     },
+     {
+      "slug": "netz",
+      "label": "Netzleistung",
+      "unit": "W",
+      "meaning": "grid",
+      "positive": "export",
+      "register": {
+       "kind": "input",
+       "address": 13009,
+       "data_type": "s32",
+       "word_order": "little"
+      },
+      "no_value": [
+       2147483647
+      ]
+     },
+     {
+      "slug": "batterie",
+      "label": "Batterieleistung",
+      "unit": "W",
+      "meaning": "battery",
+      "positive": "charge",
+      "register": {
+       "kind": "input",
+       "address": 13021,
+       "data_type": "u16"
+      },
+      "no_value": [
+       65535
+      ],
+      "direction": {
+       "register": {
+        "kind": "input",
+        "address": 13020,
+        "data_type": "u16"
+       },
+       "positive_when": [
+        1
+       ],
+       "negative_when": [
+        2
+       ]
+      }
+     },
+     {
+      "slug": "ladestand",
+      "label": "Ladestand",
+      "unit": "%",
+      "meaning": "soc",
+      "register": {
+       "kind": "input",
+       "address": 13023,
+       "data_type": "u16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       65535
+      ]
+     },
+     {
+      "slug": "temperatur",
+      "label": "Temperatur",
+      "unit": "°C",
+      "meaning": "temperature",
+      "register": {
+       "kind": "holding",
+       "address": 5007,
+       "data_type": "s16"
+      },
+      "scale": 0.1,
+      "no_value": [
+       32768
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    },
+    "bench": [
+     {
+      "model": "SH10",
+      "firmware": "",
+      "date": "2027-01-01",
+      "result": "passed"
+     }
+    ]
+   },
+   "codes": [
+    "bench"
+   ]
+  }
+ ],
+ "plan": [
+  {
+   "name": "Block einmal, Rest einzeln",
+   "due": [
+    "pv",
+    "netz",
+    "batterie",
+    "temperatur"
+   ],
+   "requests": [
+    {
+     "kind": "input",
+     "address": 13000,
+     "count": 24
+    },
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "nur was fällig ist",
+   "due": [
+    "temperatur"
+   ],
+   "requests": [
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "decode": [
+  {
+   "name": "mittags: Solar, Einspeisung, Laden",
+   "answers": [
+    {
+     "kind": "input",
+     "address": 13000,
+     "count": 24,
+     "words": [
+      6400,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1100,
+      0,
+      3200,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2100,
+      0,
+      640
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1,
+     "words": [
+      215
+     ]
+    }
+   ],
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   }
+  },
+  {
+   "name": "abends: Bezug und Entladen über das zweite Register",
+   "answers": [
+    {
+     "kind": "input",
+     "address": 13000,
+     "count": 24,
+     "words": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      900,
+      0,
+      65336,
+      65535,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      700,
+      0,
+      655
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1,
+     "words": [
+      65486
+     ]
+    }
+   ],
+   "values": {
+    "pv": 0,
+    "last": 0.9,
+    "netz": 0.2,
+    "batterie": -0.7,
+    "ladestand": 65.5,
+    "temperatur": -5
+   }
+  },
+  {
+   "name": "Kennwerte für kein Messwert sind nie 0",
+   "answers": [
+    {
+     "kind": "input",
+     "address": 13000,
+     "count": 24,
+     "words": [
+      65535,
+      65535,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1100,
+      0,
+      65535,
+      32767,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      65535,
+      0,
+      65535
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1,
+     "words": [
+      32768
+     ]
+    }
+   ],
+   "values": {
+    "pv": null,
+    "last": 1.1,
+    "netz": null,
+    "batterie": null,
+    "ladestand": null,
+    "temperatur": null
+   }
+  },
+  {
+   "name": "unbekanntes Richtungswort ist keine Richtung",
+   "answers": [
+    {
+     "kind": "input",
+     "address": 13000,
+     "count": 24,
+     "words": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      2100,
+      0,
+      640
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 5007,
+     "count": 1,
+     "words": [
+      215
+     ]
+    }
+   ],
+   "values": {
+    "batterie": null,
+    "ladestand": 64
+   }
+  },
+  {
+   "name": "ohne Antwort kein Wert",
+   "answers": [],
+   "values": {
+    "pv": null,
+    "netz": null,
+    "ladestand": null
+   }
+  }
+ ],
+ "balance": [
+  {
+   "name": "Hybrid nach Ja",
+   "entity_type": "battery-hybrid",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {
+    "pv_kw": 6.4,
+    "battery_kw": 2.1,
+    "grid_kw": -3.2,
+    "soc_pct": 64
+   },
+   "missing": []
+  },
+  {
+   "name": "Nein hält alles heraus",
+   "entity_type": "battery-hybrid",
+   "vergleich": "nein",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {},
+   "missing": []
+  },
+  {
+   "name": "Nein gilt auch für eine geprüfte Baureihe",
+   "entity_type": "battery-hybrid",
+   "vergleich": "nein",
+   "proven": true,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {},
+   "missing": []
+  },
+  {
+   "name": "neue Baureihe ohne Antwort zählt nicht",
+   "entity_type": "battery-hybrid",
+   "vergleich": "",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {},
+   "missing": []
+  },
+  {
+   "name": "geprüfte Baureihe braucht keine Antwort",
+   "entity_type": "battery-hybrid",
+   "vergleich": "",
+   "proven": true,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {
+    "pv_kw": 6.4,
+    "battery_kw": 2.1,
+    "grid_kw": -3.2,
+    "soc_pct": 64
+   },
+   "missing": []
+  },
+  {
+   "name": "Erzeuger zählt nur Solar",
+   "entity_type": "producer",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {
+    "pv_kw": 6.4
+   },
+   "missing": []
+  },
+  {
+   "name": "Netzzähler zählt nur Netz",
+   "entity_type": "grid-meter",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {
+    "grid_kw": -3.2
+   },
+   "missing": []
+  },
+  {
+   "name": "Unterzähler zählt nicht: er steckt schon im Verbrauch",
+   "entity_type": "sub-meter",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {},
+   "missing": []
+  },
+  {
+   "name": "Verbraucher zählt nicht",
+   "entity_type": "generic-load",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "last": 1.1,
+    "netz": -3.2,
+    "batterie": 2.1,
+    "ladestand": 64,
+    "temperatur": 21.5
+   },
+   "expect": {},
+   "missing": []
+  },
+  {
+   "name": "fehlender Wert ist unbekannt, nicht 0",
+   "entity_type": "battery-hybrid",
+   "vergleich": "ja",
+   "proven": false,
+   "values": {
+    "pv": 6.4,
+    "netz": -3.2,
+    "ladestand": 64
+   },
+   "expect": {
+    "pv_kw": 6.4,
+    "grid_kw": -3.2,
+    "soc_pct": 64
+   },
+   "missing": [
+    "battery"
+   ]
+  }
+ ],
+ "selectable": [
+  {
+   "name": "nie an echtem Gerät geprüft: gesperrt",
+   "bench": [],
+   "setting": null,
+   "expect": false
+  },
+  {
+   "name": "Prüfung durchgefallen: gesperrt",
+   "bench": [
+    {
+     "model": "SH10RT",
+     "firmware": "SAPPHIRE-H_01",
+     "date": "2027-01-01",
+     "result": "failed"
+    }
+   ],
+   "setting": null,
+   "expect": false
+  },
+  {
+   "name": "geprüft: wählbar",
+   "bench": [
+    {
+     "model": "SH10RT",
+     "firmware": "SAPPHIRE-H_01",
+     "date": "2027-01-01",
+     "result": "passed"
+    }
+   ],
+   "setting": null,
+   "expect": true
+  },
+  {
+   "name": "ungeprüft und freigegeben",
+   "bench": [],
+   "setting": true,
+   "expect": true
+  },
+  {
+   "name": "geprüft und gesperrt",
+   "bench": [
+    {
+     "model": "SH10RT",
+     "firmware": "SAPPHIRE-H_01",
+     "date": "2027-01-01",
+     "result": "passed"
+    }
+   ],
+   "setting": false,
+   "expect": false
+  }
+ ]
+}

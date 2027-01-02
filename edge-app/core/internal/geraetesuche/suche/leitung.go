@@ -159,6 +159,7 @@ func (l *Leitung) Nimm(payload []byte) {
 	}
 	u := l.o.Umgebung()
 	u.BoxArt = l.o.BoxArt
+	u.Baureihen = a.Baureihen
 	lauf, grund := Neu(u, a.Erkenner)
 	if grund != "" {
 		l.ablehnen(a, grund)

@@ -42,6 +42,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/componentapply"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
@@ -98,8 +99,9 @@ func (a *Agent) sourcesSiteSample(now time.Time) {
 	if !a.sourcesOnlyPlant(now) {
 		return
 	}
+	gp := a.profilBeitrag(time.Now())
 	a.srcMu.Lock()
-	freshPv, freshGrid := false, false
+	freshPv, freshGrid := gp.pv != nil, gp.meterGrid != nil || gp.hybridGrid != nil
 	for _, s := range a.srcs {
 		r, ok := a.sourceFresh(s, now)
 		if !ok {
@@ -143,7 +145,7 @@ func (a *Agent) sourcesBatteryFact() *float64 {
 		}
 	}
 	a.srcMu.Unlock()
-	if a.registryHasStorage() {
+	if a.registryHasOtherStorage() {
 		return nil
 	}
 	zero := 0.0
@@ -159,6 +161,27 @@ func (a *Agent) registryHasStorage() bool {
 		if e.Type == entities.TypeBatteryHybrid || e.Category() == entities.CategoryStorage {
 			return true
 		}
+	}
+	return false
+}
+
+// registryHasOtherStorage is registryHasStorage without the profile devices
+// whose battery the fold accounts for itself (profilBeitrag), and without those
+// whose profile names none.
+func (a *Agent) registryHasOtherStorage() bool {
+	a.entMu.Lock()
+	defer a.entMu.Unlock()
+	for _, e := range a.entRegistry.Entities {
+		if e.Type != entities.TypeBatteryHybrid && e.Category() != entities.CategoryStorage {
+			continue
+		}
+		if e.Type == entities.TypeBatteryHybrid {
+			if def, _, _, ok := geraeteprofil.AusEntity(e); ok &&
+				(def.Counts() || !def.Profile.Has(geraeteprofil.Battery)) {
+				continue
+			}
+		}
+		return true
 	}
 	return false
 }

@@ -84,6 +84,7 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
@@ -241,6 +242,11 @@ func ParseDriver(e entities.Entity) (Driver, bool, error) {
 	// Its READ PLAN travels elsewhere: as a generated flow over v2/flows (one
 	// vp-modbus-read per channel), publishing its own per-entity telemetry.
 	if d.Communication == CommunicationSelfBuild {
+		return Driver{}, false, nil
+	}
+	// A device read by a Geräteprofil is read by the Core itself on both box
+	// kinds (agent/geraeteprofil.go); it names no inverter and no source.
+	if d.Communication == geraeteprofil.Communication {
 		return Driver{}, false, nil
 	}
 	// A plant controller (UEMS EZ-21) carries no brand by construction: a SPS

@@ -39,7 +39,7 @@ public class ComponentTemplateAdminRepository {
                     + "family_label, communication, communication_label, transport_schema, "
                     + "channels, writes, rated_kw, control_tier, certification_status, "
                     + "certified_at, certification_note, note, created_at, created_by, "
-                    + "updated_at, withdrawn_at, withdrawn_by";
+                    + "updated_at, withdrawn_at, withdrawn_by, profile, customer_selectable";
 
     private final JdbcTemplate jdbc;
 
@@ -108,8 +108,8 @@ public class ComponentTemplateAdminRepository {
                         + "family, family_label, communication, communication_label, "
                         + "transport_schema, channels, writes, rated_kw, control_tier, "
                         + "certification_status, certified_at, certification_note, note, "
-                        + "created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, "
-                        + "?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)",
+                        + "created_by, profile, customer_selectable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                        + "?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)",
                 ComponentTemplateDefinition.KIND_ADMIN, templateRef, version,
                 trim(in.brand()), trim(in.brandLabel()), trim(in.model()), trim(in.modelLabel()),
                 blankToNull(in.family()), blankToNull(in.familyLabel()),
@@ -118,7 +118,22 @@ public class ComponentTemplateAdminRepository {
                 in.ratedKw(), in.controlTier() == null ? 0 : in.controlTier(),
                 trim(in.certificationStatus()),
                 certifiedAt == null ? null : java.sql.Timestamp.from(certifiedAt),
-                blankToNull(in.certificationNote()), blankToNull(in.note()), actor);
+                blankToNull(in.certificationNote()), blankToNull(in.note()), actor, def.profileJson(),
+                in.customerSelectable());
+    }
+
+    /**
+     * Die Antworten der Kunden auf „Stimmen die Werte mit der Anzeige am Gerät überein?“ je Vorlage, über alle
+     * Mandanten gezählt und ohne Kundendaten: daraus entscheidet der Betreiber über den Prüfstand.
+     */
+    public Map<String, Map<String, Integer>> vergleichByRef() {
+        Map<String, Map<String, Integer>> out = new HashMap<>();
+        each(rs -> out.computeIfAbsent(rs.getString("template_ref"), k -> new HashMap<>())
+                        .put(rs.getString("antwort"), rs.getInt("n")),
+                "SELECT template_ref, connection_json->>'vergleich' AS antwort, count(*) AS n "
+                        + "FROM measurement_point WHERE template_ref IS NOT NULL "
+                        + "AND connection_json->>'vergleich' IS NOT NULL GROUP BY 1, 2");
+        return out;
     }
 
     /**
@@ -175,7 +190,8 @@ public class ComponentTemplateAdminRepository {
                 rs.getString("certification_status"), instant(rs, "certified_at"),
                 rs.getString("certification_note"), rs.getString("note"),
                 instant(rs, "created_at"), rs.getString("created_by"), instant(rs, "updated_at"),
-                instant(rs, "withdrawn_at"), rs.getString("withdrawn_by"), 0);
+                instant(rs, "withdrawn_at"), rs.getString("withdrawn_by"), 0, rs.getString("profile"),
+                rs.getObject("customer_selectable", Boolean.class), 0, 0);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

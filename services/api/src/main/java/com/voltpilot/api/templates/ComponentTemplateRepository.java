@@ -51,7 +51,7 @@ public class ComponentTemplateRepository {
             "superseded_by",
             "family", "family_label",
             "communication", "communication_label", "transport_schema", "channels", "writes",
-            "rated_kw", "control_tier", "certification_status", "note");
+            "rated_kw", "control_tier", "certification_status", "note", "customer_selectable");
 
     /** Spalten, die als JSONB geschrieben werden (die Bindung braucht den Cast). */
     private static final List<String> JSON_COLUMNS =
@@ -62,7 +62,7 @@ public class ComponentTemplateRepository {
                     + "model_aliases, device_type, superseded_by, family, "
                     + "family_label, communication, communication_label, transport_schema, "
                     + "channels, writes, rated_kw, control_tier, certification_status, "
-                    + "certified_at, certification_note, note, updated_at";
+                    + "certified_at, certification_note, note, updated_at, customer_selectable, profile";
 
     /**
      * Je Schlüssel die HÖCHSTE Fassung - die Frage der Oberfläche lautet „welche
@@ -243,7 +243,8 @@ public class ComponentTemplateRepository {
             t.deviceType(), t.supersededBy(),
             t.family(), t.familyLabel(),
             t.communication(), t.communicationLabel(), t.transportSchemaJson(), t.channelsJson(),
-            t.writesJson(), t.ratedKw(), t.controlTier(), t.certificationStatus(), t.note()
+            t.writesJson(), t.ratedKw(), t.controlTier(), t.certificationStatus(), t.note(),
+            t.customerSelectable()
         };
         Object[] args = Stream.concat(
                         Stream.of(t.templateRef(), (Object) t.version()),
@@ -305,7 +306,9 @@ public class ComponentTemplateRepository {
                 instant(rs, "certified_at"),
                 rs.getString("certification_note"),
                 rs.getString("note"),
-                instant(rs, "updated_at"));
+                instant(rs, "updated_at"),
+                rs.getObject("customer_selectable", Boolean.class),
+                rs.getString("profile"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -2,6 +2,7 @@ package com.voltpilot.api.geraetesuche;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.voltpilot.api.templates.Geraeteprofil;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +17,22 @@ import java.util.UUID;
  * @param ausgeloestVon das JWT-Subject, Papier-Spur im Log der Box; null = keines
  */
 public record GeraetesucheAuftrag(UUID tenantId, UUID siteId, UUID deviceId, String aktion, UUID suchId,
-        Instant ausgeloestAm, Instant gueltigBis, List<String> erkenner, String ausgeloestVon) {
+        Instant ausgeloestAm, Instant gueltigBis, List<String> erkenner, String ausgeloestVon,
+        List<Baureihe> baureihen) {
+
+    /** Was die Box zum Erkennen einer Baureihe braucht: nur Lesebefehle ({@code geraeteprofil.md}). */
+    public record Baureihe(String vorlage, String hersteller, String modell, String art, Geraeteprofil.Detect erkennung) {
+    }
+
+    public GeraetesucheAuftrag(UUID tenantId, UUID siteId, UUID deviceId, String aktion, UUID suchId,
+            Instant ausgeloestAm, Instant gueltigBis, List<String> erkenner, String ausgeloestVon) {
+        this(tenantId, siteId, deviceId, aktion, suchId, ausgeloestAm, gueltigBis, erkenner, ausgeloestVon, List.of());
+    }
+
+    GeraetesucheAuftrag mitBaureihen(List<Baureihe> rows) {
+        return new GeraetesucheAuftrag(tenantId, siteId, deviceId, aktion, suchId, ausgeloestAm, gueltigBis,
+                erkenner, ausgeloestVon, rows);
+    }
 
     public GeraetesucheAuftrag {
         if (erkenner != null && (erkenner.isEmpty() || !GeraetesucheVertrag.ERKENNER.containsAll(erkenner))) {
@@ -26,6 +42,7 @@ public record GeraetesucheAuftrag(UUID tenantId, UUID siteId, UUID deviceId, Str
             throw new IllegalArgumentException("ausgeloest_von");
         }
         erkenner = erkenner == null ? null : List.copyOf(erkenner);
+        baureihen = List.copyOf(baureihen);
     }
 
     public static GeraetesucheAuftrag starten(UUID tenant, UUID site, UUID device, UUID suchId, Instant jetzt,
@@ -57,6 +74,9 @@ public record GeraetesucheAuftrag(UUID tenantId, UUID siteId, UUID deviceId, Str
         }
         if (erkenner != null) {
             erkenner.forEach(n.putArray("erkenner")::add);
+        }
+        if (!baureihen.isEmpty()) {
+            n.set("baureihen", mapper.valueToTree(baureihen));
         }
         if (ausgeloestVon != null) {
             n.put("ausgeloest_von", ausgeloestVon);

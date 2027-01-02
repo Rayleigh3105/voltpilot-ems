@@ -391,8 +391,9 @@ public class SiteComponentController {
         // wäre sonst grün, obwohl die Box das gespeicherte Gerät später ablehnt.
         ComponentConnectionSchema.require(template, connection);
 
+        Map<String, Object> fuerBox = components.verbindungFuerBox(siteId, template, connection);
         ProbeResult result = probes.testConnection(siteId, request.deviceId(), request.entityId(), "verbindung",
-                template.brand(), template.model(), template.family(), request.role(), connection,
+                template.brand(), template.model(), template.family(), request.role(), fuerBox,
                 subject(jwt));
         if (passed(result)) {
             receipts.record(siteId, template.templateRef(), template.version(), connection);

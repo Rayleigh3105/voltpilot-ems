@@ -227,6 +227,7 @@ const MERKMAL_SATZ: Record<string, string> = {
   netzkarte_solaredge: 'Die Netzwerkkarte ist von SolarEdge (Herstellerliste der MAC-Adressen).',
   modbus_ports_zu: 'Die Ports 502 und 1502 (Modbus TCP) sind nicht offen.',
   funkmodul_mxchip: 'Das WLAN-Modul ist von MXCHIP (Herstellerliste der MAC-Adressen).',
+  geraeteprofil: 'Die gelesenen Register passen zur Erkennung dieser Baureihe.',
 };
 
 export function merkmalText(code: string): { text: string; roh: boolean } {
@@ -384,6 +385,13 @@ export function uebernahmeWeg(f: GeraetesucheFund, templates: readonly Component
   const t = passend[0];
   if (istSchalter(t)) return { art: 'ausgang', template: t, kanaele: Math.max(1, f.kanaele ?? 1) };
   return { art: 'direkt', template: t };
+}
+
+export const NEU_HINWEIS = 'Neu bei VoltPilot: Vergleichen Sie beim Einrichten die Werte mit der Anzeige am Gerät.';
+
+/** Ob „Übernehmen“ bei diesem Fund auf eine noch nicht am echten Gerät geprüfte Baureihe führt. */
+export function fundNeu(f: GeraetesucheFund, templates: readonly ComponentTemplate[] | null | undefined): boolean {
+  return templates?.some((t) => t.neu === true && !t.supersededBy && f.vorlagen.includes(t.templateRef)) ?? false;
 }
 
 /**

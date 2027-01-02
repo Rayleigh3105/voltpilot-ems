@@ -200,6 +200,8 @@ type Template struct {
 	// Note ist der Anzeigetext (Marken-Hinweis + Modell-Hinweis, zusammengesetzt
 	// aus genau dem, was der Katalog schon sagt).
 	Note string `json:"note,omitempty"`
+	// CustomerSelectable is the model's lock (Model.CustomerSelectable).
+	CustomerSelectable *bool `json:"customer_selectable,omitempty"`
 }
 
 // TemplateExport ist das eingecheckte Export-Dokument.
@@ -296,6 +298,7 @@ func builtinTemplate(b Brand, m Model, transport Transport, ref string) Template
 		superseded = BuiltinTemplateRef(b.SupersededBy, m.ID)
 	}
 	return Template{
+		CustomerSelectable: m.CustomerSelectable,
 		TemplateRef:        ref,
 		Kind:               TemplateKindBuiltin,
 		Version:            1,

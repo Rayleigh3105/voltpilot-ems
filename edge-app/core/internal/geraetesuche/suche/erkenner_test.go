@@ -428,7 +428,8 @@ func TestWeitereNurAlsArt(t *testing.T) {
 // Every pair of the catalog has a recogniser that can produce it, and every
 // recogniser of a port chain is a word of the contract.
 func TestJedesKatalogPaarHatEinenErkenner(t *testing.T) {
-	inKette := map[string]bool{"netztechnik": true, "modbus_offen": true}
+	// geraeteprofil runs on the ports the order's profiles name (profil.go).
+	inKette := map[string]bool{"netztechnik": true, "modbus_offen": true, geraetesuche.ErkennerProfil: true}
 	for _, k := range kette {
 		for _, e := range k.erkenner {
 			if !enthaelt(geraetesuche.Erkenner, e.name) || enthaelt(geraetesuche.Wege, e.name) {

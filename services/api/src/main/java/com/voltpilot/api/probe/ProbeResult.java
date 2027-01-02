@@ -229,11 +229,17 @@ public record ProbeResult(String requestId, String errorCode, String message,
      * NOT report is ABSENT, never a 0 that reads like a measurement.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Reading(Double pvKw, Double loadKw, Double gridKw, Double socPct) {
+    public record Reading(Double pvKw, Double loadKw, Double gridKw, Double socPct, Double batteryKw,
+            Double heatingKw, Double temperatureC) {
+
+        public Reading(Double pvKw, Double loadKw, Double gridKw, Double socPct) {
+            this(pvKw, loadKw, gridKw, socPct, null, null, null);
+        }
 
         /** Whether the device reported anything at all. */
         public boolean any() {
-            return pvKw != null || loadKw != null || gridKw != null || socPct != null;
+            return pvKw != null || loadKw != null || gridKw != null || socPct != null || batteryKw != null
+                    || heatingKw != null || temperatureC != null;
         }
     }
 

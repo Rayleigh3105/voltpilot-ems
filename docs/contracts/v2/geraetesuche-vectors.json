@@ -53,6 +53,7 @@
     "ebyte",
     "wago",
     "deye_logger",
+    "geraeteprofil",
     "mdns",
     "ssdp",
     "funkmodul"
@@ -249,6 +250,22 @@
       "docker": "nicht_mit_dieser_box",
       "go_kern": "uebernehmen",
       "wie": "Deye hinter einem Logger-Stick ohne Solarman V5 (Feld 25.11.2026: DYDA_WiBLE, WLAN-Modul MXCHIP): erst die Seite des Sticks vor jeder Anmeldung - HTTP 80 GET / lädt js/lan_*.js, aes.js, rsa.js, utils.js; GET /js/utils.js nennt PCS_LOCAL_WEB und encryptUrl -, nur wenn die Suche 8899 und 502 geprüft hat und 8899 zu ist (antwortet der Stick auf 8899, gewinnt solarman). 502 offen: FC 3 auf 0x0000-0x0007 an Geräteadresse 1 wie beim Solarman-Erkenner, Deye-Typ gelesen = sicher, sonst wahrscheinlich. 502 zu: wahrscheinlich mit hindernis lokale_api_aus (Modbus TCP im Logger aus). Verbindung immer Port 502, unit_id 1. Nie anmelden, keine CGI des Sticks. Die Docker-Box liest den Weg nicht."
+    },
+    {
+      "erkenner": "geraeteprofil",
+      "art": "wechselrichter",
+      "schnitt": 2,
+      "communication": "modbus_profil",
+      "docker": "uebernehmen",
+      "go_kern": "uebernehmen"
+    },
+    {
+      "erkenner": "geraeteprofil",
+      "art": "zaehler",
+      "schnitt": 2,
+      "communication": "modbus_profil",
+      "docker": "uebernehmen",
+      "go_kern": "uebernehmen"
     }
   ],
   "$erkennungskatalog": "Je Paar (erkenner, art): Schnitt laut Konzept §6, die Kommunikationsart der Vorlage (null = kein Leser in VoltPilot) und die anbindung, die diese Box-Art meldet (docker = Docker-Box, go_kern = der Go-Kern auf Edge Light und Edge Industrie); null = das Paar kommt auf dieser Box-Art nicht vor. Ein Fund mit einem Paar außerhalb der Tabelle wird überlesen.",

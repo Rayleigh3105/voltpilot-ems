@@ -16,6 +16,8 @@ import com.voltpilot.api.repo.RegisterWriteEventRepository;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.ComponentTemplateRepository;
+import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.VorlagenFreigabe;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.uems.QuelleEinstellungService;
@@ -211,25 +213,38 @@ public class ComponentService {
      * Anlage ohne Logger-Seriennummer ab, die Docker-Box liest den Weg nicht.
      */
     private void requireBoxKannWeg(UUID siteId, ComponentTemplateDto template) {
-        if (!DEYE_MODBUS_TCP.equals(template.communication())) {
+        String faehigkeit = faehigkeitFuer(template.communication());
+        if (faehigkeit == null) {
             return;
         }
         UUID box = leadDevices == null ? null : leadDevices.fuehrendeBox(siteId).box();
         requireBoxKannWeg(template.communication(), box,
-                b -> faehigkeiten != null && faehigkeiten.kann(b, DEYE_MODBUS_TCP));
+                b -> faehigkeiten != null && faehigkeiten.kann(b, faehigkeit));
     }
 
     /** Die Regel ohne Datenbank: ohne führende Box oder ohne die Fähigkeit 409. */
     static void requireBoxKannWeg(String communication, UUID box, java.util.function.Predicate<UUID> kann) {
-        if (!DEYE_MODBUS_TCP.equals(communication)) {
+        if (faehigkeitFuer(communication) == null) {
             return;
         }
         if (box == null || !kann.test(box)) {
+            if (Geraeteprofil.COMMUNICATION.equals(communication)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Die Box dieser Anlage liest dieses Gerät noch nicht. Bitte erst die Box aktualisieren.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Die Box dieser Anlage liest einen Deye über das Modbus TCP seines Datenloggers noch nicht "
                             + "(Fähigkeit deye_modbus_tcp fehlt). Bitte erst die Box aktualisieren - oder den Deye "
                             + "über Solarman V5 oder RS485 anbinden.");
         }
+    }
+
+    /** Das Wort, das die Box für diesen Anbindungsweg melden muss; {@code null} = jede Box liest ihn. */
+    private static String faehigkeitFuer(String communication) {
+        if (DEYE_MODBUS_TCP.equals(communication)) {
+            return DEYE_MODBUS_TCP;
+        }
+        return Geraeteprofil.COMMUNICATION.equals(communication) ? Geraeteprofil.FAEHIGKEIT : null;
     }
 
     /** Ob dieses Anlegen einen Heizstab über eine Ausgangsmenge meint - und das prüfen. */
@@ -413,6 +428,7 @@ public class ComponentService {
         UUID tenantId = TenantContext.get();
         UUID entityId = resolveOrCreatePoint(siteId, tenantId, role, req, template);
         netzZaehlerKanaele(siteId, entityId, role, template);
+        profilKanaele(siteId, entityId, template);
         int version = writeDefinition(siteId, tenantId, entityId, role, req, template, tested,
                 subject, "Angelegt");
         if (heizstabGeraet) {
@@ -464,8 +480,14 @@ public class ComponentService {
         }
         Map<String, Object> merged = ComponentSecrets.merge(req.connection(),
                 existing.connectionJson(), secretKeys);
-        Map<String, Object> desired = new LinkedHashMap<>(merged);
         Map<String, Object> old = ComponentSecrets.parse(existing.connectionJson());
+        boolean profilGeraet = Geraeteprofil.COMMUNICATION.equals(template.communication());
+        if (profilGeraet && !merged.containsKey(VERGLEICH) && old.get(VERGLEICH) != null
+                && java.util.Objects.equals(existing.templateRef(), template.templateRef())) {
+            merged = new LinkedHashMap<>(merged);
+            merged.put(VERGLEICH, old.get(VERGLEICH));
+        }
+        Map<String, Object> desired = new LinkedHashMap<>(merged);
         Integer interval = req.intervalS();
         if (interval == null && old.get("interval_s") instanceof Number n) {
             interval = n.intValue();
@@ -503,6 +525,13 @@ public class ComponentService {
             // Namen/Rolle/Nennwert ändern: kein unnötiger Test, und auch die
             // servereigenen Belege der bisherigen Verbindung bleiben bytegleich.
             connJson = existing.connectionJson();
+            // Die Antwort auf den Vergleich ändert nichts an der Verbindung und braucht keinen neuen Test.
+            if (profilGeraet && merged.get(VERGLEICH) != null
+                    && !merged.get(VERGLEICH).equals(old.get(VERGLEICH))) {
+                Map<String, Object> geklaert = new LinkedHashMap<>(old);
+                geklaert.put(VERGLEICH, requireVergleich(merged.get(VERGLEICH)));
+                connJson = writeJson(geklaert);
+            }
         }
 
         Instant effectiveAt = req.effectiveAt() == null ? Instant.now() : req.effectiveAt();
@@ -555,6 +584,7 @@ public class ComponentService {
                     "Komponente nicht gefunden.");
             throw stale(current.definitionVersion());
         }
+        profilKanaele(siteId, entityId, template);
         adjustPvCapacity(TenantContext.get(), siteId, existing, role, capacity);
         String note = req.note() == null || req.note().isBlank()
                 ? (connectionChanged ? "Verbindung geändert" : "Gerät bearbeitet")
@@ -702,6 +732,18 @@ public class ComponentService {
     }
 
     private ComponentTemplateDto requireTemplate(String ref, Integer version) {
+        ComponentTemplateDto template = ladeTemplate(ref, version);
+        // Die Sperre gilt nach der NEUESTEN Fassung: eine ältere zu nennen hebt sie nicht auf.
+        if (!VorlagenFreigabe.darfWaehlen(templates
+                .findNewestByRef(BuiltinComponentTemplates.PUBLIC_KINDS, template.templateRef())
+                .orElse(template))) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Dieses Modell ist noch nicht freigegeben.");
+        }
+        return template;
+    }
+
+    private ComponentTemplateDto ladeTemplate(String ref, Integer version) {
         String normalized = ref == null ? "" : ref.trim();
         return (version == null
                 ? templates.findNewestByRef(BuiltinComponentTemplates.PUBLIC_KINDS, normalized)
@@ -723,7 +765,8 @@ public class ComponentService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Die gespeicherte Gerätevorlage ist nicht mehr verfügbar."));
         }
-        return requireTemplate(normalized, version);
+        // Ein schon eingerichtetes Gerät bleibt bearbeitbar, auch wenn sein Modell gesperrt ist.
+        return sameRef ? ladeTemplate(normalized, version) : requireTemplate(normalized, version);
     }
 
     /**
@@ -765,6 +808,7 @@ public class ComponentService {
         // der Beleg, nicht die Eingabe. Sie werden hier entfernt, bevor der
         // Fingerabdruck gebildet wird - sonst hinge die Pflicht an einem Feld,
         // das der Aufrufer frei erfindet.
+        Object vergleich = connection.get(VERGLEICH);
         SERVER_OWNED_CONNECTION_KEYS.forEach(connection::remove);
         // ⚠ VOR dem Fingerabdruck geprüft, damit ein unsinniges Paar nicht erst
         // die Verbindungstest-Pflicht auslöst: die Ablehnung soll den echten
@@ -781,6 +825,7 @@ public class ComponentService {
         }
         String missing = receipts.overrideChannel(siteId, template.templateRef(),
                 template.version(), connection);
+        profilEinsetzen(template, connection, vergleich);
         if (missing == null) {
             return new TestedConnection(connection, null);
         }
@@ -792,6 +837,67 @@ public class ComponentService {
                             + "ohne diesen Wert betrieben werden soll.");
         }
         return new TestedConnection(connection, missing);
+    }
+
+    private static final String VERGLEICH = "vergleich";
+
+    /**
+     * Ergänzt die gespeicherte Verbindung eines Profil-Geräts um seine Kopie des Profils und die Antwort auf
+     * „Stimmen die Werte mit der Anzeige am Gerät überein?“. Bei einer neuen Baureihe ist die Antwort Pflicht.
+     */
+    private static void profilEinsetzen(ComponentTemplateDto template, Map<String, Object> connection,
+            Object vergleich) {
+        if (!Geraeteprofil.COMMUNICATION.equals(template.communication())) {
+            return;
+        }
+        if (vergleich != null) {
+            connection.put(VERGLEICH, requireVergleich(vergleich));
+        } else if (template.neu()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Bitte beantworten Sie zuerst, ob die Werte mit der Anzeige am Gerät übereinstimmen.");
+        }
+        connection.put(PROFIL, ComponentSecrets.parse(template.profile()));
+    }
+
+    private static final String PROFIL = "profil";
+
+    private static String requireVergleich(Object vergleich) {
+        if (Geraeteprofil.JA.equals(vergleich) || Geraeteprofil.NEIN.equals(vergleich)) {
+            return (String) vergleich;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Die Antwort ist „ja“ oder „nein“.");
+    }
+
+    /**
+     * Der Auftrag des Verbindungstests: {@code connection} verliert die servereigenen Felder (so entsteht der
+     * Beleg, wie ihn das Speichern prüft), die Box bekommt bei einem Profil-Gerät zusätzlich das Profil.
+     */
+    public Map<String, Object> verbindungFuerBox(UUID siteId, ComponentTemplateDto template,
+            Map<String, Object> connection) {
+        if (!Geraeteprofil.COMMUNICATION.equals(template.communication())) {
+            return connection;
+        }
+        requireBoxKannWeg(siteId, template);
+        connection.remove(VERGLEICH);
+        connection.remove(PROFIL);
+        Map<String, Object> out = new LinkedHashMap<>(connection);
+        out.put(PROFIL, ComponentSecrets.parse(template.profile()));
+        return out;
+    }
+
+    /** Die eigenen Messwerte eines Profil-Geräts gehören zur Komponente, damit ihre Flächen sie kennen. */
+    private void profilKanaele(UUID siteId, UUID entityId, ComponentTemplateDto template) {
+        if (!Geraeteprofil.COMMUNICATION.equals(template.communication())) {
+            return;
+        }
+        EntityRow row = entityRepo.entityForSite(siteId, entityId);
+        if (row == null) {
+            return;
+        }
+        String caps = ComponentDefaults.profilKanaele(mapper, row.capabilitiesJson(), template.channels());
+        if (caps != null) {
+            entityRepo.setCapabilities(entityId, caps);
+        }
     }
 
     /**
@@ -823,7 +929,7 @@ public class ComponentService {
      * Eine Änderung nur an Name oder Rolle lässt sie stehen (Fingerabdruck ohne sie).
      */
     private static final List<String> SERVER_OWNED_CONNECTION_KEYS =
-            List.of("allow_missing_soc", "reading_override", "mac");
+            List.of("allow_missing_soc", "reading_override", "mac", "profil", "vergleich");
 
     /** Der Kanal in Kundensprache. Ein unbekannter Kanal wird NIE erfunden. */
     private static String channelLabel(String channel) {

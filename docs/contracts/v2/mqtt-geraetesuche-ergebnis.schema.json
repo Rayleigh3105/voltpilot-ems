@@ -282,6 +282,11 @@
         "verbindung": {
           "$ref": "#/$defs/verbindung"
         },
+        "vorlage": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$",
+          "description": "Nur Erkenner geraeteprofil (dort Pflicht): die Vorlage, deren Profil zutrifft."
+        },
         "liest_box_schon": {
           "type": "boolean",
           "description": "true = diese Box liest das Gerät schon; ein Ein-Client-Logger wurde dafür nicht neu verbunden, die Angaben kommen aus dem laufenden Leser."
@@ -311,7 +316,8 @@
             "huawei_modbus",
             "ebyte_modbus_tcp",
             "modbus_tcp",
-            "deye_modbus_tcp"
+            "deye_modbus_tcp",
+            "modbus_profil"
           ],
           "description": "Die Kommunikationsart der Vorlagen (builtin.json). Pflicht bei anbindung uebernehmen und selbst_beschreiben (Leser-Regel)."
         },
@@ -354,7 +360,8 @@
         "opendtu_ahoy",
         "ebyte",
         "wago",
-        "deye_logger"
+        "deye_logger",
+        "geraeteprofil"
       ],
       "description": "Die Erkenner, die einen Fund erzeugen (Tabelle erkennungskatalog in geraetesuche-vectors.json)."
     },
@@ -422,6 +429,7 @@
         "ebyte",
         "wago",
         "deye_logger",
+        "geraeteprofil",
         "mdns",
         "ssdp",
         "funkmodul"

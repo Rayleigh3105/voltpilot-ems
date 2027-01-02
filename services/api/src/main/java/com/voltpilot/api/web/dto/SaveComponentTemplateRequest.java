@@ -39,4 +39,6 @@ public record SaveComponentTemplateRequest(
         Integer controlTier,
         @NotBlank @Size(max = 32) String certificationStatus,
         @Size(max = 500) String certificationNote,
-        @Size(max = 500) String note) {}
+        @Size(max = 500) String note,
+        JsonNode profile,
+        Boolean customerSelectable) {}

@@ -1,0 +1,140 @@
+package geraeteprofil
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"slices"
+	"testing"
+)
+
+// Intent: one format for every brand (docs/contracts/v2/geraeteprofil.md) -
+// the profile only reads, "no reading" is never 0, and values of a series that
+// is unproven or was answered "Nein" stay out of the energy balance.
+const vektorPfad = "../../../../docs/contracts/v2/geraeteprofil-vectors.json"
+
+type vektoren struct {
+	Profile json.RawMessage `json:"profile"`
+	Rules   []struct {
+		Name    string          `json:"name"`
+		Profile json.RawMessage `json:"profile"`
+		Codes   []string        `json:"codes"`
+	} `json:"rules"`
+	Plan []struct {
+		Name     string    `json:"name"`
+		Due      []string  `json:"due"`
+		Requests []Request `json:"requests"`
+	} `json:"plan"`
+	Decode []struct {
+		Name    string `json:"name"`
+		Answers []struct {
+			Request
+			Words []uint16 `json:"words"`
+		} `json:"answers"`
+		Values map[string]*float64 `json:"values"`
+	} `json:"decode"`
+	Balance []struct {
+		Name       string              `json:"name"`
+		EntityType string              `json:"entity_type"`
+		Vergleich  string              `json:"vergleich"`
+		Proven     bool                `json:"proven"`
+		Values     map[string]float64  `json:"values"`
+		Expect     map[string]*float64 `json:"expect"`
+		Missing    []string            `json:"missing"`
+	} `json:"balance"`
+}
+
+func laden(t *testing.T) (vektoren, Profile) {
+	t.Helper()
+	raw, err := os.ReadFile(vektorPfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v vektoren
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	p, fehler := Lies(v.Profile)
+	if len(fehler) > 0 {
+		t.Fatalf("example profile refused: %v", fehler)
+	}
+	return v, p
+}
+
+func TestRegeln(t *testing.T) {
+	v, _ := laden(t)
+	for _, f := range v.Rules {
+		_, fehler := Lies(f.Profile)
+		got := []string{}
+		for _, e := range fehler {
+			got = append(got, e.Code)
+		}
+		slices.Sort(got)
+		if got = slices.Compact(got); !slices.Equal(got, f.Codes) {
+			t.Errorf("%s: codes %v, want %v", f.Name, fehler, f.Codes)
+		}
+	}
+}
+
+func TestPlanUndWerte(t *testing.T) {
+	v, p := laden(t)
+	for _, f := range v.Plan {
+		var due []Channel
+		for _, c := range p.Channels {
+			if slices.Contains(f.Due, c.Slug) {
+				due = append(due, c)
+			}
+		}
+		if got := p.Plan(due); !slices.Equal(got, f.Requests) {
+			t.Errorf("%s: requests %v, want %v", f.Name, got, f.Requests)
+		}
+	}
+	for _, f := range v.Decode {
+		answers := Answers{}
+		for _, a := range f.Answers {
+			answers[a.Request] = a.Words
+		}
+		for _, c := range p.Channels {
+			want, named := f.Values[c.Slug]
+			if !named {
+				continue
+			}
+			got, ok := c.Value(answers)
+			if ok != (want != nil) || (ok && math.Abs(got-*want) > 1e-9) {
+				t.Errorf("%s / %s: %v (ok=%v), want %v", f.Name, c.Slug, got, ok, deref(want))
+			}
+		}
+	}
+}
+
+func TestBilanz(t *testing.T) {
+	v, p := laden(t)
+	for _, f := range v.Balance {
+		d := Definition{Vergleich: f.Vergleich, Profile: p}
+		if f.Proven {
+			d.Profile.Bench = []Bench{{Model: "SH10RT", Firmware: "SAPPHIRE-H_01", Date: "2027-01-01", Result: "passed"}}
+		}
+		got := d.Balance(f.EntityType, f.Values)
+		for key, value := range map[string]*float64{"pv_kw": got.PvKw, "battery_kw": got.BatteryKw, "grid_kw": got.GridKw, "soc_pct": got.SocPct} {
+			want := f.Expect[key]
+			if (value == nil) != (want == nil) || (value != nil && math.Abs(*value-*want) > 1e-9) {
+				t.Errorf("%s / %s: %v, want %v", f.Name, key, deref(value), deref(want))
+			}
+		}
+		missing := []string{}
+		for m := range got.Missing {
+			missing = append(missing, m)
+		}
+		slices.Sort(missing)
+		if !slices.Equal(missing, f.Missing) {
+			t.Errorf("%s: missing %v, want %v", f.Name, missing, f.Missing)
+		}
+	}
+}
+
+func deref(v *float64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}

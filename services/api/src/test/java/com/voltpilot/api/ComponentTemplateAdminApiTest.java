@@ -119,6 +119,78 @@ class ComponentTemplateAdminApiTest {
 
     private final ObjectMapper json = new ObjectMapper();
 
+    /**
+     * Die Absprache zu neu gelesenen Marken: bis ein echtes Gerät geprüft ist, sieht und wählt sie kein Kunde;
+     * nach der Freigabe verlangt eine neue Baureihe den Vergleich mit der Geräteanzeige.
+     */
+    @Test
+    void eineUngepruefteBaureiheBleibtGesperrtUndVerlangtNachDerFreigabeDenVergleich() throws Exception {
+        String admin = token("admin", "admin");
+        String customer = token("demo", "demo");
+        JsonNode profil = json.readTree(Path.of("../../docs/contracts/v2/geraeteprofil-vectors.json").toFile())
+                .get("profile");
+        Map<String, Object> vorlage = new LinkedHashMap<>();
+        vorlage.put("brand", "acmetest");
+        vorlage.put("brandLabel", "ACME Prüfstand");
+        vorlage.put("model", "profil_a");
+        vorlage.put("modelLabel", "ACME Profil A");
+        vorlage.put("communication", "modbus_profil");
+        vorlage.put("communicationLabel", "Modbus TCP");
+        vorlage.put("certificationStatus", "certified");
+        vorlage.put("certificationNote", "Aus der Registerbeschreibung");
+        vorlage.put("profile", profil);
+        String ref = null;
+        UUID site = createSiteWithDevice(customer, "Profil-Anlage", "edge-profil-01");
+        try {
+            ResponseEntity<String> angelegt = post(ADMIN_BASE, admin, vorlage);
+            assertThat(angelegt.getStatusCode()).as(angelegt.getBody()).isEqualTo(HttpStatus.CREATED);
+            ref = json.readTree(angelegt.getBody()).path("templateRef").asText();
+
+            assertThat(publicRefs(customer)).doesNotContain(ref);
+            assertThat(get("/api/v1/component-templates/" + ref, customer).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(publicRefs(admin)).contains(ref);
+
+            exec("UPDATE device SET supports = '[\"geraeteprofil\"]'::jsonb, supports_reported_at = now() "
+                    + "WHERE site_id = '" + site + "'");
+            Map<String, Object> verbindung = Map.of("ip", "192.168.1.30", "port", 502, "unit_id", 1);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("templateRef", ref);
+            body.put("role", "inverter");
+            body.put("connection", verbindung);
+            receipts.record(site, ref, 1, verbindung);
+            assertThat(message(post("/api/v1/sites/" + site + "/components", customer, body),
+                    HttpStatus.UNPROCESSABLE_CONTENT)).isEqualTo("Dieses Modell ist noch nicht freigegeben.");
+
+            vorlage.put("customerSelectable", true);
+            assertThat(post(ADMIN_BASE + "/" + ref + "/versions", admin, vorlage).getStatusCode())
+                    .isEqualTo(HttpStatus.CREATED);
+            JsonNode offen = json.readTree(get("/api/v1/component-templates/" + ref, customer).getBody());
+            assertThat(offen.path("neu").asBoolean()).isTrue();
+
+            receipts.record(site, ref, 2, verbindung);
+            assertThat(message(post("/api/v1/sites/" + site + "/components", customer, body),
+                    HttpStatus.UNPROCESSABLE_CONTENT)).contains("Anzeige am Gerät");
+
+            body.put("connection", Map.of("ip", "192.168.1.30", "port", 502, "unit_id", 1, "vergleich", "nein"));
+            ResponseEntity<String> gespeichert = post("/api/v1/sites/" + site + "/components", customer, body);
+            assertThat(gespeichert.getStatusCode()).as(gespeichert.getBody()).isEqualTo(HttpStatus.OK);
+            JsonNode zeile = null;
+            for (JsonNode row : json.readTree(gespeichert.getBody()).path("components")) {
+                if (ref.equals(row.path("templateRef").asText())) {
+                    zeile = row;
+                }
+            }
+            assertThat(zeile).isNotNull();
+            assertThat(zeile.path("connection").path("vergleich").asText()).isEqualTo("nein");
+        } finally {
+            deleteSite(site);
+            if (ref != null) {
+                cleanTemplate(ref);
+            }
+        }
+    }
+
     // ── 1. Die Reise einer geprüften Vorlage ───────────────────────────────
 
     /**

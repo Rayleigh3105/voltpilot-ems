@@ -180,7 +180,7 @@ func TestDockerBoxSuchtDurchNATNurMitTCP(t *testing.T) {
 		aus.Netze[0].Ausschnitt != nil || aus.Netze[0].Rolle != "kundennetz" {
 		t.Fatalf("networks: %+v", aus.Netze)
 	}
-	if strings.Join(aus.Erkenner, ",") != strings.Join(ErkennerDerBox(geraetesuche.BoxArtDocker), ",") ||
+	if strings.Join(aus.Erkenner, ",") != strings.Join(ohneProfil(ErkennerDerBox(geraetesuche.BoxArtDocker)), ",") ||
 		enthaelt(aus.Erkenner, "mdns") {
 		t.Fatalf("erkenner: %v", aus.Erkenner)
 	}
@@ -367,7 +367,7 @@ func TestEdgeLightSiehtBeideNetzeUndDieWege(t *testing.T) {
 	if err := ergebnisAus(aus).Pruefe(geraetesuche.BoxArtEdgeLight); err != nil {
 		t.Fatalf("the box would send a result the contract refuses: %v", err)
 	}
-	if strings.Join(aus.Erkenner, ",") != strings.Join(geraetesuche.Erkenner, ",") {
+	if strings.Join(aus.Erkenner, ",") != strings.Join(ohneProfil(geraetesuche.Erkenner), ",") {
 		t.Fatalf("erkenner: %v", aus.Erkenner)
 	}
 	if len(aus.Netze) != 2 || aus.Netze[0].Rolle != "kundennetz" || aus.Netze[0].Netz != "192.168.178.0/24" ||

@@ -26,6 +26,8 @@ import {
   fundAdresse,
   fundAktion,
   fundHinweis,
+  fundNeu,
+  NEU_HINWEIS,
   fundTitel,
   fundZeile,
   GERAETESUCHE_POLL_MS,
@@ -942,7 +944,9 @@ function Ergebnis({
   // S2 (Bericht §6.3): nur sicher erkannte Funde ohne weitere Wahl (kein Modell/Ausgang zu wählen) gehen
   // bündelt - eine Rückfrage je unsicherem Fund entfiele sonst still.
   const bulkfaehig = (f: GeraetesucheFund) =>
-    f.erkennung === 'sicher' && templates != null && uebernahmeWeg(f, templates).art === 'direkt';
+    f.erkennung === 'sicher' && templates != null && uebernahmeWeg(f, templates).art === 'direkt'
+    // Eine neue Baureihe braucht die Antwort zum Vergleich, also den Weg über das einzelne Gerät.
+    && !fundNeu(f, templates);
 
   const liste = (g: GeraetesucheGruppeWort) => {
     const funde = sichtbar(g);
@@ -981,6 +985,7 @@ function Ergebnis({
               portalVerwaltet={portalVerwaltet}
               uebernommen={uebernommenSet}
               vorlagenDa={vorlagenDa}
+              neu={fundNeu(f, templates)}
               bestaetigen={bestaetigen === f.schluessel}
               adresse={adressen[f.schluessel] ?? null}
               onUebernehmen={() => onUebernehmen(f)}
@@ -1168,6 +1173,7 @@ function FundZeile({
   portalVerwaltet,
   uebernommen,
   vorlagenDa,
+  neu,
   bestaetigen,
   adresse,
   onUebernehmen,
@@ -1183,6 +1189,7 @@ function FundZeile({
   portalVerwaltet: boolean;
   uebernommen: ReadonlySet<string>;
   vorlagenDa: boolean;
+  neu: boolean;
   bestaetigen: boolean;
   adresse: AdressLauf | null;
   onUebernehmen: () => void;
@@ -1318,6 +1325,7 @@ function FundZeile({
           </div>
         </div>
       )}
+      {neu && aktion.art === 'uebernehmen' && <p className="vp-gs-zeile-satz">{NEU_HINWEIS}</p>}
       {(hinweis || adresse?.zustand === 'fehler' || adresse?.zustand === 'ok') && (
         <p className={`vp-gs-zeile-satz${adresse?.zustand === 'fehler' ? ' is-fehler' : ''}`} role={adresse && adresse.zustand !== 'laeuft' ? 'status' : undefined}>
           {adresse && adresse.zustand !== 'laeuft' ? adresse.satz : hinweis}

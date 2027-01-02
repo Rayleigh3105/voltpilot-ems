@@ -158,6 +158,12 @@ immer `deye_modbus_tcp`, Port 502, `unit_id` 1; Edge Light meldet `uebernehmen`,
 Das MXCHIP-Funkmodul ist nur ein Merkmal (`funkmodul_mxchip`), nie allein ein Fund. Ältere Leser überlesen das
 unbekannte Paar (Fund) bzw. den unbekannten Erkenner (Liste `erkenner`).
 
+**Geräteprofil** (`geraeteprofil`/`wechselrichter`, additiv). Kann die Box `geraeteprofil`, nennt der Auftrag unter
+`baureihen` die Baureihen, die an diesem Standort wählbar sind (höchstens 32). Der Erkenner liest je Baureihe nur die
+in deren Erkennung genannten Register; passt sie, nennt der Fund die `vorlage` und `anbindung` `uebernehmen` mit der
+Verbindung `modbus_profil`. Für diesen Erkenner ist `vorlage` Pflicht. Ohne `baureihen` erkennt er nichts. Felder und
+Regeln des Profils: [geraeteprofil.md](geraeteprofil.md).
+
 ### Datenschutz (DP-3 A)
 
 - **Keine MAC, kein Hostname, kein Gerätename**: kein Schema hat ein solches Feld (die Tests suchen danach). Die Identität

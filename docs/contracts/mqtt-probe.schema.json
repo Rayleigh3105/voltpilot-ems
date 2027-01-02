@@ -955,6 +955,18 @@
             "grid_kw": {
               "type": "number"
             },
+            "battery_kw": {
+              "type": "number",
+              "description": "Nur Geräteprofil: Speicherleistung, Laden positiv."
+            },
+            "heating_kw": {
+              "type": "number",
+              "description": "Nur Geräteprofil: Heizleistung."
+            },
+            "temperature_c": {
+              "type": "number",
+              "description": "Nur Geräteprofil: Temperatur."
+            },
             "soc_pct": {
               "type": "number"
             }

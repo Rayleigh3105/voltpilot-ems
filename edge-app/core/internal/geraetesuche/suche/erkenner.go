@@ -76,12 +76,24 @@ func (l *Lauf) erkenne(ctx context.Context, g *geraet) bool {
 				if mb != nil {
 					mb.schliesse()
 				}
+				// A device VoltPilot has no reader for may have a profile.
+				if f.Verbindung.Communication == "" {
+					if p, found := l.erkenneProfil(ctx, g, k.port); found {
+						f = p
+					}
+				}
 				f.Merkmale = mitFunkmodul(f.Merkmale, g)
 				return l.melde(f)
 			}
 		}
 		if mb != nil {
 			mb.schliesse()
+		}
+	}
+	for _, port := range l.profilPorts() {
+		if f, ok := l.erkenneProfil(ctx, g, port); ok {
+			f.Merkmale = mitFunkmodul(f.Merkmale, g)
+			return l.melde(f)
 		}
 	}
 	if ctx.Err() != nil {

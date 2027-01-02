@@ -5,6 +5,8 @@ import com.voltpilot.api.geraetesuche.GeraetesucheRepository.Box;
 import com.voltpilot.api.geraetesuche.GeraetesucheRepository.Zeile;
 import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.ComponentTemplateRepository;
+import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.VorlagenFreigabe;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
 import com.voltpilot.api.uems.ProtokollAkteur;
@@ -127,7 +129,7 @@ public class GeraetesucheDienst {
         UUID tenant = TenantContext.get();
         UUID suchId = UUID.randomUUID();
         GeraetesucheAuftrag auftrag = GeraetesucheAuftrag.starten(tenant, siteId, deviceId, suchId, jetzt, null,
-                wer.sub());
+                wer.sub()).mitBaureihen(baureihen(deviceId));
         suchen.anlegen(tenant, suchId, siteId, deviceId, jetzt, auftrag.gueltigBis(), wer);
         suchen.protokollPerson(tenant, siteId, deviceId, suchId, "gestartet", wer, jetzt);
         GeraetesucheDto.Suche antwort = antwort(suchen.finden(siteId, suchId).orElseThrow(), jetzt);
@@ -155,6 +157,30 @@ public class GeraetesucheDienst {
             }
         }
         return antwort(suchen.finden(siteId, suchId).orElseThrow(), jetzt);
+    }
+
+    /** Gesperrte Modelle fehlen auch in der Suche ({@link VorlagenFreigabe}). */
+    private List<ComponentTemplateDto> waehlbareVorlagen() {
+        return vorlagen.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS).stream()
+                .filter(VorlagenFreigabe::darfWaehlen).toList();
+    }
+
+    /** Die Erkennung der Geräteprofile, die eine Box mit der Fähigkeit mitsuchen soll. */
+    private List<GeraetesucheAuftrag.Baureihe> baureihen(UUID deviceId) {
+        if (!faehigkeiten.kann(deviceId, Geraeteprofil.FAEHIGKEIT)) {
+            return List.of();
+        }
+        List<GeraetesucheAuftrag.Baureihe> out = new ArrayList<>();
+        for (ComponentTemplateDto t : waehlbareVorlagen()) {
+            Geraeteprofil.Profile p = Geraeteprofil.COMMUNICATION.equals(t.communication())
+                    ? Geraeteprofil.gespeichert(t.profile()) : null;
+            if (p == null || p.detect() == null || out.size() == GeraetesucheVertrag.MAX_BAUREIHEN) {
+                continue;
+            }
+            String art = "meter".equals(t.deviceType()) ? "zaehler" : "wechselrichter";
+            out.add(new GeraetesucheAuftrag.Baureihe(t.templateRef(), t.brand(), t.modelLabel(), art, p.detect()));
+        }
+        return out;
     }
 
     private boolean senden(GeraetesucheAuftrag auftrag) {
@@ -222,7 +248,8 @@ public class GeraetesucheDienst {
         }
         return new GeraetesucheBericht.Fund(f.schluessel(), f.erkenner(), f.art(), f.hersteller(), f.modell(),
                 f.seriennummer(), f.firmware(), f.familie(), f.spannung(), f.kanaele(), f.erkennung(),
-                f.merkmale(), GeraetesucheVertrag.KEIN_LESEWEG, f.hindernis(), f.verbindung(), f.liestBoxSchon());
+                f.merkmale(), GeraetesucheVertrag.KEIN_LESEWEG, f.hindernis(), f.verbindung(), f.liestBoxSchon(),
+                f.vorlage());
     }
 
     private GeraetesucheDto.Suche antwort(Zeile z, Instant jetzt) {
@@ -231,7 +258,7 @@ public class GeraetesucheDienst {
         List<GeraetesucheAbgleich.Komponente> komponenten = suchen.komponenten(z.siteId());
         List<ComponentTemplateDto> katalog = funde.stream()
                 .anyMatch(f -> GeraetesucheVertrag.UEBERNEHMEN.equals(f.anbindung()))
-                ? vorlagen.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS) : List.of();
+                ? waehlbareVorlagen() : List.of();
         Map<String, List<GeraetesucheDto.Fund>> gruppen = new LinkedHashMap<>();
         GeraetesucheVertrag.GRUPPEN.forEach(g -> gruppen.put(g, new ArrayList<>()));
         for (GeraetesucheBericht.Fund f : funde) {
@@ -296,7 +323,7 @@ public class GeraetesucheDienst {
         return new GeraetesucheDto.Fund(f.schluessel(), f.erkenner(), f.art(), f.hersteller(), f.modell(),
                 ShellyModellnamen.name(f), f.seriennummer(), f.firmware(), f.familie(), f.spannung(), ShellyModellnamen.ausgaenge(f), f.erkennung(), f.merkmale(),
                 f.anbindung(), f.hindernis(), verbindung, f.liestBoxSchon(), a.abgleich(), komponente,
-                a.bekannteAdresse(), vorlagen);
+                a.bekannteAdresse(), vorlagen, f.vorlage());
     }
 
     private static GeraetesucheDto.Netz netz(GeraetesucheBericht.Netz n) {

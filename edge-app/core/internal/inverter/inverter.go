@@ -432,6 +432,11 @@ type Model struct {
 	// nutzt es kein eingebautes Modell.
 	DeviceType string `json:"device_type,omitempty"`
 
+	// CustomerSelectable false locks the model for customers - on the box page
+	// and, through the template export, in the portal. Absent = selectable. The
+	// platform can still configure it, so Normalize accepts it.
+	CustomerSelectable *bool `json:"customer_selectable,omitempty"`
+
 	// ControlTierOverride uebersteuert den Steuer-Tier der Marke fuer DIESES
 	// Modell (nil = der der Marke). Ein Zeiger, weil ControlTierReadOnly (0)
 	// selbst ein gueltiger, ausdruecklicher Tier ist - "kein Feld gesetzt" muss

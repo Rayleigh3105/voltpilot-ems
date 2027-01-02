@@ -1,6 +1,8 @@
 package com.voltpilot.api.templates;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.voltpilot.api.components.SelfBuildDefinition;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -56,7 +58,14 @@ public final class ComponentTemplateDefinition {
     /** Anbindungs-Arten, die eine geprüfte Vorlage heute beschreiben kann. */
     public static final List<String> COMMUNICATIONS =
             List.of("modbus_tcp", "solarman_v5", "fronius_solar_api", "fronius_sunspec",
-                    "sunspec_tcp", "kaco_http", "kaco_modbus", "kaco_serial", "goe_http_api", "shelly_http");
+                    "sunspec_tcp", "kaco_http", "kaco_modbus", "kaco_serial", "goe_http_api", "shelly_http",
+                    Geraeteprofil.COMMUNICATION);
+
+    /** Die Verbindungsfelder jeder Profil-Vorlage; Register und Richtung stehen im Profil. */
+    private static final String PROFIL_FELDER = """
+            [{"key":"ip","label":"IP-Adresse des Geräts","type":"text","required":true},\
+            {"key":"port","label":"Port","type":"number","default":502},\
+            {"key":"unit_id","label":"Modbus-Unit-ID","type":"number","default":1}]""";
 
     /** Feld-Arten des Verbindungs-Formulars (das Vokabular der `:8484`-Seite). */
     private static final List<String> FIELD_TYPES = List.of("text", "number", "select", "checkbox");
@@ -94,7 +103,7 @@ public final class ComponentTemplateDefinition {
      * Vorlage sie nicht erklärt - genau die Spalten-Semantik.
      */
     public record Result(List<String> errors, String transportSchemaJson, String channelsJson,
-            String writesJson) {
+            String writesJson, String profileJson) {
 
         public boolean ok() {
             return errors.isEmpty();
@@ -106,7 +115,17 @@ public final class ComponentTemplateDefinition {
             String family, String familyLabel, String communication, String communicationLabel,
             JsonNode transportSchema, JsonNode channels, JsonNode writes, BigDecimal ratedKw,
             Integer controlTier, String certificationStatus, String certificationNote,
-            String note) {}
+            String note, JsonNode profile, Boolean customerSelectable) {
+
+        public Input(String brand, String brandLabel, String model, String modelLabel, String family,
+                String familyLabel, String communication, String communicationLabel, JsonNode transportSchema,
+                JsonNode channels, JsonNode writes, BigDecimal ratedKw, Integer controlTier,
+                String certificationStatus, String certificationNote, String note) {
+            this(brand, brandLabel, model, modelLabel, family, familyLabel, communication, communicationLabel,
+                    transportSchema, channels, writes, ratedKw, controlTier, certificationStatus,
+                    certificationNote, note, null, null);
+        }
+    }
 
     /**
      * Prüft und normalisiert eine ganze Vorlagen-Fassung.
@@ -117,7 +136,7 @@ public final class ComponentTemplateDefinition {
     public static Result validate(Input in) {
         List<String> errors = new ArrayList<>();
         if (in == null) {
-            return new Result(List.of("Es wurde keine Vorlage übergeben."), null, null, null);
+            return new Result(List.of("Es wurde keine Vorlage übergeben."), null, null, null, null);
         }
 
         requireSlug(in.brand(), "Die Marke", errors);
@@ -153,9 +172,22 @@ public final class ComponentTemplateDefinition {
                     + " sein.");
         }
 
-        String schema = checkTransportSchema(in.transportSchema(), errors);
-        String channels = checkChannels(in.channels(), errors);
-        String writes = checkWrites(in.writes(), errors);
+        String schema;
+        String channels;
+        String writes = null;
+        String profile = null;
+        if (Geraeteprofil.COMMUNICATION.equals(comm)) {
+            schema = PROFIL_FELDER;
+            channels = checkProfile(in, errors);
+            profile = in.profile() == null ? null : in.profile().toString();
+        } else {
+            schema = checkTransportSchema(in.transportSchema(), errors);
+            channels = checkChannels(in.channels(), errors);
+            writes = checkWrites(in.writes(), errors);
+            if (in.profile() != null && !in.profile().isNull()) {
+                errors.add("Ein Geräteprofil gehört nur zur Anbindungs-Art „modbus_profil“.");
+            }
+        }
 
         // Eine Vorlage, die schreiben lässt, aber als ungeprüft eingetragen ist,
         // wäre ein Widerspruch in sich: „wir stehen nicht dafür ein" neben
@@ -174,7 +206,7 @@ public final class ComponentTemplateDefinition {
             errors.add("Die Notiz ist zu lang (höchstens 500 Zeichen).");
         }
 
-        return new Result(List.copyOf(errors), schema, channels, writes);
+        return new Result(List.copyOf(errors), schema, channels, writes, profile);
     }
 
     /**
@@ -209,6 +241,25 @@ public final class ComponentTemplateDefinition {
         } else if (v.length() > MAX_LABEL) {
             errors.add(what + " ist zu lang (höchstens " + MAX_LABEL + " Zeichen).");
         }
+    }
+
+    /** Prüft das Profil und leitet daraus die Messwert-Liste ab; ein Profil liest nur. */
+    private static String checkProfile(Input in, List<String> errors) {
+        if (in.writes() != null && !in.writes().isNull()) {
+            errors.add("Ein Geräteprofil liest nur: eine Schreib-Liste ist nicht möglich.");
+        }
+        if (in.controlTier() != null && in.controlTier() != 0) {
+            errors.add("Ein Geräteprofil liest nur: die Steuer-Stufe ist 0.");
+        }
+        Geraeteprofil.Gelesen gelesen = Geraeteprofil.lies(in.profile());
+        if (!gelesen.ok()) {
+            errors.add("Das Geräteprofil ist ungültig (" + String.join(", ", gelesen.codes()) + ").");
+            return null;
+        }
+        ArrayNode channels = JsonNodeFactory.instance.arrayNode();
+        gelesen.profile().channels().forEach(c -> channels.addObject()
+                .put("slug", c.slug()).put("label", c.label()).put("unit", c.unit()));
+        return channels.toString();
     }
 
     private static String checkTransportSchema(JsonNode node, List<String> errors) {

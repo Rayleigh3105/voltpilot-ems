@@ -454,6 +454,10 @@ type Reading struct {
 	LoadKw *float64 `json:"load_kw,omitempty"`
 	GridKw *float64 `json:"grid_kw,omitempty"`
 	SocPct *float64 `json:"soc_pct,omitempty"`
+	// Only a Geräteprofil test fills these (battery + charge).
+	BatteryKw    *float64 `json:"battery_kw,omitempty"`
+	HeatingKw    *float64 `json:"heating_kw,omitempty"`
+	TemperatureC *float64 `json:"temperature_c,omitempty"`
 }
 
 // Identity is the box's own cloud identity, used for the topic==payload check.

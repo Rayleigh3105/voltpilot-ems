@@ -32,6 +32,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -66,6 +67,9 @@ type Umgebung struct {
 	// Spur takes the Layer-1 logger lane of a Solarman address before the
 	// search speaks to it (Edge Light); nil = none.
 	Spur func(ctx context.Context, addr string) (release func(), ok bool)
+
+	// Baureihen are the Geräteprofile of the order.
+	Baureihen []geraetesuche.Baureihe
 
 	Takt Takt
 	Log  *slog.Logger
@@ -199,6 +203,11 @@ func Neu(u Umgebung, erkenner []string) (*Lauf, string) {
 		if erkenner == nil || enthaelt(erkenner, e) {
 			l.erkenner[e] = true
 		}
+	}
+	// Without profiles in the order the recogniser has nothing to look for, and
+	// a cloud that sent none does not know its word.
+	if len(u.Baureihen) == 0 {
+		delete(l.erkenner, geraetesuche.ErkennerProfil)
 	}
 	l.geprueft = l.ports()
 	l.dial = u.Dial
@@ -592,6 +601,11 @@ func (l *Lauf) ports() []int {
 				out = append(out, k.port)
 				break
 			}
+		}
+	}
+	for _, p := range l.profilPorts() {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
 		}
 	}
 	return out

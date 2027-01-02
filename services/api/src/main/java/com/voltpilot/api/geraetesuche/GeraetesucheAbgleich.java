@@ -141,6 +141,10 @@ public final class GeraetesucheAbgleich {
         if (!GeraetesucheVertrag.UEBERNEHMEN.equals(fund.anbindung()) || communication == null) {
             return List.of();
         }
+        // Ein Profil-Fund nennt seine Vorlage selbst; sie steht nur im Katalog, wenn sie wählbar ist.
+        if (fund.vorlage() != null) {
+            return katalog.stream().map(ComponentTemplateDto::templateRef).filter(fund.vorlage()::equals).toList();
+        }
         List<ComponentTemplateDto> passend = katalog.stream()
                 .filter(t -> communication.equals(t.communication()))
                 .filter(t -> fund.hersteller() == null || fund.hersteller().equalsIgnoreCase(t.brand()))

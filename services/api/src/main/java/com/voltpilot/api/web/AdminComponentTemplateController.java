@@ -96,7 +96,7 @@ public class AdminComponentTemplateController {
                 r.modelLabel(), r.family(), r.familyLabel(), r.communication(),
                 r.communicationLabel(), r.transportSchema(), r.channels(), r.writes(),
                 r.ratedKw(), r.controlTier(), r.certificationStatus(), r.certificationNote(),
-                r.note());
+                r.note(), r.profile(), r.customerSelectable());
     }
 
     private static String subject(Jwt jwt) {

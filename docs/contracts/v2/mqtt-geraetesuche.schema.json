@@ -29,6 +29,13 @@
           "description": "Wahlfrei: nur diese Erkenner laufen lassen (Schnittmenge mit denen der Box). Fehlt das Feld, laufen alle, die die Box hat. Die Cloud kann damit nur einengen, nie erweitern; welche wirklich liefen, sagt das Ergebnis.",
           "items": { "$ref": "#/$defs/erkenner" }
         },
+        "baureihen": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "description": "Die Erkennung der Geräteprofile, die der Kunde wählen darf (geraeteprofil.md): nur Lesebefehle. Fehlt das Feld, läuft der Erkenner geraeteprofil nicht.",
+          "items": { "$ref": "#/$defs/baureihe" }
+        },
         "ausgeloest_von": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Das JWT-Subject der Person; nur Papier-Spur im Log der Box, sonst ohne Wirkung. Namen und Rollen bleiben in der Cloud." }
       }
     },
@@ -49,8 +56,20 @@
         "ausgeloest_von": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },
+    "baureihe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vorlage", "hersteller", "modell", "art", "erkennung"],
+      "properties": {
+        "vorlage": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$" },
+        "hersteller": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+        "modell": { "type": "string", "maxLength": 64 },
+        "art": { "enum": ["wechselrichter", "zaehler"] },
+        "erkennung": { "type": "object", "description": "Der Block detect des Profils (geraeteprofil.md)." }
+      }
+    },
     "erkenner": {
-      "enum": ["solarman", "shelly", "goe", "netztechnik", "modbus_offen", "sunspec", "fronius_solar_api", "kaco_aiswei", "kostal", "huawei", "sma", "victron", "opendtu_ahoy", "ebyte", "wago", "deye_logger", "mdns", "ssdp", "funkmodul"],
+      "enum": ["solarman", "shelly", "goe", "netztechnik", "modbus_offen", "sunspec", "fronius_solar_api", "kaco_aiswei", "kostal", "huawei", "sma", "victron", "opendtu_ahoy", "ebyte", "wago", "deye_logger", "geraeteprofil", "mdns", "ssdp", "funkmodul"],
       "description": "Das geschlossene Vokabular der Erkenner (Tabelle erkennungskatalog und wege in geraetesuche-vectors.json). mdns, ssdp und funkmodul sind Wege, keine Fund-Erzeuger, und laufen nur auf Edge Light."
     },
     "uuid": {

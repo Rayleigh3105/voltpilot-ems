@@ -511,6 +511,11 @@ func (a *Agent) publishProbeResult(res probe.Result) {
 // worth nothing; sharing the one path is what makes it worth something. The
 // only thing added here is the mapping onto the contract's op_result.
 func (a *Agent) runProbeTestConnection(op probe.Op) probe.OpResult {
+	// A device read by a Geräteprofil names it in the connection; the box's
+	// catalog does not know its model.
+	if res, ok := a.testeProfil(op); ok {
+		return res
+	}
 	var conn testconn.Connection
 	if err := json.Unmarshal(op.Connection, &conn); err != nil {
 		return probe.Failed(op.ID, probe.ErrInvalidRequest,

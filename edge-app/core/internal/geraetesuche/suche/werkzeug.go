@@ -234,7 +234,7 @@ func (e *modbusAusnahme) Error() string { return fmt.Sprintf("modbus exception 0
 
 // modbus is the ONE Modbus connection to a device port, shared by the
 // recognisers of that port one after the other. It can only read holding
-// registers: the function code is a constant.
+// and input registers: it has no function that writes.
 type modbus struct {
 	g    *geraet
 	port int
@@ -259,6 +259,16 @@ func (m *modbus) schliesse() {
 // of the recogniser's budget. A timeout or a broken stream closes the
 // connection: a late reply must never be read as the next request's answer.
 func (m *modbus) lies(ctx context.Context, b *budget, unit byte, addr, count uint16) ([]uint16, error) {
+	return m.liesArt(ctx, b, fcHolding, unit, addr, count)
+}
+
+// The two read functions; there is no third.
+const (
+	fcHolding byte = 0x03
+	fcInput   byte = 0x04
+)
+
+func (m *modbus) liesArt(ctx context.Context, b *budget, fc, unit byte, addr, count uint16) ([]uint16, error) {
 	if count == 0 || count > 125 {
 		return nil, fmt.Errorf("modbus: %d registers", count)
 	}
@@ -280,7 +290,7 @@ func (m *modbus) lies(ctx context.Context, b *budget, unit byte, addr, count uin
 	binary.BigEndian.PutUint16(adu[0:], m.tid)
 	binary.BigEndian.PutUint16(adu[4:], 6)
 	adu[6] = unit
-	adu[7] = 0x03
+	adu[7] = fc
 	binary.BigEndian.PutUint16(adu[8:], addr)
 	binary.BigEndian.PutUint16(adu[10:], count)
 	frist := time.Now().Add(m.g.lauf.u.Takt.zeitlimit())
@@ -339,9 +349,9 @@ func (m *modbus) austausch(adu []byte, unit byte, count uint16) ([]uint16, error
 		return nil, errors.New("modbus: foreign unit")
 	}
 	switch {
-	case rumpf[0] == 0x83:
+	case rumpf[0] == adu[7]|0x80:
 		return nil, &modbusAusnahme{code: rumpf[1]}
-	case rumpf[0] != 0x03 || int(rumpf[1]) != 2*int(count) || len(rumpf) < 2+2*int(count):
+	case rumpf[0] != adu[7] || int(rumpf[1]) != 2*int(count) || len(rumpf) < 2+2*int(count):
 		return nil, errors.New("modbus: malformed reply")
 	}
 	regs := make([]uint16, count)

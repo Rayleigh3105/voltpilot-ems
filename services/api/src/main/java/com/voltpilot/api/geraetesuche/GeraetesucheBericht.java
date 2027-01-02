@@ -37,7 +37,15 @@ public final class GeraetesucheBericht {
     public record Fund(String schluessel, String erkenner, String art, String hersteller, String modell,
             String seriennummer, String firmware, String familie, String spannung, Integer kanaele, String erkennung,
             List<String> merkmale, String anbindung, String hindernis, Verbindung verbindung,
-            boolean liestBoxSchon) {
+            boolean liestBoxSchon, @JsonInclude(JsonInclude.Include.NON_NULL) String vorlage) {
+
+        public Fund(String schluessel, String erkenner, String art, String hersteller, String modell,
+                String seriennummer, String firmware, String familie, String spannung, Integer kanaele,
+                String erkennung, List<String> merkmale, String anbindung, String hindernis, Verbindung verbindung,
+                boolean liestBoxSchon) {
+            this(schluessel, erkenner, art, hersteller, modell, seriennummer, firmware, familie, spannung, kanaele,
+                    erkennung, merkmale, anbindung, hindernis, verbindung, liestBoxSchon, null);
+        }
     }
 
     /** DP-3 A: nie eine MAC, ein Hostname oder ein Name - nur die Adresse und, soweit die Box sie beim Ansprechen
@@ -69,6 +77,7 @@ public final class GeraetesucheBericht {
     private static final Pattern HERSTELLER = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
     private static final Pattern SERIENNUMMER = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,63}");
     private static final Pattern FAMILIE = Pattern.compile("[a-z0-9][a-z0-9_]{0,31}");
+    private static final Pattern VORLAGE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9:._-]{0,127}");
     private static final Pattern MERKMAL = Pattern.compile("[a-z0-9_]{1,64}");
     private static final Pattern TEXT64 = Pattern.compile("[^\\u0000-\\u001f\\u007f]{1,64}");
 
@@ -247,11 +256,15 @@ public final class GeraetesucheBericht {
                             || kanaele != null || hindernis != null)) {
                 return null;
             }
+            String vorlage = muster(j.path("vorlage"), VORLAGE, false);
+            if ((vorlage != null) != "geraeteprofil".equals(erkenner)) {
+                return null;
+            }
             Verbindung v = verbindung(j.path("verbindung"), zeile, anbindung, bereiche);
             return v == null ? null : new Fund(schluessel, erkenner, art,
                     muster(j.path("hersteller"), HERSTELLER, false), muster(j.path("modell"), TEXT64, false),
                     seriennummer, firmware, familie, spannung, kanaele, erkennung, List.copyOf(merkmale), anbindung,
-                    hindernis, v, j.path("liest_box_schon").asBoolean());
+                    hindernis, v, j.path("liest_box_schon").asBoolean(), vorlage);
         } catch (RuntimeException e) {
             return null;
         }

@@ -54,14 +54,20 @@ public record AdminComponentTemplateDto(
         Instant withdrawnAt,
         String withdrawnBy,
         /** Wie viele Komponenten der Flotte diesen SCHLÜSSEL benutzen (je Fassung gleich). */
-        int usedByComponents) {
+        int usedByComponents,
+        @JsonRawValue String profile,
+        /** {@code null} = Grundregel: eine Profil-Baureihe erst nach bestandenem Prüfstand. */
+        Boolean customerSelectable,
+        /** Antworten der Kunden auf den Vergleich mit der Anzeige am Gerät, je Schlüssel. */
+        int vergleichJa,
+        int vergleichNein) {
 
     /** Dieselbe Zeile mit gesetzter Nutzungszahl - die Zahl kommt aus einer eigenen Abfrage. */
-    public AdminComponentTemplateDto withUsage(int used) {
+    public AdminComponentTemplateDto withUsage(int used, int ja, int nein) {
         return new AdminComponentTemplateDto(templateRef, kind, version, brand, brandLabel, model,
                 modelLabel, family, familyLabel, communication, communicationLabel,
                 transportSchema, channels, writes, ratedKw, controlTier, certificationStatus,
                 certifiedAt, certificationNote, note, createdAt, createdBy, updatedAt,
-                withdrawnAt, withdrawnBy, used);
+                withdrawnAt, withdrawnBy, used, profile, customerSelectable, ja, nein);
     }
 }

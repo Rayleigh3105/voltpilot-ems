@@ -127,7 +127,9 @@ func (a *Agent) applyComponentsFromRegistry(reg entities.Registry) {
 		slog.Warn("Gerät aus dem Portal nicht angewandt (die übrigen schon)",
 			"revision", reg.Revision, "entity", r.EntityID, "grund", r.Reason)
 	}
-	if errors.Is(err, componentapply.ErrNoConfiguration) && a.PortalManagedComponents() {
+	// A push that names only profile devices is a configuration too: the Core
+	// reads them itself, Derive just has no inverter or source to write.
+	if errors.Is(err, componentapply.ErrNoConfiguration) && (a.PortalManagedComponents() || nenntProfilgeraet(reg)) {
 		// NACH der Übernahme ist das leere Soll eine Aussage des Portals: der
 		// Kunde hat das letzte angebundene Gerät gelöscht. Jede Quelle, die hier
 		// läuft, stammt seit der Übernahme aus einem Portal-Plan (lokale

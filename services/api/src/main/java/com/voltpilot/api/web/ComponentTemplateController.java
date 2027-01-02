@@ -2,6 +2,7 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.ComponentTemplateRepository;
+import com.voltpilot.api.templates.VorlagenFreigabe;
 import com.voltpilot.api.web.dto.ComponentTemplateDto;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -50,7 +51,8 @@ public class ComponentTemplateController {
     /** Alle öffentlichen Vorlagen, neueste Fassung je Schlüssel, nach Marke sortiert. */
     @GetMapping
     public List<ComponentTemplateDto> list() {
-        return templates.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS);
+        return templates.findNewest(BuiltinComponentTemplates.PUBLIC_KINDS).stream()
+                .filter(VorlagenFreigabe::darfWaehlen).toList();
     }
 
     /**
@@ -60,7 +62,9 @@ public class ComponentTemplateController {
      */
     @GetMapping("/{templateRef}")
     public ComponentTemplateDto one(@PathVariable String templateRef) {
+        // Eine gesperrte Vorlage antwortet wie eine unbekannte.
         return templates.findNewestByRef(BuiltinComponentTemplates.PUBLIC_KINDS, templateRef)
+                .filter(VorlagenFreigabe::darfWaehlen)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Diese Vorlage kennen wir nicht."));
     }

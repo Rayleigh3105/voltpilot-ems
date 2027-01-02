@@ -26625,7 +26625,8 @@ components:
         familyLabel: { type: string, maxLength: 120 }
         communication:
           type: string
-          enum: [modbus_tcp, solarman_v5, fronius_solar_api, fronius_sunspec, goe_http_api, shelly_http]
+          enum: [modbus_tcp, solarman_v5, fronius_solar_api, fronius_sunspec, goe_http_api, shelly_http, modbus_profil]
+          description: "modbus_profil: a device profile (docs/contracts/v2/geraeteprofil.md); channels come from the profile."
         communicationLabel: { type: string, maxLength: 160 }
         transportSchema:
           type: array
@@ -26656,6 +26657,17 @@ components:
             the edge software" and a hand-entered template never will.
         certificationNote: { type: string, maxLength: 500 }
         note: { type: string, maxLength: 500 }
+        profile:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: "Only for modbus_profil: the read-only device profile. transportSchema is then derived."
+        customerSelectable:
+          type: boolean
+          nullable: true
+          description: >
+            Whether customers may choose this model. null = default: a profile never checked on a real
+            device is locked, everything else stays choosable.
     AdminComponentTemplate:
       allOf:
         - $ref: "#/components/schemas/ComponentTemplate"
@@ -26672,6 +26684,13 @@ components:
             usedByComponents:
               type: integer
               description: How many components of the whole fleet stand on this KEY.
+            profile: { type: object, additionalProperties: true, nullable: true }
+            vergleichJa:
+              type: integer
+              description: Components whose owner confirmed that the values match the device display.
+            vergleichNein:
+              type: integer
+              description: Components whose owner said they do not match.
     AdminComponentFleet:
       type: object
       required: [sites]
@@ -27051,6 +27070,10 @@ components:
         certificationNote: { type: string, nullable: true }
         note: { type: string, nullable: true, description: Display text for the assistant. }
         updatedAt: { type: string, format: date-time, nullable: true }
+        customerSelectable: { type: boolean, nullable: true, description: The operator setting; null = default. }
+        neu:
+          type: boolean
+          description: New at VoltPilot - a profile series never checked on a real device.
     Consumer:
       type: object
       description: A controllable consumer's master data + control-activation state.
@@ -42028,7 +42051,7 @@ components:
           items:
             type: string
             enum: [solarman, shelly, goe, netztechnik, modbus_offen, sunspec, fronius_solar_api, kaco_aiswei, kostal,
-              huawei, sma, victron, opendtu_ahoy, ebyte, wago, deye_logger, mdns, ssdp, funkmodul]
+              huawei, sma, victron, opendtu_ahoy, ebyte, wago, deye_logger, geraeteprofil, mdns, ssdp, funkmodul]
         gruppen:
           type: array
           description: Alle sechs Gruppen in der Reihenfolge von `GeraetesucheGruppe.gruppe`.
@@ -42078,13 +42101,13 @@ components:
         Anlege-Fluss mit `vorlagen` und `verbindung` vorbelegt; der Verbindungstest startet von selbst.
       required: [schluessel, erkenner, art, hersteller, modell, modellName, seriennummer, firmware, familie, spannung,
         kanaele, erkennung, merkmale, anbindung, hindernis, verbindung, liestBoxSchon, abgleich, komponente, bekannteAdresse,
-        vorlagen]
+        vorlage, vorlagen]
       properties:
         schluessel: { type: string, example: "solarman:3115580613" }
         erkenner:
           type: string
           enum: [solarman, shelly, goe, netztechnik, modbus_offen, sunspec, fronius_solar_api, kaco_aiswei, kostal,
-            huawei, sma, victron, opendtu_ahoy, ebyte, wago, deye_logger]
+            huawei, sma, victron, opendtu_ahoy, ebyte, wago, deye_logger, geraeteprofil]
         art:
           type: string
           enum: [wechselrichter, wallbox, schaltaktor, zaehler, io_modul, sps, dtu, modbus_geraet, router, zugangspunkt]
@@ -42139,6 +42162,10 @@ components:
           type: string
           nullable: true
           description: Die an der Komponente gespeicherte Adresse, wenn sie von der gefundenen abweicht (adresse_geaendert).
+        vorlage:
+          type: string
+          nullable: true
+          description: "Only from the profile recogniser (geraeteprofil): the template the box matched."
         vorlagen:
           type: array
           items: { type: string, example: "builtin:go-e:goe_http_api" }

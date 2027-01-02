@@ -68,6 +68,35 @@ public final class ComponentDefaults {
         return write(mapper, caps);
     }
 
+    /**
+     * Ergänzt die Messwerte eines Geräteprofils ({@code template.channels}: slug, unit); vorhandene Kanäle
+     * bleiben. {@code null} = nichts zu ändern.
+     */
+    static String profilKanaele(ObjectMapper mapper, String storedCapabilitiesJson, String channelsJson) {
+        if (channelsJson == null) {
+            return null;
+        }
+        try {
+            JsonNode parsed = storedCapabilitiesJson == null || storedCapabilitiesJson.isBlank() ? null
+                    : mapper.readTree(storedCapabilitiesJson);
+            ObjectNode stored = parsed instanceof ObjectNode o ? o : mapper.createObjectNode();
+            ArrayNode measure = stored.path("measure").isArray() ? (ArrayNode) stored.get("measure")
+                    : stored.putArray("measure");
+            java.util.Set<String> present = new java.util.HashSet<>();
+            measure.forEach(m -> present.add(m.path("channel").asText()));
+            boolean changed = false;
+            for (JsonNode c : mapper.readTree(channelsJson)) {
+                if (present.add(c.path("slug").asText())) {
+                    measure.addObject().put("channel", c.path("slug").asText()).put("unit", c.path("unit").asText());
+                    changed = true;
+                }
+            }
+            return changed ? write(mapper, stored) : null;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("cannot read component capabilities", e);
+        }
+    }
+
     /** Der Entitätstyp eines reinen Zählers in einer Unterverteilung (Typkatalog, Konzept vp-unterzaehler-anzeige C1). */
     public static final String TYPE_SUB_METER = "sub-meter";
 

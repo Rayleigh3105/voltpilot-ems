@@ -1,0 +1,86 @@
+# Geräteprofil: ein Gerät als geprüfter Datensatz
+
+Ein Geräteprofil beschreibt eine Baureihe so, dass die Box sie ohne eigenen Treiber liest und ihre Werte ohne Handarbeit in der Energiebilanz zählen.
+Vektoren für Box (Go) und API (Java): [geraeteprofil-vectors.json](geraeteprofil-vectors.json).
+Box: `edge-app/core/internal/geraeteprofil` (rein) und `internal/agent/geraeteprofil.go` (Verbindung).
+
+**Ein Profil liest nur.**
+Das Format hat kein Feld für eine Schreibadresse, und ein unbekanntes Feld lehnt das ganze Profil ab.
+
+## Wo ein Profil liegt
+
+Ein Profil ist eine zertifizierte Komponentenvorlage mit `communication: modbus_profil` und dem Feld `profile`.
+Eine neue oder zurückgezogene Baureihe ist eine neue Fassung der Vorlage und braucht keine neue Box-Software.
+Beim Anlegen einer Komponente schreibt die API eine Kopie des Profils in `driver.connection`:
+
+```json
+{ "ip": "192.168.1.30", "port": 502, "unit_id": 1, "vergleich": "ja", "profil": { "schema_version": "1.0", "channels": [] } }
+```
+
+`profil` setzt allein der Server. `vergleich` (`ja`, `nein`) ist die Antwort des Kunden; bei einer neuen Baureihe verlangt die API sie beim Anlegen, und sie lässt sich ohne neuen Verbindungstest ändern.
+Die Box meldet die Fähigkeit `geraeteprofil` ([edge-supports.md](edge-supports.md)); ohne sie legt die API keine Profilkomponente an.
+
+## Felder
+
+| Feld | Bedeutung |
+|---|---|
+| `schema_version` | `"1.0"` |
+| `min_request_gap_ms` | Mindestabstand zwischen zwei Leseanfragen, 0 bis 10000 |
+| `blocks[]` | Registerbereiche, die mit einer Anfrage gelesen werden: `kind` (`holding`, `input`), `address`, `count` (1 bis 125); höchstens 16 |
+| `channels[]` | 1 bis 64 Werte |
+| `detect` | Erkennung für die Gerätesuche |
+| `bench[]` | Prüfstand: `model`, `firmware`, `date` (JJJJ-MM-TT), `result` (`passed`, `failed`); keine Kundendaten |
+
+Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5) und:
+
+- `meaning`: `solar`, `consumption`, `heating_power`, `battery`, `grid` (alle in `W` oder `kW`), `soc` (`%`), `temperature` (`°C`). `soc` und `temperature` kommen höchstens einmal vor, Leistungen mehrerer Werte werden addiert.
+- `positive`: Pflicht bei `battery` (`charge` oder `discharge`) und `grid` (`import` oder `export`), sonst verboten. Es sagt, was ein positiver Wert am Gerät bedeutet.
+- `direction`: die Richtung steht in einem zweiten Register: `register`, `positive_when[]`, `negative_when[]`. Der Betrag des Werts bekommt das Vorzeichen; ein unbekanntes Wort ist kein Messwert.
+- `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0.
+
+Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
+Die Slugs `power_kw`, `pv_power_kw`, `battery_power_kw`, `soc_pct`, `load_kw` und `grid_limit_kw` sind für die Standortmessung vergeben.
+
+`detect` hat `port`, `unit_id`, 1 bis 4 `checks[]` (Zahl: `data_type` und `equals[]`; Text: `count` und `text` als Anfang) und wahlweise `model` und `serial` als Textregister.
+Alle Bedingungen müssen zutreffen.
+
+## Wer eine Baureihe wählen darf
+
+Eine gesperrte Baureihe fehlt in der Geräteauswahl und in der Gerätesuche der Kunden, und die API legt damit keine Komponente an.
+Plattform-Betreiber sehen und wählen sie weiterhin, um sie an echter Hardware zu prüfen.
+Ein schon eingerichtetes Gerät bleibt bearbeitbar.
+
+Die eine Einstellung dafür ist `customer_selectable` an der Vorlage, nicht im Profil, und gilt nach ihrer neuesten Fassung:
+
+- gesetzt (`true` oder `false`): sie gilt.
+- nicht gesetzt, Profil-Vorlage: wählbar erst mit einem bestandenen Prüfstand.
+- nicht gesetzt, jede andere Vorlage: wählbar wie bisher.
+
+Eine eingebaute Vorlage bekommt die Einstellung aus dem Katalog der Box (`customer_selectable`); die Einrichtungsseite der Box bietet ein gesperrtes Modell nicht an und lehnt es beim Speichern ab.
+
+## Was in die Bilanz zählt
+
+Eine Baureihe gilt als **neu**, solange `bench` keinen Eintrag mit `passed` hat.
+Beim Einrichten einer neuen Baureihe beantwortet der Kunde die Frage "Stimmen die Werte mit der Anzeige am Gerät überein?".
+
+| `vergleich` | neue Baureihe | geprüfte Baureihe |
+|---|---|---|
+| fehlt | zählt nicht | zählt |
+| `ja` | zählt | zählt |
+| `nein` | zählt nicht | zählt nicht |
+
+Gezählt wird je Art der Komponente:
+
+| Art | zählt |
+|---|---|
+| `battery-hybrid` | Solar, Speicher, Ladestand, Netz |
+| `producer` | Solar |
+| `grid-meter` | Netz |
+| alle Verbraucher | nichts: sie stecken schon im Verbrauch |
+
+Die gemessenen Werte selbst zeigt die Box in jedem Fall an der Komponente.
+Fehlt einer Bedeutung gerade ein Wert, ist ihre Summe unbekannt; eine Teilsumme wäre falsch.
+
+## Ablehnungen
+
+`format`, `version`, `transport`, `gap`, `block`, `channel_count`, `channel_slug`, `register`, `scale`, `read_interval`, `meaning`, `positive`, `unit`, `meaning_twice`, `direction`, `no_value`, `detect`, `bench`.

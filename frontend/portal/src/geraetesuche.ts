@@ -38,7 +38,7 @@ export type GeraetesucheGrund = (typeof GERAETESUCHE_GRUENDE)[keyof typeof GERAE
 
 export const GERAETESUCHE_ERKENNER = [
   'solarman', 'shelly', 'goe', 'netztechnik', 'modbus_offen', 'sunspec', 'fronius_solar_api', 'kaco_aiswei',
-  'kostal', 'huawei', 'sma', 'victron', 'opendtu_ahoy', 'ebyte', 'wago', 'deye_logger', 'mdns', 'ssdp', 'funkmodul',
+  'kostal', 'huawei', 'sma', 'victron', 'opendtu_ahoy', 'ebyte', 'wago', 'deye_logger', 'geraeteprofil', 'mdns', 'ssdp', 'funkmodul',
 ] as const;
 export type GeraetesucheErkenner = (typeof GERAETESUCHE_ERKENNER)[number];
 
@@ -116,6 +116,8 @@ export interface GeraetesucheFund {
   komponente: { id: string; name: string } | null;
   bekannteAdresse: string | null;
   /** Passende `templateRef`; leer, wenn sich der Fund nicht übernehmen lässt. */
+  /** Nur beim Erkenner „geraeteprofil“: die Vorlage, deren Erkennung die Box traf. */
+  vorlage?: string | null;
   vorlagen: string[];
 }
 

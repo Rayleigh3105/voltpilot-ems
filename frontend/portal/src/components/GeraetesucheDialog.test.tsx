@@ -259,6 +259,17 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
     expect(props.onAlleUebernommen).toHaveBeenCalledWith(ergebnis, '1 von 2 Geräten übernommen.');
   });
 
+  // VOE-606: eine nie an echter Hardware geprüfte Baureihe ist als neu erkennbar, und „Alle übernehmen“ lässt sie aus.
+  it('nennt eine neue Baureihe „Neu bei VoltPilot“ und bündelt sie nicht mit', async () => {
+    vi.spyOn(api, 'componentTemplates').mockResolvedValue(
+      GS_TEMPLATES.map((t) => (t.templateRef === GS_GOE.templateRef ? { ...t, neu: true } : t)));
+    starten(F.sammel);
+    rendere();
+    expect(await screen.findAllByText(
+      'Neu bei VoltPilot: Vergleichen Sie beim Einrichten die Werte mit der Anzeige am Gerät.')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Alle \d+ übernehmen/ })).not.toBeInTheDocument();
+  });
+
   it('bündelt nicht, solange nur ein Fund sicher und ohne weitere Wahl ist', async () => {
     starten(F.breit);
     rendere();

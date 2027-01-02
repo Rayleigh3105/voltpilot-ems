@@ -908,3 +908,27 @@
   font-size: 0.95rem;
   font-weight: 600;
 }
+
+/* Vergleich mit der Geräteanzeige (Geräteprofile) */
+.vp-assist-vergleich {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--vp-border, #e2e8f0);
+  border-radius: var(--vp-radius-md, 12px);
+  background: var(--vp-surface, #fff);
+  color: var(--vp-text, #0f172a);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.vp-assist-vergleich p {
+  margin: 0;
+}
+
+.vp-assist-vergleich > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

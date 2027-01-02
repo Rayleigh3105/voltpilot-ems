@@ -399,6 +399,31 @@ describe('die Einrichten-Seite eines Katalog-Geräts', () => {
   });
 });
 
+// VOE-606: bei einer neuen Baureihe zählt erst die Antwort „stimmt“ oder „stimmt nicht“; ohne sie wird nicht gespeichert.
+describe('ein neues Gerät aus einem Geräteprofil', () => {
+  beforeEach(standardMocks);
+
+  it('fragt nach dem Vergleich mit der Anzeige und speichert die Antwort mit', async () => {
+    const profil = { ...template, communication: 'modbus_profil', neu: true };
+    componentTemplates.mockResolvedValue([profil]);
+    componentTemplate.mockResolvedValue(profil);
+    testComponentConnection.mockResolvedValue({
+      results: [{ id: 'verbindung', ok: true, reading: { pvKw: 6.4, batteryKw: 2.1, gridKw: -3.2 } }],
+    });
+    await bisZumTest({ startTemplate: profil as never });
+    expect(await screen.findByText('Einspeisung ins Netz')).toBeVisible();
+    expect(screen.getByText('Batterie lädt')).toBeVisible();
+    expect(speichernKnopf()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nein' }));
+    expect(screen.getByText(/zählen noch nicht in Ihre Energiebilanz/)).toBeVisible();
+    await waitFor(() => expect(speichernKnopf()).toBeEnabled());
+    fireEvent.click(speichernKnopf());
+    await waitFor(() => expect(createComponent).toHaveBeenCalled());
+    expect(createComponent.mock.calls[0][1].connection.vergleich).toBe('nein');
+  });
+});
+
 describe('die Aufgabe folgt dem Modell', () => {
   beforeEach(standardMocks);
 

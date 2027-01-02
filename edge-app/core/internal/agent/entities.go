@@ -10,6 +10,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/componentapply"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/datasourcestatus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
@@ -239,11 +240,26 @@ func (a *Agent) composeEntities(site map[string]float64, ts time.Time) {
 // in for the composed entities of a migrated plant that has none. Caller holds
 // entMu.
 func (a *Agent) entityReading(id string) (entReading, bool) {
-	if er, ok := a.entReadings[id]; ok {
-		return er, true
+	er, ok := a.entReadings[id]
+	composed, has := a.entComposed[id]
+	if !has {
+		return er, ok
 	}
-	er, ok := a.entComposed[id]
-	return er, ok
+	if !ok {
+		return composed, true
+	}
+	// A profile device publishes only its own channel names; the site's
+	// canonical ones still come from the composition.
+	if e := a.entRegistry.Find(id); e != nil && geraeteprofil.IstProfil(*e) {
+		channels := map[string]float64{}
+		for _, m := range []map[string]float64{composed.channels, er.channels} {
+			for k, v := range m {
+				channels[k] = v
+			}
+		}
+		er.channels = channels
+	}
+	return er, true
 }
 
 // entityHealthWindow is the per-entity telemetry liveness window for the

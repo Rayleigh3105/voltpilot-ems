@@ -2253,6 +2253,8 @@ export interface ComponentTemplate {
   controlTier?: number;
   certificationStatus?: string | null;
   note?: string | null;
+  /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
+  neu?: boolean;
 }
 
 /** Ein Feld des `transport_schema` einer Vorlage. */

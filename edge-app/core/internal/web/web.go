@@ -469,7 +469,7 @@ func Handler(st *state.Store, inv InverterController, purge PurgeController,
 	// so the config page can render the form and show what is configured.
 	mux.HandleFunc("GET /api/inverter", func(w http.ResponseWriter, r *http.Request) {
 		resp := map[string]any{
-			"catalog": inv.InverterCatalog(),
+			"catalog": inv.InverterCatalog().ForCustomers(),
 			// Einheitsmodell Stufe 2: gepflegt wird im Portal, hier wird nur
 			// gespiegelt. Das Feld ist ADDITIV - eine ältere Seite ignoriert es
 			// und verhält sich zeichengleich wie vorher.
@@ -555,7 +555,7 @@ func Handler(st *state.Store, inv InverterController, purge PurgeController,
 			// "vor X" age against the DEVICE clock, browser skew notwithstanding.
 			"readings":       readings,
 			"server_now_ms":  time.Now().UnixMilli(),
-			"catalog":        inv.InverterCatalog(),
+			"catalog":        inv.InverterCatalog().ForCustomers(),
 			"balance":        src.GetBalance(),
 			"portal_managed": inv.PortalManagedComponents(),
 			// The customer's OWN devices (Einheitsmodell Stufe 3/4). ADDITIVE:

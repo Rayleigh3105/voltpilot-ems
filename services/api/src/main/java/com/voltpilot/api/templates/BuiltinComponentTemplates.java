@@ -72,7 +72,7 @@ public class BuiltinComponentTemplates {
             String family, String familyLabel,
             String communication, String communicationLabel, String transportSchemaJson,
             String channelsJson, String writesJson, BigDecimal ratedKw, int controlTier,
-            String certificationStatus, String note) {}
+            String certificationStatus, String note, Boolean customerSelectable) {}
 
     private final List<BuiltinTemplate> templates;
     private final String schemaVersion;
@@ -128,7 +128,9 @@ public class BuiltinComponentTemplates {
                     t.hasNonNull("rated_kw") ? t.get("rated_kw").decimalValue() : null,
                     t.path("control_tier").asInt(0),
                     t.path("certification_status").asText("builtin"),
-                    text(t, "note")));
+                    text(t, "note"),
+                    // Fehlt das Feld, ist die eingebaute Vorlage wie bisher wählbar.
+                    t.hasNonNull("customer_selectable") ? t.get("customer_selectable").asBoolean() : null));
         }
         if (parsed.isEmpty()) {
             throw new IllegalStateException("componenttemplates/builtin.json declares no templates");

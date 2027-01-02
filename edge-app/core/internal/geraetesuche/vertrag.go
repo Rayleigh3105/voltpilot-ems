@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 )
 
@@ -50,7 +51,7 @@ const (
 // Erkenner is the closed vocabulary of recognisers and ways, in contract order.
 var Erkenner = []string{"solarman", "shelly", "goe", "netztechnik", "modbus_offen", "sunspec",
 	"fronius_solar_api", "kaco_aiswei", "kostal", "huawei", "sma", "victron", "opendtu_ahoy", "ebyte", "wago",
-	"deye_logger", "mdns", "ssdp", "funkmodul"}
+	"deye_logger", "geraeteprofil", "mdns", "ssdp", "funkmodul"}
 
 // Wege are recognisers that produce no find of their own (multicast and the
 // neighbours' MAC addresses): they only run on the Go core (Edge Light,
@@ -93,7 +94,7 @@ var (
 	Anbindungen      = []string{AnbindungUebernehmen, AnbindungSelbstBeschreiben, AnbindungNichtMitDieserBox, AnbindungKeinLeseweg, AnbindungNurAnzeige}
 	Erkennungen      = []string{ErkennungSicher, ErkennungWahrscheinlich, ErkennungUnbekannt}
 	Hindernisse      = []string{"geschuetzt", "lokale_api_aus"}
-	Communications   = []string{"solarman_v5", "shelly_http", "shelly_em_http", "goe_http_api", "fronius_solar_api", "fronius_sunspec", "sunspec_tcp", "kaco_http", "kostal_modbus", "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp"}
+	Communications   = []string{"solarman_v5", "shelly_http", "shelly_em_http", "goe_http_api", "fronius_solar_api", "fronius_sunspec", "sunspec_tcp", "kaco_http", "kostal_modbus", "huawei_modbus", "ebyte_modbus_tcp", "modbus_tcp", "deye_modbus_tcp", geraeteprofil.Communication}
 	Schritte         = []string{"netze_bestimmen", "nachbarn_finden", "geraete_ansprechen", "geraete_erkennen"}
 	Rollen           = []string{"kundennetz", "box_netz"}
 	Zustaende        = []string{"fertig", "abgebrochen", "fehlgeschlagen", "abgelehnt"}
@@ -140,6 +141,8 @@ var Katalog = []KatalogZeile{
 	{"ebyte", "io_modul", 2, "ebyte_modbus_tcp", AnbindungUebernehmen, AnbindungUebernehmen},
 	{"wago", "sps", 2, "modbus_tcp", AnbindungUebernehmen, AnbindungNichtMitDieserBox},
 	{"deye_logger", "wechselrichter", 2, "deye_modbus_tcp", AnbindungNichtMitDieserBox, AnbindungUebernehmen},
+	{ErkennerProfil, "wechselrichter", 2, geraeteprofil.Communication, AnbindungUebernehmen, AnbindungUebernehmen},
+	{ErkennerProfil, "zaehler", 2, geraeteprofil.Communication, AnbindungUebernehmen, AnbindungUebernehmen},
 }
 
 // KatalogPaar returns the row of (erkenner, art), or false.
@@ -161,6 +164,7 @@ func (z KatalogZeile) Anbindung(boxArt string) string {
 }
 
 var (
+	vorlageMuster    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$`)
 	uuidMuster       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	schluesselMuster = regexp.MustCompile(`^[a-z0-9_]{1,32}:[A-Za-z0-9._:-]{1,96}$`)
 	herstellerMuster = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -190,6 +194,30 @@ type Auftrag struct {
 	GueltigBis    *time.Time `json:"gueltig_bis,omitempty"`
 	Erkenner      []string   `json:"erkenner,omitempty"`
 	AusgeloestVon string     `json:"ausgeloest_von,omitempty"`
+	// Baureihen are the Geräteprofile the customer may choose: what the
+	// recogniser "geraeteprofil" looks for. Invalid rows are skipped.
+	Baureihen []Baureihe `json:"baureihen,omitempty"`
+}
+
+// ErkennerProfil is the recogniser that works from the order's Baureihen.
+const ErkennerProfil = "geraeteprofil"
+
+// MaxBaureihen bounds the requests one device can be asked.
+const MaxBaureihen = 32
+
+// Baureihe is the recognition of one Geräteprofil.
+type Baureihe struct {
+	Vorlage    string               `json:"vorlage"`
+	Hersteller string               `json:"hersteller"`
+	Modell     string               `json:"modell"`
+	Art        string               `json:"art"`
+	Erkennung  geraeteprofil.Detect `json:"erkennung"`
+}
+
+func (b Baureihe) gueltig() bool {
+	_, paar := KatalogPaar(ErkennerProfil, b.Art)
+	return paar && vorlageMuster.MatchString(b.Vorlage) && herstellerMuster.MatchString(b.Hersteller) &&
+		text64(b.Modell) && geraeteprofil.ValidDetect(b.Erkennung)
 }
 
 // ErrAuftrag marks an order the box drops (silently towards the broker).
@@ -213,7 +241,12 @@ func LiesAuftrag(topic string, payload []byte) (Auftrag, error) {
 		return Auftrag{}, fmt.Errorf("%w: %v", ErrAuftrag, err)
 	}
 	a := wire.Auftrag
-	a.GueltigBis, a.Erkenner = nil, nil
+	a.GueltigBis, a.Erkenner, a.Baureihen = nil, nil, nil
+	for _, b := range wire.Baureihen {
+		if len(a.Baureihen) < MaxBaureihen && b.gueltig() {
+			a.Baureihen = append(a.Baureihen, b)
+		}
+	}
 	switch {
 	case a.SchemaVersion != SchemaVersion:
 		return Auftrag{}, fmt.Errorf("%w: schema_version %q", ErrAuftrag, a.SchemaVersion)
@@ -301,6 +334,8 @@ type Fund struct {
 	Hindernis     string     `json:"hindernis,omitempty"`
 	Verbindung    Verbindung `json:"verbindung"`
 	LiestBoxSchon bool       `json:"liest_box_schon"`
+	// Vorlage names the Geräteprofil of a find of "geraeteprofil".
+	Vorlage string `json:"vorlage,omitempty"`
 }
 
 // Weitere counts what is neither an energy device nor network gear - only as
@@ -539,6 +574,8 @@ func PruefeFund(f Fund, bereiche []probe.Bereich) error {
 		return fmt.Errorf("schluessel %q", f.Schluessel)
 	case !ok:
 		return fmt.Errorf("pair (%s, %s) not in the catalog", f.Erkenner, f.Art)
+	case (f.Erkenner == ErkennerProfil) != (f.Vorlage != "") || (f.Vorlage != "" && !vorlageMuster.MatchString(f.Vorlage)):
+		return fmt.Errorf("vorlage %q", f.Vorlage)
 	case f.Hersteller != "" && !herstellerMuster.MatchString(f.Hersteller):
 		return fmt.Errorf("hersteller %q", f.Hersteller)
 	case !text64(f.Modell) || !text64(f.Firmware):

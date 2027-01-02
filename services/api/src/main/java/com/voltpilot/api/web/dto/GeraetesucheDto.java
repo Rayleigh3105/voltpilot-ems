@@ -41,7 +41,8 @@ public final class GeraetesucheDto {
             String modellName, String seriennummer, String firmware, String familie, String spannung, Integer kanaele, String erkennung,
             List<String> merkmale, String anbindung, String hindernis, Map<String, Object> verbindung,
             boolean liestBoxSchon, String abgleich, Komponente komponente, String bekannteAdresse,
-            List<String> vorlagen) {
+            List<String> vorlagen,
+            String vorlage) {
     }
 
     public record Komponente(UUID id, String name) {

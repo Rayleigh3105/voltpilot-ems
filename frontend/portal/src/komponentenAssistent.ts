@@ -82,6 +82,8 @@ export type ComponentTemplate = {
   transportSchema?: TemplateField[] | null;
   ratedKw?: number | null;
   certificationStatus?: string | null;
+  /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
+  neu?: boolean;
 };
 
 /** Die vier Rollen, die der Assistent anbietet. */
@@ -277,7 +279,10 @@ export type TestMesswert = { label: string; wert: string };
  * meldet, fehlt in der Liste - er erscheint nie als 0 (die Lücke-statt-Null-
  * Regel des Hauses).
  */
-export function messwerte(reading: Record<string, unknown> | null | undefined): TestMesswert[] {
+export function messwerte(
+  reading: Record<string, unknown> | null | undefined,
+  mitRichtung = false,
+): TestMesswert[] {
   if (!reading) return [];
   const rows: TestMesswert[] = [];
   const push = (key: string, label: string, unit: string) => {
@@ -285,10 +290,24 @@ export function messwerte(reading: Record<string, unknown> | null | undefined): 
     if (typeof v !== 'number' || !Number.isFinite(v)) return;
     rows.push({ label, wert: `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${unit}` });
   };
+  // Beim Vergleich mit der Geräteanzeige zählt die Richtung, nicht das Vorzeichen (Batterie Laden und
+  // Netz Bezug sind in der Antwort positiv).
+  const gerichtet = (key: string, positiv: string, negativ: string) => {
+    const v = reading[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return;
+    rows.push({ label: v < 0 ? negativ : positiv, wert: `${Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 2 })} kW` });
+  };
   push('pvKw', 'Solarleistung', 'kW');
   push('loadKw', 'Verbrauch', 'kW');
-  push('gridKw', 'Netz', 'kW');
+  if (mitRichtung) {
+    gerichtet('batteryKw', 'Batterie lädt', 'Batterie entlädt');
+    gerichtet('gridKw', 'Bezug aus dem Netz', 'Einspeisung ins Netz');
+  } else {
+    push('gridKw', 'Netz', 'kW');
+  }
   push('socPct', 'Ladestand', '%');
+  push('heatingKw', 'Heizleistung', 'kW');
+  push('temperatureC', 'Temperatur', '°C');
   return rows;
 }
 
@@ -475,7 +494,7 @@ function overrideFuer(befund: ProbeBefund): TestOverride | undefined {
   };
 }
 
-export function testErgebnis(antwort: ProbeAntwort | null | undefined): TestErgebnis {
+export function testErgebnis(antwort: ProbeAntwort | null | undefined, mitRichtung = false): TestErgebnis {
   if (!antwort) {
     return { zustand: 'fehlgeschlagen', text: testFehlerText(null, null), messwerte: [] };
   }
@@ -494,7 +513,7 @@ export function testErgebnis(antwort: ProbeAntwort | null | undefined): TestErge
     // sind unplausibel" ohne eine einzige Zahl, und an genau diesem Rätsel ist
     // eine reale Neuanlage hängengeblieben (Mühlfeldweg 2, 21.08.2026).
     const befund = line?.finding ?? null;
-    const rows = befund ? messwerte(line?.reading) : [];
+    const rows = befund ? messwerte(line?.reading, mitRichtung) : [];
     return {
       zustand: 'fehlgeschlagen',
       text: testFehlerText(line?.errorCode, line?.message ?? antwort.message),
@@ -505,7 +524,7 @@ export function testErgebnis(antwort: ProbeAntwort | null | undefined): TestErge
       override: befund ? overrideFuer(befund) : undefined,
     };
   }
-  const rows = [...messwerte(line.reading), ...schaltzustand(line.samples)];
+  const rows = [...messwerte(line.reading, mitRichtung), ...schaltzustand(line.samples)];
   return {
     zustand: 'bestanden',
     text:
@@ -1072,3 +1091,19 @@ export function modellSuche(templates: ComponentTemplate[], query: string): Mode
       : `${passend.length} Treffer`,
   };
 }
+
+export type Vergleich = 'ja' | 'nein';
+
+/** Ein Gerät, das die Box aus einem Geräteprofil liest: seine Werte lassen sich mit der Anzeige vergleichen. */
+export function istProfilGeraet(t: { communication?: string | null } | null | undefined): boolean {
+  return t?.communication === 'modbus_profil';
+}
+
+export function vergleichAus(connection: Record<string, unknown> | null | undefined): Vergleich | null {
+  const v = connection?.vergleich;
+  return v === 'ja' || v === 'nein' ? v : null;
+}
+
+export const VERGLEICH_FRAGE = 'Stimmen die Werte mit der Anzeige am Gerät überein?';
+export const VERGLEICH_NEIN_SATZ =
+  'Diese Werte zählen noch nicht in Ihre Energiebilanz. Sobald sie zur Anzeige am Gerät passen, antworten Sie beim Bearbeiten mit „Ja, stimmt“.';

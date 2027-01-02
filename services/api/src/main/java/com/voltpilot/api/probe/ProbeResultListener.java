@@ -244,7 +244,9 @@ public class ProbeResultListener extends Rueckmeldeweg {
                     // channel has not been read, whatever the line claims.
                     ProbeResult.Reading reading = new ProbeResult.Reading(
                             optDouble(readingNode, "pv_kw"), optDouble(readingNode, "load_kw"),
-                            optDouble(readingNode, "grid_kw"), optDouble(readingNode, "soc_pct"));
+                            optDouble(readingNode, "grid_kw"), optDouble(readingNode, "soc_pct"),
+                            optDouble(readingNode, "battery_kw"), optDouble(readingNode, "heating_kw"),
+                            optDouble(readingNode, "temperature_c"));
                     boolean any = reading.any();
                     // A REFUSAL may carry the reading too, but only alongside a
                     // finding that names the one violating channel (21.08.2026):

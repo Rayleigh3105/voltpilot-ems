@@ -1,6 +1,9 @@
 package com.voltpilot.api.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.voltpilot.api.templates.Geraeteprofil;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -66,4 +69,34 @@ public record ComponentTemplateDto(
         Instant certifiedAt,
         String certificationNote,
         String note,
-        Instant updatedAt) {}
+        Instant updatedAt,
+        Boolean customerSelectable,
+        @JsonIgnore String profile) {
+
+    public ComponentTemplateDto(String templateRef, String kind, int version, String brand, String brandLabel,
+            String model, String modelLabel, String modelAliases, String deviceType, String supersededBy,
+            String family, String familyLabel, String communication, String communicationLabel,
+            String transportSchema, String channels, String writes, BigDecimal ratedKw, int controlTier,
+            String certificationStatus, Instant certifiedAt, String certificationNote, String note,
+            Instant updatedAt) {
+        this(templateRef, kind, version, brand, brandLabel, model, modelLabel, modelAliases, deviceType,
+                supersededBy, family, familyLabel, communication, communicationLabel, transportSchema, channels,
+                writes, ratedKw, controlTier, certificationStatus, certifiedAt, certificationNote, note, updatedAt,
+                null, null);
+    }
+
+    /** Neu bei VoltPilot: eine Profil-Baureihe ohne bestandenen Prüfstand. */
+    @JsonProperty("neu")
+    public boolean neu() {
+        if (!Geraeteprofil.COMMUNICATION.equals(communication)) {
+            return false;
+        }
+        Geraeteprofil.Profile p = Geraeteprofil.gespeichert(profile);
+        return p == null || !p.proven();
+    }
+
+    /** Ob Kunden diese Vorlage wählen dürfen. */
+    public boolean waehlbar() {
+        return Geraeteprofil.waehlbar(customerSelectable, communication, profile);
+    }
+}

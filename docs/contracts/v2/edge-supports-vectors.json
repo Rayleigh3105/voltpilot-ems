@@ -128,6 +128,12 @@
       "evidence": "edge-app/core/internal/agent/hochlast_test.go"
     },
     {
+      "name": "geraeteprofil",
+      "meaning": "Die Box liest ein Gerät, das als Geräteprofil beschrieben ist (geraeteprofil.md, communication modbus_profil), selbst im Core, auf beiden Box-Arten und auch ohne Steuerbefehle: nur Lesebefehle, Kennwerte für »kein Messwert« nie als 0, Werte erst nach der Antwort ja oder fehlender Antwort in der Bilanz, Erkennung in der Gerätesuche. Erst dann legt die Cloud eine solche Komponente an und schickt die Erkennung mit dem Suchauftrag; eine ältere Box könnte sie nicht lesen.",
+      "advertised": true,
+      "evidence": "edge-app/core/internal/agent/geraeteprofil_test.go"
+    },
+    {
       "name": "koppelbild",
       "meaning": "Die Box führt das VoltPilot-Koppelbild v1 einer Anlagensteuerung (koppelbild.md §15): sie liest die Quittung und schreibt das Telegramm in der Sitzung ihres Erzeuger-Bilds, nimmt die freigegebenen Stellplätze der Anlagensteuerung als Fähigkeiten (actuate mit platz), beantwortet die Probe-Art koppel_test und meldet den Herzschlag-Block koppel. Erst dann schickt die Cloud Stellplatz-Fähigkeiten und Schalt-Tests an diese Box (PFC200 Stufe 4).",
       "advertised": true,
