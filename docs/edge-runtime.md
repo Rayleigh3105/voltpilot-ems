@@ -116,9 +116,13 @@ Die Zeitfenster sind absolute Zeitpunkte und halboffen; die Box braucht weder Ze
 
 - Im Fenster gilt die schärfere aus dieser Grenze und der Lastspitzen-Grenze, auch wenn der Fahrplan veraltet ist oder die Cloud fehlt.
   Der Speicher entlädt nur, was über der Grenze liegt; der Rest bleibt für den nächsten Lastsprung.
-- Bis 24 Stunden vor einem Fenster entlädt die Box nicht unter den Bereitschafts-Ladestand, wenn sie keinen frischen Fahrplan hat oder der Standort nicht aus dem Netz laden darf.
+- Im Fenster bleibt ein strengeres §14a-Limit bindend.
+- Außerhalb der Fenster begrenzt `grid_import_limit_kw` eines Fahrplans mit Fenstern nur das Laden; entladen wird dafür nicht.
+- Bis 24 Stunden vor einem Fenster entlädt die Box am Bereitschafts-Ladestand (bis ein Prozent darüber) nicht weiter, wenn sie keinen frischen Fahrplan hat oder der Standort nicht aus dem Netz laden darf.
   Aus dem Netz lädt sie nur mit erlaubtem Netzladen und unter der Abrechnungs-Spitze.
-- Der Herzschlag trägt den Block `hochlast` mit `state`: `wartet`, `haelt`, `knapp` (Ladung oder Entladeleistung reichen bei der gemessenen Last nicht bis zum Ende), `gerissen` (ein Viertelstundenmittel lag über der Grenze; bleibt bis zum Fensterende), `nicht_aktiv` (die Box darf nicht steuern) oder `unbekannt`.
+- Der Herzschlag trägt den Block `hochlast` mit `state`: `wartet`, `haelt`, `knapp` (Ladung oder Entladeleistung reichen bei der gemessenen Last nicht bis zum Ende), `gerissen` (ein Viertelstundenmittel lag über der Grenze; bleibt bis zum Fensterende), `nicht_aktiv` (die Box darf nicht steuern) oder `unbekannt` (keine frische Messung).
+  Hält eine Regel oder ein Handeingriff den Speicher, gilt die Grenze auch für diesen Befehl.
+- „Sonne + Speicher“ gibt im Fenster nicht frei.
   Das Portal meldet `knapp`, `gerissen` und `nicht_aktiv`.
   Eine Box ohne Verbindung kann nicht warnen; dann greift die Meldung zur Erreichbarkeit.
 - Boxen, die das Feld kennen, melden das Merkmal `bezugsgrenze_zeitfenster`.

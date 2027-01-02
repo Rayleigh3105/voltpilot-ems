@@ -1050,8 +1050,9 @@ class SchedulePlan:
     # target (max of the horizon's planned import and peak_so_far, kW).
     # Published as the OPTIONAL grid_import_limit_kw contract field (the edge
     # peak-guard's target, PS-3 sibling task) and persisted per run
-    # (schedule.peak_target_kw) for the reporting increment. None = the peak
-    # module is off (site.leistungspreis_eur_kw NULL) - both consumers then
+    # (schedule.peak_target_kw) for the reporting increment. With
+    # hochlast_fenster it is the charging cap outside the windows instead
+    # (hochlast.bezugsdeckel_kw). None = neither; the peak module is off (site.leistungspreis_eur_kw NULL) - both consumers then
     # omit/NULL the field, never a fabricated number.
     peak_target_kw: float | None = None
     #: Die Fenster der Bezugsgrenze, die der Box als ``grid_import_windows``

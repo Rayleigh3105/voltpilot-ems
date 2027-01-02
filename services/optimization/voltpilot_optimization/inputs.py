@@ -1296,11 +1296,12 @@ def gather_inputs(
         site_id=site.site_id,
     )
 
-    # PS-1: the billing period's measured import peak anchors the
-    # Leistungspreis epigraph. Computed fresh per cycle (never a stored
-    # column - the freshness principle), and only for module-active sites so
-    # everyone else pays zero extra queries.
+    # Read for every site and cycle: a site takes part by having window rows.
     hochlast_fenster = load_hochlast_fenster(dsn, site.site_id, now)
+    # PS-1: the billing period's measured import peak anchors the
+    # Leistungspreis epigraph and the charging cap of a site with windows.
+    # Computed fresh per cycle (never a stored column - the freshness
+    # principle), and only for those sites.
     peak_so_far = 0.0
     if site.leistungspreis_eur_kw is not None or hochlast_fenster:
         peak_so_far = _peak_so_far_kw(

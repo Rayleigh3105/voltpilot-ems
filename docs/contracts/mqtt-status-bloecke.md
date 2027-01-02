@@ -27,9 +27,9 @@ Fehlt `bloecke` ganz, gilt `voll` (alte Box).
 
 Nur bei Änderung folgen: `entities` (mit `local_setup`, `observed`, `arbitration`), `sources`, `supports`, `update`, `flows`, `flow_node_status`.
 
-Immer im Schlag, auch bei `teil`: Kennungen, `ts`, `online`, `control_source`, `soc_pct`, `version`, `network`, `control`, `curtailment`, `consumers`, `chargers`, `data_sources`, `gemeinsame_steuerung`, `battery_control`, `register_writes`, `logik`, `koppel`, `direktvermarktung`.
+Immer im Schlag, auch bei `teil`: Kennungen, `ts`, `online`, `control_source`, `soc_pct`, `version`, `network`, `control`, `curtailment`, `consumers`, `chargers`, `data_sources`, `gemeinsame_steuerung`, `battery_control`, `register_writes`, `logik`, `koppel`, `direktvermarktung`, `hochlast`.
 Sie tragen Prüfzeiten, Erreichbarkeit und Laufwerte, deren Alter das Portal selbst beurteilt, oder ändern sich je Schlag.
-`logik`, `koppel` und `direktvermarktung` bleiben dabei, weil ihre Portal-Leser (Kopplungsbild, Leistungsgrenze, Erzeugeralarme, Steuerlogik, Direktvermarktung) eine Frist von 2 bis 10 Minuten an der Ankunft des Blocks messen.
+`logik`, `koppel`, `direktvermarktung` und `hochlast` bleiben dabei, weil ihre Portal-Leser (Kopplungsbild, Leistungsgrenze, Erzeugeralarme, Steuerlogik, Direktvermarktung, Hochlastzeiten) eine Frist von 2 bis 10 Minuten an der Ankunft des Blocks messen.
 
 ## 3. Wann ein Block folgt
 

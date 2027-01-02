@@ -52,6 +52,16 @@ class HochlastWerteLeserTest {
     }
 
     @Test
+    void nachDemFensterEndeErholtSichDieMeldungAuchOhneNeuenStand() {
+        var vorbei = new Stand("knapp", JETZT.minusSeconds(7200), JETZT.minusSeconds(60), 135,
+                JETZT.minusSeconds(3600));
+
+        assertThat(lese(vorbei).zustandswort()).isEqualTo("haelt");
+        // Eine Box, die in einem noch laufenden Fenster warnt, geht vor.
+        assertThat(lese(vorbei, stand("gerissen", JETZT)).zustandswort()).isEqualTo("gerissen");
+    }
+
+    @Test
     void eineStummeBoxIstUnbekanntUndNieGehalten() {
         assertThat(lese(stand("haelt", JETZT.minusSeconds(601))).bekannt()).isFalse();
         assertThat(lese(stand("unbekannt", JETZT)).bekannt()).isFalse();

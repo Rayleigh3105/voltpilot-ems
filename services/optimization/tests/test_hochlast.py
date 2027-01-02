@@ -4,7 +4,7 @@ den Fenstern, haelt vorher genug Ladung bereit und laedt danach ohne neue
 Jahresspitze. Die Box bekommt die Fenster als ``grid_import_windows``.
 
 Die Zahlen sind von Hand gerechnet: ein Betrieb mit 60 kWh / 60 kW Speicher,
-180 kW Last, Grenze 150 kW, Fenster von zwei Stunden (acht Viertelstunden).
+165 kW Last, Grenze 150 kW, Fenster von zwei Stunden (acht Viertelstunden).
 """
 
 from __future__ import annotations
@@ -81,8 +81,8 @@ def plane(inp: OptimizationInput):
 
 @needs_highs
 def test_im_fenster_unter_der_grenze_und_vorher_voll() -> None:
-    # 180 kW Last, Fenster ab Slot 8 ueber acht Slots: 30 kW ueber zwei Stunden
-    # sind 60 kWh am Netzpunkt.
+    # 165 kW Last, Fenster ab Slot 8 ueber acht Slots: 15 kW ueber zwei Stunden
+    # sind 30 kWh am Netzpunkt.
     load = [100.0] * 8 + [165.0] * 8 + [100.0] * 8
     plan = plane(eingabe(load, hochlast=(fenster(8, 8),)))
 

@@ -1655,7 +1655,8 @@ def _extract_plan(
         ),
         # PS-1: the solved billing-period peak target - the edge peak-guard's
         # grid_import_limit_kw and the persisted schedule.peak_target_kw.
-        # None when the peak module is off (no m.peak variable exists then).
+        # With windows it is the charging cap outside them (no m.peak then);
+        # None when neither applies.
         peak_target_kw=(
             round(float(value(model.peak)), 4)
             if hasattr(model, "peak")

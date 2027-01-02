@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Eine stumme Box (kein Stand jünger als {@link #SPIEGEL_FRISCH}) ist unbekannt: Ein aktiver Alarm bleibt
  * dann aktiv, auslösen kann Unbekannt nie. {@code wartet} (vor dem nächsten Fenster) liest sich als
- * {@code haelt}, damit eine Meldung aus dem vergangenen Fenster sich erholt.
+ * {@code haelt}, damit eine Meldung aus dem vergangenen Fenster sich erholt; dasselbe gilt, wenn jedes
+ * gemeldete Fenster vorbei ist.
  */
 @Component
 public class HochlastWerteLeser implements WerteLeser {
@@ -39,7 +40,14 @@ public class HochlastWerteLeser implements WerteLeser {
         if (!"anlage".equals(bezug.art())) {
             return Lesung.unbekannt();
         }
-        return repo.staende(bezug.id()).stream()
+        List<Stand> staende = repo.staende(bezug.id());
+        // Eine Warnung zu einem beendeten Fenster hat keinen Nutzen mehr - auch dann, wenn die Box danach
+        // keinen Block mehr sendet (kein weiteres Fenster in Sicht).
+        if (!staende.isEmpty() && staende.stream().allMatch(s -> !s.ende().isAfter(jetzt))) {
+            return Lesung.zustand("haelt", jetzt, null);
+        }
+        return staende.stream()
+                .filter(s -> s.ende().isAfter(jetzt))
                 .filter(s -> !jetzt.minus(SPIEGEL_FRISCH).isAfter(s.gemeldetAm()))
                 .filter(s -> !"unbekannt".equals(s.zustand()))
                 .min(Comparator.comparingInt(s -> RANG.indexOf(wort(s))))
