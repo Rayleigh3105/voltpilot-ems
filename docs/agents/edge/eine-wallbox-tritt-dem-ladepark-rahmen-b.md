@@ -6,9 +6,12 @@ Ausgelagert aus `edge-app/AGENTS.md` am 05.09.2026 (Abschnitt Nr. 87).
 `internal/agent/ocpp_wallbox.go` (Verdrahtung) + `lastmgmt.Wallbox`. Sie haengt
 NICHT an OCPP, sondern als v2-Verbraucher am Arbiter: der Verteiler zaehlt ihre
 GEMESSENE Leistung ins Budget zurueck und deckelt sie ueber den bestehenden
-Verbraucher-Sollwert (`capWallboxCommand` in `goeCommandFor`), nie ueber ein
+Verbraucher-Sollwert (`capWallboxCommand` in `wallboxCommandFor`), nie ueber ein
 Ladeprofil. **Es gibt weiterhin GENAU EINEN Schreiber je Geraet.**
 
+- **Eine Wallbox ohne OCPP** (`internal/agent/wallbox_treiber.go`) nimmt zusaetzlich
+  erst teil, wenn sie den sicheren Strom des Lastmanagements gespeichert hat
+  (`wallboxNurGemessen`); bis dahin zaehlt sie als Gebaeudelast.
 - **⚠ TEILNAHME HAT ZWEI HAELFTEN, und beide muessen anliegen:** ein FRISCHER
   eigener Messwert (`power_kw`, dasselbe Fenster wie `ocppMeterMaxAge`) UND ein
   vom Arbiter GEWAEHRTES Kommando. Ohne Messung ist sie blosse Gebaeudelast und

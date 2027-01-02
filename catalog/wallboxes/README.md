@@ -33,7 +33,7 @@ Nur der Testbau mit der Marke `wallboxsim` ignoriert die Sperre, für die Probe 
   Erst mit gespeichertem Ausfallstrom teilt die Wallbox das Budget des Lastmanagements; bis dahin zählt sie als Gebäudelast.
   Ohne Zuteilung des Lastmanagements lädt sie höchstens mit dem sicheren Strom.
 - Ohne Anschlussgrenze oder ohne Lastmanagement auf der Box wird nicht gesteuert.
-- Ohne geltenden Befehl bekommt die Wallbox den Strom zurück, den sie vor dem ersten Steuern hatte, und wird wieder freigegeben.
+- Ohne geltenden Befehl bekommt die Wallbox den höchsten Strom des Datenblatts zurück (sie begrenzt ihn selbst durch Einstellung und Kabel) und wird wieder freigegeben, auch nach einem Neustart der Box.
 
 ## Modelle
 
@@ -44,4 +44,7 @@ Nur der Testbau mit der Marke `wallboxsim` ignoriert die Sperre, für die Probe 
 
 Voraussetzungen an der P30 c-series: Firmware ab 3.10.16, DIP-Schalter DSW1.3 auf ON, nicht gleichzeitig UDP, Port 502, Unit ID 255.
 Eine neuere Fassung 1.09 mit überarbeitetem Kapitel zum Ausfallverhalten wird angekündigt, war nicht abrufbar und ist nicht gelesen.
-Vor der Freigabe an echter Hardware zu klären: ob auch Leseanfragen die Ausfallzeit zurücksetzen (die Box schreibt den Strom deshalb alle 20 s erneut).
+Vor der Freigabe an echter Hardware zu klären: ob auch Leseanfragen die Ausfallzeit zurücksetzen (die Box schreibt den Strom oder die Abschaltung deshalb alle 20 s erneut).
+Ebenso vor der Freigabe zu klären: Der gespeicherte Ausfallstrom bleibt in der Wallbox, auch wenn die Box oder die Komponente entfernt wird.
+Sie lädt dann nach 60 s ohne Verbindung nur noch mit diesem Strom, bei einem Anteil unter 6 A gar nicht.
+Zurück führt der Weg des Herstellers: Register 5018 auf 0, danach 5020 auf 1.

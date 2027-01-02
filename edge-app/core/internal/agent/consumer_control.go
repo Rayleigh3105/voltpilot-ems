@@ -93,7 +93,8 @@ func (a *Agent) startConsumerControl(ctx context.Context) {
 }
 
 // consumerControlLoop drives one control pass per DRIVER per tick (go-e, then
-// shelly; both re-assert a stable command every goeReassertInterval - for
+// shelly, EByte, Modbus devices and the wallboxes of wallbox_treiber.go; go-e
+// and shelly re-assert a stable command every goeReassertInterval - for
 // shelly the re-assert additionally re-arms the on-device dead-man timer).
 // Loop-local state (last executed plan fingerprint + last assert time + phase
 // switcher per entity) lives here. Besides the regular tick, a pass also runs

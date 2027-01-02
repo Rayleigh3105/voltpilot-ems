@@ -55,3 +55,34 @@ func TestEveryModelReadsAsAProfileAndShipsItsLockedSheet(t *testing.T) {
 		})
 	}
 }
+
+// A state word of the device becomes the number of its meaning; a word the
+// profile does not know is no reading.
+func TestTheKebaStateWordsBecomeTheStateNumbers(t *testing.T) {
+	raw, err := os.ReadFile(katalog + "/keba-p30-c/lesen.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, fehler := geraeteprofil.Lies(raw)
+	if len(fehler) > 0 {
+		t.Fatal(fehler)
+	}
+	// register word -> position in the meaning's list of words
+	for register, faelle := range map[int]map[uint16]float64{
+		1000: {0: 0, 3: 3, 5: 5, 9: -1},
+		1004: {0: 0, 3: 1, 7: 2, 2: -1},
+	} {
+		for _, c := range p.Channels {
+			if c.Register.Address != register {
+				continue
+			}
+			for word, want := range faelle {
+				got, ok := c.Value(geraeteprofil.Answers{
+					{Kind: "holding", Address: register, Count: 2}: {0, word}})
+				if ok != (want >= 0) || ok && got != want {
+					t.Errorf("%s: word %d = %v (%v), want %v", c.Slug, word, got, ok, want)
+				}
+			}
+		}
+	}
+}

@@ -32,11 +32,10 @@ type Wallbox struct {
 	mu         sync.Mutex
 	produkt    uint32
 	firmware   uint32
-	stromMa    uint32    // register 5004
-	ein        bool      // register 5014
-	ausfallMa  uint32    // 5016
-	ausfallS   uint32    // 5018
-	fest       [2]uint32 // failsafe current and timeout kept over a restart
+	stromMa    uint32 // register 5004
+	ein        bool   // register 5014
+	ausfallMa  uint32 // 5016
+	ausfallS   uint32 // 5018
 	zuletzt    time.Time
 	ausgeloest bool
 	anfragen   []Anfrage
@@ -66,14 +65,6 @@ func (w *Wallbox) Geraet(produkt, firmware uint32) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.produkt, w.firmware = produkt, firmware
-}
-
-// Neustart is a power cycle: only a saved failsafe and the defaults remain.
-func (w *Wallbox) Neustart() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.stromMa, w.ein, w.ausgeloest, w.zuletzt = 32000, true, false, time.Time{}
-	w.ausfallMa, w.ausfallS = w.fest[0], w.fest[1]
 }
 
 // Anfragen lists every request in order.
@@ -175,7 +166,6 @@ func (w *Wallbox) schreiben(register uint16, v uint32) bool {
 		if v != 1 {
 			return false
 		}
-		w.fest = [2]uint32{w.ausfallMa, w.ausfallS}
 	default:
 		return false
 	}

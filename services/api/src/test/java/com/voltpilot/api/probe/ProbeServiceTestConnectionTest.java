@@ -93,6 +93,25 @@ class ProbeServiceTestConnectionTest {
     }
 
     @Test
+    void derTestMitPruefungDerSteuerungWartetAufDasBudgetDerBox() throws Exception {
+        ProbeResult geprueft = new ProbeResult(null, null, null, List.of(new ProbeResult.OpResult(
+                "verbindung", true, null, null, null, null, "Die Steuerung ist nicht geprüft: ...")));
+        // Länger als TEST_TIMEOUT: die Box darf sich für die Prüfung 18 s nehmen (gpPruefTimeout).
+        doAnswer(inv -> {
+            String requestId = inv.getArgument(3);
+            CompletableFuture.runAsync(() -> registry.complete(BOX, requestId, geprueft),
+                    CompletableFuture.delayedExecutor(12_500, TimeUnit.MILLISECONDS));
+            return null;
+        }).when(publisher).publishTest(eq(MANDANT), eq(ANLAGE), eq(BOX), anyString(), any(),
+                eq("sub-kapitaen"), eq("verbindung"), isNull(), isNull(), isNull(), isNull(), any());
+
+        ProbeResult antwort = service.testConnection(ANLAGE, null, "verbindung", null, null, null, null,
+                Map.of("ip", "192.168.178.50", "port", 502, "control_test", true), "sub-kapitaen");
+
+        assertThat(antwort).isSameAs(geprueft);
+    }
+
+    @Test
     void derKoppelTestWartetLaengerAlsDieBoxSelbst() {
         // PFC200 Stufe 4: der Agent der Box gibt den koppel_test nach 15 s selbst auf (Antwort timeout).
         assertThat(ProbeService.KOPPEL_TEST_TIMEOUT).isEqualTo(Duration.ofSeconds(20))

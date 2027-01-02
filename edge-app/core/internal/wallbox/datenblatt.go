@@ -65,6 +65,11 @@ type Blatt struct {
 		Aus      int `json:"aus"`
 		Ein      int `json:"ein"`
 	} `json:"freigabe_register"`
+	// Zustand is the charging state; Laedt is its word for a running charge.
+	Zustand struct {
+		Register int `json:"register"`
+		Laedt    int `json:"laedt"`
+	} `json:"zustand"`
 	Ausfall struct {
 		// OhneSignal is what the wallbox does on its own while no failsafe is set.
 		OhneSignal        string `json:"ohne_signal"`
@@ -137,7 +142,7 @@ func (b Blatt) pruefe() error {
 		return fmt.Errorf("Takte fehlen")
 	case !register(b.Firmware.Register, b.Stromgrenze.Register, b.Stromgrenze.RueckRegister,
 		b.FreigabeRegister.Register, b.Ausfall.StromRegister, b.Ausfall.StromRueck,
-		b.Ausfall.ZeitRegister, b.Ausfall.ZeitRueck, b.Ausfall.SpeichernRegister):
+		b.Ausfall.ZeitRegister, b.Ausfall.ZeitRueck, b.Ausfall.SpeichernRegister, b.Zustand.Register):
 		return fmt.Errorf("Register fehlt")
 	case b.Stromgrenze.MinMa < 6000 || b.Stromgrenze.MaxMa < b.Stromgrenze.MinMa || b.Stromgrenze.MaxMa > 63000:
 		return fmt.Errorf("Stromgrenze unplausibel")

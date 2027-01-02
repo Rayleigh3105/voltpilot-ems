@@ -819,7 +819,7 @@
         "message": {
           "type": "string",
           "maxLength": 400,
-          "description": "Der deutsche Klartext-Satz. Bei invalid_request nennt er das konkret fehlende/falsche Feld."
+          "description": "Der deutsche Klartext-Satz. Bei invalid_request nennt er das konkret fehlende/falsche Feld. Bei 'test_connection' mit control_test steht er auch neben ok=true und 'reading', wenn die Pruefung der Steuerung lief und scheiterte: dann fehlt 'switched' und der Satz nennt den Grund."
         },
         "switched": {
           "type": "object",

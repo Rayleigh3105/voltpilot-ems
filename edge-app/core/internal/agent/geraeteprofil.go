@@ -508,8 +508,13 @@ func profilErsetztWechselrichter(reg entities.Registry) bool {
 	return profile
 }
 
-// gpTestTimeout bounds the portal's one-off read below its own wait.
-const gpTestTimeout = 10 * time.Second
+// gpTestTimeout and gpPruefTimeout bound the portal's one-off read, without and
+// with a wallbox's control check, below its own wait. The check may have to sit
+// out the distance to the last write.
+const (
+	gpTestTimeout  = 10 * time.Second
+	gpPruefTimeout = 18 * time.Second
+)
 
 // profilLeser is the running reader of the device at def's address, if any.
 func (a *Agent) profilLeser(def geraeteprofil.Definition) *profilGeraet {
@@ -538,7 +543,15 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 		slog.Warn("Geräteprofil: Verbindungstest abgelehnt", "op", op.ID, "fehler", fmt.Sprint(fehler))
 		return probe.Failed(op.ID, probe.ErrInvalidRequest, "Die Gerätebeschreibung oder die Adresse ist ungültig."), true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), gpTestTimeout)
+	var auftrag struct {
+		ControlTest bool `json:"control_test"`
+	}
+	pruefen := json.Unmarshal(op.Connection, &auftrag) == nil && auftrag.ControlTest
+	frist := gpTestTimeout
+	if pruefen {
+		frist = gpPruefTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), frist)
 	defer cancel()
 	g := a.profilLeser(def)
 	eigen := g == nil
@@ -548,13 +561,16 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	g.mu.Lock()
 	answers, err := a.frage(ctx, g, def.Profile.Plan(def.Profile.Channels))
 	var geprueft *probe.Switched
-	var auftrag struct {
-		ControlTest bool `json:"control_test"`
-	}
-	if json.Unmarshal(op.Connection, &auftrag) == nil && auftrag.ControlTest && len(answers) > 0 {
+	hinweis := ""
+	if pruefen && len(answers) > 0 {
 		var pruefErr error
 		if geprueft, pruefErr = a.pruefeSteuerung(ctx, g); pruefErr != nil {
 			slog.Warn("Wallbox: Prüfung der Steuerung fehlgeschlagen", "op", op.ID, "err", pruefErr)
+			grund := pruefErr.Error()
+			if ctx.Err() != nil {
+				grund = "Die Wallbox hat zu langsam geantwortet"
+			}
+			hinweis = "Die Steuerung ist nicht geprüft: " + grund
 		}
 	}
 	if eigen && g.client != nil {
@@ -590,6 +606,6 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 		return probe.FailedReading(op.ID, probe.ErrImplausible, probeTestMessage(probe.ErrImplausible), reading, nil), true
 	}
 	out := probe.SucceededReading(op.ID, reading)
-	out.Switched = geprueft
+	out.Switched, out.Message = geprueft, hinweis
 	return out, true
 }
