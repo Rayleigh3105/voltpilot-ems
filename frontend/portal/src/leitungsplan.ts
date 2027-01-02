@@ -384,7 +384,8 @@ export function satz(e: SatzEingabe): string | null {
     return `${pre}${einspeisung(e.quelle, exp)}${preis}`;
   }
   if (e.betrieb === 'spitze') {
-    const s = `${pre}Netzbezug ${kw(imp)}` + (e.zielKw != null ? `, ${e.zielWort ?? 'Ziel'} ${kw(e.zielKw)}.` : '.');
+    const ueber = e.zielWort === 'Grenze' && e.zielKw != null && imp > e.zielKw + T;
+    const s = `${pre}Netzbezug ${kw(imp)}` + (e.zielKw != null ? `, ${ueber ? 'über der ' : ''}${e.zielWort ?? 'Ziel'} ${kw(e.zielKw)}.` : '.');
     if (dis > T) return `${s} Der Speicher gibt ${kw(dis)} ab.`;
     if (chg > T) return `${s} Der Speicher lädt mit ${kw(chg)} nach.`;
     return speicher ? `${s} Der Speicher wartet.` : s;

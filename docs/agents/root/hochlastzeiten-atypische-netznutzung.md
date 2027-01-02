@@ -18,6 +18,11 @@
 - Voraussetzungen und ihre Gründe stehen in `anwendungen/catalog.json`, gemessen in `hochlast/HochlastBetriebService.java`.
 - Die Grenze ist die höchste zulässige Spitze in den Hochlastzeiten abzüglich 10 kW Reserve; sie gilt je Jahr und wird im neuen Jahr neu gerechnet.
   Reicht das neue Jahr nicht, bleibt die alte Grenze.
+  Wechselt der Netzbetreiber oder die Netzebene, wird sofort neu gerechnet; reicht es nicht, gilt keine Grenze.
+- Die Grundlage des ersten Jahres (`nachweis_*`) steht getrennt von der laufenden Grenze.
+  Nach dem Ausschalten bleibt die Zeile mit `beendet`, solange der Nachweis eines begonnenen Jahres aussteht.
+- Die Fenster gehen an die Box, die der Optimierer beliefert (führende Box, sonst die des Speichers); an ihr werden Freigabe und Fähigkeit geprüft.
+- Solange das Modell eingeschaltet ist, plant der Optimierer keine Lastspitzenkappung, auch ohne Fenster in der Vorschau.
 - `site_hochlast_fenster` schreibt nur dieses Betriebsmodell, 21 Tage im Voraus, stündlich nachgezogen (`HochlastFensterLaeufer`).
 - Anzeige bis 30.09. des ersten Jahres (beginnt die Anlage danach, ist das erste Jahr das folgende), Nachweis bis 30.06. danach.
 - Kein Portaltext nennt eine Ersparnis; für das Netzentgelt zählt der Zähler des Netzbetreibers.

@@ -1,7 +1,9 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.hochlast.HochlastBetriebService;
 import com.voltpilot.api.hochlast.HochlastzeitenDto;
 import com.voltpilot.api.hochlast.HochlastzeitenService;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
 import java.util.List;
@@ -22,8 +24,11 @@ public class HochlastzeitenController {
 
     private final HochlastzeitenService dienst;
 
-    public HochlastzeitenController(HochlastzeitenService dienst) {
+    private final HochlastBetriebService betrieb;
+
+    public HochlastzeitenController(HochlastzeitenService dienst, HochlastBetriebService betrieb) {
         this.dienst = dienst;
+        this.betrieb = betrieb;
     }
 
     /** Recht: heute lesend — die Liste trägt nur öffentliche Namen. */
@@ -48,7 +53,10 @@ public class HochlastzeitenController {
     @PutMapping("/api/v1/sites/{siteId}/netzbetreiber")
     @Recht(value = "netzanschluss.verwalten", ziel = RechtZiel.ANLAGE)
     public HochlastzeitenDto.AnlageWahl waehlen(@PathVariable UUID siteId, @RequestBody HochlastzeitenDto.Wahl wahl) {
-        return dienst.waehlen(siteId, wahl);
+        HochlastzeitenDto.AnlageWahl gewaehlt = dienst.waehlen(siteId, wahl);
+        // Die Box darf eine Grenze der alten Wahl nicht bis zum nächsten Lauf behalten.
+        betrieb.nachziehen(TenantContext.get(), siteId);
+        return gewaehlt;
     }
 
     /** Recht: heute lesend — Zaun über RLS der Anlage. Die Euro-Rechnung bekommt nur die Plattform. */

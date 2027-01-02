@@ -927,13 +927,6 @@
           "behebung": { "ziel": "voltpilot", "label": null }
         },
         {
-          "id": "hochlast-abstand",
-          "label": "Genug Abstand",
-          "blocked_reason": "Der nötige Abstand ist mit Ihrem Speicher und 10 kW Reserve nicht zu halten, oder es fehlen Messwerte.",
-          "art": "einstellung",
-          "behebung": { "ziel": "voltpilot", "label": null }
-        },
-        {
           "id": "speicher-fahrplan",
           "label": "Speicher nach Fahrplan freigegeben",
           "blocked_reason": "Ihr Speicher ist noch nicht für die Steuerung nach Fahrplan freigegeben.",
@@ -951,6 +944,13 @@
           "id": "hochlast-freigabe",
           "label": "Freigabe durch VoltPilot",
           "blocked_reason": "VoltPilot hat dieses Betriebsmodell für Ihre Anlage noch nicht freigegeben.",
+          "art": "einstellung",
+          "behebung": { "ziel": "voltpilot", "label": null }
+        },
+        {
+          "id": "hochlast-abstand",
+          "label": "Genug Abstand",
+          "blocked_reason": "Der nötige Abstand ist mit Ihrem Speicher und 10 kW Reserve nicht zu halten, oder es fehlen Messwerte.",
           "art": "einstellung",
           "behebung": { "ziel": "voltpilot", "label": null }
         }

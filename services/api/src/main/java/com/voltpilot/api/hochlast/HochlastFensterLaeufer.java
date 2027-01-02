@@ -49,7 +49,7 @@ public class HochlastFensterLaeufer {
 
     /** Ein Takt über alle Anlagen; wirft nie je Anlage. */
     public void lauf() {
-        List<Anlage> anlagen = adminJdbc.query("SELECT tenant_id, site_id FROM site_hochlast_betrieb",
+        List<Anlage> anlagen = adminJdbc.query("SELECT tenant_id, site_id FROM site_hochlast_betrieb WHERE beendet IS NULL",
                 (rs, i) -> new Anlage(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)));
         for (Anlage a : anlagen) {
             if (beendete.beendet(a.tenantId())) {

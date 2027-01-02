@@ -32,7 +32,7 @@
     "  marktvermarktung  - plant_kind=direktvermarktung ODER (netzladen_erlaubt UND",
     "                      tarif_art=dynamisch) ODER vp.strategy.market aktiv.",
     "  lastspitzenkappung- has_leistungspreis ODER vp.strategy.peakshaving aktiv.",
-    "  atypische-netznutzung - vp.strategy.atypical-grid aktiv.",
+    "  atypische-netznutzung - vp.strategy.atypical-grid aktiv oder „Hochlastzeiten meiden“ eingeschaltet.",
     "  lastmanagement    - has_charge_point. Es gibt keinen Strategie-Knoten: der",
     "                      Verteiler LAEUFT auf der Box, sobald eine Saeule da ist.",
     "  eigene-auswertung - NIE abgeleitet. Seit Steuerung Stufe 8 ist sie die",

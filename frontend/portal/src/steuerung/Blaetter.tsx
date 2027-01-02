@@ -9,7 +9,7 @@
 import { netzanschlussSatz } from '../phasenschutz';
 import { liste } from './liste';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { hochlastzeitenApi, modellHinweis, modellSatz, type Betrieb } from '../hochlastzeiten';
+import { hochlastzeitenApi, laufendesFenster, modellHinweis, modellSatz, uhr, type Betrieb } from '../hochlastzeiten';
 import { Recht } from '../components/Recht';
 import { HeizstabKarteGeladen } from '../components/HeizstabKarte';
 import { quelleChip } from '../verbraucherZone';
@@ -871,6 +871,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
     return () => { active = false; };
   }, [k.siteId, laufend]);
   if (!sp) return null;
+  const fensterJetzt = laufend === 'atypische-netznutzung' && meiden ? laufendesFenster(meiden, new Date()) : null;
   const r = bild.raster;
   const eingriff = speicherEingriff(bild);
   const busy = k.busy === SPEICHER;
@@ -917,7 +918,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
       <DreiSchalter g={null} bild={bild} eingriff={eingriff} busy={busy} folge={folge} onWahl={(art, minuten) => void a.speicherEingriff(art, minuten)} />
       <div className="blk">
         <h3>Jetzt <span className={`pill ${sp.pill[0]}`}><i />{sp.pill[1]}</span></h3>
-        <div className="warum">{sp.warum}{bild.rang.includes(SPEICHER) ? `. Er steht in der Reihenfolge auf Platz ${bild.rang.indexOf(SPEICHER) + 1}.` : ''}</div>
+        <div className="warum">{fensterJetzt ? `Hochlastzeit bis ${uhr(fensterJetzt.ende)}. ` : ''}{sp.warum}{bild.rang.includes(SPEICHER) ? `. Er steht in der Reihenfolge auf Platz ${bild.rang.indexOf(SPEICHER) + 1}.` : ''}</div>
       </div>
       <div className="blk">
         <h3>Heute</h3>

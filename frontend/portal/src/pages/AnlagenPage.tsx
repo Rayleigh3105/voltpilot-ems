@@ -2768,7 +2768,8 @@ export function AnlageSeite({
             tag: buehneTag,
             zielKw: hochlastBetrieb ? (fenster ? hochlastBetrieb.grenzeKw : null) : (plan?.peakTargetKw ?? null),
             grenze: hochlastBetrieb && fenster
-              ? { satz: `Hochlastzeit bis ${uhr(fenster.ende)}. Der Speicher hält den Netzbezug bei ${kw(hochlastBetrieb.grenzeKw)}.` }
+              ? { satz: `Hochlastzeit bis ${uhr(fenster.ende)}. Der Speicher hält den Netzbezug bei ${kw(hochlastBetrieb.grenzeKw)}.`,
+                von: Date.parse(fenster.beginn), bis: Date.parse(fenster.ende) }
               : null,
             verbrauch: buehneVerbrauch,
             planKind,
@@ -3337,10 +3338,12 @@ export function AnlageSeite({
       )}
 
       {/* Wer nur eine Anlage hat, sieht keine Übersicht: Anzeige und Nachweis stehen darum auch hier. */}
-      {hochlastBetrieb && hochlastFristen.length > 0 && (
-        <Suspense fallback={null}>
-          <HochlastFristen fristen={hochlastFristen} />
-        </Suspense>
+      {hochlastFristen.length > 0 && (
+        <div className="vp-hlz-cockpit">
+          <Suspense fallback={null}>
+            <HochlastFristen fristen={hochlastFristen} />
+          </Suspense>
+        </div>
       )}
 
       {/* Single-Anlage customers have no Übersicht/Anlagen-Liste; their way to

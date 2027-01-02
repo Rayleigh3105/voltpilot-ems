@@ -561,7 +561,7 @@ def _classify_role(
     # discharging
     if im_hochlastfenster:
         return "spitze_kappen"
-    if inp.leistungspreis_eur_kw is not None and (
+    if inp.leistungspreis_eur_kw is not None and not inp.zaehlt_nur_hochlast and (
         (duals.mu_eur_kw is not None and duals.mu_eur_kw > MU_EPS)
         or "peak_defining" in flags
     ):

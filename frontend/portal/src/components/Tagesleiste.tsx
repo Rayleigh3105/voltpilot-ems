@@ -43,6 +43,7 @@ export function Tagesleiste({
   heute,
   zielKw = null,
   zielWort = 'Ziel',
+  zielSpanne = null,
   vorgaben = null,
   hatSpeicher = true,
   folgtAb = null,
@@ -55,6 +56,8 @@ export function Tagesleiste({
   heute: boolean;
   zielKw?: number | null;
   zielWort?: string;
+  /** Gilt das Ziel nur von `von` bis `bis` (ms), steht die Linie nur dort. */
+  zielSpanne?: { von: number; bis: number } | null;
   /** Erzeugeranlage: je Urheber eine Spur unter dem Bild (`erzeuger.ts` `vorgabeSpuren`). */
   vorgaben?: VorgabeSpur[] | null;
   /** Ohne Speicher entfällt beim Börsenpreis die Spur darunter. */
@@ -190,14 +193,17 @@ export function Tagesleiste({
     const g = (i: number) => (i <= tag.jetzt ? V[i].gemessen?.grid ?? null : V[i].plan?.grid ?? null);
     const skalaZ = zielKw != null ? Math.max(skala, zielKw * ZIEL_LUFT) : skala;
     const zy = zielKw != null ? top + (base - top) * (1 - Math.min(1, zielKw / skalaZ)) : null;
+    const zeitX = (ms: number) => Math.min(w, Math.max(0, ((ms - tag.beginn) / (N * VIERTEL_MS)) * w));
+    const zielVon = zielSpanne ? zeitX(zielSpanne.von) : 0;
+    const zielBis = zielSpanne ? zeitX(zielSpanne.bis) : w;
     spuren = (
       <>
         {linie(gem(g), 0, tag.jetzt, skalaZ, T.flowGridLine)}
         {!heute && linie(pl(g), tag.jetzt, N - 1, skalaZ, T.flowGridLine, true)}
         {zy != null && (
           <>
-            <line x1={0} x2={w} y1={zy} y2={zy} stroke={T.plan} strokeWidth={1.2} strokeDasharray="5 3" />
-            <text x={w - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">{zielWort}</text>
+            <line x1={zielVon} x2={zielBis} y1={zy} y2={zy} stroke={T.plan} strokeWidth={1.2} strokeDasharray="5 3" />
+            <text x={zielBis - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">{zielWort}</text>
           </>
         )}
       </>

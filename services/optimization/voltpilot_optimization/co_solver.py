@@ -1291,7 +1291,7 @@ def _extract_site_plan(
                 ),
                 4,
             )
-            if inp.hochlast_fenster
+            if inp.zaehlt_nur_hochlast
             else None
         ),
         hochlast_fenster=inp.hochlast_fenster,

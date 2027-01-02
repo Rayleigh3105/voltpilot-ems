@@ -29,7 +29,10 @@ export function HochlastFreigabe({ siteId }: { siteId: string }) {
         onChange={(e) => setzen(e.target.checked)}
         label="„Hochlastzeiten meiden“ an dieser Anlage freigeben"
       />
-      <p className="vp-hlz-leise">Ohne Freigabe entfernt VoltPilot die Grenze sofort.</p>
+      <p className="vp-hlz-leise">
+        Ohne Freigabe endet die Grenze mit dem nächsten Fahrplan. Eine Box ohne Verbindung behält sie bis zum letzten
+        gespeicherten Fenster, höchstens 14 Tage.
+      </p>
       {fehler && <p className="vp-hlz-leise" role="alert">Die Freigabe konnte nicht geladen oder gespeichert werden.</p>}
     </div>
   );

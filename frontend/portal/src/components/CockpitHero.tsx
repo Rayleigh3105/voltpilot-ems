@@ -163,7 +163,7 @@ export function CockpitHero({
     tag: Tag | null;
     zielKw: number | null;
     /** Läuft eine Hochlastzeit, heißt die Linie am Netz „Grenze“ und der Satz nennt das Fenster. */
-    grenze?: { satz: string } | null;
+    grenze?: { satz: string; von: number; bis: number } | null;
     verbrauch: VerbrauchKomposition | null;
     planKind: PlanWordingKind;
     isPhone: boolean;

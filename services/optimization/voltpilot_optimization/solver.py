@@ -680,7 +680,7 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
             mit_luecke=enforce_grid_limit and inp.grid_limit_kw is not None,
         )
     netz_grenze = inp.grid_limit_kw if enforce_grid_limit else None
-    if inp.hochlast_fenster:
+    if inp.zaehlt_nur_hochlast:
         hochlast.baue(
             m,
             grenze_kw=inp.hochlast_grenzen_kw,
@@ -745,8 +745,8 @@ def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> Conc
         m.feed_in_cap = Constraint(
             m.T, rule=lambda model, t: model.grid_export[t] <= inp.max_feed_in_kw
         )
-    # An einer Anlage mit Hochlastfenstern zaehlt nur deren Grenze (oben).
-    spitze = inp.leistungspreis_eur_kw is not None and not inp.hochlast_fenster
+    # Laeuft „Hochlastzeiten meiden“, zaehlt nur dessen Regel (oben).
+    spitze = inp.leistungspreis_eur_kw is not None and not inp.zaehlt_nur_hochlast
     if spitze:
         # Peak shaving (PS-1, see module docstring): epigraph over the
         # billing period's 15-min import peak. Economic term, never a hard
@@ -1111,9 +1111,9 @@ def _vorsprung_budget(plan: SchedulePlan, inp: OptimizationInput) -> SchedulePla
     (:mod:`voltpilot_optimization.vorsprung`). Regel aus = dasselbe Objekt;
     ein Fehler kostet den Lauf die Regel, nie den Plan.
 
-    An einer Anlage mit Hochlastfenstern gilt sie nicht: Ein sturer Slot
+    An einer Anlage mit „Hochlastzeiten meiden“ gilt sie nicht: Ein sturer Slot
     wuerde die Bereitschaft vor dem Fenster aufbrauchen."""
-    if inp.hochlast_fenster:
+    if inp.zaehlt_nur_hochlast:
         return plan
     from voltpilot_optimization.vorsprung import mit_budget
 
@@ -1666,7 +1666,7 @@ def _extract_plan(
                 ),
                 4,
             )
-            if inp.hochlast_fenster
+            if inp.zaehlt_nur_hochlast
             else None
         ),
         hochlast_fenster=inp.hochlast_fenster,

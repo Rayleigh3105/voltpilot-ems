@@ -448,6 +448,12 @@ class CoOptimizationInput:
     #: Die Hochlastzeitfenster - v1-Semantik verbatim
     #: (:attr:`~voltpilot_optimization.domain.OptimizationInput.hochlast_fenster`).
     hochlast_fenster: tuple = ()
+    #: Wie :attr:`~voltpilot_optimization.domain.OptimizationInput.hochlast_laeuft`.
+    hochlast_laeuft: bool = False
+
+    @property
+    def zaehlt_nur_hochlast(self) -> bool:
+        return self.hochlast_laeuft or bool(self.hochlast_fenster)
 
     @property
     def hochlast_grenzen_kw(self) -> list[float | None]:
@@ -677,6 +683,7 @@ def from_v1_input(
         night_error_quantiles=inp.night_error_quantiles,
         verbund=inp.verbund,
         hochlast_fenster=inp.hochlast_fenster,
+        hochlast_laeuft=inp.hochlast_laeuft,
     )
 
 

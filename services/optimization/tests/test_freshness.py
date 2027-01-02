@@ -72,8 +72,8 @@ class _FakeCursor:
             self._rows = [reading] if reading is not None else []
         elif "FROM telemetry" in sql:
             self._rows = []  # no fallback history
-        elif "site_hochlast_fenster" in sql:
-            self._rows = []  # keine Hochlastfenster
+        elif "site_hochlast_" in sql:
+            self._rows = []  # „Hochlastzeiten meiden“ ist aus
         else:  # pragma: no cover - unexpected query means the SQL changed
             raise AssertionError(f"unhandled query: {sql}")
 

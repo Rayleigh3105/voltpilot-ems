@@ -90,7 +90,7 @@ def build_schedule_payload(plan: SchedulePlan) -> dict:
         payload["grid_charge_allowed"] = plan.grid_charge_allowed
     # OPTIONAL per the contract (PS-1/PS-2, additive - schema_version stays
     # 1.0): present with the site's peak-shaving module
-    # (site.leistungspreis_eur_kw set) or with Hochlast windows, so every other
+    # (site.leistungspreis_eur_kw set) or with Hochlastzeiten meiden, so every other
     # payload stays byte-identical. grid_import_limit_kw is the run's planned
     # peak target (the solved epigraph variable) - the edge peak-guard's target
     # (PS-3; an old edge ignores both fields safely). At a site with windows it

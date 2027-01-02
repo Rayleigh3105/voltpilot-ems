@@ -2,8 +2,9 @@
 
 Neben der Lastspitzenkappung (``PeakShavingModule``): dort zaehlt jede
 Viertelstunde des Jahres, hier nur die Hochlastzeitfenster des Netzbetreibers
-(``site_hochlast_fenster``). Hat eine Anlage Fenster in den naechsten
-:data:`VORSCHAU`, ersetzt diese Regel das Leistungspreis-Epigraph:
+(``site_hochlast_fenster``). Laeuft „Hochlastzeiten meiden“ an der Anlage, auch
+ohne Fenster in den naechsten :data:`VORSCHAU`, ersetzt diese Regel das
+Leistungspreis-Epigraph:
 
 - im Fenster: Netzbezug <= Grenze (weich, :data:`UEBER_EUR_PER_KWH`),
 - im Fenster: der Speicher gibt nur her, was ueber der Grenze liegt

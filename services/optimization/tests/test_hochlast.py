@@ -51,6 +51,7 @@ def eingabe(
     soc0_kwh: float = 10.0,
     netzladen: bool = True,
     peak_so_far: float = 200.0,
+    laeuft: bool = False,
 ) -> OptimizationInput:
     n = len(load)
     return OptimizationInput(
@@ -72,6 +73,7 @@ def eingabe(
         leistungspreis_eur_kw=120.0,
         peak_so_far_kw=peak_so_far,
         hochlast_fenster=hochlast,
+        hochlast_laeuft=laeuft,
     )
 
 
@@ -124,6 +126,23 @@ def test_hoher_preis_vor_dem_fenster_verbraucht_die_bereitschaft_nicht() -> None
     plan = plane(eingabe(load, hochlast=(fenster(8, 4),), prices=prices, soc0_kwh=57.0))
 
     assert plan.slots[7].soc_kwh == pytest.approx(57.0, abs=0.01)
+
+
+@needs_highs
+def test_ohne_fenster_in_der_vorschau_wird_die_jahresspitze_nicht_gesenkt() -> None:
+    """Auftrag VOE-616: ausserhalb der Hochlastzeiten Eigenverbrauch ohne neue
+    Jahresspitze. Ausserhalb der Hochlastsaison liegt kein Fenster in der
+    Vorschau; die Lastspitzenkappung darf trotzdem nicht einspringen. Der
+    Speicher hat 20 kWh und die Spitze aus zwei Viertelstunden zu 180 kW
+    liesse sich auf 120 kW kappen - das wuerde den noetigen Abstand zerstoeren."""
+    load = [100.0] * 8 + [180.0] * 2 + [100.0] * 6
+    plan = plane(eingabe(load, hochlast=(), laeuft=True, soc0_kwh=20.0))
+
+    assert [s.grid_kw for s in plan.slots[8:10]] == pytest.approx([180.0, 180.0])
+    assert plan.peak_target_kw == pytest.approx(200.0)
+    payload = build_schedule_payload(plan)
+    assert payload["grid_import_limit_kw"] == pytest.approx(200.0)
+    assert "grid_import_windows" not in payload
 
 
 def test_ohne_fenster_aendert_sich_nichts_am_dokument() -> None:

@@ -125,8 +125,8 @@ class _FakeCursor:
             self._rows = [(ts, wert) for ts in self._horizon]
         elif "FROM schedule" in flat or "FROM monthly_market_value" in flat:
             self._rows = []
-        elif "site_hochlast_fenster" in flat:
-            self._rows = []  # keine Hochlastfenster
+        elif "site_hochlast_" in flat:
+            self._rows = []  # „Hochlastzeiten meiden“ ist aus
         else:  # pragma: no cover - eine neue Abfrage heisst: die SQL hat sich geaendert
             raise AssertionError(f"unhandled query: {flat}")
 

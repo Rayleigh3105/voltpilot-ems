@@ -108,6 +108,19 @@ public class HochlastzeitenService {
                 zeiten == null ? null : HochlastzeitenRegel.urteil(s, ebene), ebene));
     }
 
+    /** Netzbetreiber, Netzebene und Messart der Anlage, wie sie heute gewählt sind. */
+    public HochlastzeitenRepository.Anlage heutigeWahl(UUID siteId) {
+        return anlage(siteId, heute());
+    }
+
+    public static boolean hatLeistungsmessung(HochlastzeitenRepository.Anlage a) {
+        return a.netzebene() != null && leistungsmessung(a);
+    }
+
+    public HochlastzeitenDto.Veroeffentlichung zeiten(UUID netzbetreiberId, String netzebene, int jahr) {
+        return repo.veroeffentlichung(netzbetreiberId, netzebene, jahr).orElse(null);
+    }
+
     /** Die Veröffentlichung eines Jahres für die heutige Wahl der Anlage, sonst {@code null}. */
     public HochlastzeitenDto.Veroeffentlichung zeiten(UUID siteId, int jahr) {
         return zeiten(anlage(siteId, heute()), jahr);

@@ -253,8 +253,8 @@ class _Cursor:
             ]
         elif "FROM telemetry" in sql:
             self._rows = []
-        elif "site_hochlast_fenster" in sql:
-            self._rows = []  # keine Hochlastfenster
+        elif "site_hochlast_" in sql:
+            self._rows = []  # „Hochlastzeiten meiden“ ist aus
         else:  # pragma: no cover - an unhandled query means the SQL changed
             raise AssertionError(f"unhandled query: {sql}")
 

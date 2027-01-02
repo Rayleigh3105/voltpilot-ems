@@ -408,7 +408,7 @@ def select_modules(
         modules.append(GridLimitModule())
     if inp.max_feed_in_kw is not None:
         modules.append(FeedInCapModule())
-    if inp.hochlast_fenster:
+    if inp.zaehlt_nur_hochlast:
         modules.append(HochlastModule(enforce_grid_limit=enforce_grid_limit))
     elif inp.leistungspreis_eur_kw is not None:
         modules.append(PeakShavingModule())

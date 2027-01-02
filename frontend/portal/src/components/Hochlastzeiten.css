@@ -129,3 +129,8 @@ button.vp-fz.vp-hlz-frist {
   text-align: left;
   cursor: pointer;
 }
+
+/* Anzeige und Nachweis stehen im Cockpit unter dem Bausteinstapel und brauchen dessen Abstand selbst. */
+.vp-hlz-cockpit {
+  margin-top: var(--vp-c-space-4);
+}

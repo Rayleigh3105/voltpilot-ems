@@ -61,6 +61,8 @@ export interface Zeitraum { beginn: string; ende: string }
 /** Das laufende Betriebsmodell. `null` heißt nie gemessen, nicht 0 kW. */
 export interface Betrieb {
   grenzeKw: number;
+  /** Seit diesem Tag gilt die Grenze; frühere Monate werden nicht an ihr gemessen. */
+  grenzeSeit: string;
   jahr: number;
   heute: Zeitraum[];
   naechstes: Zeitraum | null;
@@ -85,7 +87,9 @@ export interface Frist {
     hochlastspitzeKw: number;
     grenzeKw: number;
     zeiten: Fenster[];
+    jahrSpitzeKw: number | null;
     hoechsterKw: number | null;
+    abstandKw: number | null;
   };
 }
 

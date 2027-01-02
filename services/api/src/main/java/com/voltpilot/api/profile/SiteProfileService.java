@@ -447,6 +447,11 @@ public class SiteProfileService {
         Map<String, Boolean> gemessen = HOCHLAST.equals(a.id()) ? hochlast.voraussetzungen(siteId) : Map.of();
         List<SiteProfilesDto.Requirement> chips = new ArrayList<>();
         for (Voraussetzung v : a.voraussetzungen()) {
+            // Der Abstand steht zuletzt im Katalog und fehlt, solange er nicht beurteilt ist: die Liste bleibt
+            // deckungsgleich mit dem Katalog, über den blockedReason den Grund findet.
+            if (HochlastBetriebService.VORAUSSETZUNG_ABSTAND.equals(v.id()) && !gemessen.containsKey(v.id())) {
+                continue;
+            }
             AnwendungKatalog.Behebung b = v.behebung();
             chips.add(new SiteProfilesDto.Requirement(v.label(),
                     gemessen.containsKey(v.id()) ? gemessen.get(v.id())

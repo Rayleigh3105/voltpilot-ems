@@ -681,8 +681,7 @@ function hasLeistungspreis(input: AnlageSurfaceInput): boolean {
  *    ∨ (`netzladen_erlaubt` ∧ dynamischer Tarif) — F4 ist entschieden: ja, Netzladen
  *    auf dynamischem Tarif IST de facto Arbitrage.
  *  - **Lastspitzenkappung**: `leistungspreis_eur_kw` konfiguriert ∨ `vp.strategy.peakshaving` aktiv.
- *  - **Atypische Netznutzung**: `vp.strategy.atypical-grid` aktiv (E5b-Ökonomie nicht
- *    gebaut → nur Karte, "in Vorbereitung").
+ *  - **Atypische Netznutzung** („Hochlastzeiten meiden“): `vp.strategy.atypical-grid` aktiv.
  *  - **Automation (je Regel)**: jeder aktive Flow ohne Strategie-Knoten.
  */
 export function activeModes(site: AnlageSurfaceInput): ActiveMode[] {

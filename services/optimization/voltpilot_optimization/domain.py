@@ -708,6 +708,14 @@ class OptimizationInput:
     #: (:mod:`voltpilot_optimization.hochlast`). ``()`` = keine, der Plan ist
     #: byte-identisch zu einem ohne die Regel.
     hochlast_fenster: tuple[HochlastFenster, ...] = ()
+    #: „Hochlastzeiten meiden“ läuft an der Anlage, auch wenn in der Vorschau
+    #: kein Fenster liegt: ohne diesen Merker fiele sie dann auf die
+    #: Lastspitzenkappung zurück und senkte die Jahresspitze, deren Abstand sie braucht.
+    hochlast_laeuft: bool = False
+
+    @property
+    def zaehlt_nur_hochlast(self) -> bool:
+        return self.hochlast_laeuft or bool(self.hochlast_fenster)
 
     @property
     def hochlast_grenzen_kw(self) -> list[float | None]:

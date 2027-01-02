@@ -35,4 +35,17 @@ describe('Tagesleiste, Lastspitze', () => {
     const ys = [...kurve.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
     expect(Math.min(...ys)).toBeGreaterThan(linieY);
   });
+
+  it('eine Grenze mit Uhrzeit steht nur in ihrem Fenster (Auftrag „Hochlastzeiten meiden“)', () => {
+    const t = tag();
+    const spanne = { von: new Date(2026, 8, 10, 6, 0).getTime(), bis: new Date(2026, 8, 10, 18, 0).getTime() };
+    const { container } = render(
+      <Tagesleiste tag={t} betrieb="spitze" q={t.jetzt} heute={false} zielKw={8} zielWort="Grenze" zielSpanne={spanne} onQ={() => {}} />,
+    );
+    const linie = container.querySelector('line[stroke-dasharray="5 3"]')!;
+    const breite = Number(container.querySelector('svg')!.getAttribute('width'));
+    // 06:00 bis 18:00 ist das mittlere halbe Bild.
+    expect(Number(linie.getAttribute('x1'))).toBeCloseTo(breite / 4, 5);
+    expect(Number(linie.getAttribute('x2'))).toBeCloseTo((breite * 3) / 4, 5);
+  });
 });

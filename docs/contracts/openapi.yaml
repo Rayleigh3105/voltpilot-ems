@@ -21982,8 +21982,6 @@ paths:
               schema: { $ref: '#/components/schemas/HochlastBetrieb' }
         '204':
           description: "das Betriebsmodell läuft an dieser Anlage nicht"
-        '404':
-          description: "Anlage nicht gefunden"
   /api/v1/hochlast-fristen:
     get:
       tags: [hochlastzeiten]
@@ -22006,8 +22004,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/HochlastFreigabe' }
-        '404':
-          description: "Anlage nicht gefunden"
     put:
       tags: [hochlastzeiten]
       summary: "platform-admin: an dieser Anlage freigeben"
@@ -22032,8 +22028,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/HochlastFreigabe' }
-        '404':
-          description: "Anlage nicht gefunden"
   /api/v1/sites/{siteId}/hochlastzeiten:
     get:
       tags: [hochlastzeiten]
@@ -22499,6 +22493,7 @@ components:
       type: object
       properties:
         grenzeKw: { type: number }
+        grenzeSeit: { type: string, format: date, description: "Seit diesem Tag gilt die Grenze" }
         jahr: { type: integer }
         heute: { type: array, items: { $ref: '#/components/schemas/HochlastZeitraum' } }
         naechstes: { allOf: [ { $ref: '#/components/schemas/HochlastZeitraum' } ], nullable: true }
@@ -22532,7 +22527,9 @@ components:
             hochlastspitzeKw: { type: number }
             grenzeKw: { type: number }
             zeiten: { type: array, items: { type: object } }
+            jahrSpitzeKw: { type: number, nullable: true, description: "Höchste Viertelstunde im Jahr der Hochlastzeiten" }
             hoechsterKw: { type: number, nullable: true }
+            abstandKw: { type: number, nullable: true }
     HochlastFreigabe:
       type: object
       properties:

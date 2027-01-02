@@ -1,10 +1,9 @@
 package com.voltpilot.api.hochlast;
 
 import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.ueberwachung.AnlagenflussWerteLeser;
-import com.voltpilot.api.repo.ControlStatusRepository;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
-import com.voltpilot.api.web.dto.ControlStatusDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +37,7 @@ public class HochlastBetriebService {
     public static final String VORAUSSETZUNG_BOX = "box-bezugsgrenze";
     public static final String VORAUSSETZUNG_FREIGABE = "hochlast-freigabe";
 
+    private static final String ANWENDUNG = "atypische-netznutzung";
     private static final String BOX_FAEHIGKEIT = "bezugsgrenze_zeitfenster";
     /** Weiter als die 14 Tage, die der Optimierer an die Box gibt: ein ausgefallener Lauf lässt keine Lücke. */
     static final int VORLAUF_TAGE = 21;
@@ -49,53 +50,81 @@ public class HochlastBetriebService {
     private final HochlastzeitenService zeiten;
     private final AnlagenflussWerteLeser anlagenfluss;
     private final ModulSperre module;
-    private static final String ANWENDUNG = "atypische-netznutzung";
-    private final ControlStatusRepository steuerung;
     private final BoxFaehigkeiten boxen;
     private final Clock uhr;
 
     @Autowired
     public HochlastBetriebService(HochlastBetriebRepository repo, HochlastzeitenService zeiten,
-            AnlagenflussWerteLeser anlagenfluss, ControlStatusRepository steuerung, BoxFaehigkeiten boxen,
-            ModulSperre module) {
-        this(repo, zeiten, anlagenfluss, steuerung, boxen, module, Clock.systemUTC());
+            AnlagenflussWerteLeser anlagenfluss, BoxFaehigkeiten boxen, ModulSperre module) {
+        this(repo, zeiten, anlagenfluss, boxen, module, Clock.systemUTC());
     }
 
     HochlastBetriebService(HochlastBetriebRepository repo, HochlastzeitenService zeiten,
-            AnlagenflussWerteLeser anlagenfluss, ControlStatusRepository steuerung, BoxFaehigkeiten boxen,
-            ModulSperre module, Clock uhr) {
+            AnlagenflussWerteLeser anlagenfluss, BoxFaehigkeiten boxen, ModulSperre module, Clock uhr) {
         this.module = module;
         this.repo = repo;
         this.zeiten = zeiten;
         this.anlagenfluss = anlagenfluss;
-        this.steuerung = steuerung;
         this.boxen = boxen;
         this.uhr = uhr;
     }
 
-    /** Je Voraussetzung, ob sie erfüllt ist; ohne Veröffentlichung oder Messjahr ist auch der Abstand nicht belegt. */
+    /**
+     * Je Voraussetzung, ob sie erfüllt ist. Der Abstand braucht ein ganzes Jahr Viertelstunden und wird darum erst
+     * beurteilt, wenn alles andere erfüllt ist; vorher fehlt er in der Antwort. Läuft das Modell, ist er durch dessen
+     * Grenze belegt.
+     */
     public Map<String, Boolean> voraussetzungen(UUID siteId) {
-        HochlastzeitenService.Grundlage g = zeiten.grundlage(siteId, heute().getYear()).orElse(null);
-        ControlStatusDto status = steuerung.latestForSite(siteId).orElse(null);
+        int jahr = heute().getYear();
+        HochlastzeitenRepository.Anlage a = zeiten.heutigeWahl(siteId);
+        boolean messung = HochlastzeitenService.hatLeistungsmessung(a);
+        UUID box = repo.zielBox(siteId).orElse(null);
         Map<String, Boolean> erfuellt = new LinkedHashMap<>();
-        erfuellt.put("leistungsmessung", g != null);
-        erfuellt.put(VORAUSSETZUNG_UHRZEITEN, g != null && g.zeiten() != null);
-        erfuellt.put(VORAUSSETZUNG_ABSTAND, g != null && grenze(siteId, g) != null);
-        erfuellt.put(VORAUSSETZUNG_SPEICHER, status != null && status.controlEnabled() && status.certified()
+        erfuellt.put("leistungsmessung", messung);
+        erfuellt.put(VORAUSSETZUNG_UHRZEITEN, messung && zeiten.zeiten(siteId, jahr) != null);
+        erfuellt.put(VORAUSSETZUNG_SPEICHER, box != null && repo.nachFahrplanFreigegeben(siteId, box)
                 && repo.speicher(siteId).isPresent());
-        erfuellt.put(VORAUSSETZUNG_BOX, status != null && boxen.kann(status.deviceId(), BOX_FAEHIGKEIT));
+        erfuellt.put(VORAUSSETZUNG_BOX, box != null && boxen.kann(box, BOX_FAEHIGKEIT));
         erfuellt.put(VORAUSSETZUNG_FREIGABE, repo.freigegeben(siteId));
+        if (!erfuellt.containsValue(false)) {
+            boolean laeuft = laufend(siteId).filter(b -> b.jahr() == jahr && laeuft(b)).isPresent();
+            erfuellt.put(VORAUSSETZUNG_ABSTAND,
+                    laeuft || zeiten.grundlage(siteId, jahr).map(g -> grenze(siteId, g)).isPresent());
+        }
         return erfuellt;
     }
 
     public boolean eingeschaltet(UUID siteId) {
-        return repo.betrieb(siteId).isPresent();
+        return laufend(siteId).isPresent();
     }
 
-    /** Hält fest, was jetzt gilt, und legt die Fenster an; ein schon laufender Betrieb behält seine Grenze. */
+    private Optional<HochlastBetriebRepository.Betrieb> laufend(UUID siteId) {
+        return repo.betrieb(siteId).filter(b -> b.beendet() == null);
+    }
+
+    /**
+     * Ob die Grenze gerade gilt: eingeschaltet, freigegeben, das Modul gebucht und Netzbetreiber wie Netzebene noch
+     * die, für die sie bestimmt wurde. Fenster, Anzeige und Fristen fragen alle hier.
+     */
+    private boolean laeuft(HochlastBetriebRepository.Betrieb b) {
+        return b.beendet() == null && repo.freigegeben(b.siteId())
+                && module.fehlendesModulAnwendung(TenantContext.get(), ANWENDUNG).isEmpty()
+                && !wahlGeaendert(b);
+    }
+
+    private boolean wahlGeaendert(HochlastBetriebRepository.Betrieb b) {
+        HochlastzeitenRepository.Anlage a = zeiten.heutigeWahl(b.siteId());
+        return !b.netzbetreiberId().equals(a.netzbetreiberId()) || !b.netzebene().equals(a.netzebene());
+    }
+
+    /**
+     * Hält fest, was jetzt gilt, und legt die Fenster an; ein schon laufender Betrieb behält seine Grenze. Steht zu
+     * einem ausgeschalteten noch der Nachweis aus, bleiben dessen erstes Jahr und Grundlage.
+     */
     @Transactional
     public void einschalten(UUID tenantId, UUID siteId) {
-        if (repo.betrieb(siteId).isEmpty()) {
+        HochlastBetriebRepository.Betrieb alt = repo.betrieb(siteId).orElse(null);
+        if (alt == null || alt.beendet() != null) {
             LocalDate heute = heute();
             HochlastzeitenService.Grundlage g = zeiten.grundlage(siteId, heute.getYear()).orElse(null);
             BigDecimal grenze = g == null ? null : grenze(siteId, g);
@@ -103,49 +132,73 @@ public class HochlastBetriebService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Die Grenze für die Hochlastzeiten lässt sich für diese Anlage nicht bestimmen.");
             }
-            repo.speichern(tenantId, stand(siteId, heute, HochlastBetriebRegel.erstesJahr(heute), heute.getYear(),
-                    grenze, g));
+            boolean offen = alt != null && !heute.isAfter(HochlastBetriebRegel.nachweisBis(alt.erstesJahr()));
+            repo.speichern(tenantId, new HochlastBetriebRepository.Betrieb(siteId, null,
+                    offen ? alt.seit() : heute,
+                    offen ? alt.erstesJahr() : HochlastBetriebRegel.erstesJahr(heute), heute.getYear(), grenze, heute,
+                    g.anlage().netzbetreiberId(), g.anlage().netzebene(),
+                    offen ? alt.nachweis() : nachweis(grenze, g), null));
         }
         nachziehen(tenantId, siteId);
     }
 
+    /** Die Grenze und ihre Fenster enden sofort; hat das erste Jahr begonnen, bleibt die Zeile für den Nachweis. */
     @Transactional
     public void ausschalten(UUID siteId) {
         repo.fensterStreichen(siteId, uhr.instant());
-        repo.beenden(siteId);
+        HochlastBetriebRepository.Betrieb b = laufend(siteId).orElse(null);
+        if (b == null) {
+            return;
+        }
+        LocalDate heute = heute();
+        if (heute.getYear() < b.erstesJahr()) {
+            repo.beenden(siteId);
+            return;
+        }
+        repo.speichern(TenantContext.get(), new HochlastBetriebRepository.Betrieb(siteId, null, b.seit(),
+                b.erstesJahr(), b.jahr(), b.grenzeKw(), b.grenzeSeit(), b.netzbetreiberId(), b.netzebene(),
+                b.nachweis(), heute));
     }
 
     /**
-     * Schreibt die Fenster der nächsten {@link #VORLAUF_TAGE} Tage neu. Ohne Freigabe oder ohne Veröffentlichung für
-     * ein Jahr entstehen keine. Im neuen Jahr wird die Grenze aus dem Vorjahr neu bestimmt; reicht der Speicher dafür
-     * nicht, gilt die bisherige weiter.
+     * Schreibt die Fenster der nächsten {@link #VORLAUF_TAGE} Tage neu. Ohne Freigabe, ohne Modul oder ohne
+     * Veröffentlichung für ein Jahr entstehen keine. Im neuen Jahr und nach einem Wechsel von Netzbetreiber oder
+     * Netzebene wird die Grenze neu bestimmt. Gelingt das im neuen Jahr nicht, gilt die bisherige weiter; nach einem
+     * Wechsel gilt keine.
      */
     @Transactional
     public void nachziehen(UUID tenantId, UUID siteId) {
-        HochlastBetriebRepository.Betrieb b = repo.betrieb(siteId).orElse(null);
+        HochlastBetriebRepository.Betrieb b = laufend(siteId).orElse(null);
         if (b == null) {
             return;
         }
         Instant jetzt = uhr.instant();
-        // Endet das Modul, geht die Grenze mit ihm, so wie bei zurückgenommener Freigabe.
         if (!repo.freigegeben(siteId) || module.fehlendesModulAnwendung(tenantId, ANWENDUNG).isPresent()) {
             repo.fensterStreichen(siteId, jetzt);
             return;
         }
         LocalDate heute = heute();
+        int jahr = heute.getYear();
         BigDecimal grenze = b.grenzeKw();
-        if (b.jahr() < heute.getYear()) {
-            HochlastzeitenService.Grundlage g = zeiten.grundlage(siteId, heute.getYear()).orElse(null);
+        boolean gewechselt = wahlGeaendert(b);
+        if (gewechselt || b.jahr() < jahr) {
+            HochlastzeitenService.Grundlage g = zeiten.grundlage(siteId, jahr).orElse(null);
             BigDecimal neu = g == null ? null : grenze(siteId, g);
             if (neu != null) {
                 grenze = neu;
-                repo.speichern(tenantId, stand(siteId, b.seit(), b.erstesJahr(), heute.getYear(), neu, g));
+                repo.speichern(tenantId, new HochlastBetriebRepository.Betrieb(siteId, null, b.seit(),
+                        b.erstesJahr(), jahr, neu, gewechselt ? heute : LocalDate.of(jahr, 1, 1),
+                        g.anlage().netzbetreiberId(), g.anlage().netzebene(),
+                        jahr <= b.erstesJahr() ? nachweis(neu, g) : b.nachweis(), null));
+            } else if (gewechselt) {
+                repo.fensterStreichen(siteId, jetzt);
+                return;
             }
         }
         repo.fensterStreichen(siteId, jetzt);
         Map<Integer, List<Fenster>> jeJahr = new HashMap<>();
         for (LocalDate tag = heute; !tag.isAfter(heute.plusDays(VORLAUF_TAGE)); tag = tag.plusDays(1)) {
-            List<Fenster> uhrzeiten = jeJahr.computeIfAbsent(tag.getYear(), jahr -> uhrzeiten(siteId, jahr));
+            List<Fenster> uhrzeiten = jeJahr.computeIfAbsent(tag.getYear(), j -> uhrzeiten(siteId, j));
             for (HochlastBetriebRegel.Zeitraum f : HochlastBetriebRegel.fensterAm(tag, uhrzeiten)) {
                 if (f.ende().isAfter(jetzt)) {
                     repo.fensterSetzen(tenantId, siteId, f, grenze);
@@ -154,46 +207,52 @@ public class HochlastBetriebService {
         }
     }
 
-    /** {@code null}, solange das Betriebsmodell nicht läuft. */
+    /** {@code null}, solange die Grenze nicht gilt. */
     public HochlastBetriebDto.Ansicht ansicht(UUID siteId) {
-        HochlastBetriebRepository.Betrieb b = repo.betrieb(siteId).orElse(null);
-        if (b == null || !repo.freigegeben(siteId)) {
+        HochlastBetriebRepository.Betrieb b = laufend(siteId).filter(this::laeuft).orElse(null);
+        if (b == null) {
             return null;
         }
         Instant jetzt = uhr.instant();
         LocalDate heute = heute();
         int jahr = heute.getYear();
-        HochlastzeitenService.Grundlage g = zeiten.grundlage(siteId, jahr).orElse(null);
         List<Fenster> uhrzeiten = uhrzeiten(siteId, jahr);
         List<HochlastzeitenRegel.Viertelstunde> werte = zeiten.jahreswerte(siteId, jahr);
         HochlastzeitenRegel.Spitzen s = HochlastzeitenRegel.spitzen(jahr, jetzt, werte, uhrzeiten);
-        BigDecimal abstand = s.jahresspitzeKw() == null || s.hochlastspitzeKw() == null ? null
-                : s.jahresspitzeKw().subtract(s.hochlastspitzeKw());
-        BigDecimal noetig = s.jahresspitzeKw() == null || g == null ? null
-                : HochlastzeitenRegel.MINDEST_ABSTAND_KW.max(s.jahresspitzeKw().multiply(g.ebene().anteil()));
+        BigDecimal noetig = s.jahresspitzeKw() == null ? null : HochlastzeitenRegel.MINDEST_ABSTAND_KW
+                .max(s.jahresspitzeKw().multiply(Netzebene.von(b.netzebene()).orElseThrow().anteil()));
         List<HochlastBetriebDto.Zeitraum> heutige = HochlastBetriebRegel.fensterAm(heute, uhrzeiten).stream()
                 .map(f -> new HochlastBetriebDto.Zeitraum(f.beginn(), f.ende())).toList();
-        return new HochlastBetriebDto.Ansicht(b.grenzeKw(), jahr, heutige, naechstes(siteId, heute, jetzt),
-                anlagenfluss.netzLastspitzeLaufendKw(siteId, jetzt),
-                s.jahresspitzeKw(), s.hochlastspitzeKw(), abstand, noetig, monate(siteId, jahr, werte));
+        return new HochlastBetriebDto.Ansicht(b.grenzeKw(), b.grenzeSeit(), jahr, heutige,
+                naechstes(siteId, heute, jetzt), anlagenfluss.netzLastspitzeLaufendKw(siteId, jetzt),
+                s.jahresspitzeKw(), s.hochlastspitzeKw(), abstand(s), noetig, monate(werte, uhrzeiten));
     }
 
-    /** Anzeige und Nachweis, solange ihr Tag nicht vorbei ist. */
+    /**
+     * Die Anzeige, solange das Modell läuft; der Nachweis, sobald sein Jahr begonnen hat, auch nach dem Ausschalten.
+     * Beides nur bis zu seinem Tag.
+     */
     public List<HochlastBetriebDto.Frist> fristen() {
         LocalDate heute = heute();
         List<HochlastBetriebDto.Frist> fristen = new ArrayList<>();
         for (HochlastBetriebRepository.Betrieb b : repo.betriebe()) {
             int erstes = b.erstesJahr();
-            if (!repo.freigegeben(b.siteId()) || heute.isAfter(HochlastBetriebRegel.nachweisBis(erstes))) {
+            if (heute.isAfter(HochlastBetriebRegel.nachweisBis(erstes))) {
                 continue;
             }
-            List<Fenster> uhrzeiten = uhrzeiten(b.siteId(), erstes);
-            BigDecimal hoechster = HochlastzeitenRegel
-                    .spitzen(erstes, uhr.instant(), zeiten.jahreswerte(b.siteId(), erstes), uhrzeiten)
-                    .hochlastspitzeKw();
-            HochlastBetriebDto.Werte werte = new HochlastBetriebDto.Werte(b.netzbetreiber(), b.netzebene(),
-                    b.messJahr(), b.jahresspitzeKw(), b.hochlastspitzeKw(), b.grenzeKw(), uhrzeiten, hoechster);
-            if (!heute.isAfter(HochlastBetriebRegel.anzeigeBis(erstes))) {
+            boolean laeuft = laeuft(b);
+            if (!laeuft && heute.getYear() < erstes) {
+                continue;
+            }
+            HochlastBetriebRepository.Nachweis n = b.nachweis();
+            HochlastzeitenDto.Veroeffentlichung v = zeiten.zeiten(n.netzbetreiberId(), n.netzebene(), erstes);
+            List<Fenster> uhrzeiten = v == null ? List.of() : v.zeiten();
+            HochlastzeitenRegel.Spitzen s = HochlastzeitenRegel.spitzen(erstes, uhr.instant(),
+                    zeiten.jahreswerte(b.siteId(), erstes), uhrzeiten);
+            HochlastBetriebDto.Werte werte = new HochlastBetriebDto.Werte(n.netzbetreiber(), n.netzebene(),
+                    n.messJahr(), n.jahresspitzeKw(), n.hochlastspitzeKw(), n.grenzeKw(), uhrzeiten,
+                    s.jahresspitzeKw(), s.hochlastspitzeKw(), abstand(s));
+            if (laeuft && !heute.isAfter(HochlastBetriebRegel.anzeigeBis(erstes))) {
                 fristen.add(new HochlastBetriebDto.Frist(b.siteId(), b.anlage(), "anzeige",
                         HochlastBetriebRegel.anzeigeBis(erstes), erstes, werte));
             }
@@ -202,6 +261,11 @@ public class HochlastBetriebService {
         }
         fristen.sort(java.util.Comparator.comparing(HochlastBetriebDto.Frist::faelligAm));
         return fristen;
+    }
+
+    private static BigDecimal abstand(HochlastzeitenRegel.Spitzen s) {
+        return s.jahresspitzeKw() == null || s.hochlastspitzeKw() == null ? null
+                : s.jahresspitzeKw().subtract(s.hochlastspitzeKw());
     }
 
     private HochlastBetriebDto.Zeitraum naechstes(UUID siteId, LocalDate heute, Instant jetzt) {
@@ -217,19 +281,13 @@ public class HochlastBetriebService {
         return null;
     }
 
-    /** Die letzten zwölf Monate; ein Jahr ohne Veröffentlichung hat keine Monate. */
-    private List<HochlastBetriebDto.Monat> monate(UUID siteId, int jahr,
-            List<HochlastzeitenRegel.Viertelstunde> laufend) {
-        YearMonth ab = YearMonth.from(heute()).minusMonths(11);
+    private static List<HochlastBetriebDto.Monat> monate(List<HochlastzeitenRegel.Viertelstunde> werte,
+            List<Fenster> uhrzeiten) {
         Map<YearMonth, BigDecimal> hoechste = new TreeMap<>();
-        for (int y = ab.getYear(); y <= jahr; y++) {
-            List<Fenster> uhrzeiten = uhrzeiten(siteId, y);
-            for (HochlastzeitenRegel.Viertelstunde v : y == jahr ? laufend : zeiten.jahreswerte(siteId, y)) {
-                var ort = v.beginn().atZone(HochlastzeitenRegel.ZONE);
-                YearMonth monat = YearMonth.from(ort);
-                if (!monat.isBefore(ab) && HochlastzeitenRegel.inHochlastzeit(ort, uhrzeiten)) {
-                    hoechste.merge(monat, v.kw(), BigDecimal::max);
-                }
+        for (HochlastzeitenRegel.Viertelstunde v : werte) {
+            var ort = v.beginn().atZone(HochlastzeitenRegel.ZONE);
+            if (HochlastzeitenRegel.inHochlastzeit(ort, uhrzeiten)) {
+                hoechste.merge(YearMonth.from(ort), v.kw(), BigDecimal::max);
             }
         }
         return hoechste.entrySet().stream()
@@ -262,10 +320,9 @@ public class HochlastBetriebService {
         return wert == null ? vorgabe : wert;
     }
 
-    private HochlastBetriebRepository.Betrieb stand(UUID siteId, LocalDate seit, int erstesJahr, int jahr,
-            BigDecimal grenze, HochlastzeitenService.Grundlage g) {
-        return new HochlastBetriebRepository.Betrieb(siteId, null, seit, erstesJahr, jahr, grenze, g.messJahr(),
-                g.spitzen().jahresspitzeKw(), g.spitzen().hochlastspitzeKw(), g.anlage().netzbetreiber(),
+    private static HochlastBetriebRepository.Nachweis nachweis(BigDecimal grenze, HochlastzeitenService.Grundlage g) {
+        return new HochlastBetriebRepository.Nachweis(grenze, g.messJahr(), g.spitzen().jahresspitzeKw(),
+                g.spitzen().hochlastspitzeKw(), g.anlage().netzbetreiberId(), g.anlage().netzbetreiber(),
                 g.anlage().netzebene());
     }
 

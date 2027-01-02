@@ -5,9 +5,11 @@
 -- Zeile ist es gesperrt - das ist der Auslieferungszustand jeder Anlage. Die
 -- App-Rolle liest nur; schreiben darf allein die Verwaltungsrolle.
 --
--- site_hochlast_betrieb: was beim Einschalten galt. Die Grenze bleibt ein Jahr
--- lang dieselbe, damit sie sich nicht mit jeder neuen Messung verschiebt; die
--- übrigen Werte sind die Grundlage für Anzeige und Nachweis.
+-- site_hochlast_betrieb: die laufende Grenze (jahr, grenze_kw) bleibt ein Jahr
+-- lang dieselbe, damit sie sich nicht mit jeder neuen Messung verschiebt. Die
+-- Grundlage des ersten Jahres (nachweis_*, mess_jahr, Spitzen) steht getrennt
+-- davon und ändert sich nach dessen Beginn nicht mehr. `beendet` hält die Zeile
+-- nach dem Ausschalten, solange der Nachweis noch aussteht.
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS site_hochlast_freigabe (
@@ -24,11 +26,17 @@ CREATE TABLE IF NOT EXISTS site_hochlast_betrieb (
     erstes_jahr        INTEGER       NOT NULL,
     jahr               INTEGER       NOT NULL,
     grenze_kw          NUMERIC(10,3) NOT NULL CONSTRAINT site_hochlast_betrieb_grenze_check CHECK (grenze_kw > 0),
+    grenze_seit        DATE          NOT NULL,
+    netzbetreiber_id   UUID          NOT NULL,
+    netzebene          TEXT          NOT NULL,
+    nachweis_grenze_kw NUMERIC(10,3) NOT NULL,
     mess_jahr          INTEGER       NOT NULL,
     jahresspitze_kw    NUMERIC(10,3) NOT NULL,
     hochlastspitze_kw  NUMERIC(10,3) NOT NULL,
-    netzbetreiber      TEXT          NOT NULL,
-    netzebene          TEXT          NOT NULL
+    nachweis_netzbetreiber_id UUID   NOT NULL,
+    nachweis_netzbetreiber    TEXT   NOT NULL,
+    nachweis_netzebene        TEXT   NOT NULL,
+    beendet            DATE
 );
 
 CREATE INDEX IF NOT EXISTS idx_site_hochlast_freigabe_tenant ON site_hochlast_freigabe (tenant_id);

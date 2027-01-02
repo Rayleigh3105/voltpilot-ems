@@ -96,7 +96,8 @@ export function EnergieBuehne({
   /** Der heutige Tag aus Verlauf und Fahrplan; null = noch nicht geladen (dann keine Tagesleiste). */
   tag: Tag | null;
   zielKw?: number | null;
-  grenze?: { satz: string } | null;
+  /** Laufende Bezugsgrenze; `von`/`bis` in ms begrenzen ihre Linie und ihr Wort auf das Fenster. */
+  grenze?: { satz: string; von: number; bis: number } | null;
   verbrauch?: VerbrauchKomposition | null;
   pv?: PvComposition | null;
   /** Die kanonischen Rollen-Werte (`GET …/rollen/…`): ihre Aufschlüsselung je Gerät steht im Blatt des Knotens. */
@@ -226,13 +227,18 @@ export function EnergieBuehne({
     ? erzeuger.standMs != null ? new Date(erzeuger.standMs) : null
     : stand && !stand.live ? new Date(stand.ts) : null;
   const zielWort = grenze ? 'Grenze' : 'Ziel';
+  // Außerhalb des Fensters gilt keine Grenze, auch nicht für eine gewählte Viertelstunde oder den Tagesrückblick.
+  const imFenster = !grenze || (!heute && (zeit === 'live' || (v != null && v.start >= grenze.von && v.start < grenze.bis)));
+  // Dass der Speicher den Bezug hält, sagt die Bühne nur, solange er es messbar tut.
+  const haelt = grenze != null && zielKw != null && werteKarte.batt != null && werteKarte.batt < -TOTBAND_KW
+    && werteKarte.grid != null && werteKarte.grid <= zielKw + TOTBAND_KW;
   const texte = knotenTexte({
     ansicht,
     zeit,
     werte: werteKarte,
     energie,
     socPct,
-    zielKw: betrieb === 'spitze' ? zielKw : null,
+    zielKw: betrieb === 'spitze' && imFenster ? zielKw : null,
     zielWort,
     direktvermarktungChip,
     quelle,
@@ -267,7 +273,7 @@ export function EnergieBuehne({
   const widerspruch = jetztLive && !erzeuger && bilanz && !bilanz.stimmig ? widerspruchSatz(werteKarte) : null;
   const luecke = jetztLive && !erzeuger && bilanz ? lueckenSatz(bilanz.luecken) : null;
   const teil = jetztLive && !erzeuger && stand?.aeltere ? teilSatz(werteKarte) : null;
-  const satzText = erzeuger && jetztLive ? erzeuger.satz : standZeit ? `Letzter Stand von ${standZeit}.` : widerspruch ?? (grenze && jetztLive ? grenze.satz : satz({
+  const satzText = erzeuger && jetztLive ? erzeuger.satz : standZeit ? `Letzter Stand von ${standZeit}.` : widerspruch ?? (haelt && jetztLive ? grenze.satz : satz({
       betrieb,
       zielWort,
       ansicht,
@@ -279,7 +285,7 @@ export function EnergieBuehne({
       herkunft,
       energie,
       uhr,
-      zielKw,
+      zielKw: imFenster ? zielKw : null,
       hoechsteKw: tag ? hoechsterBezug(tag, q) : null,
       // Jetzt steht der Preis in der Börsenpreis-Zeile; nur eine andere
       // Viertelstunde nennt ihren Preis im Satz.
@@ -407,6 +413,7 @@ export function EnergieBuehne({
             betrieb={betrieb}
             q={q}
             heute={heute}
+            zielSpanne={grenze}
             zielKw={betrieb === 'spitze' ? zielKw : null}
             zielWort={zielWort}
             vorgaben={erzeuger?.vorgaben ?? null}

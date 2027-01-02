@@ -1298,12 +1298,13 @@ def gather_inputs(
 
     # Read for every site and cycle: a site takes part by having window rows.
     hochlast_fenster = load_hochlast_fenster(dsn, site.site_id, now)
+    hochlast_laeuft = load_hochlast_laeuft(dsn, site.site_id)
     # PS-1: the billing period's measured import peak anchors the
     # Leistungspreis epigraph and the charging cap of a site with windows.
     # Computed fresh per cycle (never a stored column - the freshness
     # principle), and only for those sites.
     peak_so_far = 0.0
-    if site.leistungspreis_eur_kw is not None or hochlast_fenster:
+    if site.leistungspreis_eur_kw is not None or hochlast_laeuft or hochlast_fenster:
         peak_so_far = _peak_so_far_kw(
             dsn, site.site_id, now, site.abrechnung_leistung,
             fuehrende_box=site.fuehrende_box,
@@ -1350,6 +1351,7 @@ def gather_inputs(
         leistungspreis_eur_kw=site.leistungspreis_eur_kw,
         peak_so_far_kw=peak_so_far,
         hochlast_fenster=hochlast_fenster,
+        hochlast_laeuft=hochlast_laeuft,
         # Diagnostics only (persisted per run, shown in the admin optimizer
         # readout): the correction ALREADY sits in pv_kw above.
         pv_anchor_ratio=pv_anchor.ratio,
@@ -1591,6 +1593,26 @@ def _heute_geplant_geladen(
             exc_info=True,
         )
         return None
+
+
+def load_hochlast_laeuft(dsn: str, site_id: UUID) -> bool:
+    """Ob „Hochlastzeiten meiden“ an der Anlage eingeschaltet ist (Tabelle
+    ``site_hochlast_betrieb``, api-Migration). Fehlersemantik wie
+    :func:`load_hochlast_fenster`."""
+    import psycopg  # lazy: optional [db] extra
+
+    try:
+        with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT 1 FROM site_hochlast_betrieb
+                WHERE site_id = %s AND beendet IS NULL
+                """,
+                (site_id,),
+            )
+            return cur.fetchone() is not None
+    except psycopg.errors.UndefinedTable:
+        return False
 
 
 def load_hochlast_fenster(

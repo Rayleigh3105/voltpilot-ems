@@ -109,11 +109,11 @@ class HochlastBetriebApiTest {
                 Map.of("netzbetreiberId", netz, "netzebene", "ms_ns")));
         assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("keine geprüften Uhrzeiten");
         uhrzeiten(admin, netz, jahr);
-        speicher(false);
-        assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("10 kW Reserve");
         speicher(true);
         assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("nach Fahrplan");
         box(false);
+        // Maßgeblich ist die Box des Speichers, nicht die, die sich zuletzt gemeldet hat.
+        andereBox();
         assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("neuere Version");
         box(true);
         assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("noch nicht freigegeben");
@@ -125,6 +125,10 @@ class HochlastBetriebApiTest {
         assertThat(call(HttpMethod.PUT, freigabe, kunde, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(anzahl("SELECT count(*) FROM site_hochlast_fenster")).isZero();
         body(call(HttpMethod.PUT, freigabe, admin, null));
+        // Der Abstand wird erst gemessen, wenn alles andere stimmt: ohne bekannte Speichergröße ist er nicht belegt.
+        sql("UPDATE asset SET capacity_kwh = NULL WHERE site_id = '" + BERLIN_SITE + "' AND type = 'battery'");
+        assertThat(modell(get(profile, kunde)).get("blockedReason").asText()).contains("10 kW Reserve");
+        sql("UPDATE asset SET capacity_kwh = 215 WHERE site_id = '" + BERLIN_SITE + "' AND type = 'battery'");
 
         JsonNode an = body(schalten(profile, "atypische-netznutzung", "an", kunde));
         assertThat(modell(an).get("active").asBoolean()).isTrue();
@@ -153,14 +157,50 @@ class HochlastBetriebApiTest {
         body(call(HttpMethod.DELETE, freigabe, admin, null));
         assertThat(anzahl("SELECT count(*) FROM site_hochlast_fenster WHERE ende > now()")).isZero();
         assertThat(call(HttpMethod.GET, betrieb, kunde, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(get("/api/v1/hochlast-fristen", kunde)).isEmpty();
+        assertThat(get("/api/v1/hochlast-fristen", kunde).findValuesAsText("art"))
+                .as("ohne laufende Grenze nichts anzuzeigen, der Nachweis des begonnenen Jahres bleibt")
+                .containsExactly(erstes == jahr ? new String[] {"nachweis"} : new String[0]);
         body(call(HttpMethod.PUT, freigabe, admin, null));
         assertThat(anzahl("SELECT count(*) FROM site_hochlast_fenster")).isPositive();
 
+        // Im Folgejahr gilt eine neu bestimmte Grenze; die Grundlage des ersten Jahres bleibt.
+        sql("UPDATE site_hochlast_betrieb SET erstes_jahr = " + (jahr - 1) + ", jahr = " + (jahr - 1)
+                + ", grenze_kw = 999, nachweis_grenze_kw = 140");
+        Map<String, String> wahl = Map.of("netzbetreiberId", netz, "netzebene", "ms_ns");
+        body(call(HttpMethod.PUT, "/api/v1/sites/" + BERLIN_SITE + "/netzbetreiber", kunde, wahl));
+        assertThat(anzahl("SELECT count(*) FROM site_hochlast_betrieb WHERE jahr = " + jahr
+                + " AND grenze_kw BETWEEN 134.595 AND 134.597 AND nachweis_grenze_kw = 140")).isOne();
+
+        // Ein anderer Netzbetreiber ohne geprüfte Uhrzeiten: die alte Grenze gilt sofort nicht mehr.
+        String anderes = null;
+        for (JsonNode n : body(call(HttpMethod.POST, "/api/v1/admin/netzbetreiber", admin,
+                Map.of("name", "Netz Mienbach"))).get("netzbetreiber")) {
+            if (!n.get("id").asText().equals(netz)) {
+                anderes = n.get("id").asText();
+            }
+        }
+        body(call(HttpMethod.PUT, "/api/v1/sites/" + BERLIN_SITE + "/netzbetreiber", kunde,
+                Map.of("netzbetreiberId", anderes, "netzebene", "ms_ns")));
+        assertThat(anzahl("SELECT count(*) FROM site_hochlast_fenster WHERE ende > now()")).isZero();
+        assertThat(call(HttpMethod.GET, betrieb, kunde, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        body(call(HttpMethod.PUT, "/api/v1/sites/" + BERLIN_SITE + "/netzbetreiber", kunde, wahl));
+
+        // Nach Beginn des ersten Jahres überlebt der Nachweis das Ausschalten, die Anzeige nicht.
+        sql("UPDATE site_hochlast_betrieb SET erstes_jahr = " + jahr);
         body(schalten(profile, "atypische-netznutzung", "aus", kunde));
         assertThat(anzahl("SELECT count(*) FROM site_hochlast_fenster WHERE ende > now()")).isZero();
-        assertThat(anzahl("SELECT count(*) FROM site_hochlast_betrieb")).isZero();
+        assertThat(anzahl("SELECT count(*) FROM site_hochlast_betrieb WHERE beendet IS NOT NULL")).isOne();
         assertThat(call(HttpMethod.GET, betrieb, kunde, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        JsonNode nachweis = get("/api/v1/hochlast-fristen", kunde);
+        assertThat(nachweis.findValuesAsText("art")).containsExactly("nachweis");
+        assertThat(nachweis.get(0).get("werte").get("grenzeKw").asDouble()).isEqualTo(140);
+        assertThat(modell(get(profile, kunde)).get("active").asBoolean()).isFalse();
+
+        // Vor Beginn des ersten Jahres bleibt nichts zurück.
+        body(schalten(profile, "atypische-netznutzung", "an", kunde));
+        sql("UPDATE site_hochlast_betrieb SET erstes_jahr = " + (jahr + 1));
+        body(schalten(profile, "atypische-netznutzung", "aus", kunde));
+        assertThat(anzahl("SELECT count(*) FROM site_hochlast_betrieb")).isZero();
 
         assertThat(call(HttpMethod.GET, "/api/v1/sites/" + fremdeAnlage() + "/hochlast-betrieb", kunde, null)
                 .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -218,6 +258,25 @@ class HochlastBetriebApiTest {
                     + "', '1.4.0', '0.3.0', now()) ON CONFLICT (device_id) DO NOTHING");
             st.execute("UPDATE device SET supports = " + (kannGrenze ? "'[\"bezugsgrenze_zeitfenster\"]'" : "'[]'")
                     + "::jsonb, supports_reported_at = now() WHERE id = '" + BOX + "'");
+            st.execute("UPDATE asset SET device_id = '" + BOX + "' WHERE site_id = '" + BERLIN_SITE
+                    + "' AND type = 'battery'");
+        }
+    }
+
+    /** Eine zweite, neuere Box, die alles kann, den Speicher aber nicht steuert. */
+    private static void andereBox() throws SQLException {
+        String id = "00000000-0000-0000-0000-0000000000b1";
+        sql("INSERT INTO device (id, tenant_id, site_id, external_ref, kind, supports, supports_reported_at) VALUES ('"
+                + id + "', '" + TENANT_A + "', '" + BERLIN_SITE
+                + "', 'zaehler-box', 'gateway', '[\"bezugsgrenze_zeitfenster\"]'::jsonb, now())");
+        sql("INSERT INTO device_control_status (device_id, tenant_id, site_id, all_match, control_enabled, "
+                + "certified, checked_at) VALUES ('" + id + "', '" + TENANT_A + "', '" + BERLIN_SITE
+                + "', TRUE, TRUE, TRUE, now() + interval '1 minute')");
+    }
+
+    private static void sql(String befehl) throws SQLException {
+        try (Connection c = superuser(); Statement st = c.createStatement()) {
+            st.execute(befehl);
         }
     }
 

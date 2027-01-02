@@ -69,16 +69,24 @@ export function HochlastFristenAbschnitt({ fristen }: { fristen: Frist[] }) {
 
 function Angaben({ frist: f, onClose }: { frist: Frist; onClose: () => void }) {
   const w = f.werte;
+  const gemessen = (v: number | null) => (v == null ? 'noch kein Messwert' : kw(v));
+  // Die Anzeige nennt die Werte vom Einschalten, der Nachweis die des Jahres, für das er gilt.
+  const werte: [string, string][] = f.art === 'anzeige'
+    ? [
+      [`Höchste Viertelstunde ${w.messJahr}`, kw(w.jahresspitzeKw)],
+      [`Höchste in den Hochlastzeiten ${w.messJahr}`, kw(w.hochlastspitzeKw)],
+    ]
+    : [
+      [`Höchste Viertelstunde ${f.jahr}`, gemessen(w.jahrSpitzeKw)],
+      [`Höchste in den Hochlastzeiten ${f.jahr}`, gemessen(w.hoechsterKw)],
+      [`Abstand ${f.jahr}`, gemessen(w.abstandKw)],
+    ];
   const zeilen: [string, string][] = [
     ['Netzbetreiber', w.netzbetreiber],
     ['Netzebene', netzebeneName(w.netzebene) ?? w.netzebene],
-    [`Höchste Viertelstunde ${w.messJahr}`, kw(w.jahresspitzeKw)],
-    [`Höchste in den Hochlastzeiten ${w.messJahr}`, kw(w.hochlastspitzeKw)],
+    ...werte,
     ['Grenze', kw(w.grenzeKw)],
   ];
-  if (f.art === 'nachweis') {
-    zeilen.push([`Höchste in den Hochlastzeiten ${f.jahr}`, w.hoechsterKw == null ? 'noch kein Messwert' : kw(w.hoechsterKw)]);
-  }
   return (
     <Modal open blatt title={<span className="vp-hlz-titel">{titel(f)}<small>{f.anlage}</small></span>} aria-label={titel(f)} onClose={onClose}>
       <div className="vp-hlz" data-testid="hochlast-angaben">

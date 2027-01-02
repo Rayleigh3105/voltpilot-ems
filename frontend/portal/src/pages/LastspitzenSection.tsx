@@ -96,14 +96,19 @@ function HochlastVerlauf({ betrieb: b }: { betrieb: Betrieb }) {
         {b.monate.length > 0 && (
           <VerlaufLedger
             label="Höchster Wert je Monat"
-            zeilen={[...b.monate].reverse().map((m) => ({
-              id: m.monat,
-              name: monatsName.format(new Date(`${m.monat}-01T00:00:00Z`)),
-              wert: kw(m.hoechsterKw),
-              anteil: m.hoechsterKw / skala,
-              farbe: m.hoechsterKw > b.grenzeKw ? 'var(--vp-chart-discharge)' : 'var(--vp-flow-grid)',
-              sekundaer: m.hoechsterKw > b.grenzeKw ? 'über der Grenze' : 'Grenze gehalten',
-            }))}
+            zeilen={[...b.monate].reverse().map((m) => {
+              // Nur ein Monat, der ganz unter der Grenze lief, bekommt ein Urteil.
+              const urteil = `${m.monat}-01` >= b.grenzeSeit;
+              const drueber = urteil && m.hoechsterKw > b.grenzeKw;
+              return {
+                id: m.monat,
+                name: monatsName.format(new Date(`${m.monat}-01T00:00:00Z`)),
+                wert: kw(m.hoechsterKw),
+                anteil: m.hoechsterKw / skala,
+                farbe: drueber ? 'var(--vp-chart-discharge)' : 'var(--vp-flow-grid)',
+                sekundaer: !urteil ? undefined : drueber ? 'über der Grenze' : 'Grenze gehalten',
+              };
+            })}
           />
         )}
       </VerlaufKarte>
