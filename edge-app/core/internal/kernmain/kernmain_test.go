@@ -179,15 +179,21 @@ func TestALateBusConfirmationAtTheStartDoesNotStopTheReading(t *testing.T) {
 			case <-time.After(time.Minute):
 				t.Fatal("Layer 1 fragt den lokalen Bus nach einer unbestaetigten Anmeldung nicht noch einmal")
 			}
+			// The link state travels on its own topic and may arrive after the
+			// reading.
 			deadline := time.Now().Add(time.Minute)
-			for a.State.Get().LastReading["pv_power_kw"] != 2.2 {
+			for {
+				s := a.State.Get()
+				if s.LastReading["pv_power_kw"] == 2.2 && s.InverterLink == "up" {
+					if s.LastReading["soc_pct"] != 57 {
+						t.Fatalf("Messwerte %v", s.LastReading)
+					}
+					break
+				}
 				if time.Now().After(deadline) {
-					t.Fatalf("keine Messwerte nach dem langsamen Start: %v", a.State.Get().LastReading)
+					t.Fatalf("keine Messwerte nach dem langsamen Start: Verbindung %q, Messwerte %v", s.InverterLink, s.LastReading)
 				}
 				time.Sleep(25 * time.Millisecond)
-			}
-			if s := a.State.Get(); s.InverterLink != "up" || s.LastReading["soc_pct"] != 57 {
-				t.Fatalf("Verbindung %q, Messwerte %v", s.InverterLink, s.LastReading)
 			}
 		})
 	}
