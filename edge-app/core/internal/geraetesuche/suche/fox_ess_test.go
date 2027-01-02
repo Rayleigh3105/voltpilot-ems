@@ -26,7 +26,7 @@ func foxBaureihen(t *testing.T) []geraetesuche.Baureihe {
 			t.Fatal(err)
 		}
 		var v struct {
-			ModelLabel string
+			ModelLabel string `json:"model_label"`
 			Profile    json.RawMessage
 		}
 		if err := json.Unmarshal(raw, &v); err != nil {
