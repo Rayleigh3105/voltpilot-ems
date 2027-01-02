@@ -117,6 +117,8 @@ describe('Gerätesuche · ein Fund in Worten', () => {
   it('erfindet keinen Modellnamen: belegter Produktname, sonst Hersteller und Bauart oder das Modell der Box', () => {
     expect(fundTitel(gsDeye)).toBe('Deye Hybrid-Wechselrichter');
     expect(fundTitel(gsShelly)).toBe('Shelly Pro 3');
+    // VOE-639: der Fund einer Profil-Baureihe nennt die Marke, nicht ihren Schlüssel.
+    expect(fundTitel(fund({ art: 'wechselrichter', hersteller: 'fox_ess', modell: 'H3-10.0-Smart' }))).toBe('FOX ESS H3-10.0-Smart');
     // Ein Code ohne belegten Namen bleibt der Code der Box.
     expect(fundTitel(fund({ ...gsShelly, modell: 'SXXX-999ZZ', modellName: null }))).toBe('Shelly SXXX-999ZZ');
     expect(fundTitel(gsGoe)).toBe('go-e Wallbox');

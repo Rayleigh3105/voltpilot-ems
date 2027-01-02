@@ -130,6 +130,7 @@ const HERSTELLER: Record<string, string> = {
   deye: 'Deye', shelly: 'Shelly', 'go-e': 'go-e', goe: 'go-e', avm: 'AVM', fronius: 'Fronius', kaco: 'KACO',
   aiswei: 'AISWEI', kostal: 'KOSTAL', huawei: 'Huawei', sma: 'SMA', solaredge: 'SolarEdge', victron: 'Victron', opendtu: 'OpenDTU',
   ahoy: 'AhoyDTU', ebyte: 'eByte', wago: 'WAGO', 'tp-link': 'TP-Link', tplink: 'TP-Link', solarman: 'Solarman',
+  fox_ess: 'FOX ESS',
 };
 
 export const ART_WORT: Record<GeraetesucheArt, string> = {
