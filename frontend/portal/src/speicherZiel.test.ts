@@ -68,6 +68,27 @@ describe('Folge vor dem Absenden', () => {
     expect(f?.satz).toContain('Das Haus nimmt so lange Netzstrom.');
   });
 
+  it('spricht bei einem Ziel unter dem Stand von jetzt vom Mindeststand, nicht vom Laden', () => {
+    const f = zielFolge(vorschau({ reachableSocPct: 60 }, 0), 60, um(17), JETZT, 72);
+    expect(f?.satz).toContain('Um 17:00 hat der Speicher mindestens 60\u00a0%.');
+    expect(f?.knopf).toBe('Bis 17:00 mindestens 60\u00a0% halten');
+  });
+
+  it('nennt auch unter 2 Cent die Kosten: der Server schickt dann beide Rechnungen ohne Differenz', () => {
+    const f = zielFolge({ ...vorschau({}, null), basisEur: 1.2, varianteEur: 1.19 }, 80, um(17), JETZT, 40);
+    expect(f?.satz).toContain('Das kostet etwa so viel wie Smart.');
+  });
+
+  it('verspricht hinter den bekannten Preisen keine Ladezeit und keinen Betrag', () => {
+    const slots = [{ time: new Date(um(23, 45)).toISOString(), batteryKw: 0, socPct: 40, priceEurMwh: 90, pvKw: 0 }];
+    const f = zielFolge(
+      vorschau({ slots, chargeFrom: new Date(um(12)).toISOString(), chargeTo: new Date(um(13)).toISOString() }, -0.3),
+      80, um(7, 0, 16), um(10, 2), 37,
+    );
+    expect(f?.satz).toBe('Um morgen 07:00 hat der Speicher 80\u00a0%. Die Ladezeit folgt mit den Preisen für morgen. '
+      + 'Danach wieder Smart. Schutzgrenzen gelten weiter.');
+  });
+
   it('erfindet keine Zahl ohne Vorschau', () => {
     expect(zielFolge(vorschau({ reachableSocPct: null }, null), 80, um(17), JETZT)).toBeNull();
   });

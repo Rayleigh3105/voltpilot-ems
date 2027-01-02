@@ -49,6 +49,9 @@ import java.util.UUID;
  *       Direktvermarkter nicht bereit war. Quelle sind die abgeleiteten
  *       Vorgaben aus {@code erzeuger_vorgabe} (EZ-7), keine neue Messung; die
  *       Einzelheiten stehen in {@link Vorgabe}.</li>
+ *   <li>{@code speicher-ziel} - was ein Speicher-Ziel zu seiner Uhrzeit
+ *       erreicht hat, aus dem Protokoll der Eingriffe und dem gemessenen
+ *       Ladestand.</li>
  * </ul>
  *
  * <p><b>{@code text} ist die Aussage ohne Zeitangabe</b> (deutsch,

@@ -3,6 +3,7 @@ package com.voltpilot.api.uems;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.entities.LeadDeviceService;
 import com.voltpilot.api.measurement.MesskanalService;
+import com.voltpilot.api.interventions.DeviceOverrideService;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.tenant.TenantContext;
@@ -76,6 +77,7 @@ public class FunktionService {
     private final FunktionRepository funktionen;
     private final FunktionTeilnahmeRepository teilnahmen;
     private final FunktionFakten fakten;
+    private final DeviceOverrideService eingriffe;
     private final DeviceOverrideRepository overrides;
     private final Geltungsbereich geltungsbereich;
     private final JdbcTemplate jdbc;
@@ -88,7 +90,8 @@ public class FunktionService {
             UnternehmenRepository unternehmen, FunktionRepository funktionen, FunktionTeilnahmeRepository teilnahmen,
             FunktionFakten fakten, DeviceOverrideRepository overrides, Geltungsbereich geltungsbereich, JdbcTemplate jdbc,
             ObjectProvider<EntityRegistryService> registry, LeadDeviceService leadDevices,
-            BoxFaehigkeiten boxFaehigkeiten) {
+            BoxFaehigkeiten boxFaehigkeiten, DeviceOverrideService eingriffe) {
+        this.eingriffe = eingriffe;
         this.standorte = standorte;
         this.zuordnungen = zuordnungen;
         this.unternehmen = unternehmen;
@@ -225,6 +228,7 @@ public class FunktionService {
                     new FunktionTeilnahmeRepository.Stand(Zustand.ENTWURF, null, null, null, null), false, jetzt)
                     .orElseThrow(() -> new IllegalStateException("Teilnahme wurde nicht angelegt"));
             overrides.putRuhe(siteId, wer.sub() != null ? wer.sub() : OrtProtokoll.akteurName(wer));
+            eingriffe.beendeZiel(siteId, wer.sub() != null ? wer.sub() : OrtProtokoll.akteurName(wer));
             nachDemCommitPushen(List.of(siteId));
             return new FunktionDto.SteuernErgebnis(aktion.code(),
                     List.of(new FunktionDto.AnlageRef(siteId, w.name(siteId))), standortBlock(ziel, welt(), jetzt));
@@ -369,6 +373,7 @@ public class FunktionService {
             overrides.clearRuhe(t.siteId());
         } else {
             overrides.putRuhe(t.siteId(), wer.sub() != null ? wer.sub() : OrtProtokoll.akteurName(wer));
+            eingriffe.beendeZiel(t.siteId(), wer.sub() != null ? wer.sub() : OrtProtokoll.akteurName(wer));
         }
         Instant seit = switch (neu.zustand()) {
             case AKTIV -> neu.gestartetAm();

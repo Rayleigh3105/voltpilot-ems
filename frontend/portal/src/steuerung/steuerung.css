@@ -822,6 +822,9 @@
 :is(.stn, .stn-blatt) .zielzahl{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0}
 :is(.stn, .stn-blatt) .zielzahl b{font:800 28px/1.1 var(--font);font-variant-numeric:tabular-nums}
 :is(.stn, .stn-blatt) .zielzahl span{font:600 14px var(--font);color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt) .zielrahmen{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px}
+:is(.stn, .stn-blatt) .zielachse{display:grid;align-content:start;color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt) .zielachse>span{display:grid;place-items:center}
 :is(.stn, .stn-blatt) .zielbild{display:block;width:100%;overflow:visible}
 :is(.stn, .stn-blatt) .zielbild .preis{fill:#cbd5e1}
 :is(.stn, .stn-blatt) .zielbild .sonne{fill:var(--pv-fill,#fbbf24)}

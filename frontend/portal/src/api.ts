@@ -519,6 +519,8 @@ export interface ZielStand {
   /** null = noch kein Fahrplan für dieses Ziel. */
   erreichbarSocPct: number | null;
   begrenztDurch: ZielGrund | null;
+  /** Die bekannten Preise reichen noch nicht bis zur Uhrzeit. */
+  ladezeitFolgt?: boolean;
 }
 
 /** Die Spanne, in der ein Ziel wählbar ist (Reserve und Höchststand). */
@@ -1110,7 +1112,7 @@ export interface HistoryEvent {
   text: string;
   /** Die eine Zahl, ungerundet, in `unit` (tiefster Preis, Energie, Netzgrenze); `null` bei Lücken. */
   value?: number | null;
-  unit?: 'ct/kWh' | 'kWh' | 'kW' | null;
+  unit?: 'ct/kWh' | 'kWh' | 'kW' | '%' | null;
   /** Aus dem Fahrplan (Abregelung, Abendverkauf), keine Messung. */
   planned?: boolean;
   /** Summe der Fenster in Minuten. */

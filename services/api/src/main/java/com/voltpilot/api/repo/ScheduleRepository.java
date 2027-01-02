@@ -8,7 +8,9 @@ import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -477,17 +479,27 @@ public class ScheduleRepository {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** Was der Plan zum laufenden Speicher-Ziel weiß. */
-    public record ZielImPlan(BigDecimal erreichbarSocPct, String grund) {}
+    /**
+     * Was der Plan zum laufenden Speicher-Ziel weiß. {@code ladezeitFolgt}: die Uhrzeit liegt hinter den bekannten
+     * Preisen, der Plan lädt erst mit den nächsten.
+     */
+    public record ZielImPlan(BigDecimal erreichbarSocPct, String grund, boolean ladezeitFolgt) {}
 
     /**
-     * Aus dem jüngsten Lauf, der das Ziel mit dieser Uhrzeit gerechnet hat. {@code seit} schließt Läufe aus, die noch
-     * ein früheres Ziel mit derselben Uhrzeit kannten.
+     * Aus dem jüngsten Lauf seit {@code seit}; verfolgt er das Ziel mit dieser Uhrzeit nicht mehr, bleibt die Antwort
+     * leer. {@code seit} schließt Läufe aus, die noch ein früheres Ziel mit derselben Uhrzeit kannten.
      */
     public Optional<ZielImPlan> zielImPlan(UUID siteId, Instant bis, Instant seit) {
-        return jdbc.query("SELECT ziel_erreichbar_soc_pct, ziel_grund FROM schedule WHERE site_id = ? AND ziel_bis = ? "
-                        + "AND generated_at >= ? ORDER BY generated_at DESC LIMIT 1",
-                (rs, n) -> new ZielImPlan(rs.getBigDecimal("ziel_erreichbar_soc_pct"), rs.getString("ziel_grund")),
-                siteId, Timestamp.from(bis), Timestamp.from(seit)).stream().findFirst();
+        return jdbc.query("SELECT s.ziel_bis, s.ziel_erreichbar_soc_pct, s.ziel_grund, (SELECT max(x.time) "
+                        + "FROM schedule x WHERE x.site_id = s.site_id AND x.plan_id = s.plan_id) AS letzter "
+                        + "FROM schedule s WHERE s.site_id = ? AND s.generated_at >= ? "
+                        + "ORDER BY s.generated_at DESC LIMIT 1",
+                (rs, n) -> {
+                    Timestamp zielBis = rs.getTimestamp("ziel_bis");
+                    return zielBis == null || !zielBis.toInstant().equals(bis) ? null : new ZielImPlan(
+                            rs.getBigDecimal("ziel_erreichbar_soc_pct"), rs.getString("ziel_grund"),
+                            rs.getTimestamp("letzter").toInstant().plus(Duration.ofMinutes(15)).isBefore(bis));
+                },
+                siteId, Timestamp.from(seit)).stream().filter(Objects::nonNull).findFirst();
     }
 }

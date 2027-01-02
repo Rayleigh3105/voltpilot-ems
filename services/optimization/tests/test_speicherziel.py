@@ -3,6 +3,7 @@ einer Uhrzeit, Vorrang der Grenzen, Haltegrund bis dahin, danach Smart."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from uuid import uuid4
 
@@ -152,6 +153,32 @@ def test_der_fahrplan_traegt_ziel_uhrzeit_und_grund():
     assert goal["until"] == "2026-12-15T16:00:00Z"
     assert goal["limited_by"] == "nur_sonnenstrom"
     assert "storage_goal" not in build_schedule_payload(plane(tag()))
+
+
+def test_eine_uhrzeit_hinter_den_preisen_wird_nicht_auf_das_planende_vorgezogen():
+    voll = tag()
+    # Vor 13 Uhr reichen die Preise nur bis Mitternacht.
+    bis_mitternacht = tag(
+        **{
+            feld: getattr(voll, feld)[:56]
+            for feld in (
+                "slot_starts",
+                "prices_eur_mwh",
+                "load_kw",
+                "pv_kw",
+                "import_price_eur_mwh",
+                "export_value_eur_mwh",
+            )
+        }
+    )
+    ende = bis_mitternacht.slot_starts[-1] + timedelta(minutes=15)
+    plan = plane(
+        replace(bis_mitternacht, speicher_ziel=ziel(95.0, ende + timedelta(minutes=30)))
+    )
+    # In 30 Minuten nach dem Planende laedt er noch 2,4 kWh: dort genuegen 71 %.
+    assert plan.slots[-1].soc_kwh * 10.0 == pytest.approx(71.0, abs=0.5)
+    assert plan.ziel.erreichbar_soc_pct == 95.0
+    assert plan.ziel.begrenzt_durch is None
 
 
 def test_ein_speicher_ohne_steuerung_verfolgt_kein_ziel():

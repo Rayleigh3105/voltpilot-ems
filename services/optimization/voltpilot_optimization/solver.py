@@ -1172,6 +1172,9 @@ def _build_and_solve(
         slots=speicherziel.ziel_slots(
             inp.slot_starts, inp.slot_minutes, ziel.ends_at
         ),
+        rest_h=speicherziel.rest_stunden(
+            inp.slot_starts, inp.slot_minutes, ziel.ends_at
+        ),
         soc_knoten=lambda k: model.soc[k],
         loese=_solve,
     )

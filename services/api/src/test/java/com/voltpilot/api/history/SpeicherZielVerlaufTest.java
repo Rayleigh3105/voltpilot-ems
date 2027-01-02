@@ -36,6 +36,7 @@ class SpeicherZielVerlaufTest {
             assertThat(e.type()).isEqualTo("speicher-ziel");
             assertThat(e.text()).isEqualTo("Speicher-Ziel 80 % um 17:00: erreicht (80 %)");
             assertThat(e.end()).isEqualTo(Instant.parse("2026-12-15T16:00:00Z"));
+            assertThat(e.facts()).containsExactly(new HistoryEventDto.Fact("Ziel", "80 %"));
         });
         assertThat(verlauf(BIS, new BigDecimal("50"), ziel)).singleElement()
                 .extracting(HistoryEventDto::text)

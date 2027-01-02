@@ -8,6 +8,7 @@ import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.interventions.Handeingriff.Abgelehnt;
 import com.voltpilot.api.repo.BatteryControlRepository;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
+import com.voltpilot.api.repo.FlowClaimRepository;
 import com.voltpilot.api.repo.OptimizerDiagnosticsRepository;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
@@ -70,13 +71,15 @@ public class DeviceOverrideService {
     private final BoxFaehigkeiten faehigkeiten;
     private final OptimizerDiagnosticsRepository anlagen;
     private final ObjectProvider<ReplanClient> replan;
+    private final FlowClaimRepository regeln;
 
     public DeviceOverrideService(DeviceOverrideRepository overrides,
             EntityRegistryRepository entities, ConsumerAuditRepository audit,
             ObjectProvider<ConsumerOverridePublisher> publisher,
             ObjectProvider<EntityRegistryService> registry, com.voltpilot.api.entities.EinmalAuftragZiel ziel,
             BatteryControlRepository batteryControl, BoxFaehigkeiten faehigkeiten,
-            OptimizerDiagnosticsRepository anlagen, ObjectProvider<ReplanClient> replan) {
+            OptimizerDiagnosticsRepository anlagen, ObjectProvider<ReplanClient> replan, FlowClaimRepository regeln) {
+        this.regeln = regeln;
         this.batteryControl = batteryControl;
         this.faehigkeiten = faehigkeiten;
         this.anlagen = anlagen;
@@ -174,8 +177,9 @@ public class DeviceOverrideService {
     }
 
     /**
-     * Wählbar nur, wenn VoltPilot den Speicher steuert und seine Box das Ziel beherrscht; sonst leer. Messkunden und
-     * gesperrte Speicher melden nie {@code gesteuert}.
+     * Wählbar nur, wenn VoltPilot den Speicher steuert, seine Box das Ziel beherrscht und keine eigene Regel des
+     * Kunden ihn hält (der Optimierer plant ihn dann nicht); sonst leer. Messkunden und gesperrte Speicher melden
+     * nie {@code gesteuert}.
      */
     public Optional<Handeingriff.ZielBand> zielAngebot(UUID siteId) {
         EntityRegistryRepository.EntityRow battery = findeSpeicher(siteId).orElse(null);
@@ -183,7 +187,9 @@ public class DeviceOverrideService {
         if (battery == null || asset == null || asset.deviceId() == null
                 || !faehigkeiten.kann(asset.deviceId(), Handeingriff.ZIEL)
                 || !batteryControl.state(asset.deviceId())
-                        .filter(BatteryControlRepository.State.GESTEUERT::equals).isPresent()) {
+                        .filter(BatteryControlRepository.State.GESTEUERT::equals).isPresent()
+                || regeln.forSite(siteId).stream()
+                        .anyMatch(claim -> !claim.delegated() && claim.entityId().equals(battery.id()))) {
             return Optional.empty();
         }
         OptimizerDiagnosticsRepository.SiteContext anlage = anlagen.siteContext(siteId);
@@ -196,7 +202,8 @@ public class DeviceOverrideService {
                 .filter(row -> Handeingriff.ZIEL.equals(row.kind())).isPresent();
     }
 
-    private void beendeZiel(UUID siteId, String actor) {
+    /** Jede Pause und jedes Anhalten der Steuerung beendet ein laufendes Ziel. */
+    public void beendeZiel(UUID siteId, String actor) {
         findeSpeicher(siteId).filter(battery -> laeuftZiel(siteId, battery.id())).ifPresent(battery -> {
             overrides.clearEntity(siteId, battery.id());
             audit.append(siteId, battery.id(), "device_override_cleared", null, null, actor, null);
@@ -204,22 +211,29 @@ public class DeviceOverrideService {
         });
     }
 
-    /** Erst nach dem Commit: der Rechendienst liest das Ziel aus der Datenbank. */
+    /**
+     * Erst nach dem Commit: der Rechendienst liest das Ziel aus der Datenbank. Im Hintergrund, weil er bis zu 15 s
+     * braucht und Anfrage und Datenbankverbindung so lange nicht warten dürfen; eine Absage protokolliert der Client.
+     */
     private void neuPlanen(UUID siteId) {
         ReplanClient client = replan.getIfAvailable();
         if (client == null) {
             return;
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            client.replan(siteId);
+            imHintergrund(client, siteId);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                client.replan(siteId);
+                imHintergrund(client, siteId);
             }
         });
+    }
+
+    private static void imHintergrund(ReplanClient client, UUID siteId) {
+        Thread.ofVirtual().name("speicher-ziel-replan").start(() -> client.replan(siteId));
     }
 
     // -- Anlage: „Automatik pausieren" ---------------------------------------

@@ -4,6 +4,7 @@ import type { SteuerungVorschau, ZielBand, ZielSlot } from '../api';
 import {
   zielFolge,
   zielGrundSatz,
+  zielKnopf,
   zielSocSchritt,
   zielSocStandard,
   zielStandWort,
@@ -68,10 +69,11 @@ export function ZielBild({ punkte, nowMs, endsMs, socPct, sonne }: {
     ro.observe(svg);
     return () => ro.disconnect();
   }, [svg]);
-  const von = nowMs - SLOT_MS;
   const bis = endsMs + 4 * SLOT_MS;
-  const sicht = punkte.filter((p) => p.ms >= von && p.ms < bis);
+  const sicht = punkte.filter((p) => p.ms >= nowMs - SLOT_MS && p.ms < bis);
   if (sicht.length < 2) return null;
+  // Links beginnt die erste Viertelstunde, die es gibt: eine Vorschau ohne die laufende ließe sonst eine Lücke.
+  const von = sicht[0].ms;
   const x = (ms: number) => ((ms - von) / (bis - von)) * B;
   const oben = sicht.map((p) => (sonne ? p.pvKw : p.preis));
   const max = Math.max(0.1, ...oben.map((v) => v ?? 0));
@@ -84,6 +86,11 @@ export function ZielBild({ punkte, nowMs, endsMs, socPct, sonne }: {
   const zx = x(endsMs);
   const anker = zx > B - 30 ? 'end' : 'middle';
   return (
+    <div className="zielrahmen">
+    <span className="zielachse" aria-hidden="true">
+      <span style={{ height: H_OBEN }}><Ic n={sonne ? 'sun' : 'euro'} s={16} /></span>
+      <span style={{ height: H_UNTEN + 8 }}><Ic n="battery" s={16} /></span>
+    </span>
     <svg ref={setSvg} className="zielbild" viewBox={`0 0 ${B} ${H}`} height={H} role="img"
       aria-label={`${sonne ? 'Sonne' : 'Strompreis'} und Ladestand bis ${zielUhr(endsMs, nowMs)}, Ziel ${fPct(socPct)}`}>
       {sicht.map((p, i) => {
@@ -97,10 +104,11 @@ export function ZielBild({ punkte, nowMs, endsMs, socPct, sonne }: {
       <polyline className="soc" points={linie} />
       <line className="marke" x1={zx} x2={zx} y1={4} y2={H - 14} />
       <circle className="marke-punkt" cx={zx} cy={y(socPct)} r={4} />
-      <text className="marke-text" x={zx - 6} y={y(socPct) - 7} textAnchor="end">{fPct(socPct)}</text>
+      <text className="marke-text" x={zx - 6} y={Math.max(y(socPct) - 7, H_OBEN + 10)} textAnchor="end">{fPct(socPct)}</text>
       <text x={0} y={H - 2}>jetzt</text>
       <text x={zx} y={H - 2} textAnchor={anker}>{zielUhr(endsMs, nowMs)}</text>
     </svg>
+    </div>
   );
 }
 
@@ -123,15 +131,18 @@ function Stufe({ name, wert, kleinerAus, groesserAus, onStufe }: {
   );
 }
 
-export function ZielAuswahl({ band, nowMs, busy, vorschau, onSetzen }: {
+export function ZielAuswahl({ band, nowMs, socJetzt, start, busy, vorschau, onSetzen }: {
   band: ZielBand;
+  socJetzt: number | null;
+  /** Das laufende Ziel: „Ziel ändern“ beginnt bei seinen Werten. */
+  start?: { socPct: number; endsMs: number } | null;
   nowMs: number;
   busy: boolean;
   vorschau: (socPct: number, endsMs: number) => Promise<SteuerungVorschau>;
   onSetzen: (socPct: number, endsMs: number) => void;
 }) {
-  const [soc, setSoc] = useState(() => zielSocStandard(band));
-  const [endsMs, setEndsMs] = useState(() => zielZeitStandard(nowMs));
+  const [soc, setSoc] = useState(() => start?.socPct ?? zielSocStandard(band));
+  const [endsMs, setEndsMs] = useState(() => start?.endsMs ?? zielZeitStandard(nowMs));
   const [antwort, setAntwort] = useState<{ fuer: string; v: SteuerungVorschau | null; fehler: string | null } | null>(null);
   const grenzen = zielZeitGrenzen(nowMs);
   // Bleibt das Blatt lange offen, rückt die Uhrzeit mit dem frühesten erlaubten Wert nach.
@@ -154,7 +165,7 @@ export function ZielAuswahl({ band, nowMs, busy, vorschau, onSetzen }: {
   }, [soc, ende]);
 
   const jetzt = antwort?.fuer === schluessel ? antwort : null;
-  const folge = jetzt?.v ? zielFolge(jetzt.v, soc, ende, nowMs) : null;
+  const folge = jetzt?.v ? zielFolge(jetzt.v, soc, ende, nowMs, socJetzt) : null;
   const z = jetzt?.v?.speicherZiel;
   return (
     <>
@@ -173,7 +184,7 @@ export function ZielAuswahl({ band, nowMs, busy, vorschau, onSetzen }: {
       {folge && <p className="leise" style={{ color: 'var(--c-fg)' }}>{folge.satz}</p>}
       <button type="button" className="btn" disabled={busy || !jetzt} onClick={() => onSetzen(soc, ende)}>
         <Ic n="check" s={18} />
-        {busy ? 'Wird gesendet …' : folge?.knopf ?? `Bis ${zielUhr(ende, nowMs)} auf ${fPct(soc)} laden`}
+        {busy ? 'Wird gesendet …' : folge?.knopf ?? zielKnopf(soc, ende, nowMs, socJetzt)}
       </button>
     </>
   );
@@ -195,6 +206,7 @@ export function ZielLaufBlock({ lauf, nowMs, socJetzt, punkte }: {
       </p>
       {grund && <div className="warn-note" role="status"><Ic n="info" s={18} /><span>{grund}</span></div>}
       <ZielBild punkte={punkte} nowMs={nowMs} endsMs={lauf.endsMs} socPct={lauf.socPct} sonne={grund === zielGrundSatz('nur_sonnenstrom')} />
+      {lauf.ladezeitFolgt && <p className="leise">Die Ladezeit folgt mit den Preisen für morgen.</p>}
       <p className="leise">Danach wieder Smart. „Smart“ beendet das Ziel sofort.</p>
     </div>
   );

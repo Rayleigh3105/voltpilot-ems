@@ -119,6 +119,18 @@ def build_schedule_payload(plan: SchedulePlan) -> dict:
     # limit is never invented.
     if plan.max_feed_in_kw is not None:
         payload["grid_export_limit_kw"] = round(plan.max_feed_in_kw, 3)
+    # OPTIONAL per the contract (Speicher-Ziel, additive): present only while a
+    # customer goal runs. It is also the hold reason: until ``until`` the
+    # battery gives away only energy above ``target_soc_pct``.
+    if plan.ziel is not None:
+        goal = {
+            "target_soc_pct": int(round(plan.ziel.soc_pct)),
+            "until": _rfc3339(plan.ziel.ends_at),
+            "reachable_soc_pct": plan.ziel.erreichbar_soc_pct,
+        }
+        if plan.ziel.begrenzt_durch is not None:
+            goal["limited_by"] = plan.ziel.begrenzt_durch
+        payload["storage_goal"] = goal
     # OPTIONAL per the contract („Sonne + Speicher", 06.10.2026, additive -
     # schema_version stays 1.0): present only at a site where a charge point
     # runs that source. The top-level pair says the run LOOKED (how much the
@@ -126,18 +138,6 @@ def build_schedule_payload(plan: SchedulePlan) -> dict:
     # ev_release_floor_soc_pct below is the floor itself. Every other payload
     # stays byte-identical, and an old edge ignores all three - its charge
     # point then runs the "nur_sonne" lane it was sent, the safe fallback.
-    # OPTIONAL per the contract (Speicher-Ziel, additive): present only while a
-    # customer goal runs. It is also the hold reason: until ``until`` the
-    # battery gives away only energy above ``target_soc_pct``.
-    if plan.ziel is not None:
-        goal = {
-            "target_soc_pct": round(plan.ziel.soc_pct, 1),
-            "until": _rfc3339(plan.ziel.ends_at),
-            "reachable_soc_pct": plan.ziel.erreichbar_soc_pct,
-        }
-        if plan.ziel.begrenzt_durch is not None:
-            goal["limited_by"] = plan.ziel.begrenzt_durch
-        payload["storage_goal"] = goal
     release = plan.storage_release
     if release is not None:
         payload["ev_release_max_discharge_kw"] = round(release.max_discharge_kw, 3)

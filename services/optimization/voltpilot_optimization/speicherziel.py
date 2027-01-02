@@ -14,6 +14,12 @@ hoechsten Ladestand, der zur Uhrzeit moeglich ist; erst dann verlangt das Modell
 Kostenfunktion staende sonst in den Duals und damit im angezeigten Wert des
 gespeicherten Stroms.
 
+**Uhrzeit hinter dem Plan.** Der Fahrplan reicht nur so weit wie die bekannten
+Preise. Liegt die Uhrzeit dahinter, verlangt das Planende nur, was sich danach
+nicht mehr laden laesst; die Ladezeit folgt mit den naechsten Preisen. Bei „nur
+Sonnenstrom“ ist die Sonne jenseits des Plans unbekannt, dort gilt das ganze
+Ziel am Planende.
+
 **Vorrang.** § 14a, Einspeisegrenze und „nur Sonnenstrom“ sind im Modell ohnehin
 hart. Lastspitzenziel und Hochlastfenster sind Preise, keine Deckel, und der Lauf
 zum Hoechststand kennt keine Preise: Der Aufrufer loest deshalb zuerst OHNE Ziel,
@@ -71,6 +77,16 @@ def ziel_slots(
     """Wie viele Slots bis zur Uhrzeit enden (= Index des SoC-Knotens)."""
     dauer = timedelta(minutes=slot_minutes)
     return sum(1 for start in slot_starts if start + dauer <= ends_at)
+
+
+def rest_stunden(
+    slot_starts: list[datetime], slot_minutes: int, ends_at: datetime
+) -> float:
+    """Wie lange nach dem letzten Slot noch bis zur Uhrzeit bleibt (h)."""
+    if not slot_starts:
+        return 0.0
+    planende = slot_starts[-1] + timedelta(minutes=slot_minutes)
+    return max((ends_at - planende).total_seconds() / 3600.0, 0.0)
 
 
 def ziel_kwh(ziel: SpeicherZiel, params: BatteryParams) -> float:
@@ -150,6 +166,7 @@ def verlange(
     ziel: SpeicherZiel,
     params: BatteryParams,
     slots: int,
+    rest_h: float,
     soc_knoten: Callable[[int], Any],
     loese: Callable[[ConcreteModel], None],
 ) -> ZielErgebnis:
@@ -160,6 +177,17 @@ def verlange(
     des Aufrufers greift.
     """
     gewollt = ziel_kwh(ziel, params)
+    nur_sonne = any(
+        c is not None and c.active
+        for c in (m.component(n) for n in _GRENZEN[0][1])
+    )
+    # Was sich nach dem Planende noch laden laesst (kWh im Speicher).
+    rest_kwh = (
+        0.0
+        if nur_sonne
+        else rest_h * params.max_charge_kw * params.one_way_efficiency
+    )
+    am_planende = gewollt - rest_kwh
     if slots <= 0:
         stand = float(value(soc_knoten(0)))
         return _ergebnis(ziel, params, gewollt, stand, GRUND_LEISTUNG)
@@ -173,7 +201,7 @@ def verlange(
         loese(m)
         moeglich = float(value(soc_knoten(slots)))
         grund = None
-        if moeglich < gewollt - ERREICHT_TOLERANZ_KWH:
+        if moeglich < am_planende - ERREICHT_TOLERANZ_KWH:
             grund = GRUND_LEISTUNG
             for name, komponenten in _GRENZEN:
                 vorhanden = [
@@ -197,9 +225,9 @@ def verlange(
         for objective in kosten:
             objective.activate()
     m.ziel_stand = Constraint(
-        expr=soc_knoten(slots) >= min(gewollt, moeglich) - MARGE_KWH
+        expr=soc_knoten(slots) >= min(am_planende, moeglich) - MARGE_KWH
     )
-    return _ergebnis(ziel, params, gewollt, moeglich, grund)
+    return _ergebnis(ziel, params, gewollt, moeglich + rest_kwh, grund)
 
 
 def _ergebnis(

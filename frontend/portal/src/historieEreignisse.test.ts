@@ -318,7 +318,6 @@ describe('Bereiche — vier Farben statt sieben, das Symbol unterscheidet', () =
       'nicht-bereit': 'daten',
       datenluecke: 'daten',
       'geraet-still': 'daten',
-      // Das Ergebnis eines Speicher-Ziels steht im Verlauf in der Speicherfarbe.
       'speicher-ziel': 'pv',
     });
   });
@@ -451,6 +450,22 @@ describe('ereignisChronik — ein Tag, eine Zeile je Art', () => {
     const [g] = ereignisChronik(spur, 'day');
     expect([g.gross, g.klein, g.sprung]).toEqual(['19:45', 'bis 21:00', null]);
     expect(g.zeilen[0]).toMatchObject({ meta: '1 Std 15 Min', zahl: '4,2 kWh', geplant: true, fakten });
+  });
+});
+
+describe('Speicher-Ziel im Verlauf', () => {
+  it('nennt in der Zeile das Ziel und als Zahl den erreichten Ladestand in Prozent', () => {
+    const ziel = (ende: number, value: number | null) => ereignis({
+      type: 'speicher-ziel', start: local(2026, 12, 15, ende - 2), end: local(2026, 12, 15, ende),
+      value, unit: value == null ? null : '%', facts: [{ label: 'Ziel', value: '80 %' }],
+    });
+    const zeile = (range: HistoryRange, ...events: HistoryEvent[]) =>
+      ereignisChronik(ereignisSpur(hist([local(2026, 12, 15)], events, range))!, range)[0].zeilen[0];
+
+    expect(zeile('day', ziel(17, 50))).toMatchObject({ meta: 'Ziel 80 % um 17:00', zahl: '50\u00a0%' });
+    expect(zeile('day', ziel(17, null)).zahl).toBe('—');
+    // Zwei Ziele eines Tages: Ladestände werden nicht addiert.
+    expect(zeile('month', ziel(12, 60), ziel(17, 80)).zahl).toBe('80\u00a0%');
   });
 });
 

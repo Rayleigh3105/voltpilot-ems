@@ -56,7 +56,7 @@ final class SpeicherZielVerlauf {
             out.add(new HistoryEventDto("speicher-ziel", zeile.occurredAt(), ende,
                     "Speicher-Ziel " + soll + " % um " + UHR.format(ende) + ": " + ergebnis, gerundet,
                     gerundet == null ? null : "%", false, Duration.between(zeile.occurredAt(), ende).toMinutes(),
-                    1, 1, List.of()));
+                    1, 1, List.of(new HistoryEventDto.Fact("Ziel", soll + " %"))));
         }
         return out;
     }

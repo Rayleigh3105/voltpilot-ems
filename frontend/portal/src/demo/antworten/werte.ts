@@ -8,6 +8,7 @@ import {
   AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
   tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, speicherGesteuert, type Anlage, type Summe, type Wert,
 } from '../modell';
+import { mitZiel } from './speicherZiel';
 import type { Welt } from '../welten';
 import { heute, mitternacht, plusTage, vorMinuten } from '../zeit';
 import { boxId, meldung, still } from './anlagen';
@@ -115,7 +116,7 @@ function plan(a: Anlage, tag: string): SchedulePlan | undefined {
       socStartPct: null, socEndPct: null, peakTargetKw: null, effectiveFloorSocPct: null, fallback14a: false, slots: [],
     } as SchedulePlan;
   }
-  const werte = tagesgang(a, tag);
+  const werte = mitZiel(a, tag, tagesgang(a, tag));
   const s = tagesSumme(a, heute());
   const bis = jetztIndex();
   return {

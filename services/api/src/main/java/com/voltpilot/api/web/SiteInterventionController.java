@@ -69,9 +69,11 @@ public class SiteInterventionController {
 
     /**
      * Ein laufendes Speicher-Ziel. {@code erreichbarSocPct}/{@code begrenztDurch} kommen aus dem Fahrplan; solange er
-     * das Ziel noch nicht kennt, sind beide {@code null}.
+     * das Ziel noch nicht kennt, sind beide {@code null}. {@code ladezeitFolgt}: die Preise reichen noch nicht bis
+     * zur Uhrzeit.
      */
-    public record ZielStand(BigDecimal socPct, BigDecimal erreichbarSocPct, String begrenztDurch) {}
+    public record ZielStand(BigDecimal socPct, BigDecimal erreichbarSocPct, String begrenztDurch,
+            boolean ladezeitFolgt) {}
 
     /** Alles, was gerade von Hand gesetzt ist. */
     public record InterventionsDto(boolean automationPaused, Instant pausedUntil,
@@ -131,8 +133,9 @@ public class SiteInterventionController {
 
     private ZielStand zielStand(UUID siteId, DeviceOverrideRepository.Row row) {
         return fahrplaene.zielImPlan(siteId, row.endsAt(), row.createdAt())
-                .map(plan -> new ZielStand(row.targetValue(), plan.erreichbarSocPct(), plan.grund()))
-                .orElseGet(() -> new ZielStand(row.targetValue(), null, null));
+                .map(plan -> new ZielStand(row.targetValue(), plan.erreichbarSocPct(), plan.grund(),
+                        plan.ladezeitFolgt()))
+                .orElseGet(() -> new ZielStand(row.targetValue(), null, null, false));
     }
 
     /**

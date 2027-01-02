@@ -71,6 +71,23 @@ export function zielGrundSatz(grund: string | null | undefined): string | null {
 
 const erreicht = (ziel: number, erreichbar: number) => erreichbar >= ziel - 0.5;
 
+const LADEZEIT_FOLGT = 'Die Ladezeit folgt mit den Preisen für morgen.';
+const SLOT_MS = 15 * 60_000;
+
+/** Endet der Plan vor der Uhrzeit, kennt er die günstigste Ladezeit noch nicht. */
+const planEndetVorher = (slots: { time: string }[], endsMs: number) =>
+  slots.length > 0 && Date.parse(slots[slots.length - 1].time) + SLOT_MS < endsMs;
+
+/** Liegt das Ziel nicht über dem Stand von jetzt, lädt es nichts: es hält nur mindestens diesen Stand. */
+const schonErreicht = (socPct: number, socJetzt: number | null | undefined) => socJetzt != null && socPct <= socJetzt;
+
+export function zielKnopf(socPct: number, endsMs: number, nowMs: number, socJetzt: number | null | undefined): string {
+  const uhr = zielUhr(endsMs, nowMs);
+  return schonErreicht(socPct, socJetzt)
+    ? `Bis ${uhr} mindestens ${pct(socPct)} halten`
+    : `Bis ${uhr} auf ${pct(socPct)} laden`;
+}
+
 export interface ZielLauf {
   socPct: number;
   endsMs: number;
@@ -78,6 +95,8 @@ export interface ZielLauf {
   stand: 'offen' | 'im_plan' | 'knapp';
   erreichbarSocPct: number | null;
   grund: string | null;
+  /** Die bekannten Preise reichen noch nicht bis zur Uhrzeit. */
+  ladezeitFolgt: boolean;
 }
 
 export function laufendesZiel(
@@ -94,6 +113,7 @@ export function laufendesZiel(
     stand,
     erreichbarSocPct,
     grund: stand === 'knapp' ? zielGrundSatz(begrenztDurch) : null,
+    ladezeitFolgt: iv.ziel.ladezeitFolgt === true,
   };
 }
 
@@ -110,8 +130,9 @@ export function zielStandWort(l: ZielLauf): string {
 
 export function zielSatz(l: ZielLauf, nowMs: number): string {
   const kopf = `Ihr Ziel: ${zielKurz(l, nowMs)}`;
-  if (l.stand !== 'knapp') return `${kopf}, ${zielStandWort(l)}.`;
-  return `${kopf}, erreichbar sind ${zielStandWort(l)}.${l.grund ? ` ${l.grund}` : ''}`;
+  const folgt = l.ladezeitFolgt ? ` ${LADEZEIT_FOLGT}` : '';
+  if (l.stand !== 'knapp') return `${kopf}, ${zielStandWort(l)}.${folgt}`;
+  return `${kopf}, erreichbar sind ${zielStandWort(l)}.${l.grund ? ` ${l.grund}` : ''}${folgt}`;
 }
 
 export interface ZielFolge {
@@ -127,15 +148,22 @@ export function zielFolge(
   socPct: number,
   endsMs: number,
   nowMs: number,
+  socJetzt?: number | null,
 ): ZielFolge | null {
   const z = v.speicherZiel;
   if (!z || z.reachableSocPct == null) return null;
   const uhr = zielUhr(endsMs, nowMs);
   const ganz = erreicht(socPct, z.reachableSocPct);
+  const drueber = schonErreicht(socPct, socJetzt);
+  const folgt = planEndetVorher(z.slots, endsMs);
   const satz: string[] = [];
-  if (ganz) {
+  if (drueber) {
+    satz.push(`Um ${uhr} hat der Speicher mindestens ${pct(socPct)}.`, 'Extra laden muss er dafür nicht.');
+  } else if (ganz) {
     satz.push(`Um ${uhr} hat der Speicher ${pct(socPct)}.`);
-    if (z.chargeFrom && z.chargeTo) {
+    if (folgt) {
+      satz.push(LADEZEIT_FOLGT);
+    } else if (z.chargeFrom && z.chargeTo) {
       const von = Date.parse(z.chargeFrom);
       const tag = new Date(von).toDateString() === new Date(nowMs).toDateString() ? 'heute ' : '';
       satz.push(`Er lädt zur günstigsten Zeit, ${tag}${zielUhr(von, nowMs)} bis ${ZEIT.format(Date.parse(z.chargeTo))}.`);
@@ -144,18 +172,23 @@ export function zielFolge(
     }
   } else {
     satz.push('Bis dahin hält er, was er hat. Das Haus nimmt so lange Netzstrom.');
+    if (folgt) satz.push(LADEZEIT_FOLGT);
   }
-  const d = v.deltaEur;
-  if (d != null) {
-    if (d <= -0.005) satz.push(`Das kostet rund ${EUR.format(-d)}\u00a0€ mehr als Smart.`);
-    else if (d >= 0.005) satz.push(`Das bringt rund ${EUR.format(d)}\u00a0€ mehr als Smart.`);
-    else satz.push('Das kostet etwa so viel wie Smart.');
+  // Ohne die Preise bis zur Uhrzeit wäre ein Betrag nur der halbe Aufpreis.
+  if (!folgt) {
+    // Unter 2 Cent nennt der Server keinen Betrag, wohl aber beide Rechnungen.
+    const d = v.deltaEur ?? (v.basisEur != null && v.varianteEur != null ? 0 : null);
+    if (d != null) {
+      if (d <= -0.005) satz.push(`Das kostet rund ${EUR.format(-d)}\u00a0€ mehr als Smart.`);
+      else if (d >= 0.005) satz.push(`Das bringt rund ${EUR.format(d)}\u00a0€ mehr als Smart.`);
+      else satz.push('Das kostet etwa so viel wie Smart.');
+    }
   }
   satz.push(ganz ? 'Danach wieder Smart. Schutzgrenzen gelten weiter.' : 'Danach wieder Smart.');
   const grund = zielGrundSatz(z.limitedBy);
   return {
     hinweis: ganz ? null : `Bis ${uhr} sind etwa ${pct(z.reachableSocPct)} möglich.${grund ? ` ${grund}` : ''}`,
     satz: satz.join(' '),
-    knopf: ganz ? `Bis ${uhr} auf ${pct(socPct)} laden` : 'So weit wie möglich laden',
+    knopf: ganz || drueber ? zielKnopf(socPct, endsMs, nowMs, socJetzt) : 'So weit wie möglich laden',
   };
 }

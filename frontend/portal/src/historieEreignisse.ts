@@ -213,7 +213,7 @@ export interface EreignisChip {
   ende: Date;
   /** Die eine Zahl des Servers, ungerundet — `null` bei Lücken oder älterem Backend. */
   wert: number | null;
-  einheit: 'ct/kWh' | 'kWh' | 'kW' | null;
+  einheit: 'ct/kWh' | 'kWh' | 'kW' | '%' | null;
   /** Aus dem Fahrplan, keine Messung (Abregelung, Abendverkauf). */
   geplant: boolean;
   /** Summe der Fenster in Minuten (ab der Woche nicht der Abstand von Beginn bis Ende). */
@@ -486,6 +486,8 @@ function sammle(art: EreignisArt, chips: readonly EreignisChip[]): number | null
   const werte = chips.map((c) => c.wert).filter((v): v is number => v != null);
   if (!werte.length) return null;
   if (art === 'negativpreis' || art === 'netzgrenze') return Math.min(...werte);
+  // Ladestände addieren sich nicht: ein Bündel nennt den letzten.
+  if (art === 'speicher-ziel') return werte[werte.length - 1];
   return werte.reduce((a, v) => a + v, 0);
 }
 
@@ -505,6 +507,7 @@ export function ereignisZahl(
   }
   // Netzbetreiber und Direktvermarkter: die geschätzt nicht erzeugte Energie, ohne Grundlage „—“, nie 0.
   if (art === 'netzbetreiber' || art === 'direktvermarkter') return energieText(wert);
+  if (art === 'speicher-ziel') return wert == null ? '—' : `${zahlDe(wert, 0)}${NB}%`;
   if (art === 'datenluecke' || wert == null) return dauerText(minuten);
   if (art === 'negativpreis') {
     const t = centText(wert);
@@ -512,6 +515,12 @@ export function ereignisZahl(
   }
   if (art === 'netzgrenze') return `≤${NB}${zahlDe(wert, 1)}${NB}kW`;
   return kwhText(wert);
+}
+
+/** Beim Speicher-Ziel trägt die Zeile, was gewollt war; die Zahl daneben, was erreicht wurde. */
+function zielMeta(c: EreignisChip): string | null {
+  const soll = c.art === 'speicher-ziel' ? c.fakten.find((f) => f.label === 'Ziel')?.value : undefined;
+  return soll ? `Ziel ${soll} um ${hhmm(c.ende)}` : null;
 }
 
 /** Der Schlüssel, unter dem Chronik, Spur und Hervorhebung dasselbe meinen. */
@@ -588,7 +597,7 @@ export function ereignisChronik(spur: EreignisSpurView, range: HistoryRange): Ch
           key: c.key,
           art: c.art,
           info: c.info,
-          meta: dauerText(c.minuten),
+          meta: zielMeta(c) ?? dauerText(c.minuten),
           zahl: ereignisZahl(c.art, c.wert, c.minuten, c.start, range),
           geplant: c.geplant,
           fakten: c.fakten,
@@ -622,7 +631,7 @@ export function ereignisChronik(spur: EreignisSpurView, range: HistoryRange): Ch
       if (art === 'geraet-still') meta = 'meldet sich nicht';
       else if (jahr && art !== 'datenluecke') meta = `${tage}${NB}${tage === 1 ? 'Tag' : 'Tage'}`;
       else if (anzahl > 1) meta = zahlIstDauer ? `${anzahl}×` : `${anzahl}× · ${dauerText(minuten)}`;
-      else meta = `${hhmm(start)}–${hhmm(ende)}`;
+      else meta = zielMeta(xs[0]) ?? `${hhmm(start)}–${hhmm(ende)}`;
       return {
         key: `${key}-${art}`,
         art,

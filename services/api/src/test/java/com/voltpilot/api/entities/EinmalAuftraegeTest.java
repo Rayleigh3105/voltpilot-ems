@@ -139,7 +139,8 @@ class EinmalAuftraegeTest {
                 mock(ConsumerAuditRepository.class), p, provider(null), target,
                 mock(com.voltpilot.api.repo.BatteryControlRepository.class),
                 mock(com.voltpilot.api.uems.BoxFaehigkeiten.class),
-                mock(com.voltpilot.api.repo.OptimizerDiagnosticsRepository.class), provider(null));
+                mock(com.voltpilot.api.repo.OptimizerDiagnosticsRepository.class), provider(null),
+                mock(FlowClaimRepository.class));
     }
     @ParameterizedTest @ValueSource(strings={"single", "lead", "assigned", "pending"})
     void batteryStartAndWithdrawUseExecutionBoxWithoutAssetDevice(String scenario) {

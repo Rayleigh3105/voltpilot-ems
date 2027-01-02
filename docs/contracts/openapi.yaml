@@ -3989,7 +3989,8 @@ paths:
       summary: Die laufenden Handeingriffe der Anlage (Steuerung Stufe 4).
       description: >
         Der EINE Lesepfad der Jetzt-Zone: der Speicher-Eingriff („Ladestand
-        halten" / „Speicher jetzt laden") und die „Automatik pausieren"-Sperre.
+        halten" / „Speicher jetzt laden"), ein laufendes Speicher-Ziel und die
+        „Automatik pausieren"-Sperre.
         Ein ABGELAUFENER Eingriff liest server-seitig als ABWESEND (§16) - hier
         kommt nie ein Geist an. RLS-gefenced wie jede `/sites/**`-Route (fremde
         Anlage 404, Admins über den `X-Tenant-Id`-Umschalter); eine leere Liste
@@ -4017,9 +4018,18 @@ paths:
                       properties:
                         kind:
                           type: string
-                          enum: [speicher_halten, speicher_laden]
+                          enum: [speicher_halten, speicher_laden, speicher_ziel]
                         entityId: { type: string, format: uuid }
-                        targetValueKw: { type: number, nullable: true }
+                        targetValueKw: { type: number, nullable: true, description: "Bei `speicher_ziel` null." }
+                        ziel:
+                          type: object
+                          nullable: true
+                          description: Nur bei `speicher_ziel`.
+                          properties:
+                            socPct: { type: number }
+                            erreichbarSocPct: { type: number, nullable: true, description: "Aus dem jüngsten Fahrplan; null, solange er das Ziel nicht führt." }
+                            begrenztDurch: { type: string, nullable: true, enum: [nur_sonnenstrom, grenze_14a, lastspitze, leistung] }
+                            ladezeitFolgt: { type: boolean, description: "Die bekannten Preise reichen noch nicht bis zur Uhrzeit." }
                         endsAt: { type: string, format: date-time }
                         createdBy: { type: string, nullable: true }
                         createdAt: { type: string, format: date-time }
@@ -4035,11 +4045,20 @@ paths:
                             dessen Bedienrecht inzwischen endete, „… (Bedienrecht beendet am 14.11.2026 09:02)".
                             Der Eingriff selbst bleibt davon unberührt und wirkt bis zu seinem Ende - ein Entzug
                             schaltet nie. null ohne bekannten Urheber.
+                  zielBand:
+                    type: object
+                    nullable: true
+                    description: >
+                      Das wählbare Band eines Speicher-Ziels; null, wenn die Anlage keines anbieten kann (VoltPilot
+                      steuert den Speicher nicht, die Box meldet die Fähigkeit nicht, oder eine Regel hält ihn).
+                    properties:
+                      minSocPct: { type: integer }
+                      maxSocPct: { type: integer }
         "404": { description: Anlage nicht gefunden (auch bei fremdem Mandanten). }
   /api/v1/sites/{siteId}/battery-override:
     post:
       tags: [sites]
-      summary: „Speicher jetzt laden" / „Ladestand halten" (Captain-Entscheid S1 = A).
+      summary: „Speicher jetzt laden" / „Ladestand halten" / Ladestand bis Uhrzeit (Captain-Entscheid S1 = A).
       description: >
         Ein TTL-gebundener Handeingriff am Speicher. Es gibt KEIN neues
         Kommando: „halten" ist `setpoint_kw = 0`, „laden" ein positiver
@@ -4051,6 +4070,13 @@ paths:
         Arbiters wird der Wunsch cloud-seitig ERNEUERT, nie der Vertrag gedehnt.
         Ein NEGATIVER Sollwert ist eine benannte Ablehnung, nie eine Klemmung -
         einen „jetzt entladen"-Eingriff gibt es nicht.
+
+
+        `speicher_ziel` sendet nichts an die Box: das Ziel steht an der Anlage,
+        der Optimierer plant sofort neu, und der Fahrplan trägt es als
+        `storage_goal`. Es braucht `socPct` (5er-Schritte im `zielBand`) und
+        `endsAt` (30 Minuten bis 24 Stunden voraus). Halten, Laden, ein neues
+        Ziel, jede Pause und das Anhalten der Steuerung ersetzen oder beenden es.
       parameters:
         - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -4063,7 +4089,8 @@ paths:
               properties:
                 kind:
                   type: string
-                  enum: [speicher_halten, speicher_laden]
+                  enum: [speicher_halten, speicher_laden, speicher_ziel]
+                socPct: { type: integer, minimum: 15, maximum: 95, description: "Nur bei `speicher_ziel`." }
                 durationMinutes: { type: integer, minimum: 15 }
                 endsAt: { type: string, format: date-time }
                 setpointKw:
@@ -4073,9 +4100,9 @@ paths:
                     Ladeleistung. Auf die Nennleistung gekappt.
       responses:
         "200": { description: Der Eingriff ist notiert (und, wenn möglich, gesendet). }
-        "400": { description: Ohne Dauer, mit unbekannter Art oder mit negativem Sollwert. }
+        "400": { description: "Ohne Dauer, mit unbekannter Art, mit negativem Sollwert oder mit einem Ziel außerhalb von Band oder Zeitfenster." }
         "404": { description: Anlage nicht gefunden. }
-        "409": { description: Diese Anlage hat keinen steuerbaren Speicher. }
+        "409": { description: "Diese Anlage hat keinen steuerbaren Speicher, ein Ziel ist nicht möglich oder die Steuerung ist angehalten." }
     delete:
       tags: [sites]
       summary: „Automatik fortsetzen" für den Speicher - wirkt sofort.
@@ -4138,7 +4165,7 @@ paths:
 
         Vier Unterschiede zur Admin-Tür: der Zaun ist RLS (fremde Anlage 404,
         nie 403, und die Id erreicht den Rechendienst erst danach); der Rumpf
-        trägt NUR die drei Kunden-Knöpfe (Verschleiss, SoC-Band und Netzladen
+        trägt NUR die Kunden-Knöpfe (Verschleiss, SoC-Band und Netzladen
         existieren hier gar nicht); ein Deckel antwortet mit einem deutschen
         Satz, bevor der teure Lauf beginnt; und die Antwort ist EINE Zahl statt
         zweier voller Pläne.
@@ -4184,6 +4211,13 @@ paths:
                 verbraucherAbSlot: { type: integer, minimum: 0, maximum: 191 }
                 verbraucherSlots: { type: integer, minimum: 1, maximum: 192 }
                 verbraucherKw: { type: number, minimum: 0.1 }
+                speicherZiel:
+                  type: object
+                  description: Ladestand bis Uhrzeit, verglichen mit Smart; dieselben Grenzen wie beim Setzen (400, 409).
+                  required: [socPct, endsAt]
+                  properties:
+                    socPct: { type: integer }
+                    endsAt: { type: string, format: date-time }
       responses:
         "200":
           description: Die Vorschau - eine Zahl, oder ein Grund, warum es keine gibt.
@@ -4201,6 +4235,26 @@ paths:
                   horizonSlots: { type: integer, nullable: true }
                   naeherung: { type: boolean, description: immer true }
                   grund: { type: string, nullable: true }
+                  speicherZiel:
+                    type: object
+                    nullable: true
+                    description: Nur bei einer Anfrage mit `speicherZiel`.
+                    properties:
+                      reachableSocPct: { type: number, nullable: true }
+                      limitedBy: { type: string, nullable: true, enum: [nur_sonnenstrom, grenze_14a, lastspitze, leistung] }
+                      chargeFrom: { type: string, format: date-time, nullable: true }
+                      chargeTo: { type: string, format: date-time, nullable: true }
+                      slots:
+                        type: array
+                        description: Der ganze Plan der Variante; endet er vor der Uhrzeit, folgt die Ladezeit mit den nächsten Preisen.
+                        items:
+                          type: object
+                          properties:
+                            time: { type: string, format: date-time }
+                            batteryKw: { type: number, nullable: true }
+                            socPct: { type: number, nullable: true }
+                            priceEurMwh: { type: number, nullable: true }
+                            pvKw: { type: number, nullable: true }
         "400": { description: Ein halb gefülltes Verbraucher-Fenster oder ein krummer Wert. }
         "404": { description: Anlage nicht gefunden. }
         "409": { description: Diese Anlage hat keinen Speicher. }
@@ -33277,7 +33331,7 @@ components:
             properties:
               type:
                 type: string
-                enum: [negativpreis, keine-verguetung, abregelung, netzgrenze, netzladen, abendverkauf, datenluecke, geraet-still, netzbetreiber, direktvermarkter, nicht-bereit]
+                enum: [negativpreis, keine-verguetung, abregelung, netzgrenze, netzladen, abendverkauf, speicher-ziel, datenluecke, geraet-still, netzbetreiber, direktvermarkter, nicht-bereit]
               start: { type: string, format: date-time }
               end: { type: string, format: date-time, description: Exclusive. }
               text: { type: string, description: Plain-German statement without a time. }

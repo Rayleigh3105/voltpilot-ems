@@ -893,7 +893,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
   const busy = k.busy === SPEICHER;
   const lauf = bild.speicherZiel;
   const auswahl = bild.zielBand && (
-    <ZielAuswahl band={bild.zielBand} nowMs={r.nowMs} busy={busy} vorschau={a.zielVorschau}
+    <ZielAuswahl band={bild.zielBand} nowMs={r.nowMs} socJetzt={sp.soc} start={lauf} busy={busy} vorschau={a.zielVorschau}
       onSetzen={(soc, endsMs) => void a.speicherZiel(soc, endsMs).then((ok) => { if (ok) setAendern(false); })} />
   );
   const geaendert = wahl !== laufend;

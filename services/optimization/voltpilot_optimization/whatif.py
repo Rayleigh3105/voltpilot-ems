@@ -335,9 +335,13 @@ def apply_overrides(inp: OptimizationInput, overrides: WhatIfOverrides) -> Optim
     """
     if overrides.is_empty():
         return inp
-    # Jede Vorschau steht fuer eine neue Handlung, und die ersetzt ein
-    # laufendes Ziel.
-    inp = replace(inp, speicher_ziel=overrides.speicher_ziel)
+    # Ein neues Ziel, „Halten“ und „Laden“ ersetzen ein laufendes Ziel; jeder
+    # andere Regler laesst es stehen, sonst enthielte sein Unterschied den
+    # Aufpreis des Ziels.
+    if overrides.speicher_ziel is not None:
+        inp = replace(inp, speicher_ziel=overrides.speicher_ziel)
+    elif overrides.soc_floor_now or overrides.forced_charge_slots:
+        inp = replace(inp, speicher_ziel=None)
     battery = inp.battery
     changes: dict = {}
     if overrides.wear_cost_ct_per_kwh is not None:

@@ -492,6 +492,9 @@ def _solve_site_model(
                 ziel=ziel,
                 params=speicher,
                 slots=speicherziel.halten_von(inp, speicher)[0],
+                rest_h=speicherziel.rest_stunden(
+                    inp.slot_starts, inp.slot_minutes, ziel.ends_at
+                ),
                 soc_knoten=lambda k: m.soc[0, k],
                 loese=_solve,
             )

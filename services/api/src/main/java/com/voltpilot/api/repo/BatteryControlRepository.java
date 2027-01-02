@@ -61,18 +61,18 @@ public class BatteryControlRepository {
         this.jdbc = jdbc;
     }
 
-    /**
-     * Den Steuerstand einer Box fortschreiben. {@code reported_at} ist die Uhr
-     * der Datenbank beim Empfang, nicht die der Box; {@code state_since} bleibt
-     * stehen, solange das Wort gleich bleibt. RLS' WITH CHECK legt die Zeile in
-     * den Mandanten der Sitzung (der Listener setzt ihn aus dem Topic).
-     */
     /** Der zuletzt gemeldete Steuerstand der Box; leer, solange sie nie einen gemeldet hat. */
     public Optional<String> state(UUID deviceId) {
         return jdbc.queryForList("SELECT state FROM device_battery_control WHERE device_id = ?", String.class, deviceId)
                 .stream().findFirst();
     }
 
+    /**
+     * Den Steuerstand einer Box fortschreiben. {@code reported_at} ist die Uhr
+     * der Datenbank beim Empfang, nicht die der Box; {@code state_since} bleibt
+     * stehen, solange das Wort gleich bleibt. RLS' WITH CHECK legt die Zeile in
+     * den Mandanten der Sitzung (der Listener setzt ihn aus dem Topic).
+     */
     public void upsert(UUID deviceId, UUID siteId, State state) {
         jdbc.update(
                 "INSERT INTO device_battery_control (device_id, tenant_id, site_id, state, "

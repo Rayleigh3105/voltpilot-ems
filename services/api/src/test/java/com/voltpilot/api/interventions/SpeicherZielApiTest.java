@@ -3,6 +3,7 @@ package com.voltpilot.api.interventions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -11,6 +12,7 @@ import com.voltpilot.api.TestKeycloak;
 import com.voltpilot.api.consumers.ReplanClient;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.repo.BatteryControlRepository;
+import com.voltpilot.api.repo.DeviceOverrideRepository;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
 import java.sql.Timestamp;
@@ -20,7 +22,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -34,6 +38,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -51,6 +56,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
+@TestMethodOrder(MethodOrderer.MethodName.class)
 class SpeicherZielApiTest {
 
     private static final UUID MANDANT = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -135,7 +141,7 @@ class SpeicherZielApiTest {
         ResponseEntity<Map<String, Object>> gesetzt = post(token, ziel);
         assertThat(gesetzt.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(gesetzt.getBody().get("effectivePowerKw")).as("ein Ladestand ist kein kW-Sollwert").isNull();
-        verify(replan).replan(SITE);
+        verify(replan, timeout(5000)).replan(SITE);
         assertThat(zeile(token)).satisfies(row -> {
             assertThat(row.get("kind")).isEqualTo("speicher_ziel");
             assertThat(row.get("targetValueKw")).isNull();
@@ -150,20 +156,27 @@ class SpeicherZielApiTest {
                 MANDANT, SITE, UUID.randomUUID(), Timestamp.from(um17)));
         assertThat(num(map(zeile(token).get("ziel")).get("erreichbarSocPct"))).isEqualTo(63.5);
         assertThat(map(zeile(token).get("ziel")).get("begrenztDurch")).isEqualTo("grenze_14a");
+        // Der Lauf endet vor 17:00: die Ladezeit liegt hinter den bekannten Preisen.
+        assertThat(map(zeile(token).get("ziel")).get("ladezeitFolgt")).isEqualTo(true);
+        // Es zählt der neueste Lauf: einer ohne dieses Ziel nimmt die alte Zahl zurück.
+        imMandanten(() -> jdbc.update("INSERT INTO schedule (time, tenant_id, site_id, plan_id, generated_at, "
+                + "battery_kw, curtail_kw) VALUES (now(), ?, ?, ?, now() + interval '1 second', 0, 0)",
+                MANDANT, SITE, UUID.randomUUID()));
+        assertThat(map(zeile(token).get("ziel")).get("erreichbarSocPct")).isNull();
 
         // „Halten“ ersetzt das Ziel und plant neu.
         clearInvocations(replan);
         assertThat(post(token, Map.of("kind", "speicher_halten", "durationMinutes", 60)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(zeile(token).get("kind")).isEqualTo("speicher_halten");
-        verify(replan).replan(SITE);
+        verify(replan, timeout(5000)).replan(SITE);
 
         // „Smart“ beendet es sofort.
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.OK);
         clearInvocations(replan);
         delete(token, "/battery-override");
         assertThat((List<?>) eingriffe(token).get("interventions")).isEmpty();
-        verify(replan).replan(SITE);
+        verify(replan, timeout(5000)).replan(SITE);
 
         // Die Pause beendet es auch, und solange sie läuft, gibt es kein neues.
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -172,9 +185,97 @@ class SpeicherZielApiTest {
                 new HttpEntity<>(Map.of("kind", "pause", "durationMinutes", 60), bearer(token)),
                 new ParameterizedTypeReference<Map<String, Object>>() {}).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat((List<?>) eingriffe(token).get("interventions")).isEmpty();
-        verify(replan).replan(any());
+        verify(replan, timeout(5000)).replan(any());
         assertThat(post(token, ziel).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         delete(token, "/automation-pause");
+    }
+
+    @Test
+    void grenzenErsetzenFremdeAnlageEigeneRegelUndBeendeteSteuerung() {
+        String token = token();
+        JdbcTemplate root = new JdbcTemplate(new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        bereit();
+        Instant jetzt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant um17 = jetzt.plus(Duration.ofHours(7));
+
+        // 30 Minuten bis 24 Stunden.
+        for (Instant bis : List.of(jetzt.plus(Duration.ofMinutes(20)), jetzt.plus(Duration.ofHours(25)))) {
+            assertThat(post(token, ziel(80, bis)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        // Ein neues Ziel ersetzt das alte, „Laden“ ersetzt das Ziel.
+        assertThat(post(token, ziel(80, um17)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(post(token, ziel(60, um17)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(num(map(zeile(token).get("ziel")).get("socPct"))).isEqualTo(60);
+
+        // Das Ziel geht nur über den Plan: es wird nie neu an die Box geschickt.
+        DeviceOverrideRepository zeilen = new DeviceOverrideRepository(jdbc);
+        assertThat(zeilen.dueForRenewal(root, Instant.now().plusSeconds(60)))
+                .extracting(DeviceOverrideRepository.Renewal::kind).doesNotContain("speicher_ziel");
+
+        assertThat(post(token, Map.of("kind", "speicher_laden", "powerKw", 2, "durationMinutes", 60))
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(zeile(token).get("kind")).isEqualTo("speicher_laden");
+        delete(token, "/battery-override");
+
+        // Fremde Anlage: weder setzen noch beenden.
+        UUID fremd = root.queryForObject("INSERT INTO site (tenant_id, name) VALUES (?, 'Fremd') RETURNING id",
+                UUID.class, UUID.fromString("10000000-0000-0000-0000-000000000001"));
+        for (HttpMethod methode : List.of(HttpMethod.POST, HttpMethod.DELETE)) {
+            assertThat(rest.exchange(url("/api/v1/sites/" + fremd + "/battery-override"), methode,
+                    new HttpEntity<>(ziel(80, um17), bearer(token)),
+                    new ParameterizedTypeReference<Map<String, Object>>() {}).getStatusCode())
+                    .as(methode.name()).isEqualTo(HttpStatus.NOT_FOUND);
+        }
+
+        // Hält eine eigene Regel den Speicher, plant der Optimierer ihn nicht: kein Angebot.
+        root.update("INSERT INTO flow_claim (entity_id, command, tenant_id, site_id, flow_id, flow_version, flow_name) "
+                + "SELECT id, 'setpoint_kw', tenant_id, site_id, gen_random_uuid(), 1, 'Eigene Regel' "
+                + "FROM measurement_point WHERE site_id = ? AND entity_type = 'battery-hybrid'", SITE);
+        assertThat(eingriffe(token).get("zielBand")).isNull();
+        assertThat(post(token, ziel(80, um17)).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        root.update("DELETE FROM flow_claim WHERE site_id = ?", SITE);
+
+        // Wer die Steuerung anhält oder ruhen lässt, beendet das Ziel.
+        assertThat(post(token, ziel(80, um17)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // Die Dev-Anlage hat noch keinen Standort; ohne ihn lässt sich „Steuern“ nicht aufnehmen.
+        root.update("INSERT INTO unternehmen (tenant_id, name, zeitzone) SELECT ?, 'Ziel GmbH', 'Europe/Berlin' "
+                + "WHERE NOT EXISTS (SELECT 1 FROM unternehmen WHERE tenant_id = ?)", MANDANT, MANDANT);
+        root.update("INSERT INTO anlage_standort (tenant_id, site_id, standort_id, gueltig_ab) "
+                + "SELECT ?, ?, id, DATE '2024-01-01' FROM standort WHERE tenant_id = ? LIMIT 1 "
+                + "ON CONFLICT DO NOTHING", MANDANT, SITE, MANDANT);
+        if (root.queryForObject("SELECT count(*) FROM anlage_standort WHERE site_id = ?", Integer.class, SITE) == 0) {
+            UUID standort = root.queryForObject("INSERT INTO standort (tenant_id, unternehmen_id, name, kurzzeichen, "
+                    + "zeitzone, zustand) SELECT tenant_id, id, 'Werk Ziel', 'ST-Z', 'Europe/Berlin', 'aktiv' "
+                    + "FROM unternehmen WHERE tenant_id = ? LIMIT 1 RETURNING id", UUID.class, MANDANT);
+            root.update("INSERT INTO anlage_standort (tenant_id, site_id, standort_id, gueltig_ab) "
+                    + "VALUES (?, ?, ?, DATE '2024-01-01')", MANDANT, SITE, standort);
+        }
+        ResponseEntity<Map<String, Object>> aufgenommen = rest.exchange(url(BASE + "/funktionen/steuern"),
+                HttpMethod.PUT, new HttpEntity<>(Map.of("aktion", "aufnehmen"), bearer(token)),
+                new ParameterizedTypeReference<>() {});
+        assertThat(aufgenommen.getStatusCode()).as(String.valueOf(aufgenommen.getBody())).isEqualTo(HttpStatus.OK);
+        assertThat((List<?>) eingriffe(token).get("interventions"))
+                .extracting(row -> map(row).get("kind")).doesNotContain("speicher_ziel");
+    }
+
+    /** Gesteuerter Speicher, dessen Box das Ziel beherrscht. */
+    private void bereit() {
+        imMandanten(() -> registry.bootstrap(SITE));
+        imMandanten(() -> {
+            UUID box = jdbc.queryForObject(
+                    "SELECT device_id FROM asset WHERE site_id = ? AND type = 'battery'", UUID.class, SITE);
+            new BatteryControlRepository(jdbc).upsert(box, SITE,
+                    BatteryControlRepository.State.of("gesteuert", true, true).orElseThrow());
+            faehigkeiten.record(box, Instant.now(), List.of("speicher_ziel"));
+            jdbc.update("DELETE FROM device_override WHERE site_id = ?", SITE);
+            return box;
+        });
+    }
+
+    private static Map<String, Object> ziel(int socPct, Instant bis) {
+        return Map.of("kind", "speicher_ziel", "socPct", socPct, "endsAt", bis.toString());
     }
 
     private <T> T imMandanten(java.util.function.Supplier<T> arbeit) {
