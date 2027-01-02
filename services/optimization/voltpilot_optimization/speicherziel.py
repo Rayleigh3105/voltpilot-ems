@@ -146,6 +146,16 @@ def baue_halten(
         rule=lambda model, t: soc_ende(t)
         >= untergrenze_kwh + (ziel - untergrenze_kwh) * model.ziel_frei[t],
     )
+    # Nur die Entladung senkt den Ladestand, und unter das Ziel darf sie nur fuer
+    # die Spitze: Ein erreichtes Ziel bleibt also frei. Die Zeile streicht keine
+    # Loesung; ohne sie probiert der Loeser jede Folge der Schalter durch und
+    # bleibt bei fernen Uhrzeiten minutenlang stehen.
+    m.ziel_bleibt = Constraint(
+        range(1, slots),
+        rule=lambda model, t: Constraint.Skip
+        if _spitze(t) > 0
+        else model.ziel_frei[t] >= model.ziel_frei[t - 1],
+    )
 
 
 def deckle_fenster(m: ConcreteModel, ohne: ConcreteModel) -> None:

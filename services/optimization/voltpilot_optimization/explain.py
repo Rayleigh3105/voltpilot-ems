@@ -133,6 +133,7 @@ KNOWN_CONSTRAINTS: frozenset[str] = frozenset(
         # den Plan, wie er ist.
         "ziel_halten",
         "ziel_boden",
+        "ziel_bleibt",
         "ziel_spitze",
         "ziel_stand",
     }

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
+from time import monotonic
 from uuid import uuid4
 
 import pytest
@@ -225,6 +226,19 @@ def test_die_vorschau_nennt_aufpreis_ladefenster_und_erreichbarkeit():
 
 def _in_stunden(stunden: float):
     return START + timedelta(hours=stunden)
+
+
+def test_eine_ferne_uhrzeit_wird_gerechnet_ohne_alle_schalterfolgen_zu_probieren():
+    """Abnahme VOE-591: Vorschau und Neuplan antworten auch fuer ein Ziel fast
+    24 Stunden voraus. Ohne die Zeile „ein erreichtes Ziel bleibt frei“ lief
+    der Loeser an diesem Tag ueber eine Minute."""
+    bis = START + timedelta(hours=23, minutes=45)
+
+    beginn = monotonic()
+    mit = plane(tag(speicher_ziel=ziel(60.0, bis)))
+
+    assert monotonic() - beginn < 20.0
+    assert mit.slots[94].soc_kwh >= 5.98
 
 
 def _fenster(ab_slot: int, slots: int, grenze_kw: float):
