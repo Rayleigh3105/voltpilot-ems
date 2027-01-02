@@ -157,8 +157,9 @@ commissioned() {
   curl -sf "http://${S_STATUS}/status" | jq -e '[.profiles[].Purpose] | index("TxDefaultProfile") != null' >/dev/null
 }
 waitfor 60 "die Saeule ist eingerichtet" commissioned
-# Ein paar Lesungen ohne Auto: dagegen wird der Ladestart gemessen.
-sleep 12
+# Lesungen ohne Auto: dagegen wird der Ladestart gemessen. Verglichen wird erst mit
+# einer Lesung, die 15 s vor der ersten Meldung der Saeule liegt.
+sleep 20
 
 echo "--- P1: Auto steckt an"
 curl -sf -X POST "http://${S_STATUS}/plug?connector=1&demand=11&min=4&phases=3" >/dev/null || fail "Auto steckt nicht an"
