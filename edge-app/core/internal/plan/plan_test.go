@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/hochlast"
 )
 
 // contractPayload is shaped exactly like the frozen
@@ -1022,5 +1024,31 @@ func TestParseReadsTheImportWindowsVector(t *testing.T) {
 	}
 	if back.ImportWindows == nil || len(back.ImportWindows.Windows) != 3 {
 		t.Fatalf("windows lost in storage: %s", stored)
+	}
+}
+
+// Intent (user's ask): the box holds the limit without cloud, so one broken
+// window must cost neither the plan nor the windows beside it.
+func TestABrokenImportWindowIsDroppedAndThePlanStays(t *testing.T) {
+	raw := []byte(`{"schema_version":"1.0","slot_minutes":15,` +
+		`"slots":[{"start":"2028-01-03T07:00:00Z","battery_setpoint_kw":-10}],` +
+		`"grid_import_windows":{"windows":[` +
+		`{"start":"2028-01-03T12:00:00Z","end":"2028-01-03T11:00:00Z","limit_kw":100},` +
+		`{"start":"2028-01-03T13:00:00Z","end":"2028-01-03T14:00:00Z","limit_kw":-5},` +
+		`{"start":"2028-01-03T15:00:00Z","end":"2028-01-03T16:00:00Z"},` +
+		`{"start":"morgen","end":"2028-01-03T18:00:00Z","limit_kw":100},` +
+		`{"start":"2028-01-03T08:00:00Z","end":"2028-01-03T11:00:00Z","limit_kw":135}]}}`)
+
+	p, err := Parse(raw, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Slots) != 1 || p.Slots[0].BatterySetpointKw != -10 {
+		t.Fatalf("slots = %+v, want the one slot of the plan", p.Slots)
+	}
+	want := hochlast.Window{Start: time.Date(2028, 1, 3, 8, 0, 0, 0, time.UTC),
+		End: time.Date(2028, 1, 3, 11, 0, 0, 0, time.UTC), LimitKw: 135}
+	if w := p.ImportWindows; w == nil || len(w.Windows) != 1 || w.Windows[0] != want {
+		t.Fatalf("windows = %+v, want only %+v", w, want)
 	}
 }

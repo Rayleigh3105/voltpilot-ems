@@ -162,6 +162,25 @@ def test_die_box_bekommt_die_fenster_mit_bereitschaft_und_kapazitaet() -> None:
 
 
 @needs_highs
+@pytest.mark.parametrize("mehrspeicher", [False, True], ids=["v1", "mehrspeicher"])
+def test_eine_unerreichbare_grenze_laesst_den_plan_loesbar(mehrspeicher: bool) -> None:
+    # 230 kW Last, der Speicher gibt hoechstens 60 kW: 170 kW Bezug statt 150.
+    load = [100.0] * 4 + [230.0] * 2 + [100.0] * 2
+    inp = eingabe(load, hochlast=(fenster(4, 2),))
+
+    if mehrspeicher:
+        from voltpilot_optimization.co_solver import co_optimize
+
+        slots = co_optimize(
+            from_v1_input(inp), plan_id=uuid4(), generated_at=T0
+        ).site_slots
+    else:
+        slots = plane(inp).slots
+
+    assert [round(s.grid_kw, 2) for s in slots[4:6]] == [170.0, 170.0]
+
+
+@needs_highs
 def test_das_mehrspeicher_modell_rechnet_wie_v1() -> None:
     from voltpilot_optimization.co_solver import co_optimize
 
