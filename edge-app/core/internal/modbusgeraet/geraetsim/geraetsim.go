@@ -40,6 +40,10 @@ type Geraet struct {
 	lesen     int
 	conns     int
 
+	einzeln    bool
+	offen      int
+	abgewiesen int
+
 	uhr    func() time.Time
 	biogas *biogasHerz
 }
@@ -143,6 +147,17 @@ func (g *Geraet) Verbindungen() int {
 	return g.conns
 }
 
+// NurEineVerbindung makes the device drop every connection beyond the first
+// open one, as many inverters and their sticks do.
+func (g *Geraet) NurEineVerbindung() { g.mu.Lock(); g.einzeln = true; g.mu.Unlock() }
+
+// Abgewiesen counts the connections dropped for that reason.
+func (g *Geraet) Abgewiesen() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.abgewiesen
+}
+
 func (g *Geraet) serve() {
 	for {
 		c, err := g.ln.Accept()
@@ -151,13 +166,28 @@ func (g *Geraet) serve() {
 		}
 		g.mu.Lock()
 		g.conns++
+		voll := g.einzeln && g.offen > 0
+		if voll {
+			g.abgewiesen++
+		} else {
+			g.offen++
+		}
 		g.mu.Unlock()
+		if voll {
+			_ = c.Close()
+			continue
+		}
 		go g.handle(c)
 	}
 }
 
 func (g *Geraet) handle(c net.Conn) {
-	defer c.Close()
+	defer func() {
+		g.mu.Lock()
+		g.offen--
+		g.mu.Unlock()
+		_ = c.Close()
+	}()
 	for {
 		kopf := make([]byte, 7)
 		if _, err := io.ReadFull(c, kopf); err != nil {

@@ -438,8 +438,21 @@ func profilErsetztWechselrichter(reg entities.Registry) bool {
 // gpTestTimeout bounds the portal's one-off read below its own wait.
 const gpTestTimeout = 10 * time.Second
 
-// testeProfil reads a not yet saved profile device once for the portal's
-// connection test; ok=false when the connection names no profile.
+// profilLeser is the running reader of the device at def's address, if any.
+func (a *Agent) profilLeser(def geraeteprofil.Definition) *profilGeraet {
+	a.gpMu.Lock()
+	defer a.gpMu.Unlock()
+	for _, g := range a.gpGeraete {
+		if !g.zu.Load() && g.def.IP == def.IP && g.def.Port == def.Port && g.def.UnitID == def.UnitID {
+			return g
+		}
+	}
+	return nil
+}
+
+// testeProfil reads a profile device once for the portal's connection test,
+// saved or not; ok=false when the connection names no profile. A device the box
+// already reads is asked over that reader's connection: many accept only one.
 func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	var named struct {
 		Profil json.RawMessage `json:"profil"`
@@ -454,11 +467,17 @@ func (a *Agent) testeProfil(op probe.Op) (probe.OpResult, bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gpTestTimeout)
 	defer cancel()
-	g := &profilGeraet{def: def}
+	g := a.profilLeser(def)
+	eigen := g == nil
+	if eigen {
+		g = &profilGeraet{def: def}
+	}
+	g.mu.Lock()
 	answers, err := a.frage(ctx, g, def.Profile.Plan(def.Profile.Channels))
-	if g.client != nil {
+	if eigen && g.client != nil {
 		_ = g.client.Close()
 	}
+	g.mu.Unlock()
 	values := map[string]float64{}
 	for _, c := range def.Profile.Channels {
 		if v, ok := c.Value(answers); ok {

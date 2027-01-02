@@ -193,6 +193,34 @@ func TestTheConnectionTestReadsAnUnsavedProfileDevice(t *testing.T) {
 	}
 }
 
+// "Nein" and the later comparison: the portal reads the values of a device the
+// box is already reading, and the device takes only one connection.
+func TestTheConnectionTestOfAReadDeviceUsesItsReadersConnection(t *testing.T) {
+	sim, profil := gpSim(t)
+	sim.NurEineVerbindung()
+	reg := gpPush(t, sim, profil, "nein")
+	var driver struct{ Connection json.RawMessage }
+	if err := json.Unmarshal(reg.Entities[0].Driver, &driver); err != nil {
+		t.Fatal(err)
+	}
+	a := gpBox(t, geraetesuche.BoxArtEdgeLight, reg)
+	a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+	res := a.runProbeTestConnection(probe.Op{ID: "t2", Op: probe.OpTestConnection, Brand: "sungrow", Connection: driver.Connection})
+
+	if !res.OK || res.Reading == nil || res.Reading.PvKw == nil || !nahe(*res.Reading.PvKw, 6.4) {
+		t.Fatalf("test failed: %+v", res)
+	}
+	if n := sim.Abgewiesen(); n != 0 {
+		t.Errorf("%d second connections to a one-connection device", n)
+	}
+	sim.Input(13021, 0xFFFF)
+	a.runGeraeteprofilPoll(context.Background(), time.Now().Add(gpReadInterval))
+	if v := sim.Verbindungen(); v != 1 {
+		t.Errorf("connections = %d, want the reader's one to stay open", v)
+	}
+}
+
 // The inverter the box already holds (chosen on its setup page) is changed to a
 // profile device in the portal: the profile counts, without manual work.
 func TestAProfileInverterReplacesTheStoredSelection(t *testing.T) {
