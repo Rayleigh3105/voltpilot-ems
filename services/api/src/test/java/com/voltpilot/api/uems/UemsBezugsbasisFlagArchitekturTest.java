@@ -59,8 +59,14 @@ class UemsBezugsbasisFlagArchitekturTest {
     void keineRouteUndKeinPortalKenntDieSchalter() throws IOException {
         assertThat(quellen().filter(p -> p.toString().contains("/web/")).filter(p -> {
             String t = text(p);
-            return t.contains("uems.bezugsbasis") || t.contains("wetter-archiv") || t.contains("eingeschaltet");
+            return t.contains("uems.bezugsbasis") || t.contains("wetter-archiv")
+                    || t.contains("BezugsbasisAnstoss") || t.contains("WetterArchivLaeufer");
         }).toList()).as("Controller und DTOs").isEmpty();
+        // Das Feld der Anstoß-Naht heißt `eingeschaltet`; anderswo in der API ist es ein Alltagswort für fremde Schalter.
+        assertThat(quellen().filter(p -> p.toString().contains("/web/"))
+                .filter(p -> p.getFileName().toString().matches("(Bezugsbasis|Wetter).*"))
+                .filter(p -> text(p).contains("eingeschaltet")).toList())
+                .as("Controller und DTOs von Bezugsbasis und Wetter").isEmpty();
         try (Stream<Path> portal = Files.walk(Path.of("..", "..", "frontend", "portal", "src"))) {
             assertThat(portal.filter(p -> p.toString().endsWith(".ts") || p.toString().endsWith(".tsx")).filter(p -> {
                 String t = text(p);
