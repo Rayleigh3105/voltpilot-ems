@@ -2,18 +2,16 @@ package com.voltpilot.api.templates;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.io.InputStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Die mitgelieferten Baureihen Sungrow SH, GoodWe, Victron GX und SMA mit Speicher. Ziel: Sie werden
- * gelesen, bleiben für Kunden bis zur Prüfung an einem echten Gerät gesperrt und belegen beim Anlegen
- * von Hand die Geräteadresse des Herstellers vor (Sungrow 1, GoodWe 247, Victron GX 100, SMA 3).
+ * Die mitgelieferten Baureihen Sungrow SH, GoodWe, Victron GX und SMA mit Speicher. Ziel: Wer sie von Hand anlegt,
+ * bekommt die Geräteadresse des Herstellers vorbelegt (Sungrow 1, GoodWe 247, Victron GX 100, SMA 3). Dass jede
+ * Datei die Regeln hält und für Kunden gesperrt ist, sagt {@link ShippedProfilesTest}.
  */
 class HybridProfileVorlagenTest {
 
@@ -21,29 +19,14 @@ class HybridProfileVorlagenTest {
 
     @ParameterizedTest
     @CsvSource({"sungrow_sh,1", "goodwe_hybrid,247", "victron_gx,100", "sma_stp_se,3"})
-    @DisplayName("die Profil-Datei erfüllt die Regeln, ist gesperrt und nennt die Geräteadresse")
-    void profileFileIsReadOnlyLockedAndPrefillsTheUnitId(String file, int unitId) throws IOException {
-        JsonNode d;
-        try (InputStream in = getClass().getResourceAsStream("/componenttemplates/profile/" + file + ".json")) {
-            d = M.readTree(in);
-        }
+    @DisplayName("die Profil-Datei belegt beim Anlegen die Geräteadresse vor")
+    void profileFilePrefillsTheUnitId(String file, int unitId) throws IOException {
+        ShippedProfile p = ShippedProfile.all(M).stream().filter(s -> s.file().equals(file + ".json"))
+                .findFirst().orElseThrow();
 
-        ComponentTemplateDefinition.Result r = ComponentTemplateDefinition.validate(
-                new ComponentTemplateDefinition.Input(text(d, "brand"), text(d, "brand_label"), text(d, "model"),
-                        text(d, "model_label"), text(d, "family"), text(d, "family_label"), "modbus_profil",
-                        text(d, "communication_label"), null, null, null, null, null,
-                        text(d, "certification_status"), text(d, "certification_note"), text(d, "note"),
-                        d.get("profile"), null));
+        var unit = M.readTree(ComponentTemplateDefinition.validate(p.input()).transportSchemaJson()).get(2);
 
-        assertThat(r.errors()).isEmpty();
-        assertThat(d.has("customer_selectable")).isFalse();
-        assertThat(Geraeteprofil.waehlbar(null, "modbus_profil", r.profileJson())).isFalse();
-        JsonNode unit = M.readTree(r.transportSchemaJson()).get(2);
         assertThat(unit.get("key").asText()).isEqualTo("unit_id");
         assertThat(unit.get("default").asInt()).isEqualTo(unitId);
-    }
-
-    private static String text(JsonNode d, String field) {
-        return d.hasNonNull(field) ? d.get(field).asText() : null;
     }
 }

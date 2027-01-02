@@ -37,6 +37,8 @@ Quelle: Victron Energy, `dbus_modbustcp` (github.com/victronenergy/dbus_modbustc
 
 - Modbus TCP 502 am GX-Gerät (in den Einstellungen einschalten), Geräteadresse 100.
 - Registernummern: 800 Seriennummer, 808 bis 816 AC-gekoppelte Solarleistung je Phase, 817 bis 819 Verbrauch, 820 bis 822 Netz (positiv Bezug), 842 Batterieleistung (positiv Laden), 843 Ladestand, 850 DC-Solarleistung.
+- Die AC-gekoppelte Solarleistung zählt als Anlagensumme (`site_total`): ein zusätzlich einzeln gelesener Wechselrichter wird nicht doppelt gezählt.
+  Register 850 steht deshalb zweimal im Profil, als eigene Erzeugung und als Teil der Summe.
 - Fehlende Werte meldet das GX-Gerät als 0, nicht als Kennwert; deshalb gilt ein Ladestand von 0 % als „kein Wert“.
 - Die Werte sind 16 Bit: eine Phase am Netz reicht bis etwa 32 kW.
 

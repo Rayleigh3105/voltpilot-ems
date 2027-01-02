@@ -34,6 +34,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -48,6 +49,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -62,6 +64,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -76,6 +79,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -90,6 +94,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -104,6 +109,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -118,6 +124,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -132,6 +139,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -146,6 +154,7 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]
@@ -160,6 +169,21 @@
           "data_type": "u16"
         },
         "meaning": "solar",
+        "no_value": [
+          65535
+        ]
+      },
+      {
+        "slug": "pv_dc_summe",
+        "label": "Solar am Laderegler in der Anlagensumme",
+        "unit": "W",
+        "register": {
+          "kind": "holding",
+          "address": 850,
+          "data_type": "u16"
+        },
+        "meaning": "solar",
+        "site_total": true,
         "no_value": [
           65535
         ]

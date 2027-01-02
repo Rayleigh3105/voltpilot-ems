@@ -79,7 +79,7 @@ func TestTheShippedHybridSeriesReadSolarStorageGridLoadAndSoc(t *testing.T) {
 						t.Errorf("%s = %v (present=%v), want %v; sample %v", channel, got, has, want, m)
 					}
 				}
-				if b := a.profilBeitrag(time.Now()).battery; b == nil || !nahe(*b, 2.1) {
+				if b := a.profilBeitrag(time.Now(), 0).battery; b == nil || !nahe(*b, 2.1) {
 					t.Errorf("battery = %v, want charging 2.1", b)
 				}
 				if w := sim.Geschrieben(); len(w) != 0 {
@@ -100,7 +100,7 @@ func TestTheShippedHybridSeriesKeepDirectionAndLeaveMissingValuesEmpty(t *testin
 	sungrow.Input(13010, 0x7FFF) // export power not available
 	a := gpBox(t, geraetesuche.BoxArtEdgeLight, gpPush(t, sungrow, profil, "ja"))
 	a.runGeraeteprofilPoll(context.Background(), time.Now())
-	if b := a.profilBeitrag(time.Now()).battery; b == nil || !nahe(*b, -2.1) {
+	if b := a.profilBeitrag(time.Now(), 0).battery; b == nil || !nahe(*b, -2.1) {
 		t.Errorf("battery = %v, want discharging -2.1", b)
 	}
 	m := entnimm(t, a)
@@ -123,7 +123,7 @@ func TestTheShippedHybridSeriesKeepDirectionAndLeaveMissingValuesEmpty(t *testin
 	}
 	a = gpBox(t, geraetesuche.BoxArtDocker, gpPush(t, sma, profil, "ja"))
 	a.runGeraeteprofilPoll(context.Background(), time.Now())
-	if b := a.profilBeitrag(time.Now()).battery; b == nil || !nahe(*b, -0.5) {
+	if b := a.profilBeitrag(time.Now(), 0).battery; b == nil || !nahe(*b, -0.5) {
 		t.Errorf("battery = %v, want discharging -0.5", b)
 	}
 	m = entnimm(t, a)
@@ -132,5 +132,23 @@ func TestTheShippedHybridSeriesKeepDirectionAndLeaveMissingValuesEmpty(t *testin
 	}
 	if got, has := m["soc_pct"]; has {
 		t.Errorf("soc_pct = %v although the device has none", got)
+	}
+}
+
+// A Victron GX reports the solar inverters on its AC side as a part of the
+// plant. When one of them is read on its own as well, the plant counts it once
+// and the chargers on the DC side still come from the GX.
+func TestTheShippedVictronProfileCountsAnACInverterReadOnItsOwnOnce(t *testing.T) {
+	sim, profil := hybridGeraet(t, "victron_gx")
+	a := gpBox(t, geraetesuche.BoxArtEdgeLight, gpPush(t, sim, profil, "ja"))
+	a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+	const acInverter = 1.4 // what the GX reports at its AC output
+	pv := a.profilBeitrag(time.Now(), acInverter).pv
+	if pv == nil {
+		t.Fatal("GX adds no solar beside the inverter")
+	}
+	if !nahe(*pv, 5.0) {
+		t.Errorf("GX adds %v beside the inverter, want only the DC chargers 5.0", *pv)
 	}
 }
