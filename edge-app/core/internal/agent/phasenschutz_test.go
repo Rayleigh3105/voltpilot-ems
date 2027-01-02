@@ -339,3 +339,51 @@ func TestAOnePhaseCarIsNotSlowedByAFullerSecondPhase(t *testing.T) {
 	}
 	nearKwSoon(t, "the draw on L1", drawOf(st, 1), 3.68)
 }
+
+// Restarts and plugs without a transaction: none of their current may pass as
+// known house current, or the stored house maximum takes it in for good.
+func TestAPlugTheBoxCannotPlaceIsMarkedUnsure(t *testing.T) {
+	now := time.Now().UTC()
+	kept := &csms.Session{TransactionID: 7, Reconciling: true}
+	amps := [3]float64{16, 16, 16}
+	station := func(connected bool, cons ...csms.Connector) csms.ChargerState {
+		return csms.ChargerState{Charger: csms.Charger{ID: phaseWallbox}, Connected: connected, Connectors: cons}
+	}
+	for name, c := range map[string]csms.ChargerState{
+		"restarted, not yet reconnected": station(false, csms.Connector{ID: 1, Session: kept}),
+		"reconnected, nothing heard yet": station(true, csms.Connector{ID: 1, Session: kept}),
+		"charging without a transaction": station(true, csms.Connector{ID: 1, Status: csms.StatusCharging,
+			PhaseCurrentA: &amps, PhasedAt: now}),
+	} {
+		cars, _ := stationPlugs(c, now)
+		if len(cars) != 1 || !cars[0].Unsure || cars[0].Known || cars[0].Drawing || cars[0].CurrentA != [3]float64{} {
+			t.Errorf("%s: %+v, want unsure and no current of its own", name, cars)
+		}
+	}
+}
+
+// A go-e we do not command may still run out our last command.
+func TestAWallboxThatMayStillBeChargingIsMarkedUnsure(t *testing.T) {
+	a := ocppAgent(t, nil)
+	a.ocpp.mu.Lock()
+	a.ocpp.settings.Wallboxes = []lastmgmt.Wallbox{{EntityID: "wb1"}}
+	a.ocpp.mu.Unlock()
+	start := time.Now().UTC()
+	read := func(after time.Duration, amps float64, age time.Duration) []lastmgmt.CarPhases {
+		p := a.phaseProtection()
+		p.mu.Lock()
+		p.wallbox = map[string]wallboxPhases{"wb1": {currentA: [3]float64{amps, amps, amps},
+			at: start.Add(after - age), settled: true}}
+		p.mu.Unlock()
+		return a.phaseCars(start.Add(after))
+	}
+	if cars := read(0, 16, 0); len(cars) != 1 || !cars[0].Unsure {
+		t.Errorf("right after a restart: %+v, want unsure", cars)
+	}
+	if cars := read(time.Hour, 16, 0); len(cars) != 0 {
+		t.Errorf("charging on its own long after: %+v, want plain house load", cars)
+	}
+	if cars := read(time.Hour, 0, 2*wallboxMeterMaxAge); len(cars) != 1 || !cars[0].Unsure {
+		t.Errorf("stale reading: %+v, want unsure", cars)
+	}
+}

@@ -251,3 +251,21 @@ func TestAProvenClampIsNamedOnlyWhenTwoStartsAgree(t *testing.T) {
 		t.Fatalf("two agreeing starts did not name L1: %+v", s)
 	}
 }
+
+// L1 once carried 28 A: without the meter 3 A are left, too little to charge.
+// The doubt must still leave the 6 A the next start needs to settle it.
+func TestADoubtedClampStillLetsTheNextStartSettleIt(t *testing.T) {
+	g := proven(t)
+	feedGuard(g, 20*time.Second, [3]float64{28, 2, 4}, plugged([3]float64{}))
+	start := func(at time.Duration, amps float64, grid [3]float64) {
+		feedGuard(g, at, [3]float64{23, 2, 4}, plugged([3]float64{}))
+		g.Observe(GridPhases{At: phaseT0.Add(at + 10*time.Second), CurrentA: grid},
+			[]CarPhases{plugged([3]float64{amps, amps, amps})})
+	}
+	start(2*time.Minute, 9, [3]float64{12, 11, 13})
+	wantFree(t, g, 2*time.Minute+10*time.Second, [3]float64{6, 29, 27}, PhaseSafe)
+	start(4*time.Minute, 6, [3]float64{17, 8, 10})
+	if s := g.State(); s.Reversed != (PhaseMask{true, false, false}) {
+		t.Fatalf("the second start at 6 A did not settle the doubt: %+v", s)
+	}
+}

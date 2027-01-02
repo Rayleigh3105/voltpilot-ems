@@ -483,10 +483,12 @@ func (g *PhaseGuard) Free(now time.Time) (PhaseFree, bool) {
 
 func (g *PhaseGuard) freeLocked(now time.Time) (PhaseFree, bool) {
 	out, ok := g.stagedLocked(now)
-	// A doubted clamp: hand out no more than what holds without the meter.
+	// A doubted clamp: hand out no more than what holds without the meter, but
+	// never so little that the second start which settles the doubt cannot
+	// happen.
 	if safe, have := g.safeLocked(); ok && have && g.memory.Suspect.count() > 0 {
 		for p := range out.A {
-			out.A[p] = math.Min(out.A[p], safe[p])
+			out.A[p] = math.Min(out.A[p], math.Max(safe[p], FloorCurrentA))
 		}
 		out.Stage = PhaseSafe
 	}

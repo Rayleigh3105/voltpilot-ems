@@ -26,11 +26,13 @@ Alle Listen sind L1, L2, L3 in Ampere.
 ## Die Regel in Kürze
 
 Hausstrom je Phase ist der Netzstrom ohne den Ladestrom, zeitgleich gepaart.
+Ein Stecker, der ohne bestätigten Ladevorgang lädt, zählt als Hausstrom.
+Der höchste je gemessene Hausstrom steigt nur, wenn jeder Ladepunkt bekannt ist.
 Frei sind 90 % der Sicherung minus der höchste Hausstrom der letzten 60 s, in ganzen Ampere, unter 6 A Pause.
 Die Grenze senkt nur: Anschlussgrenze, Schaltschrank-Grenzen, § 14a und Quellenwahl gelten daneben, die strengste gewinnt.
 Aktiv ist sie erst, wenn jede genutzte Phase beim Ladestart um den Ladestrom stieg.
 Solange die Hausphase eines ein- oder zweiphasig ladenden Autos unbekannt ist, zählt die vollste Phase.
-Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Zähler; erst ein zweiter Ladestart mit demselben Bild meldet `klemme_verkehrt`.
+Sinkt eine schon bewiesene Phase beim Ladestart, gilt zunächst der Wert ohne Zähler, mindestens aber 6 A, soweit die Messung sie hergibt; erst ein zweiter Ladestart mit demselben Bild meldet `klemme_verkehrt`.
 Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
 Derselbe Wert deckelt das feste Profil jeder Ladesäule.
 

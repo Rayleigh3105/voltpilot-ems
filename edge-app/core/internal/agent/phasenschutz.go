@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -82,14 +83,18 @@ type phaseRuntime struct {
 	guard *lastmgmt.PhaseGuard
 	path  string
 
-	mu        sync.Mutex
-	peak      *phaseDayPeak
-	previous  *phaseDayPeak
-	gridSeen  bool
-	gridV     [3]float64
-	wallbox   map[string]wallboxPhases
-	draws     map[string]phaseDraw
-	maxA      map[string]wallboxCeiling
+	mu       sync.Mutex
+	peak     *phaseDayPeak
+	previous *phaseDayPeak
+	gridSeen bool
+	gridV    [3]float64
+	wallbox  map[string]wallboxPhases
+	draws    map[string]phaseDraw
+	maxA     map[string]wallboxCeiling
+	// since is the first look at the charge points, claimed the last time each
+	// wallbox was one of ours.
+	since     time.Time
+	claimed   map[string]time.Time
 	meterless bool
 	limiting  int
 	free      *lastmgmt.PhaseFree
@@ -274,6 +279,49 @@ func (a *Agent) noteWallboxPhases(sourceID string, payload []byte, at time.Time)
 // while it charges on three.
 type wallboxCeiling struct{ One, Three *int }
 
+// wallboxRunOut is how long a go-e may still draw on our command after we
+// stopped commanding it, or before the first command after a restart.
+const wallboxRunOut = time.Minute
+
+// stationPlugs is what a station's plugs say at the moment of one meter reading.
+// meterless: a plug charges and its station reports no current per phase.
+func stationPlugs(c csms.ChargerState, at time.Time) (cars []lastmgmt.CarPhases, meterless bool) {
+	if !c.Connected {
+		// A station that was here before, or holds a transaction from before a
+		// restart, may still be charging on its fixed profile.
+		if !c.LastSeen.IsZero() || slices.ContainsFunc(c.Connectors,
+			func(con csms.Connector) bool { return con.Session != nil }) {
+			cars = append(cars, lastmgmt.CarPhases{Key: c.ID, Unsure: true})
+		}
+		return cars, false
+	}
+	confirmed := map[int]bool{}
+	for _, con := range c.ActiveConnectors() {
+		confirmed[con.ID] = true
+	}
+	for _, con := range c.Connectors {
+		car := lastmgmt.CarPhases{Key: c.ID + "#" + fmt.Sprint(con.ID), Drawing: con.Status == csms.StatusCharging}
+		current, ok := con.PhaseCurrents(at, ocppMeterMaxAge)
+		// A plug that charges without a confirmed transaction gets no share, so
+		// its current stays house load, as in the sum budget.
+		if !confirmed[con.ID] && (car.Drawing || ok && drawCount(current) > 0) {
+			cars = append(cars, lastmgmt.CarPhases{Key: car.Key, Unsure: true})
+			continue
+		}
+		if ok {
+			car.CurrentA, car.Known = current, con.PowerSettled(at)
+		}
+		if car.Drawing && con.PhaseCurrentA == nil &&
+			(con.PowerKw != nil || at.Sub(con.DrawChangedAt) > phaseMeterlessAfter) {
+			meterless = true
+		}
+		car.Unsure = !car.Known && (!con.PowerSettled(at) ||
+			con.Session != nil && (con.Status == "" || con.Status == csms.StatusCharging))
+		cars = append(cars, car)
+	}
+	return cars, meterless
+}
+
 func drawCount(currentA [3]float64) int {
 	n := 0
 	for _, on := range lastmgmt.DrawMask(currentA) {
@@ -315,34 +363,23 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.since.IsZero() {
+		p.since, p.claimed = at, map[string]time.Time{}
+	}
 	for _, c := range snap.Chargers {
 		if c.OwnConnection() {
 			continue
 		}
-		if !c.Connected {
-			// A station that was here before may still be charging on its
-			// fixed profile.
-			if !c.LastSeen.IsZero() {
-				cars = append(cars, lastmgmt.CarPhases{Key: c.ID, Unsure: true})
+		plugs, blind := stationPlugs(c, at)
+		meterless = meterless || blind
+		for _, car := range plugs {
+			for _, con := range c.Connectors {
+				if car.Known && con.Session != nil && car.Key == c.ID+"#"+fmt.Sprint(con.ID) {
+					noteDraw(car.Key, con.Session.TransactionID, car.CurrentA)
+				}
 			}
-			continue
 		}
-		for _, con := range c.Connectors {
-			car := lastmgmt.CarPhases{Key: c.ID + "#" + fmt.Sprint(con.ID), Drawing: con.Status == csms.StatusCharging}
-			current, ok := con.PhaseCurrents(at, ocppMeterMaxAge)
-			if ok {
-				car.CurrentA, car.Known = current, con.PowerSettled(at)
-			}
-			if car.Drawing && con.PhaseCurrentA == nil &&
-				(con.PowerKw != nil || at.Sub(con.DrawChangedAt) > phaseMeterlessAfter) {
-				meterless = true
-			}
-			car.Unsure = !car.Known && !con.PowerSettled(at)
-			if car.Known && con.Session != nil {
-				noteDraw(car.Key, con.Session.TransactionID, current)
-			}
-			cars = append(cars, car)
-		}
+		cars = append(cars, plugs...)
 	}
 	// A wallbox the box does not command is building load; while idle it still
 	// gives the baseline its first charge start is judged against.
@@ -351,6 +388,14 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 		car := lastmgmt.CarPhases{Key: lastmgmt.WallboxKey(w.EntityID)}
 		fresh := has && at.Sub(reading.at) <= wallboxMeterMaxAge
 		idle := fresh && drawCount(reading.currentA) == 0
+		if claimed[w.EntityID] {
+			p.claimed[w.EntityID] = at
+		}
+		last := p.claimed[w.EntityID]
+		if last.Before(p.since) {
+			last = p.since
+		}
+		runningOut := at.Sub(last) < wallboxRunOut
 		switch {
 		case claimed[w.EntityID] && fresh:
 			car.CurrentA, car.Known, car.Drawing = reading.currentA, reading.settled, !idle
@@ -359,10 +404,15 @@ func (a *Agent) phaseCars(at time.Time) []lastmgmt.CarPhases {
 				noteDraw(car.Key, 0, car.CurrentA)
 			}
 		case claimed[w.EntityID]:
-			car.Drawing = true
+			car.Drawing, car.Unsure = true, true
 			meterless = meterless || !has
 		case idle:
 			car.CurrentA, car.Known = reading.currentA, true
+		case fresh && !runningOut:
+			// It charges in its own Steuerart: building load.
+			continue
+		case has || runningOut:
+			car.Unsure = true
 		default:
 			continue
 		}
