@@ -20,9 +20,12 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/gridphases"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbustcp"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox"
 )
 
@@ -308,7 +311,36 @@ func (a *Agent) leseProfil(ctx context.Context, g *profilGeraet, now time.Time) 
 			slog.Warn("Geräteprofil: Messwerte nicht veröffentlicht", "entity", g.entityID, "err", err)
 		}
 	}
+	a.profilPhasen(g, now, kanaele)
 	a.sourcesSiteSample(now)
+}
+
+var phasenLeistung = [3]string{sources.MeterPowerL1Kw, sources.MeterPowerL2Kw, sources.MeterPowerL3Kw}
+
+// profilPhasen feeds the phase protection from a profile grid meter. Only
+// currents and powers of one round go in: an older phase power would give its
+// current the wrong direction. The Docker box never reports the word
+// phasenschutz (status-phase-protection.md), so it takes no phases here either.
+func (a *Agent) profilPhasen(g *profilGeraet, now time.Time, kanaele map[string]float64) {
+	if !geraetesuche.GoKern(a.Cfg.BoxArt) || g.entityType != entities.TypeGridMeter || !g.def.Counts() {
+		return
+	}
+	total, ok, known := g.def.Profile.Sum(geraeteprofil.Grid, kanaele)
+	if !ok || !known {
+		return
+	}
+	var currentA, wattW, voltageV [3]float64
+	for n := range currentA {
+		current, hasCurrent := kanaele[sources.GridCurrentChannels[n]]
+		kw, hasPower := kanaele[phasenLeistung[n]]
+		if !hasCurrent || !hasPower {
+			return
+		}
+		currentA[n], wattW[n], voltageV[n] = current, kw*1000, kanaele[sources.GridVoltageChannels[n]]
+	}
+	if p := gridphases.Checked(currentA, wattW, total*1000, voltageV); p != nil {
+		a.notePhaseGrid(now.UTC(), p.CurrentA, p.VoltageV)
+	}
 }
 
 // liesKanaele reads the due channels and returns what the component reports;

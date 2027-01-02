@@ -8,6 +8,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net"
 	"os"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraeteprofil"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
@@ -407,5 +409,74 @@ func TestASiteTotalBesideADirectlyReadInverterNeverAddsUp(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// VOE-609: a profile grid meter guards the main fuse like any meter that reads
+// per phase. Register layout and values: Janitza's address list, UMG 604
+// (float32 at 19000..19027), a house that exports on L2.
+func TestAProfileGridMeterFeedsThePhaseProtectionOnTheGoCoreBoxes(t *testing.T) {
+	var profil map[string]any
+	if err := json.Unmarshal([]byte(`{"schema_version":"1.0","min_request_gap_ms":0,
+		"blocks":[{"kind":"holding","address":19000,"count":28}],
+		"channels":[
+		{"slug":"grid_voltage_l1_v","label":"Spannung L1","unit":"V","min_read_interval_s":5,"register":{"kind":"holding","address":19000,"data_type":"float32"}},
+		{"slug":"grid_voltage_l2_v","label":"Spannung L2","unit":"V","min_read_interval_s":5,"register":{"kind":"holding","address":19002,"data_type":"float32"}},
+		{"slug":"grid_voltage_l3_v","label":"Spannung L3","unit":"V","min_read_interval_s":5,"register":{"kind":"holding","address":19004,"data_type":"float32"}},
+		{"slug":"grid_current_l1_a","label":"Strom L1","unit":"A","min_read_interval_s":5,"register":{"kind":"holding","address":19012,"data_type":"float32"}},
+		{"slug":"grid_current_l2_a","label":"Strom L2","unit":"A","min_read_interval_s":5,"register":{"kind":"holding","address":19014,"data_type":"float32"}},
+		{"slug":"grid_current_l3_a","label":"Strom L3","unit":"A","min_read_interval_s":5,"register":{"kind":"holding","address":19016,"data_type":"float32"}},
+		{"slug":"power_l1_kw","label":"Leistung L1","unit":"kW","scale":0.001,"min_read_interval_s":5,"register":{"kind":"holding","address":19020,"data_type":"float32"}},
+		{"slug":"power_l2_kw","label":"Leistung L2","unit":"kW","scale":0.001,"min_read_interval_s":5,"register":{"kind":"holding","address":19022,"data_type":"float32"}},
+		{"slug":"power_l3_kw","label":"Leistung L3","unit":"kW","scale":0.001,"min_read_interval_s":5,"register":{"kind":"holding","address":19024,"data_type":"float32"}},
+		{"slug":"netz","label":"Netzleistung","unit":"kW","scale":0.001,"meaning":"grid","positive":"import","register":{"kind":"holding","address":19026,"data_type":"float32"}}]}`), &profil); err != nil {
+		t.Fatal(err)
+	}
+	for _, boxArt := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie, geraetesuche.BoxArtDocker} {
+		t.Run(boxArt, func(t *testing.T) {
+			sim, err := geraetsim.Start("127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = sim.Close() })
+			for address, v := range map[uint16]float32{
+				19000: 231, 19002: 232, 19004: 229,
+				19012: 10, 19014: 2, 19016: 4,
+				19020: 2300, 19022: -460, 19024: 920,
+				19026: 2760,
+			} {
+				bits := math.Float32bits(v)
+				sim.Holding(address, uint16(bits>>16))
+				sim.Holding(address+1, uint16(bits))
+			}
+			reg := gpPush(t, sim, profil, "ja")
+			raw, _ := json.Marshal(profil)
+			if _, fehler := geraeteprofil.Lies(raw); len(fehler) > 0 {
+				t.Fatal(fehler)
+			}
+			reg.Entities = []entities.Entity{applyEntity(gpNetz, entities.TypeGridMeter, string(reg.Entities[0].Driver))}
+			a := gpBox(t, boxArt, reg)
+
+			a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+			p := a.phaseProtection()
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if !geraetesuche.GoKern(boxArt) {
+				if p.gridSeen {
+					t.Error("the Docker box reads no phases for the protection")
+				}
+				return
+			}
+			if !p.gridSeen || p.gridV != [3]float64{231, 232, 229} {
+				t.Fatalf("Phasenschutz ohne Zählerwerte: gesehen=%v Spannung=%v", p.gridSeen, p.gridV)
+			}
+			if p.peak == nil || p.peak.ImportA[0] == nil || *p.peak.ImportA[0] != 10 || p.peak.ImportA[2] == nil || *p.peak.ImportA[2] != 4 {
+				t.Errorf("Bezugsspitze je Phase = %+v, want L1 10 A, L3 4 A", p.peak)
+			}
+			if p.peak != nil && p.peak.ImportA[1] != nil && *p.peak.ImportA[1] > 0 {
+				t.Errorf("L2 speist ein, steht aber als Bezug von %v A", *p.peak.ImportA[1])
+			}
+		})
 	}
 }
