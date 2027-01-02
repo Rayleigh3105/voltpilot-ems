@@ -341,6 +341,13 @@
       "ort": "https://github.com/git-kick/ioBroker.e3dc-rscp"
     },
     {
+      "id": "e3dc_ess_modbus",
+      "titel": "Freie Bibliothek e3dc-ess-modbus (nach Hersteller-Handbuch Modbus/TCP 2.80: Batterievorgabe ab 2025_40, Vorgaben verfallen nach 30 s)",
+      "art": "feld",
+      "stand": "Abruf 02.01.2027",
+      "ort": "https://github.com/AlCalzone/e3dc-ess-modbus"
+    },
+    {
       "id": "sonnen_api",
       "titel": "sonnen API v2 (EM_OperatingMode 1 manuell / 2 Eigenverbrauch / 10 ToU; /api/v2/setpoint/charge|discharge)",
       "art": "feld",

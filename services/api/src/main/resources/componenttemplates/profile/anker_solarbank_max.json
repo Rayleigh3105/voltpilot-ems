@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "brand": "anker",
+  "brand_label": "Anker SOLIX",
+  "model": "solarbank_max",
+  "model_label": "Solarbank Max · XE",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP",
+  "certification_status": "in_certification",
+  "certification_note": "Noch an keinem echten Gerät geprüft. Quellen: Anker SOLIX Modbus Protocol V1.0.0 vom 26.10.2026; Wortreihenfolge und Modellnummern aus Ankers freier Home-Assistant-Integration.",
+  "note": "Modbus TCP in der Anker-App einschalten. Für Solarbank Max und XE mit eigenem Solareingang. Annahme bis zur Prüfung: hohes Wort zuerst.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 100,
+    "blocks": [
+      {
+        "kind": "input",
+        "address": 10002,
+        "count": 13
+      }
+    ],
+    "channels": [
+      {
+        "slug": "solar",
+        "label": "Solarleistung",
+        "unit": "W",
+        "meaning": "solar",
+        "register": {
+          "kind": "input",
+          "address": 10002,
+          "data_type": "s32",
+          "word_order": "big"
+        }
+      },
+      {
+        "slug": "fremd_solar",
+        "label": "Fremd-Solaranlage (Rohwert)",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 10004,
+          "data_type": "s32",
+          "word_order": "big"
+        }
+      },
+      {
+        "slug": "speicher",
+        "label": "Speicherleistung",
+        "unit": "W",
+        "meaning": "battery",
+        "positive": "discharge",
+        "register": {
+          "kind": "input",
+          "address": 10008,
+          "data_type": "s32",
+          "word_order": "big"
+        }
+      },
+      {
+        "slug": "verbrauch",
+        "label": "Verbrauch",
+        "unit": "W",
+        "meaning": "consumption",
+        "register": {
+          "kind": "input",
+          "address": 10010,
+          "data_type": "s32",
+          "word_order": "big"
+        }
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "meaning": "grid",
+        "positive": "import",
+        "register": {
+          "kind": "input",
+          "address": 10012,
+          "data_type": "s32",
+          "word_order": "big"
+        }
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "meaning": "soc",
+        "register": {
+          "kind": "input",
+          "address": 10014,
+          "data_type": "u16"
+        }
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [
+        {
+          "kind": "input",
+          "address": 32768,
+          "count": 5,
+          "text": "AE11"
+        }
+      ],
+      "model": {
+        "kind": "input",
+        "address": 32768,
+        "count": 5
+      },
+      "serial": {
+        "kind": "input",
+        "address": 10100,
+        "count": 12
+      }
+    }
+  }
+}

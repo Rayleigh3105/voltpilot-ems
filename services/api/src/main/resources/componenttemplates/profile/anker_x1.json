@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "brand": "anker",
+  "brand_label": "Anker SOLIX",
+  "model": "x1",
+  "model_label": "X1",
+  "device_type": "inverter",
+  "communication_label": "Modbus TCP",
+  "certification_status": "in_certification",
+  "certification_note": "Noch an keinem echten Gerät geprüft. Quellen: Anker SOLIX X1 Modbus Protocol V1.0.0 vom 07.08.2025; Wortreihenfolge aus evcc und einer freien Home-Assistant-Integration.",
+  "note": "Modbus TCP in der Anker-App einschalten. Annahmen bis zur Prüfung: niedriges Wort zuerst; Solar 10002 und Netz 10012 (Anlagenwerte). Liefern sie falsche Werte, am Gerät mit 10183 (Solar) und 10644 (Zähler) vergleichen - Adressen können je Firmware abweichen.",
+  "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 100,
+    "blocks": [
+      {
+        "kind": "input",
+        "address": 10002,
+        "count": 13
+      }
+    ],
+    "channels": [
+      {
+        "slug": "solar",
+        "label": "Solarleistung",
+        "unit": "W",
+        "meaning": "solar",
+        "register": {
+          "kind": "input",
+          "address": 10002,
+          "data_type": "s32",
+          "word_order": "little"
+        }
+      },
+      {
+        "slug": "fremd_solar",
+        "label": "Fremd-Solaranlage (Rohwert)",
+        "unit": "W",
+        "register": {
+          "kind": "input",
+          "address": 10004,
+          "data_type": "s32",
+          "word_order": "little"
+        }
+      },
+      {
+        "slug": "speicher",
+        "label": "Speicherleistung",
+        "unit": "W",
+        "meaning": "battery",
+        "positive": "discharge",
+        "register": {
+          "kind": "input",
+          "address": 10008,
+          "data_type": "s32",
+          "word_order": "little"
+        }
+      },
+      {
+        "slug": "verbrauch",
+        "label": "Verbrauch",
+        "unit": "W",
+        "meaning": "consumption",
+        "register": {
+          "kind": "input",
+          "address": 10010,
+          "data_type": "s32",
+          "word_order": "little"
+        }
+      },
+      {
+        "slug": "netz",
+        "label": "Netzleistung",
+        "unit": "W",
+        "meaning": "grid",
+        "positive": "import",
+        "register": {
+          "kind": "input",
+          "address": 10012,
+          "data_type": "s32",
+          "word_order": "little"
+        }
+      },
+      {
+        "slug": "ladestand",
+        "label": "Ladestand",
+        "unit": "%",
+        "meaning": "soc",
+        "register": {
+          "kind": "input",
+          "address": 10014,
+          "data_type": "u16"
+        }
+      }
+    ],
+    "detect": {
+      "port": 502,
+      "unit_id": 1,
+      "checks": [
+        {
+          "kind": "input",
+          "address": 10090,
+          "count": 10,
+          "text": "X1-"
+        }
+      ],
+      "model": {
+        "kind": "input",
+        "address": 10090,
+        "count": 10
+      },
+      "serial": {
+        "kind": "input",
+        "address": 10100,
+        "count": 12
+      }
+    }
+  }
+}

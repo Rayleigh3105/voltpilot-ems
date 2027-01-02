@@ -115,7 +115,8 @@
   ],
   "quellen": [
     "e3dc_rscp",
-    "evcc"
+    "evcc",
+    "e3dc_ess_modbus"
   ],
   "schema_version": "1.0",
   "schreibbudget": {
@@ -139,7 +140,7 @@
     "schreibfolge": null,
     "sicherheit": "C",
     "speicher": "unbelegt",
-    "text": "RSCP (proprietär, verschlüsselt): EMS_REQ_SET_POWER Normal/Idle/Discharge/Charge/Grid_Charge + Wert; Leistungsgrenzen EMS_MAX_CHARGE_POWER / EMS_MAX_DISCHARGE_POWER (C). Modbus überwiegend lesend."
+    "text": "RSCP (proprietär, verschlüsselt): EMS_REQ_SET_POWER Normal/Idle/Discharge/Charge/Grid_Charge + Wert; Leistungsgrenzen EMS_MAX_CHARGE_POWER / EMS_MAX_DISCHARGE_POWER (C). Auch Modbus TCP kann laut freier Bibliothek steuern: Batterievorgabe ab Gerätesoftware 2025_40, sie verfällt 30 s nach dem letzten Schreiben; nicht am Gerät geprüft. Die Kurzanleitung V1.6 von 2017 kennt nur Lesen."
   },
   "zaehler": {
     "ort": "system",
