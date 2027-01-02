@@ -357,7 +357,8 @@ it('AP-13 Bestandsschutz · Cockpit ohne Messfunktion', async () => {
   mockAdaptive(true, TOPO);
   mockSurface(MULTI);
   const view = renderSeite();
-  // Die nachgeladenen Stücke brauchen im vollen Lauf (621 Dateien parallel) länger als die Vorgabe von `waitFor` (1 s).
+  // Die Stücke sind vorgewärmt (`beforeAll` darunter); unter Last dauert schon das Zeichnen länger als die Vorgabe
+  // von `waitFor` (1 s).
   const frist = { timeout: 5000 };
   await waitFor(() => expect(view.container.querySelector('.vp-cockpit-hero')).toBeTruthy(), frist);
   // Die Energie-Bühne lädt als eigenes Stück nach (main ad5210427): erst ihr Bild, nie der Platzhalter.
@@ -366,12 +367,19 @@ it('AP-13 Bestandsschutz · Cockpit ohne Messfunktion', async () => {
   // Schnappschuss sonst vor ihnen und hielt leere Plätze fest.
   await waitFor(() => expect(view.container.querySelector('.vp-k-platz[aria-hidden="true"]')).toBeNull(), frist);
   await bestandSnapshot('cockpit', view);
-});
+  // Länger als die drei Fristen zusammen: sonst endet der Test vor ihnen und nennt das fehlende Stück nicht.
+}, 30_000);
 
-// Performance Welle 3: Anpassen-Modus und Flotten-Karten laden nach. Vorgewärmt wie die Unterseiten unten, damit unter
-// Last keine waitFor-Frist am ersten Import reißt - geprüft wird die Seite, nicht die Ladezeit des Testlaufs.
+// Performance Welle 3: Energie-Bühne, Kacheln, Anpassen-Modus und Flotten-Karten laden nach. Vorgewärmt wie die
+// Unterseiten unten, damit unter Last keine Frist am ersten Import reißt - geprüft wird die Seite, nicht die Ladezeit
+// des Testlaufs.
 beforeAll(async () => {
-  await Promise.all([import('../components/CockpitAnpassen'), import('../components/FleetOverview')]);
+  await Promise.all([
+    import('../components/EnergieBuehne'),
+    import('../components/kacheln/CockpitKacheln'),
+    import('../components/CockpitAnpassen'),
+    import('../components/FleetOverview'),
+  ]);
 }, 60_000);
 
 describe('Stufe 0 · eine Geraeteseite traegt weder Bereichs-Reiter noch den Anlagen-Knopf', () => {
