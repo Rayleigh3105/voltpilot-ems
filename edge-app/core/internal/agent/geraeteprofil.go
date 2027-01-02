@@ -204,6 +204,18 @@ func (a *Agent) profilEnergie() (pv, storage bool) {
 	return pv, storage
 }
 
+// profilNetzzaehler: a profile device is the plant's grid meter.
+func (a *Agent) profilNetzzaehler() bool {
+	a.gpMu.Lock()
+	defer a.gpMu.Unlock()
+	for _, g := range a.gpGeraete {
+		if g.entityType == entities.TypeGridMeter && g.def.Counts() && g.def.Profile.Has(geraeteprofil.Grid) {
+			return true
+		}
+	}
+	return false
+}
+
 // startGeraeteprofilPoll reads each device in its own goroutine, so a silent
 // one does not delay the others.
 func (a *Agent) startGeraeteprofilPoll(ctx context.Context) {

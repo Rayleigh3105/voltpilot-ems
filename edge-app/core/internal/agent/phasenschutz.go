@@ -237,18 +237,20 @@ func gridPhasesFromPayload(payload []byte) (currentA, voltageV [3]float64, ok bo
 	return currentA, voltageV, ok
 }
 
-// hasGridSource reports whether a dedicated grid meter is configured. Then the
-// primary inverter's own CT never stands in for it, not even while it is
-// silent: the two need not sit at the same point.
-func (a *Agent) hasGridSource() bool {
+// hasGridMeter reports whether a dedicated grid meter is configured: a Netz
+// source or a counting profile device. Then the primary inverter's own CT never
+// stands in for it, not even while it is silent: the two need not sit at the
+// same point.
+func (a *Agent) hasGridMeter() bool {
 	a.srcMu.Lock()
-	defer a.srcMu.Unlock()
 	for _, s := range a.srcs {
 		if s.Role == sources.RoleNetz {
+			a.srcMu.Unlock()
 			return true
 		}
 	}
-	return false
+	a.srcMu.Unlock()
+	return a.profilNetzzaehler()
 }
 
 // noteWallboxPhases takes one reading of a wallbox source's charge currents.

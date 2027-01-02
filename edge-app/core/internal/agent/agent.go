@@ -1932,7 +1932,7 @@ func (a *Agent) onLocalTelemetry(_ string, payload []byte) {
 	if battKw != nil && (math.IsNaN(*battKw) || math.IsInf(*battKw, 0)) {
 		battKw = nil
 	}
-	if current, voltage, ok := gridPhasesFromPayload(payload); ok && !a.hasGridSource() && a.primaryPhasesAtGridPoint() {
+	if current, voltage, ok := gridPhasesFromPayload(payload); ok && !a.hasGridMeter() && a.primaryPhasesAtGridPoint() {
 		a.notePhaseGrid(ts, current, voltage)
 	}
 	a.foldSiteSample(ts, measurements, primary, battKw, bms)

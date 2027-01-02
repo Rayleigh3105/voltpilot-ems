@@ -29,13 +29,8 @@ const leaderSuspectHold = 24 * time.Hour
 func (a *Agent) leaderVerdict(now time.Time) (guards.LeaderVerdict, *state.LeaderInfo) {
 	a.srcMu.Lock()
 	bal := a.bal
-	hasNetz := false
-	for _, s := range a.srcs {
-		if s.Role == sources.RoleNetz {
-			hasNetz = true
-		}
-	}
 	a.srcMu.Unlock()
+	hasMeter := a.hasGridMeter()
 	check := a.meterCheck.Verdict(now)
 	further := bal.FurtherStorage
 	if further == "" {
@@ -72,7 +67,7 @@ func (a *Agent) leaderVerdict(now time.Time) (guards.LeaderVerdict, *state.Leade
 	switch {
 	case suspect:
 		info.Hint = guards.LeaderHintCheckMeter
-	case v.Leads && !hasNetz:
+	case v.Leads && !hasMeter:
 		info.Hint = guards.LeaderHintOneTimeTest
 	}
 	info.HintText = guards.LeaderHintText(info.Hint)

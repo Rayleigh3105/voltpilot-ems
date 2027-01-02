@@ -16,9 +16,11 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbusgeraet/geraetsim"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 const (
@@ -107,6 +109,48 @@ func TestAProfileDeviceFormsTheSiteSampleOnBothBoxKinds(t *testing.T) {
 			}
 			if w := sim.Geschrieben(); len(w) != 0 {
 				t.Errorf("a profile device was written to: %v", w)
+			}
+		})
+	}
+}
+
+// Beside an inverter a profile grid meter is the grid point: the inverter's own
+// phase currents must not guard the main fuse. After "Nein" the meter does not
+// count and the inverter's stay in charge.
+func TestAProfileGridMeterTakesTheGridPointFromTheInverter(t *testing.T) {
+	for vergleich, zaehlt := range map[string]bool{"ja": true, "nein": false} {
+		t.Run(vergleich, func(t *testing.T) {
+			sim, profil := gpSim(t)
+			reg := gpPush(t, sim, profil, vergleich)
+			reg.Entities = []entities.Entity{applyEntity(gpNetz, entities.TypeGridMeter, string(reg.Entities[0].Driver))}
+			a := gpBox(t, geraetesuche.BoxArtEdgeLight, reg)
+			a.invMu.Lock()
+			a.inv = &inverter.Selection{Brand: "kostal", Model: "plenticore-plus", Family: "kostal_plenticore"}
+			a.invMu.Unlock()
+			statement := sources.BalanceSettings{PrimaryMeterLocation: guards.MeterAtGridPoint}
+			if _, err := a.SetBalance(statement); err != nil {
+				t.Fatal(err)
+			}
+			a.runGeraeteprofilPoll(context.Background(), time.Now())
+
+			a.onLocalTelemetry("edge/telemetry", []byte(`{"power_kw":9.9,"grid_current_l1_a":31.4,`+
+				`"grid_current_l2_a":5,"grid_current_l3_a":7}`))
+
+			sum := a.phaseProtectionSummary()
+			if phases := sum != nil && sum.Peak != nil; phases == zaehlt {
+				t.Errorf("inverter phases counted = %v beside a meter that counts = %v", phases, zaehlt)
+			}
+			_, info := a.leaderVerdict(time.Now())
+			if hint := info.Hint == guards.LeaderHintOneTimeTest; hint == zaehlt {
+				t.Errorf("one-time-test hint = %v with a counting meter = %v", hint, zaehlt)
+			}
+			// Without the inverter's own reading only the meter is left.
+			statement.PrimaryGridNotSiteTotal = true
+			if _, err := a.SetBalance(statement); err != nil {
+				t.Fatal(err)
+			}
+			if got := a.ownGridPointConfigured(); got != zaehlt {
+				t.Errorf("own grid point = %v, want %v", got, zaehlt)
 			}
 		})
 	}

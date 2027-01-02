@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/guards"
-	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 // AP-15 IP-18: the feed-in watchdog regulates against the share of a held
@@ -58,20 +57,13 @@ func (a *Agent) observeExportAnteil(ts time.Time, measurements map[string]float6
 }
 
 // ownGridPointConfigured: the box has a meter of its own for its grid point -
-// a Netz source, or the primary inverter's own grid reading (the default,
-// withdrawn only by the expert opt-out PrimaryGridNotSiteTotal).
+// a dedicated grid meter, or the primary inverter's own grid reading (the
+// default, withdrawn only by the expert opt-out PrimaryGridNotSiteTotal).
 func (a *Agent) ownGridPointConfigured() bool {
 	a.srcMu.Lock()
-	defer a.srcMu.Unlock()
-	if !a.bal.PrimaryGridNotSiteTotal {
-		return true
-	}
-	for _, s := range a.srcs {
-		if s.Role == sources.RoleNetz {
-			return true
-		}
-	}
-	return false
+	primaryIsSiteTotal := !a.bal.PrimaryGridNotSiteTotal
+	a.srcMu.Unlock()
+	return primaryIsSiteTotal || a.hasGridMeter()
 }
 
 // lowerDischarge applies the watchdog's discharge ceiling (V6) to the final
