@@ -231,3 +231,10 @@ func PeakShave(kw, allowedImportKw float64, l Limits, r Reading) float64 {
 	}
 	return math.Round(target*1000) / 1000
 }
+
+// PeakCapCharge is PeakShave for a target that only limits charging (outside
+// the import windows): it lowers a charge down to idle and never starts or
+// raises a discharge.
+func PeakCapCharge(kw, allowedImportKw float64, l Limits, r Reading) float64 {
+	return math.Max(PeakShave(kw, allowedImportKw, l, r), math.Min(kw, 0))
+}

@@ -3318,8 +3318,10 @@ func (a *Agent) applySetpoint(now time.Time) {
 			noReadingCap = a.export.Cap(now, exportLimit, exportSafeStaticCap(exportLimit, 0))
 		}
 		exportGuard := a.exportGuardInfo(noReadingCap)
+		hochlast := a.judgeWindow(now, windows, false, false, guards.Limits{}, guards.Reading{})
 		a.State.Update(func(s *state.Snapshot) {
 			s.Mode = state.ModeNoReading
+			s.Hochlast = hochlast
 			s.PeakTargetKw = peakTarget
 			s.PeakReserveSocPct = peakReserve
 			s.EffectiveFloorSocPct = effectiveFloor
@@ -3624,6 +3626,9 @@ func (a *Agent) applySetpoint(now time.Time) {
 	case !portableReady && commanded:
 		a.noteReleaseReadiness(now, false, "VoltPilot steuert den Speicher, aber ohne bestätigte Rückmeldung "+
 			"des Wechselrichters ist offen, was er gerade ausführt")
+	case inWindow && portableReady:
+		a.noteReleaseReadiness(now, false, "In der Hochlastzeit gibt der Speicher nur ab, was über der "+
+			"Bezugsgrenze liegt")
 	case !portableReady:
 		// No model/device approval: control_enabled=false on edge/setpoint,
 		// Layer 1 writes nothing, the inverter regulates itself.
@@ -3900,7 +3905,7 @@ func (a *Agent) applySetpoint(now time.Time) {
 			kw = guards.HoldForWindow(kw, hold, window.LimitKw, r)
 		}
 		if ok {
-			kw = guards.PeakShave(kw, allowed, limits, r)
+			kw = defendImport(kw, allowed, now, windows, limits, r)
 			peakActive = true
 		}
 		if mean, ok := a.peak.QuarterMean(now); ok {
@@ -4329,7 +4334,10 @@ func (a *Agent) applySetpoint(now time.Time) {
 	trimInfo := trimSnapshot(trimmed)
 	holdInfo := chargeHoldSnapshot(held)
 	followInfo := followSnapshot(followed)
-	hochlast := a.judgeWindow(now, windows, inSlotCorrections && controlEnabled, limits, r)
+	// A rule or manual override holds the battery through the arbiter, which
+	// defends the window limit for its holder too.
+	hochlast := a.judgeWindow(now, windows,
+		controlEnabled && !paused && (inSlotCorrections || nonPlanHolder), measurementFresh, limits, r)
 	deficitHoldInfo := a.deficitHoldSnapshot(followed)
 	absorbInfo := absorbSnapshot(absorbed)
 	sperreInfo := netzladenSperreSnapshot(sperre)

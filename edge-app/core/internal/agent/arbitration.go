@@ -71,7 +71,8 @@ func (a *Agent) newArbiter() *desired.Arbiter {
 				return kw, false
 			}
 			allowed, ok := a.peak.AllowedImport(now, *target)
-			window, inWindow := a.importWindows().Active(now)
+			windows := a.importWindows()
+			window, inWindow := windows.Active(now)
 			if inWindow {
 				if !ok {
 					allowed = *target
@@ -81,7 +82,7 @@ func (a *Agent) newArbiter() *desired.Arbiter {
 			if !ok {
 				return kw, inWindow
 			}
-			return guards.PeakShave(kw, allowed, l, r), true
+			return defendImport(kw, allowed, now, windows, l, r), true
 		},
 		ControlEnabled: func() bool {
 			a.invMu.Lock()

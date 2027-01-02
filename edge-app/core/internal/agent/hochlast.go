@@ -61,6 +61,16 @@ func preparesWindow(now time.Time, p *plan.Plan, windows *hochlast.Plan) (float6
 	return *windows.ReadySocPct, true
 }
 
+// defendImport applies the site import target. In a plan with windows the
+// target outside them is only a charging cap: nothing is capped there.
+func defendImport(kw, allowedImportKw float64, now time.Time, windows *hochlast.Plan,
+	l guards.Limits, r guards.Reading) float64 {
+	if _, active := windows.Active(now); windows != nil && !active {
+		return guards.PeakCapCharge(kw, allowedImportKw, l, r)
+	}
+	return guards.PeakShave(kw, allowedImportKw, l, r)
+}
+
 func tighterAtWindow(target *float64, windows *hochlast.Plan, now time.Time) *float64 {
 	w, ok := windows.Active(now)
 	if !ok || (target != nil && *target <= w.LimitKw) {
@@ -71,8 +81,9 @@ func tighterAtWindow(target *float64, windows *hochlast.Plan, now time.Time) *fl
 }
 
 // judgeWindow builds the window block of the snapshot. A broken quarter stays
-// reported until its window ends: the billing value is already fixed.
-func (a *Agent) judgeWindow(now time.Time, windows *hochlast.Plan, commands bool,
+// reported until its window ends: the billing value is already fixed. Without a
+// fresh measurement nothing else is claimed.
+func (a *Agent) judgeWindow(now time.Time, windows *hochlast.Plan, commands, fresh bool,
 	limits guards.Limits, r guards.Reading) *state.HochlastInfo {
 	w, active := windows.Active(now)
 	if !active {
@@ -94,6 +105,8 @@ func (a *Agent) judgeWindow(now time.Time, windows *hochlast.Plan, commands bool
 	switch {
 	case broken:
 		info.State = guards.WindowBroken
+	case !fresh:
+		info.State = guards.WindowUnknown
 	case !commands:
 		info.State = guards.WindowIdle
 	default:

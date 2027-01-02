@@ -10,12 +10,18 @@ import "math"
 // self-consumption below the limit would spend the charge a later load jump
 // needs, and the import would then exceed the limit before the window ends.
 // allowedImportKw is the quarter budget; it never relaxes the limit, so a quiet
-// start of a quarter does not leave a late jump without headroom.
+// start of a quarter does not leave a late jump without headroom. It runs after
+// the compliance clamp and raises the value, so the observed §14a limit binds
+// here too.
 func HoldForWindow(kw, allowedImportKw, limitKw float64, r Reading) float64 {
 	if !known(r.LoadKw) || !known(r.PvKw) {
 		return kw
 	}
-	need := math.Max(r.LoadKw-r.PvKw-math.Min(allowedImportKw, limitKw), 0)
+	allowedImportKw = math.Min(allowedImportKw, limitKw)
+	if known(r.GridLimitKw) {
+		allowedImportKw = math.Min(allowedImportKw, math.Abs(r.GridLimitKw))
+	}
+	need := math.Max(r.LoadKw-r.PvKw-allowedImportKw, 0)
 	if kw >= -need {
 		return kw
 	}
@@ -25,16 +31,22 @@ func HoldForWindow(kw, allowedImportKw, limitKw float64, r Reading) float64 {
 	return -math.Round(need*1000) / 1000
 }
 
+// windowReadyBandPct is how far above the ready level discharge stays withheld:
+// without it a battery reporting whole percent swings between charging just
+// below the level and discharging at it.
+const windowReadyBandPct = 1.0
+
 // PrepareForWindow brings the battery to readySocPct ahead of a window: no
-// discharge below it, and - only with chargeImportKw, which the caller passes
+// discharge up to windowReadyBandPct above it, and - only with chargeImportKw, which the caller passes
 // where grid charging is allowed - charging while the import stays at or below
 // that value. The caller re-clamps the result (rated band, SoC ceiling, §14a).
 func PrepareForWindow(kw, readySocPct float64, chargeImportKw *float64, l Limits, r Reading) float64 {
-	if !known(r.SocPct) || r.SocPct >= math.Min(readySocPct, l.SocMaxPct) {
+	ready := math.Min(readySocPct, l.SocMaxPct)
+	if !known(r.SocPct) || r.SocPct > ready+windowReadyBandPct {
 		return kw
 	}
 	kw = math.Max(kw, 0)
-	if chargeImportKw == nil || !known(r.LoadKw) || !known(r.PvKw) {
+	if r.SocPct >= ready || chargeImportKw == nil || !known(r.LoadKw) || !known(r.PvKw) {
 		return kw
 	}
 	charge := math.Min(*chargeImportKw-r.LoadKw+r.PvKw, l.MaxChargeKw)
