@@ -22,6 +22,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/modbustcp"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/wallbox/kebasim"
 )
@@ -332,7 +333,13 @@ func TestAWallboxIsLoweredStoppedAndGivenBack(t *testing.T) {
 	a.ocpp.mu.Unlock()
 	vorher = len(geschrieben(sim))
 	wunsch(a, "stop", 0)
-	if w := seit(vorher, 3); !slices.Equal(w, []string{"5014=0", "5016=21000", "5020=1"}) {
+	at = paesse(a, g, at, 1)
+	// The pass that writes the stop has checked nothing yet.
+	time.Sleep(200 * time.Millisecond)
+	if r := gemeldet(); slices.Contains(r, "pause=true") {
+		t.Fatalf("unwritten stop counted as confirmed: %v", r)
+	}
+	if w := seit(vorher, 2); !slices.Equal(w, []string{"5014=0", "5016=21000", "5020=1"}) {
 		t.Fatalf("stop = %v", w)
 	}
 	seit(len(geschrieben(sim)), 1)
@@ -340,9 +347,6 @@ func TestAWallboxIsLoweredStoppedAndGivenBack(t *testing.T) {
 		r := gemeldet()
 		return r[len(r)-1] == "pause=true"
 	})
-	if r := gemeldet(); r[slices.IndexFunc(r, func(s string) bool { return strings.HasPrefix(s, "pause") })] != "pause=false" {
-		t.Fatalf("unwritten stop counted as confirmed: %v", r)
-	}
 
 	vorher = len(geschrieben(sim))
 	wunsch(a, "again", 11)
@@ -351,6 +355,12 @@ func TestAWallboxIsLoweredStoppedAndGivenBack(t *testing.T) {
 	}
 	wunsch(a, "stop2", 0)
 	seit(len(geschrieben(sim)), 2)
+	time.Sleep(200 * time.Millisecond)
+	// Starting, lowering, stopping: the wallbox did all of it, so no report ever
+	// said otherwise.
+	if r := gemeldet(); slices.ContainsFunc(r, func(s string) bool { return strings.HasSuffix(s, "=false") }) {
+		t.Fatalf("reports = %v", r)
+	}
 
 	// A restarted box knows nothing and has no command.
 	g.steuer = wallboxSteuerung{}
@@ -409,4 +419,39 @@ func TestAFailedControlCheckNamesItsReason(t *testing.T) {
 	if res.Switched != nil || !strings.Contains(res.Message, "nicht geprüft") || !strings.Contains(res.Message, "304211") {
 		t.Fatalf("check = %+v %q", res.Switched, res.Message)
 	}
+}
+
+// A wallbox that does not do what was written, or refuses a write, is reported.
+func TestAWallboxThatContradictsIsReported(t *testing.T) {
+	sim := kebaSim(t)
+	a, g, _ := kebaBox(t, sim)
+	gemeldet := rueckmeldungen(t, a)
+	g.blatt.Freigabe.Pruefen, g.blatt.Freigabe.Steuern = true, true
+	at := paesse(a, g, time.Now(), 6)
+	wunsch(a, "stop", 0)
+	at = paesse(a, g, at, 2)
+	waitFor(t, 3*time.Second, "the stop is confirmed", func() bool {
+		return slices.Contains(gemeldet(), "pause=true")
+	})
+
+	// Somebody enables the wallbox again behind the box.
+	fremd, err := modbustcp.Dial(context.Background(), modbustcp.DefaultDialer, sim.Addr(), 255, time.Second, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fremd.Close()
+	if err := fremd.WriteSingleRegister(5014, 1); err != nil {
+		t.Fatal(err)
+	}
+	at = paesse(a, g, at, 1)
+	waitFor(t, 3*time.Second, "the charging is reported", func() bool {
+		return slices.Contains(gemeldet(), "pause=false")
+	})
+
+	sim.Ablehnen(5004)
+	wunsch(a, "again", 7)
+	paesse(a, g, at, 2)
+	waitFor(t, 3*time.Second, "the refused write is reported", func() bool {
+		return slices.Contains(gemeldet(), "charge=false")
+	})
 }

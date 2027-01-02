@@ -9,7 +9,8 @@ import (
 type Modus int
 
 const (
-	// Keiner: nothing is commanded; the wallbox gets back what it had.
+	// Keiner: nothing is commanded; a wallbox the box steered is given the
+	// sheet's highest current and is enabled.
 	Keiner Modus = iota
 	Aus
 	Laden

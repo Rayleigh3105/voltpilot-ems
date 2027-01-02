@@ -97,9 +97,9 @@ type phaseRuntime struct {
 	// wallbox was one of ours.
 	since   time.Time
 	claimed map[string]time.Time
-	// given is the last setting each go-e was sent.
+	// given is the last setting each wallbox was sent.
 	given map[string]wallboxSetting
-	// late names the go-e the distribution holds at that setting.
+	// late names the wallboxes the distribution holds at that setting.
 	late      map[string]bool
 	meterless bool
 	limiting  int

@@ -27,6 +27,9 @@ import (
 type wallboxSteuerung struct {
 	ist         wallbox.Ist
 	geschrieben time.Time
+	// stromBefohlen: the last current written came from a command, not from
+	// giving the wallbox back.
+	stromBefohlen bool
 	// geprueft is the connection on which model and firmware were confirmed; a
 	// new one may reach a restarted or exchanged wallbox.
 	geprueft any
@@ -210,6 +213,9 @@ func (a *Agent) steuereWallbox(ctx context.Context, g *profilGeraet, now time.Ti
 	s.geschrieben = am
 	if err != nil {
 		notiereWallbox(g, err.Error())
+		if soll.Modus != wallbox.Keiner {
+			a.publiziereRueckmeldung(g, soll.Modus, false, now)
+		}
 		return
 	}
 	slog.Info("Wallbox: Register geschrieben", "entity", g.entityID, "rolle", auftrag.Rolle,
@@ -220,6 +226,7 @@ func (a *Agent) steuereWallbox(ctx context.Context, g *profilGeraet, now time.Ti
 	case wallbox.RolleStrom:
 		v := int(auftrag.Wert)
 		s.ist.StromMa, s.ist.StromAm = &v, am
+		s.stromBefohlen = soll.Modus == wallbox.Laden
 		a.noteWallboxSetting(g.entityID, cmd, v/1000, 0)
 	case wallbox.RolleFreigabe:
 		on := int(auftrag.Wert) == b.FreigabeRegister.Ein
@@ -273,26 +280,34 @@ func (a *Agent) liesAusfall(ctx context.Context, g *profilGeraet) error {
 	return nil
 }
 
-// meldeRueckmeldung publishes whether the wallbox does what is commanded. Not
-// yet written or not readable is false: an earlier confirmation must not stand
-// for a command nobody checked.
+// meldeRueckmeldung judges what was last written for the command's mode: the
+// charging current, or for a stop the charging state. While nothing is written
+// or readable for it, nothing is published; false means the wallbox contradicts.
 func (a *Agent) meldeRueckmeldung(ctx context.Context, g *profilGeraet, soll wallbox.Soll, now time.Time) {
 	s := &g.steuer
-	if a.Bus == nil || soll.Modus == wallbox.Keiner {
+	if s.ist.Ein == nil {
 		return
 	}
-	mode, match := "charge", false
 	switch {
-	case soll.Modus == wallbox.Aus:
-		mode = "pause"
-		if s.ist.Ein != nil && !*s.ist.Ein {
-			v, err := a.liesU32(ctx, g, g.blatt.Zustand.Register)
-			match = err == nil && int(v) != g.blatt.Zustand.Laedt
+	case soll.Modus == wallbox.Aus && !*s.ist.Ein:
+		if v, err := a.liesU32(ctx, g, g.blatt.Zustand.Register); err == nil {
+			a.publiziereRueckmeldung(g, soll.Modus, int(v) != g.blatt.Zustand.Laedt, now)
 		}
-	case g.bereit.Load() && s.ist.Ein != nil && *s.ist.Ein && s.ist.StromMa != nil && *s.ist.StromMa == soll.StromMa:
+	case soll.Modus == wallbox.Laden && *s.ist.Ein && s.stromBefohlen:
 		// The wallbox reports the lower of our figure and its own cable limit.
-		v, err := a.liesU32(ctx, g, g.blatt.Stromgrenze.RueckRegister)
-		match = err == nil && v > 0 && int(v) <= soll.StromMa
+		if v, err := a.liesU32(ctx, g, g.blatt.Stromgrenze.RueckRegister); err == nil {
+			a.publiziereRueckmeldung(g, soll.Modus, v > 0 && int(v) <= *s.ist.StromMa, now)
+		}
+	}
+}
+
+func (a *Agent) publiziereRueckmeldung(g *profilGeraet, modus wallbox.Modus, match bool, now time.Time) {
+	if a.Bus == nil {
+		return
+	}
+	mode := "charge"
+	if modus == wallbox.Aus {
+		mode = "pause"
 	}
 	raw, _ := json.Marshal(map[string]any{
 		"schema_version": "1.0", "entity_id": g.entityID, "ts": now.UTC().Format(time.RFC3339),

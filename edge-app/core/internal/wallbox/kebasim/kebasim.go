@@ -39,6 +39,7 @@ type Wallbox struct {
 	zuletzt    time.Time
 	ausgeloest bool
 	anfragen   []Anfrage
+	abgelehnt  uint16 // a register whose writes are refused
 	protokoll  func(Anfrage)
 }
 
@@ -65,6 +66,13 @@ func (w *Wallbox) Geraet(produkt, firmware uint32) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.produkt, w.firmware = produkt, firmware
+}
+
+// Ablehnen makes the wallbox answer writes to register with an exception.
+func (w *Wallbox) Ablehnen(register uint16) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.abgelehnt = register
 }
 
 // Anfragen lists every request in order.
@@ -228,7 +236,7 @@ func (w *Wallbox) antworte(pdu []byte) []byte {
 		}
 		return binary.BigEndian.AppendUint32([]byte{3, 4}, v)
 	case 6:
-		if !w.schreiben(register, uint32(wert)) {
+		if register == w.abgelehnt || !w.schreiben(register, uint32(wert)) {
 			return []byte{0x86, 3}
 		}
 		return pdu
