@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.templates.ComponentTemplateDefinition;
+import com.voltpilot.api.templates.Geraeteprofil;
+import com.voltpilot.api.templates.ShippedProfile;
 import com.voltpilot.api.templates.BuiltinComponentTemplates;
 import com.voltpilot.api.templates.BuiltinComponentTemplates.BuiltinTemplate;
 import com.voltpilot.api.templates.ComponentTemplateSeeder;
@@ -344,12 +347,18 @@ class ComponentTemplateApiTest {
 
         // Der VoltPilot-Betrieb sieht dazu nur die gesperrten Vorlagen, die er
         // prüfen soll (VOE-595), nie die private; anonym bekommt 401.
+        List<String> gesperrt = new ArrayList<>(List.of("builtin:sma:sma-sunspec",
+                "builtin:solaredge:solaredge-sunspec"));
+        ShippedProfile.all(new ObjectMapper()).stream()
+                .filter(p -> !Geraeteprofil.waehlbar(p.input().customerSelectable(), Geraeteprofil.COMMUNICATION,
+                        ComponentTemplateDefinition.validate(p.input()).profileJson()))
+                .map(ShippedProfile::templateRef).forEach(gesperrt::add);
+        assertThat(refs).doesNotContainAnyElementsOf(gesperrt);
         List<String> adminRefs = new ArrayList<>();
         getJson("/api/v1/component-templates", token("admin", "admin"))
                 .forEach(t -> adminRefs.add(t.get("templateRef").asText()));
         List<String> mitGesperrten = new ArrayList<>(refs);
-        mitGesperrten.add("builtin:sma:sma-sunspec");
-        mitGesperrten.add("builtin:solaredge:solaredge-sunspec");
+        mitGesperrten.addAll(gesperrt);
         assertThat(adminRefs).containsExactlyInAnyOrderElementsOf(mitGesperrten);
         assertThat(rest.exchange(url("/api/v1/component-templates"), HttpMethod.GET,
                 HttpEntity.EMPTY, String.class).getStatusCode())
