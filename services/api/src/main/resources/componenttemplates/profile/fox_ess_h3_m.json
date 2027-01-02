@@ -1,0 +1,125 @@
+{
+ "version": 1,
+ "brand": "fox_ess",
+ "brandLabel": "FOX ESS",
+ "model": "h3_m",
+ "modelLabel": "H3-M",
+ "family": "fox_ess_h3_smart",
+ "familyLabel": "FOX ESS H3-Smart-Plattform",
+ "deviceType": "inverter",
+ "communication": "modbus_profil",
+ "communicationLabel": "Modbus TCP",
+ "controlTier": 0,
+ "certificationStatus": "in_certification",
+ "certificationNote": "Noch an keinem echten Gerät geprüft. Mindestfirmware unbekannt.",
+ "note": "Register nach einer Forenkopie der Modbus definition V1.05.04.00 (15.12.2025), Gegenprobe mit V1.05.03.00; keine offizielle Unterlage, Nutzungserlaubnis offen, V1.05.05.00 nicht gelesen.",
+ "profile": {
+  "schema_version": "1.0",
+  "min_request_gap_ms": 100,
+  "blocks": [
+   {
+    "kind": "holding",
+    "address": 39225,
+    "count": 14
+   }
+  ],
+  "channels": [
+   {
+    "slug": "solarleistung",
+    "label": "Solarleistung",
+    "unit": "kW",
+    "meaning": "solar",
+    "register": {
+     "kind": "holding",
+     "address": 39118,
+     "data_type": "s32"
+    },
+    "scale": 0.001
+   },
+   {
+    "slug": "netzleistung",
+    "label": "Netzleistung",
+    "unit": "W",
+    "meaning": "grid",
+    "positive": "export",
+    "register": {
+     "kind": "holding",
+     "address": 39168,
+     "data_type": "s32"
+    }
+   },
+   {
+    "slug": "verbrauch",
+    "label": "Verbrauch",
+    "unit": "W",
+    "meaning": "consumption",
+    "register": {
+     "kind": "holding",
+     "address": 39225,
+     "data_type": "s32"
+    }
+   },
+   {
+    "slug": "batterieleistung",
+    "label": "Batterieleistung",
+    "unit": "W",
+    "meaning": "battery",
+    "positive": "discharge",
+    "register": {
+     "kind": "holding",
+     "address": 39237,
+     "data_type": "s32"
+    }
+   },
+   {
+    "slug": "ladestand",
+    "label": "Ladestand",
+    "unit": "%",
+    "meaning": "soc",
+    "register": {
+     "kind": "holding",
+     "address": 39423,
+     "data_type": "u16"
+    }
+   }
+  ],
+  "detect": {
+   "port": 502,
+   "unit_id": 247,
+   "checks": [
+    {
+     "kind": "holding",
+     "address": 39000,
+     "data_type": "u16",
+     "equals": [
+      257,
+      258,
+      259,
+      260,
+      261
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 39002,
+     "count": 16,
+     "text": "H3-",
+     "ends_with": [
+      "-M"
+     ]
+    }
+   ],
+   "model": {
+    "kind": "holding",
+    "address": 39002,
+    "count": 16
+   },
+   "serial": {
+    "kind": "holding",
+    "address": 39018,
+    "count": 16
+   }
+  },
+  "bench": []
+ }
+}
