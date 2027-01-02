@@ -82,7 +82,8 @@ public final class Geraeteprofil {
             @JsonProperty("min_read_interval_s") int minReadIntervalS, String meaning, String positive,
             @JsonProperty("no_value") List<BigInteger> noValue, Direction direction,
             @JsonProperty("scale_register") Register scaleRegister, @JsonProperty("site_total") boolean siteTotal,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, List<Long>> states) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, List<Long>> states,
+            List<Integer> plus) {
     }
 
     public record Block(String kind, int address, int count) {
@@ -261,6 +262,9 @@ public final class Geraeteprofil {
             if (!meanings.add(meaning) && ONCE.contains(meaning)) {
                 out.add("meaning_twice");
             }
+            if (c.plus() != null && !validPlus(c)) {
+                out.add("plus");
+            }
             List<String> words = DIRECTIONS.get(meaning);
             String positive = c.positive() == null ? "" : c.positive();
             if (words == null ? !positive.isEmpty() : !words.contains(positive)) {
@@ -361,6 +365,17 @@ public final class Geraeteprofil {
             return false;
         }
         return registerKind(r.kind()) && r.address() >= 0 && (long) r.address() + r.count() <= 65536;
+    }
+
+    /** Nur Zählerstände (kWh ohne Bedeutung), mit ein bis drei weiteren Registern derselben Art. */
+    private static boolean validPlus(Channel c) {
+        Register r = c.register();
+        if (!"kWh".equals(c.unit()) || !leer(c.meaning()) || c.direction() != null || r == null || r.bit() != null
+                || c.plus().isEmpty() || c.plus().size() > 3) {
+            return false;
+        }
+        return c.plus().stream().allMatch(a -> a != null
+                && validRegister(new Register(r.kind(), a, r.dataType(), r.wordOrder(), null)));
     }
 
     private static boolean isFloat(String dataType) {

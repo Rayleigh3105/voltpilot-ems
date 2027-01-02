@@ -18,10 +18,15 @@ func (r Request) holds(reg modbusgeraet.Register) bool {
 	return r.Kind == reg.Kind && reg.Address >= r.Address && reg.Address+reg.Count() <= r.Address+r.Count
 }
 
-// Registers returns the registers a channel needs: its value and, where the
-// profile names them, the direction and the scale factor.
+// Registers returns the registers a channel needs: its value, the ones added
+// to it and, where the profile names them, the direction and the scale factor.
 func (c Channel) Registers() []modbusgeraet.Register {
 	out := []modbusgeraet.Register{c.Register}
+	for _, address := range c.Plus {
+		reg := c.Register
+		reg.Address = address
+		out = append(out, reg)
+	}
 	if c.Direction != nil {
 		out = append(out, c.Direction.Register)
 	}
@@ -92,22 +97,33 @@ func (c Channel) Answered(a Answers) bool {
 	return true
 }
 
+// reading is the words of one of the channel's value registers; ok=false when
+// the device did not answer them or says it has no value.
+func (c Channel) reading(a Answers, reg modbusgeraet.Register) ([]uint16, bool) {
+	regs, ok := a.words(reg)
+	if !ok {
+		return nil, false
+	}
+	word := raw(reg, regs)
+	for _, none := range c.NoValue {
+		if word == none {
+			return nil, false
+		}
+	}
+	return regs, true
+}
+
 // Value decodes one channel from the answers. A value with a meaning comes in
 // the box's units and signs (kW, battery + charge, grid + import). ok=false
 // when the device gave no reading, says so with a no-value word, or names a
 // direction the profile does not know: unknown is never 0.
 func (c Channel) Value(a Answers) (float64, bool) {
-	regs, ok := a.words(c.Register)
+	regs, ok := c.reading(a, c.Register)
 	if !ok {
 		return 0, false
 	}
-	word := raw(c.Register, regs)
-	for _, none := range c.NoValue {
-		if word == none {
-			return 0, false
-		}
-	}
 	if words := stateWords[c.Meaning]; words != nil {
+		word := raw(c.Register, regs)
 		for i, name := range words {
 			if contains(c.States[name], int64(word)) {
 				return float64(i), true
@@ -125,6 +141,19 @@ func (c Channel) Value(a Answers) (float64, bool) {
 	v, ok := modbusgeraet.Decode(c.Register, regs, nil, scale, offset)
 	if !ok {
 		return 0, false
+	}
+	for _, address := range c.Plus {
+		reg := c.Register
+		reg.Address = address
+		more, ok := c.reading(a, reg)
+		if !ok {
+			return 0, false
+		}
+		part, ok := modbusgeraet.Decode(reg, more, nil, scale, 0)
+		if !ok {
+			return 0, false
+		}
+		v += part
 	}
 	if r := c.ScaleRegister; r != nil {
 		sf, ok := a.words(*r)

@@ -134,6 +134,20 @@
      "word_order": "little"
     },
     "scale": 0.001
+   },
+   {
+    "slug": "tarife",
+    "label": "Zählerstand Bezug aus zwei Tarifen",
+    "unit": "kWh",
+    "register": {
+     "kind": "holding",
+     "address": 901,
+     "data_type": "float64"
+    },
+    "scale": 0.001,
+    "plus": [
+     905
+    ]
    }
   ],
   "detect": {
@@ -5118,6 +5132,294 @@
    "codes": [
     "no_value"
    ]
+  },
+  {
+   "name": "plus an einem Zählerstand",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "bezug",
+      "label": "Bezug",
+      "unit": "kWh",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "plus": [
+       805
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": []
+  },
+  {
+   "name": "plus nicht an einer Leistung",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "bezug",
+      "label": "Bezug",
+      "unit": "W",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "plus": [
+       805
+      ],
+      "meaning": "grid",
+      "positive": "import"
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "plus"
+   ]
+  },
+  {
+   "name": "plus nur in kWh",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "bezug",
+      "label": "Bezug",
+      "unit": "V",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "plus": [
+       805
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "plus"
+   ]
+  },
+  {
+   "name": "plus höchstens drei",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "bezug",
+      "label": "Bezug",
+      "unit": "kWh",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "plus": [
+       805,
+       809,
+       813,
+       817
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "plus"
+   ]
+  },
+  {
+   "name": "plus nennt gültige Register",
+   "profile": {
+    "schema_version": "1.0",
+    "min_request_gap_ms": 20,
+    "blocks": [
+     {
+      "kind": "input",
+      "address": 13000,
+      "count": 24
+     }
+    ],
+    "channels": [
+     {
+      "slug": "bezug",
+      "label": "Bezug",
+      "unit": "kWh",
+      "register": {
+       "kind": "holding",
+       "address": 801,
+       "data_type": "float64"
+      },
+      "plus": [
+       65534
+      ]
+     }
+    ],
+    "detect": {
+     "port": 502,
+     "unit_id": 1,
+     "checks": [
+      {
+       "kind": "input",
+       "address": 4999,
+       "data_type": "u16",
+       "equals": [
+        3598,
+        3599
+       ]
+      }
+     ],
+     "model": {
+      "kind": "input",
+      "address": 5100,
+      "count": 8
+     },
+     "serial": {
+      "kind": "input",
+      "address": 4989,
+      "count": 10
+     }
+    }
+   },
+   "codes": [
+    "plus"
+   ]
   }
 ,
     {"name": "Wallbox mit Ladezustand, Leistung, Strom und Zähler ist gültig", "profile": {"schema_version": "1.0", "min_request_gap_ms": 500, "channels": [{"slug": "zustand", "label": "zustand", "unit": "", "meaning": "charge_state", "register": {"kind": "holding", "address": 1000, "data_type": "u32"}, "states": {"waiting": [2], "charging": [3]}}, {"slug": "stecker", "label": "stecker", "unit": "", "meaning": "plug_state", "register": {"kind": "holding", "address": 1004, "data_type": "u32"}, "states": {"free": [0], "cable": [1, 3], "vehicle": [5, 7]}}, {"slug": "strom_l1", "label": "strom_l1", "unit": "A", "meaning": "current_l1", "register": {"kind": "holding", "address": 1008, "data_type": "u32"}, "scale": 0.001}, {"slug": "leistung", "label": "leistung", "unit": "W", "meaning": "charging_power", "register": {"kind": "holding", "address": 1020, "data_type": "u32"}, "scale": 0.001}, {"slug": "zaehler", "label": "zaehler", "unit": "Wh", "meaning": "energy_total", "register": {"kind": "holding", "address": 1036, "data_type": "u32"}, "scale": 0.1}]}, "codes": []},
@@ -5525,6 +5827,85 @@
    ],
    "values": {
     "zaehler_gedreht": 5
+   }
+  },
+  {
+   "name": "zwei Tarife, Tarif 1 läuft",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 901,
+     "count": 4,
+     "words": [
+      16686,
+      33920,
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 905,
+     "count": 4,
+     "words": [
+      16670,
+      33920,
+      0,
+      0
+     ]
+    }
+   ],
+   "values": {
+    "tarife": 1500
+   }
+  },
+  {
+   "name": "nach dem Tarifwechsel zählt Tarif 2 weiter, die Summe fällt nicht",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 901,
+     "count": 4,
+     "words": [
+      16686,
+      34320,
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "holding",
+     "address": 905,
+     "count": 4,
+     "words": [
+      16670,
+      35120,
+      0,
+      0
+     ]
+    }
+   ],
+   "values": {
+    "tarife": 1500.5
+   }
+  },
+  {
+   "name": "ein Tarif nicht lesbar: unbekannt, keine Teilsumme",
+   "answers": [
+    {
+     "kind": "holding",
+     "address": 901,
+     "count": 4,
+     "words": [
+      16686,
+      34320,
+      0,
+      0
+     ]
+    }
+   ],
+   "values": {
+    "tarife": null
    }
   }
  ],

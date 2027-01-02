@@ -48,7 +48,7 @@ Registernummern stehen in eigenen Worten mit Quelle und Fassung in `certificatio
 | `detect` | Erkennung für die Gerätesuche |
 | `bench[]` | Prüfstand: `model`, `firmware`, `date` (JJJJ-MM-TT), `result` (`passed`, `failed`); keine Kundendaten |
 
-Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type` `u16`, `s16`, `u32`, `s32`, `float32` oder `float64`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `min_read_interval_s` (ab 5; mit `meaning` höchstens 30, denn die Box wertet einen Wert nur 60 Sekunden lang) und:
+Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type` `u16`, `s16`, `u32`, `s32`, `float32` oder `float64`, `word_order` `big` oder `little`, `bit`), wahlweise `scale`, `offset`, `plus`, `min_read_interval_s` (ab 5; mit `meaning` höchstens 30, denn die Box wertet einen Wert nur 60 Sekunden lang) und:
 
 - `meaning`: `solar`, `consumption`, `heating_power`, `battery`, `grid` (alle in `W` oder `kW`), `soc` (`%`), `temperature` (`°C`). `soc` und `temperature` kommen höchstens einmal vor, Leistungen mehrerer Werte werden addiert.
 - `meaning` einer Wallbox: `charging_power` (`W`, `kW`), `current_l1`, `current_l2`, `current_l3` (`A`), `energy_total` (`Wh`, `kWh`), `charge_state` und `plug_state` (ohne Einheit, mit `states`). Jede kommt höchstens einmal vor.
@@ -57,6 +57,7 @@ Ein Wert hat `slug`, `label`, `unit`, `register` (`kind`, `address`, `data_type`
 - `direction`: die Richtung steht in einem zweiten Register: `register`, `positive_when[]`, `negative_when[]`. Der Betrag des Werts bekommt das Vorzeichen; ein unbekanntes Wort ist kein Messwert.
 - `scale_register`: ein `s16`-Register mit der Zehnerpotenz, mit der der Wert multipliziert wird (SunSpec-Skalenfaktor). Das Gerät darf sie mit seiner Software ändern, darum wird sie gelesen statt angenommen. Ein Faktor außerhalb von -10 bis 10 (auch 0x8000, "nicht vorhanden") ist kein Messwert.
 - `site_total`: nur bei `solar`. Der Wert ist die Summe der ganzen Anlage und kann Wechselrichter enthalten, die zusätzlich einzeln gelesen werden (Datenlogger, Speichersystem mit Zählung fremder Erzeuger). Wie er zählt, steht unter "Solar nie doppelt".
+- `plus[]`: bis zu 3 weitere Registeradressen derselben Art, Typ, Wortreihenfolge und Skalierung, die zum Wert addiert werden (Zähler je Tarif). Nur für Zählerstände: Einheit `kWh` ohne `meaning`. Fehlt ein Teil, ist der Wert unbekannt.
 - `no_value[]`: Rohwörter (vorzeichenlos, nach der Wortreihenfolge), mit denen das Gerät "kein Messwert" meldet. Der Wert fehlt dann, er ist nie 0. Bei `float64` ist `no_value` verboten; dort ist NaN kein Messwert.
 
 Die Box liefert Werte mit Bedeutung in kW, Batterie Laden positiv, Netz Bezug positiv.
@@ -134,4 +135,4 @@ Ein Gerät kann neben der Summe seine eigene Erzeugung als zweiten `solar`-Wert 
 
 ## Ablehnungen
 
-`format`, `version`, `transport`, `gap`, `block`, `channel_count`, `channel_slug`, `register`, `scale`, `read_interval`, `meaning`, `positive`, `unit`, `states`, `meaning_twice`, `direction`, `no_value`, `site_total`, `detect`, `bench`.
+`format`, `version`, `transport`, `gap`, `block`, `channel_count`, `channel_slug`, `register`, `scale`, `read_interval`, `meaning`, `positive`, `unit`, `states`, `meaning_twice`, `direction`, `no_value`, `site_total`, `plus`, `detect`, `bench`.

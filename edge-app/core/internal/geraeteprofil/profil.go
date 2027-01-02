@@ -44,6 +44,7 @@ const (
 	MaxBlockCount       = 125 // one Modbus read request
 	MaxGapMs            = 10000
 	MaxNoValues         = 8
+	MaxPlus             = 3
 	MaxChecks           = 4
 	MaxTextCount        = 32
 	MaxEndings          = 4
@@ -163,7 +164,11 @@ type Channel struct {
 	Positive        string                `json:"positive,omitempty"`
 	// NoValue are the raw words (unsigned, after word order) by which the
 	// device says "no reading"; such a value is absent, never 0.
-	NoValue   []int64   `json:"no_value,omitempty"`
+	NoValue []int64 `json:"no_value,omitempty"`
+	// Plus are further register addresses of the same kind, type, word order and
+	// scale, added to the value: a meter that counts per tariff. Energy counters
+	// only, so that it is no second way to sum powers.
+	Plus      []int     `json:"plus,omitempty"`
 	Direction *Richtung `json:"direction,omitempty"`
 	// ScaleRegister holds the power of ten the value is multiplied with (a
 	// SunSpec scale factor); the device may change it with its software.
@@ -266,6 +271,7 @@ const (
 	ErrTwice     = "meaning_twice"
 	ErrDirection = "direction"
 	ErrNoValue   = "no_value"
+	ErrPlus      = "plus"
 	ErrDetect    = "detect"
 	ErrBench     = "bench"
 	ErrSiteTotal = "site_total"
@@ -405,6 +411,9 @@ func Pruefe(p Profile) []Fehler {
 		if !validStates(c) {
 			fehl(ErrStates, wo)
 		}
+		if c.Plus != nil && !validPlus(c) {
+			fehl(ErrPlus, wo)
+		}
 		words, directed := directions[c.Meaning]
 		switch c.Meaning {
 		case "":
@@ -465,6 +474,22 @@ func Pruefe(p Profile) []Fehler {
 		}
 	}
 	return out
+}
+
+// validPlus: an energy counter (kWh, no meaning) with one to MaxPlus further registers.
+func validPlus(c Channel) bool {
+	if c.Unit != "kWh" || c.Meaning != "" || c.Direction != nil || c.Register.Bit != nil ||
+		len(c.Plus) < 1 || len(c.Plus) > MaxPlus {
+		return false
+	}
+	for _, address := range c.Plus {
+		reg := c.Register
+		reg.Address = address
+		if !validRegister(reg) {
+			return false
+		}
+	}
+	return true
 }
 
 func isFloat(dataType string) bool { return strings.HasPrefix(dataType, "float") }
