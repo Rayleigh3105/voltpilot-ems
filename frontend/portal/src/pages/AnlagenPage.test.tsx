@@ -7,6 +7,7 @@ import { type Site } from '../api';
 import { api } from '../apiVoll';
 import * as adaptive from '../useAdaptiveLive';
 import * as wakeHook from '../useWake';
+import { hochlastzeitenApi } from '../hochlastzeiten';
 import * as surfaceHook from '../useAnlageSurface';
 import { anlageSurface, type AnlageSurfaceInput, type SurfaceEntity } from '../surface';
 import { GELD_UNTERSEITEN, ohneGeld } from '../anlageGeld';
@@ -772,6 +773,30 @@ describe('Portal v3 M2 · Das Live-Cockpit einer migrierten Anlage', () => {
     // Die Leitkachel steht nur EINMAL: nicht noch einmal im Raster.
     expect(container.querySelector('.vp-kraster [data-kachel="lastspitze"]')).toBeNull();
     await waitFor(() => expect(container.querySelector('.vp-kraster [data-kachel="automatik"]')).toBeTruthy());
+  });
+
+  it.each([
+    ['der Server keine nennt', () => Promise.resolve(undefined), 'Gerade gilt keine Grenze'],
+    ['der Abruf scheitert', () => Promise.reject(new Error('503')), 'Die Grenze lässt sich gerade nicht laden'],
+  ])('„Hochlastzeiten meiden“ ohne Grenze, weil %s: keine Lastspitze und ein Satz dazu (Auftrag)', async (_fall, antwort, satz) => {
+    vi.spyOn(hochlastzeitenApi, 'betrieb').mockImplementation(antwort);
+    // Die Kachel der Prüfung heißt ebenfalls „Lastspitze“.
+    const pruefung = vi.spyOn(hochlastzeitenApi, 'pruefung').mockResolvedValue({
+      zutreffend: true, zustand: 'passt_nicht', fehlt: null, netzbetreiber: 'Netz', netzebene: 'MS', hochlastJahr: 2027,
+      messJahr: 2026, jahresspitzeKw: 112, hochlastspitzeKw: 100, abstandKw: 12, noetigKw: 100, prozent: 30, hoechstensKw: null,
+      fehlenKw: 88, messwerte: { fehlendeTage: 0, fehlendeJahreszeiten: [] }, hochlastzeiten: null, voltpilot: null,
+    });
+    mockAdaptive(true);
+    mockSurface({ ...MULTI, profileStates: { 'atypische-netznutzung': 'an' } });
+    const { container } = renderSeite();
+    await waitFor(() => expect(container.querySelector('.vp-hero-flow')?.textContent).toContain(satz));
+    await waitFor(() => expect(container.querySelector('[data-kachel="automatik"]')).toBeTruthy());
+    await waitFor(() => expect(pruefung).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect([...container.querySelectorAll('[data-kachel]')].map((e) => e.textContent).join(' ')).not.toContain('Lastspitze');
+    expect(container.textContent).not.toContain('Ersparte Leistungskosten');
   });
 
   it('keine zweite Live-Wert-Fläche: kein Komponenten-Board, keine Fluss-Kacheln', async () => {

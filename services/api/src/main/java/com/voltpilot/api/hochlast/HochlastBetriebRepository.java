@@ -79,7 +79,7 @@ public class HochlastBetriebRepository {
         return jdbc.query(BETRIEB_SQL + " WHERE b.site_id = ?", BETRIEB, siteId).stream().findFirst();
     }
 
-    /** Alle Anlagen des Kundenbereichs, auf denen das Betriebsmodell eingeschaltet ist. */
+    /** Alle Anlagen des Kundenbereichs mit eingeschaltetem Betriebsmodell, dazu beendete mit ausstehendem Nachweis. */
     public List<Betrieb> betriebe() {
         return jdbc.query(BETRIEB_SQL + " ORDER BY s.name, b.site_id", BETRIEB);
     }

@@ -1,5 +1,5 @@
 -- =============================================================================
--- V20270102090000 - Betriebsmodell „Hochlastzeiten meiden“.
+-- V20270102140000 - Betriebsmodell „Hochlastzeiten meiden“.
 -- -----------------------------------------------------------------------------
 -- site_hochlast_freigabe: VoltPilot gibt das Betriebsmodell je Anlage frei. Ohne
 -- Zeile ist es gesperrt - das ist der Auslieferungszustand jeder Anlage. Die
@@ -8,7 +8,8 @@
 -- site_hochlast_betrieb: die laufende Grenze (jahr, grenze_kw) bleibt ein Jahr
 -- lang dieselbe, damit sie sich nicht mit jeder neuen Messung verschiebt. Die
 -- Grundlage des ersten Jahres (nachweis_*, mess_jahr, Spitzen) steht getrennt
--- davon und ändert sich nach dessen Beginn nicht mehr. `beendet` hält die Zeile
+-- davon: sie folgt der Neuberechnung beim Wechsel in dieses Jahr und darin nur
+-- noch einem Wechsel von Netzbetreiber oder Netzebene. `beendet` hält die Zeile
 -- nach dem Ausschalten, solange der Nachweis noch aussteht.
 -- =============================================================================
 

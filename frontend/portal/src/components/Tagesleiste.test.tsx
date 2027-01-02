@@ -48,4 +48,28 @@ describe('Tagesleiste, Lastspitze', () => {
     expect(Number(linie.getAttribute('x1'))).toBeCloseTo(breite / 4, 5);
     expect(Number(linie.getAttribute('x2'))).toBeCloseTo((breite * 3) / 4, 5);
   });
+
+  it('das Wort „Grenze“ steht neben seinem Fenster, dort wo der Zeitmarker nicht ist (Auftrag „Hochlastzeiten meiden“)', () => {
+    const t = tag();
+    const um = (stunde: number) => new Date(2026, 8, 10, stunde, 0).getTime();
+    const wort = (von: number, bis: number) => {
+      const { container, unmount } = render(
+        <Tagesleiste tag={t} betrieb="spitze" q={t.jetzt} heute={false} zielKw={8} zielWort="Grenze" zielSpanne={{ von: um(von), bis: um(bis) }} onQ={() => {}} />,
+      );
+      const linie = container.querySelector('line[stroke-dasharray="5 3"]')!;
+      const text = [...container.querySelectorAll('text.vp-tl-lbl')].find((e) => e.textContent === 'Grenze')!;
+      const ergebnis = { x: Number(text.getAttribute('x')), von: Number(linie.getAttribute('x1')), bis: Number(linie.getAttribute('x2')) };
+      unmount();
+      return ergebnis;
+    };
+    // Jetzt ist 12 Uhr, mitten im Fenster: rechts daneben.
+    const imFenster = wort(9, 15);
+    expect(imFenster.x).toBeGreaterThan(imFenster.bis);
+    // Rechts kein Platz bis Mitternacht: links daneben.
+    const amEnde = wort(9, 24);
+    expect(amEnde.x).toBeLessThan(amEnde.von);
+    // Das Fenster ist gerade vorbei, der Marker steht rechts davon: links daneben.
+    const vorbei = wort(6, 12);
+    expect(vorbei.x).toBeLessThan(vorbei.von);
+  });
 });

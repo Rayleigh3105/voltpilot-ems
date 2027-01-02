@@ -1,6 +1,7 @@
 import { bestandSnapshot, bestandsZeit } from '../test/bestandsschutzSnapshot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { hochlastzeitenApi } from '../hochlastzeiten';
 import { LastspitzenSection } from './LastspitzenSection';
 import type { Earnings, PeakShaving, SchedulePlan, Site } from '../api';
 
@@ -127,6 +128,14 @@ it('AP-13 Bestandsschutz · Verlauf Lastspitzen ohne Messfunktion', async () => 
   const view = render(<LastspitzenSection site={SITE} />);
   await screen.findByText('8,7 kW', { selector: '.vp-c-stm-zahl' });
   await bestandSnapshot('verlauf-lastspitzen', view);
+});
+
+it('„Hochlastzeiten meiden“ ohne Grenze zeigt keine Ersparnis, sondern den Satz dazu (Auftrag: keine Ersparnis versprechen)', async () => {
+  vi.spyOn(hochlastzeitenApi, 'betrieb').mockResolvedValue(undefined);
+  const { container } = render(<LastspitzenSection site={SITE} meidenAn />);
+  await screen.findByText('Hochlastzeiten meiden: Gerade gilt keine Grenze.');
+  expect(earnings).not.toHaveBeenCalled();
+  expect(container.textContent).not.toContain('Ersparte Leistungskosten');
 });
 
 describe('P6 · Karte 1 — das Statement (E8 = a)', () => {

@@ -120,9 +120,9 @@ def build_plan_v2_payload(plan: SitePlan) -> dict:
         "entities": entities,
     }
     # OPTIONAL site-level peak target (PS-1 semantics carried over 1:1 from
-    # 1.0): present only while the peak-shaving module is active or the plan
-    # has windows (then it is the charging cap outside them); a NEW plan
-    # without it clears any latched target on the edge.
+    # 1.0): present only while the peak-shaving module is active, the plan has
+    # windows (then it is the charging cap outside them) or the site runs
+    # Hochlastzeiten meiden; a NEW plan without it clears any latched target.
     if plan.peak_target_kw is not None:
         payload["grid_import_limit_kw"] = round(plan.peak_target_kw, 3)
     # Site-level like the peak target, additive. With several storages the ready

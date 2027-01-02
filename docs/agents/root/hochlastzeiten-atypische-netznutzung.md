@@ -26,3 +26,4 @@
 - `site_hochlast_fenster` schreibt nur dieses Betriebsmodell, 21 Tage im Voraus, stündlich nachgezogen (`HochlastFensterLaeufer`).
 - Anzeige bis 30.09. des ersten Jahres (beginnt die Anlage danach, ist das erste Jahr das folgende), Nachweis bis 30.06. danach.
 - Kein Portaltext nennt eine Ersparnis; für das Netzentgelt zählt der Zähler des Netzbetreibers.
+Im Portal entscheidet das gewählte Betriebsmodell, nicht die Antwort zur Grenze: ohne Grenze stehen weder Lastspitze noch Ziel noch Ersparnis da, sondern ein Satz (`ohneGrenzeSatz`).

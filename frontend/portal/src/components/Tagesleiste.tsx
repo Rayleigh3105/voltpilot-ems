@@ -5,6 +5,10 @@ import type { VorgabeSpur } from '../erzeuger';
 import type { Betrieb } from '../leitungsplan';
 import { uhrzeit, VIERTEL_MS, type Tag } from '../tagesleiste';
 
+/** Breite des Wortes „Grenze“ und sein Abstand zum Fenster, der auch den Knauf des Zeitmarkers freihält. */
+const WORT_BREITE = 40;
+const WORT_ABSTAND = 10;
+
 /**
  * **Die Tagesleiste** unter dem Energiefluss (Konzept
  * `docs/konzepte/cockpit-tagesfilm`): ein ruhiges Bild des heutigen Tages.
@@ -139,6 +143,7 @@ export function Tagesleiste({
   const V = tag.viertel;
   const gem = (f: (i: number) => number | null) => V.map((_, i) => (i <= tag.jetzt ? f(i) : null));
   const pl = (f: (i: number) => number | null) => V.map((_, i) => (i >= tag.jetzt ? f(i) : null));
+  const kopfX = heute ? ((q + 1) * w) / N : ((q + (q === tag.jetzt ? 0.95 : 0.5)) * w) / N;
   const skala = Math.max(0.1, tag.maxKw * 1.05);
   let spuren: JSX.Element | null = null;
   let beschriftung = 'PV und Verbrauch';
@@ -196,6 +201,9 @@ export function Tagesleiste({
     const zeitX = (ms: number) => Math.min(w, Math.max(0, ((ms - tag.beginn) / (N * VIERTEL_MS)) * w));
     const zielVon = zielSpanne ? zeitX(zielSpanne.von) : 0;
     const zielBis = zielSpanne ? zeitX(zielSpanne.bis) : w;
+    // Im Fenster steht der Zeitmarker: das Wort weicht daneben aus, rechts wenn dort Platz ist und er nicht steht.
+    const rechts = zielBis + WORT_ABSTAND + WORT_BREITE <= w
+      && (kopfX < zielBis || kopfX > zielBis + WORT_ABSTAND + WORT_BREITE + WORT_ABSTAND);
     spuren = (
       <>
         {linie(gem(g), 0, tag.jetzt, skalaZ, T.flowGridLine)}
@@ -203,7 +211,13 @@ export function Tagesleiste({
         {zy != null && (
           <>
             <line x1={zielVon} x2={zielBis} y1={zy} y2={zy} stroke={T.plan} strokeWidth={1.2} strokeDasharray="5 3" />
-            <text x={zielBis - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">{zielWort}</text>
+            {zielSpanne ? (
+              <text x={rechts ? zielBis + WORT_ABSTAND : zielVon - WORT_ABSTAND} y={zy + 3} textAnchor={rechts ? 'start' : 'end'} className="vp-tl-lbl">
+                {zielWort}
+              </text>
+            ) : (
+              <text x={zielBis - 2} y={zy - 3} textAnchor="end" className="vp-tl-lbl">{zielWort}</text>
+            )}
           </>
         )}
       </>
@@ -223,7 +237,6 @@ export function Tagesleiste({
     );
   }
 
-  const kopfX = heute ? ((q + 1) * w) / N : ((q + (q === tag.jetzt ? 0.95 : 0.5)) * w) / N;
   const text = `${uhrzeit(V[q]?.start ?? tag.beginn)} Uhr, ${heute ? 'Energie bis dahin' : q > tag.jetzt ? 'Plan und Prognose' : q === tag.jetzt ? 'jetzt' : 'gemessen'}`;
   // Was in der gewählten Viertelstunde vorgegeben war, liest der Bildschirmleser mit.
   const vorgabeText = (vorgaben ?? []).filter((sp) => q <= tag.jetzt && sp.an[q]).map((sp) => sp.name).join(', ');

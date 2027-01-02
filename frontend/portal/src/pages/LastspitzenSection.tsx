@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
 import { ApiError, type Earnings, type PeakShaving, type SchedulePlan, type Site } from '../api';
 import { api } from '../apiVoll';
-import { hochlastzeitenApi, kw, type Betrieb } from '../hochlastzeiten';
+import { hochlastzeitenApi, kw, type Betrieb, ohneGrenzeSatz } from '../hochlastzeiten';
 import { isPlatformAdmin } from '../auth';
 import { HochlastFreigabe } from '../components/HochlastFreigabe';
 import { abrechnungLabel, lastspitzenPerioden } from '../moduleSurface';
@@ -52,30 +52,42 @@ import {
 const LASTSPITZEN_LEAD =
   'Lastspitzenkappung: gehaltene Spitze, vermiedene Leistungskosten und der Fahrplan zum Halten Ihrer Zielspitze.';
 
-export function LastspitzenSection({ site }: { site: Site }) {
-  // `undefined`, solange offen ist, ob „Hochlastzeiten meiden“ läuft; ein Ladefehler zeigt die Lastspitzen.
-  const [meiden, setMeiden] = useState<{ siteId: string; b: Betrieb | null } | undefined>(undefined);
+export function LastspitzenSection({ site, meidenAn = false }: {
+  site: Site;
+  /** „Hochlastzeiten meiden“ ist gewählt; `null`, solange das noch offen ist. */
+  meidenAn?: boolean | null;
+}) {
+  // `b === null`, wenn keine Grenze gilt; `b === undefined`, wenn der Abruf scheiterte.
+  const [meiden, setMeiden] = useState<{ siteId: string; b: Betrieb | null | undefined } | null>(null);
   useEffect(() => {
     let active = true;
-    const setzen = (b: Betrieb | null) => { if (active) setMeiden({ siteId: site.id, b }); };
-    hochlastzeitenApi.betrieb(site.id).then((b) => setzen(b ?? null), () => setzen(null));
+    const setzen = (b: Betrieb | null | undefined) => { if (active) setMeiden({ siteId: site.id, b }); };
+    hochlastzeitenApi.betrieb(site.id).then((b) => setzen(b ?? null), () => setzen(undefined));
     return () => {
       active = false;
     };
   }, [site.id]);
-  if (meiden?.siteId !== site.id) {
+  if (meiden?.siteId !== site.id || (!meiden.b && meidenAn === null)) {
     return (
       <VerlaufKarte label="Ihre Lastspitze">
         <VerlaufKarteSkeleton chart={false} legende={false} />
       </VerlaufKarte>
     );
   }
-  return meiden.b
-    ? <>
-        <HochlastVerlauf betrieb={meiden.b} />
-        {isPlatformAdmin() && <VerlaufKarte label="Verwaltung"><HochlastFreigabe siteId={site.id} /></VerlaufKarte>}
-      </>
-    : <LastspitzenVerlauf site={site} />;
+  if (!meiden.b && !meidenAn) return <LastspitzenVerlauf site={site} />;
+  return (
+    <>
+      {meiden.b ? <HochlastVerlauf betrieb={meiden.b} /> : (
+        <>
+          <VerlaufKopf titel="Lastspitzen" />
+          <VerlaufKarte label="Hochlastzeiten">
+            <p className="vp-c-stm-satz">{ohneGrenzeSatz(meiden.b)}</p>
+          </VerlaufKarte>
+        </>
+      )}
+      {isPlatformAdmin() && <VerlaufKarte label="Verwaltung"><HochlastFreigabe siteId={site.id} /></VerlaufKarte>}
+    </>
+  );
 }
 
 const monatsName = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' });

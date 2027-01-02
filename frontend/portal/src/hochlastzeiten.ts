@@ -222,6 +222,15 @@ const spanne = (z: Zeitraum) => `${uhr(z.beginn)} bis ${uhr(z.ende)}`;
 /** „17:30 bis 20:00“ oder „keine“ (Wochenende, Feiertag, Jahreszeit ohne Fenster). */
 export const heuteText = (b: Betrieb) => (b.heute.length ? und(b.heute.map(spanne)) : 'keine');
 
+/**
+ * Eingeschaltet, aber ohne Grenze: `null` heißt, der Server nennt keine; `undefined`, dass er nicht antwortet.
+ * Nur der erste Fall darf sagen, dass keine gilt.
+ */
+export const ohneGrenzeSatz = (b: null | undefined) =>
+  b === null
+    ? 'Hochlastzeiten meiden: Gerade gilt keine Grenze.'
+    : 'Hochlastzeiten meiden: Die Grenze lässt sich gerade nicht laden.';
+
 /** Das Fenster, das gerade läuft. */
 export const laufendesFenster = (b: Betrieb, now: Date): Zeitraum | null =>
   b.heute.find((z) => Date.parse(z.beginn) <= now.getTime() && now.getTime() < Date.parse(z.ende)) ?? null;

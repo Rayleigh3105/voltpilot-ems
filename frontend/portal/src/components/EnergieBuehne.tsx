@@ -72,6 +72,7 @@ export function EnergieBuehne({
   tag,
   zielKw = null,
   grenze = null,
+  hinweis = null,
   verbrauch = null,
   pv = null,
   rollen = null,
@@ -98,6 +99,7 @@ export function EnergieBuehne({
   zielKw?: number | null;
   /** Laufende Bezugsgrenze; `von`/`bis` in ms begrenzen ihre Linie und ihr Wort auf das Fenster. */
   grenze?: { satz: string; von: number; bis: number } | null;
+  hinweis?: string | null;
   verbrauch?: VerbrauchKomposition | null;
   pv?: PvComposition | null;
   /** Die kanonischen Rollen-Werte (`GET …/rollen/…`): ihre Aufschlüsselung je Gerät steht im Blatt des Knotens. */
@@ -374,6 +376,7 @@ export function EnergieBuehne({
       </div>
       <p className="vp-eb-satz" aria-live="polite">{satzText}</p>
       {luecke && <p className="vp-eb-luecke">{luecke}</p>}
+      {hinweis && <p className="vp-eb-luecke">{hinweis}</p>}
 
       <Leitungsplan
         herkunft={herkunft}
